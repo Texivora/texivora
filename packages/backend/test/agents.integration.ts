@@ -20,7 +20,7 @@ import { parseQuery } from '@texivora/queries';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
-import { createPrivateBackend } from '../src/private';
+import { clearDrafts, createPrivateBackend } from '../src/private';
 import { screenshotHeight } from '../src/screenshots/photograph';
 import { createAssets, createManagement, createProjects } from './helpers';
 // The backend loads this on demand. Loading it here keeps that out of the first test.
@@ -49,21 +49,21 @@ const { launch, limits } = vi.hoisted(() => ({
 }));
 vi.mock('@cloudflare/puppeteer', () => ({ default: { launch, limits } }));
 const background: Promise<unknown>[] = [];
-const backend = createPrivateBackend(
-  {
-    DB: binding,
-    WORKSPACE_IMAGES: images,
-    BROWSER: { fetch: vi.fn() },
-    BETTER_AUTH_SECRET: crypto.randomUUID(),
-    BETTER_AUTH_URL: origin,
-    AUTH_IP_SOURCE: 'cloudflare',
-    SIGNUP_MODE: 'open',
-    EMAIL_DELIVERY: 'cloudflare',
-    EMAIL_FROM: 'invitations@example.test',
-    EMAIL: { send },
-  } as Parameters<typeof createPrivateBackend>[0],
-  { waitUntil: (promise) => background.push(promise) },
-);
+const environment = {
+  DB: binding,
+  WORKSPACE_IMAGES: images,
+  BROWSER: { fetch: vi.fn() },
+  BETTER_AUTH_SECRET: crypto.randomUUID(),
+  BETTER_AUTH_URL: origin,
+  AUTH_IP_SOURCE: 'cloudflare',
+  SIGNUP_MODE: 'open',
+  EMAIL_DELIVERY: 'cloudflare',
+  EMAIL_FROM: 'invitations@example.test',
+  EMAIL: { send },
+} as Parameters<typeof createPrivateBackend>[0];
+const backend = createPrivateBackend(environment, {
+  waitUntil: (promise) => background.push(promise),
+});
 const claude = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const claudeCode = 'https://claude.ai/oauth/claude-code-client-metadata';
 const codex = 'https://chatgpt.com/oauth/codex/client.json';
@@ -1612,6 +1612,213 @@ it('gives an app in a draft content of its own', async () => {
   nextBrowser();
   const shown = await useTool(tokens, 'take_screenshot', { ...draft, pageId });
   expect(shown.value).toMatchObject({ item: 'hello' });
+});
+
+// A 2×1 PNG: one red pixel and one transparent one.
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',
+  'base64',
+);
+
+/** Runs `use` while acme.com has an image, and something that is not one. */
+async function withWebsite(use: () => Promise<void>) {
+  const network = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (address) => {
+      if (String(address).includes('dns-query')) {
+        return Response.json({ Answer: [{ type: 1, data: '93.184.215.14' }] });
+      }
+
+      return String(address).endsWith('/team%20photo.png')
+        ? new Response(png)
+        : new Response('<p>Hi</p>');
+    });
+
+  try {
+    await use();
+  } finally {
+    network.mockRestore();
+  }
+}
+
+/** An agent with a draft, and what it and its person do with its images. */
+async function draftWithImages() {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { value: started } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Studio site',
+  });
+  const draft = { projectId, draftId: started.draftId as string };
+  const use = (tool: string, input: object = {}) =>
+    useTool(tokens, tool, { ...draft, ...input });
+
+  /** Runs the command an agent got, with this file. */
+  async function upload(command: string, body: BodyInit, to = draft.draftId) {
+    const pass = /Authorization: (Bearer \S+)"/.exec(command)![1]!;
+    const response = await backend.handleDraftImage(
+      deliver(`/api/projects/${projectId}/drafts/${to}/images?name=team.png`, {
+        method: 'POST',
+        headers: { authorization: pass },
+        body,
+      }),
+      projectId,
+      to,
+    );
+
+    const value = (await response.json()) as { assetId: string };
+
+    return { status: response.status, value };
+  }
+
+  async function read(assetId: string, cookie = person.cookie) {
+    const response = await backend.handleAssetRead(
+      deliver(`/api/projects/${projectId}/assets/${assetId}`, {
+        headers: { cookie },
+      }),
+      projectId,
+      assetId,
+    );
+
+    return response.status;
+  }
+
+  return {
+    person,
+    projectId,
+    draft,
+    homePageId: started.homePageId as string,
+    use,
+    upload,
+    read,
+    stored: (assetId: string) =>
+      images.head(`projects/${projectId}/assets/${assetId}`),
+  };
+}
+
+it('keeps an agent’s images in the draft until the person accepts it', async () => {
+  const { person, projectId, draft, homePageId, use, upload, read, stored } =
+    await draftWithImages();
+  const { appDrafts, assets } = operationsOf(person.cookie);
+  let photo = '';
+
+  await withWebsite(async () => {
+    const { value } = await use('download_image', {
+      address: 'https://acme.com/team photo.png',
+    });
+    expect(value).toMatchObject({ name: 'team photo', width: 2, height: 1 });
+    photo = value.assetId;
+    expect(
+      (await use('download_image', { address: 'acme.com/page' })).error,
+    ).toContain('PNG');
+    expect(
+      (await use('download_image', { address: 'http://127.0.0.1/a.png' }))
+        .error,
+    ).toContain('public');
+  });
+
+  const { value: prepared } = await use('prepare_image_upload');
+  const uploaded = await upload(prepared.command, png);
+  expect(uploaded).toMatchObject({ status: 201, value: { name: 'team' } });
+  const logo = uploaded.value.assetId;
+  expect((await upload(prepared.command, 'not an image')).status).toBe(422);
+
+  const edited = await use('edit_page', {
+    pageId: homePageId,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'photo',
+            parentId: 'root',
+            type: 'image',
+            assetId: photo,
+            height: { mode: 'fixed', value: 200 },
+          },
+        ],
+      },
+    ],
+  });
+  expect(edited.error).toBeUndefined();
+  expect((await use('remove_image', { assetId: photo })).error).toContain(
+    'Home',
+  );
+
+  // Only the person the draft is for sees it, and the library has none of it.
+  expect((await use('list_images')).value).toHaveLength(2);
+  expect(await assets.list({ projectId })).toEqual([]);
+  expect(await read(photo)).toBe(200);
+  const colleague = await signUp();
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  expect(await read(photo, colleague.cookie)).toBe(404);
+
+  const { version, files } = await appDrafts.preview(draft);
+  expect(files.find(({ path }) => path === 'index.html')?.body).toContain(
+    `${photo}.png`,
+  );
+  await appDrafts.accept({ ...draft, version });
+  await clearDrafts(environment);
+  expect(await assets.list({ projectId })).toMatchObject([
+    { id: logo, name: 'team', size: png.byteLength },
+    { id: photo, name: 'team photo', width: 2, height: 1 },
+  ]);
+  expect(await stored(photo)).not.toBeNull();
+  expect(await read(photo, colleague.cookie)).toBe(200);
+});
+
+it('deletes the images of a draft that is discarded or expires', async () => {
+  for (const end of ['removed', 'discarded', 'expired']) {
+    const { person, draft, use, upload, stored } = await draftWithImages();
+    const { value: prepared } = await use('prepare_image_upload');
+    const { value } = await upload(prepared.command, png);
+    await clearDrafts(environment);
+    expect(await stored(value.assetId)).not.toBeNull();
+
+    if (end === 'removed') {
+      await use('remove_image', { assetId: value.assetId });
+    }
+
+    if (end === 'discarded') {
+      await operationsOf(person.cookie).appDrafts.discard(draft);
+    }
+
+    if (end === 'expired') {
+      await db
+        .update(drafts)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(drafts.id, draft.draftId));
+    }
+
+    await clearDrafts(environment);
+    expect(await stored(value.assetId), end).toBeNull();
+  }
+});
+
+it('takes uploads only for the draft and the connection they were prepared for', async () => {
+  const { person, projectId, use, upload } = await draftWithImages();
+  const { value: prepared } = await use('prepare_image_upload');
+  const tokens = await connect(person.cookie);
+  const { value: second } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Another',
+  });
+
+  expect((await upload(prepared.command, png, second.draftId)).status).toBe(
+    401,
+  );
+  expect((await upload('-H "Authorization: Bearer forged"', png)).status).toBe(
+    401,
+  );
+  expect((await upload(prepared.command, png)).status).toBe(201);
+
+  await operationsOf(person.cookie).agents.disconnect({ id: claudeCode });
+  expect((await upload(prepared.command, png)).status).toBe(401);
 });
 
 it('proposes nothing without the permission for it', async () => {

@@ -18,7 +18,9 @@ An agent can build an app and its pages in a draft on the server. The person the
 - **An agent writes values by the names of fields, and queries as SQL.** It never sees field IDs before it needs one to show a column. The query is parsed and checked as Studio does it.
 - **A collection that lost its address is not renamed.** If the project got one at the same address, the person is told, because the addresses of pages depend on it. The agent can give it another.
 - **A project without a Backend gets no collections.** The agent is told so. Adding a Backend stays the owner's choice.
-- **Up to 20 pages, 30 components, 10 collections, 200 items and 20 variables.** Accepting copies pages and items inside the database, so it takes the same few queries for one as for all of them.
+- **A draft has images of its own.** They join the library when the draft is accepted, and are deleted with it otherwise. Adding them to the library right away was rejected, because it would keep what nobody wanted.
+- **Files are uploaded with a command.** An agent's model would have to write out a file to send it through a tool, which is slow and fails for all but the smallest. Agents without a shell can still add images by their address.
+- **Up to 20 pages, 30 components, 10 collections, 200 items, 20 variables and 40 images.** Accepting copies pages and items inside the database, so it takes the same few queries for one as for all of them.
 
 ## 2026-12-25 — Claude on the web can connect too
 

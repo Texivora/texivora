@@ -100,5 +100,8 @@ export default {
     context.waitUntil(
       backend.then(({ tendSiteDomains }) => tendSiteDomains(environment)),
     );
+    context.waitUntil(
+      backend.then(({ clearDrafts }) => clearDrafts(environment)),
+    );
   },
 };

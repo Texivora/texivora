@@ -4,6 +4,7 @@ import {
   oauthAccessToken,
   oauthConsent,
   oauthRefreshToken,
+  user,
 } from '@texivora/database/schema';
 import { and, eq, exists, sql } from 'drizzle-orm';
 
@@ -18,6 +19,31 @@ export function isRecorded(db: Database) {
       .from(agentEvents)
       .where(eq(agentEvents.id, oauthConsent.referenceId)),
   );
+}
+
+/** The person a connection is for, and its agent, until it is disconnected. */
+export function findConnected(
+  db: Database,
+  userId: string,
+  connection: string,
+) {
+  return db
+    .select({
+      agentId: oauthConsent.clientId,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    })
+    .from(oauthConsent)
+    .innerJoin(user, eq(user.id, oauthConsent.userId))
+    .where(
+      and(
+        eq(oauthConsent.referenceId, connection),
+        eq(oauthConsent.userId, userId),
+        isRecorded(db),
+      ),
+    )
+    .get();
 }
 
 /**

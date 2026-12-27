@@ -14,6 +14,7 @@ import { Database } from '../services/database';
 import { DomainUpkeep } from '../services/domain-upkeep';
 import { Domains } from '../services/domains';
 import { DraftData } from '../services/draft-data';
+import { DraftImages } from '../services/draft-images';
 import { DraftStore } from '../services/draft-store';
 import { Drafts } from '../services/drafts';
 import { DrawnSites } from '../services/drawn-sites';
@@ -98,6 +99,7 @@ export function createServices(
     // Pages and publishing read the components their copies name.
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(DraftData.layer),
+    Layer.provideMerge(DraftImages.layer),
     Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),
     // Queries and variables read the collections they name.

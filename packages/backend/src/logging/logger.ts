@@ -7,6 +7,7 @@ type Diagnostic =
   | 'workspace_image.cleanup_failed'
   | 'application_icon.cleanup_failed'
   | 'project_asset.cleanup_failed'
+  | 'draft_image.cleanup_failed'
   | 'auth.provider_diagnostic'
   | 'auth.password_reset'
   | 'database.cleanup_failed'

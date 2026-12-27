@@ -2,7 +2,7 @@ import { cimd } from '@better-auth/cimd';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { createResourceServerChallenge } from '@better-auth/oauth-provider';
 import type { Database } from '@texivora/database';
-import { agentEvents, oauthConsent, user } from '@texivora/database/schema';
+import { agentEvents, oauthConsent } from '@texivora/database/schema';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import {
   APIError,
@@ -17,7 +17,7 @@ import {
   findApprovedAgent,
   readAgentDocument,
 } from '../agents/approved';
-import { isRecorded } from '../agents/connections';
+import { findConnected, isRecorded } from '../agents/connections';
 import {
   type AgentPermission,
   agentPermission,
@@ -225,7 +225,7 @@ export function createAgentAuth(
           if (
             !person ||
             !referenceId ||
-            !(await findPerson(person.id, referenceId))
+            !(await findConnected(db, person.id, referenceId))
           ) {
             throw new APIError('BAD_REQUEST', { error: 'invalid_grant' });
           }
@@ -250,27 +250,6 @@ export function createAgentAuth(
     ],
   });
 
-  /** The person a connection is for, and its agent, until it is disconnected. */
-  function findPerson(userId: string, connection: string) {
-    return db
-      .select({
-        agentId: oauthConsent.clientId,
-        id: user.id,
-        name: user.name,
-        email: user.email,
-      })
-      .from(oauthConsent)
-      .innerJoin(user, eq(user.id, oauthConsent.userId))
-      .where(
-        and(
-          eq(oauthConsent.referenceId, connection),
-          eq(oauthConsent.userId, userId),
-          isRecorded(db),
-        ),
-      )
-      .get();
-  }
-
   /** The agent and person a token is for, while they are still connected. */
   async function findConnection(
     claims: unknown,
@@ -282,7 +261,7 @@ export function createAgentAuth(
     }
 
     const { client_id: id, sub, connection, scope } = parsed.data;
-    const found = await findPerson(sub, connection);
+    const found = await findConnected(db, sub, connection);
 
     if (found?.agentId !== id) {
       return null;

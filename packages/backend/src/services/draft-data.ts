@@ -216,10 +216,10 @@ function missingReferences(
   references: ReturnType<typeof itemReferences>,
 ) {
   const { assetIds, pageIds, items } = references;
-  const drafted = (kind: 'page' | 'item') =>
+  const drafted = (kind: 'page' | 'item' | 'image') =>
     sql`SELECT 1 FROM draft_changes WHERE draft_id = ${draftId} AND kind = ${kind}`;
 
-  return sql`SELECT target.value AS id FROM json_each(${JSON.stringify(assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) UNION ALL SELECT target.value FROM json_each(${JSON.stringify(pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('page')} AND resource_id = target.value) UNION ALL SELECT target.value ->> '$.itemId' FROM json_each(${JSON.stringify(items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = target.value ->> '$.itemId' AND collection_id = target.value ->> '$.collectionId' AND environment = 'live' AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('item')} AND resource_id = target.value ->> '$.itemId' AND document ->> '$.collectionId' = target.value ->> '$.collectionId')`;
+  return sql`SELECT target.value AS id FROM json_each(${JSON.stringify(assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('image')} AND resource_id = target.value) UNION ALL SELECT target.value FROM json_each(${JSON.stringify(pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('page')} AND resource_id = target.value) UNION ALL SELECT target.value ->> '$.itemId' FROM json_each(${JSON.stringify(items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = target.value ->> '$.itemId' AND collection_id = target.value ->> '$.collectionId' AND environment = 'live' AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('item')} AND resource_id = target.value ->> '$.itemId' AND document ->> '$.collectionId' = target.value ->> '$.collectionId')`;
 }
 
 /** What several items point at, together. */

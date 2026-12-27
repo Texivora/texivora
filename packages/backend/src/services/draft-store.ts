@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { auditEvents, draftChanges, drafts } from '@texivora/database/schema';
+import {
+  auditEvents,
+  draftChanges,
+  draftFiles,
+  drafts,
+} from '@texivora/database/schema';
 import {
   AccessDeniedError,
   AppDraftError,
@@ -61,7 +66,8 @@ export type DraftKind =
   | 'component'
   | 'collection'
   | 'item'
-  | 'variable';
+  | 'variable'
+  | 'image';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
 export type DraftComponent = Component & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
@@ -208,6 +214,7 @@ const makeDraftStore = Effect.gen(function* () {
       collections: ofKind('collection'),
       items: ofKind('item'),
       variables: ofKind('variable'),
+      images: ofKind('image'),
       changes,
       version: versionOf(changes),
     };
@@ -444,6 +451,15 @@ const makeDraftStore = Effect.gen(function* () {
             db
               .delete(draftChanges)
               .where(or(changeOf(draftId, kind, resourceId), itsItems)),
+            // Without its draft, a file is deleted soon.
+            ...(kind === 'image'
+              ? [
+                  db
+                    .update(draftFiles)
+                    .set({ draftId: null })
+                    .where(eq(draftFiles.id, resourceId)),
+                ]
+              : []),
           ],
         );
       }),

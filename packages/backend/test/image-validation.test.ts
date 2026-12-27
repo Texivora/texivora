@@ -1,13 +1,13 @@
 import { PayloadTooLargeError } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import {
+  assetName,
   imageContentType,
   imageDimensions,
   maximumAssetBytes,
   maximumImageBytes,
   readImage,
 } from '../src/media/image-validation';
-import { assetName } from '../src/private/http';
 
 // The smallest headers that say how large an image is.
 function pngHeader(width: number, height: number) {

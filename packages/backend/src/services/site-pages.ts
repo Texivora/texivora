@@ -1,4 +1,4 @@
-import { projectAssets } from '@texivora/database/schema';
+import { draftChanges, projectAssets } from '@texivora/database/schema';
 import {
   baseSizeClass,
   collectionFields,
@@ -55,6 +55,7 @@ import { Database } from './database';
 import { parseInput } from './input';
 import { maximumItemPages, PublishedQueries } from './published-queries';
 import { SiteStorage } from './site-storage';
+import { assetKey } from './storage';
 
 /**
  * What a release that shows live data was made from, so it can be rendered
@@ -817,9 +818,18 @@ const makeSitePages = Effect.gen(function* () {
     return drawn satisfies DrawnPage[];
   });
 
-  const libraryImages = (projectId: string, ids: readonly string[]) =>
-    run(() =>
-      db
+  /**
+   * What is stored of images in the library, and in a draft with `draftId`,
+   * for its own preview.
+   */
+  const libraryImages = (
+    projectId: string,
+    ids: readonly string[],
+    draftId?: string,
+  ) =>
+    run(() => {
+      const wanted = sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+      const saved = db
         .select({
           id: projectAssets.id,
           key: projectAssets.key,
@@ -831,10 +841,31 @@ const makeSitePages = Effect.gen(function* () {
         .where(
           and(
             eq(projectAssets.applicationId, projectId),
-            sql`${projectAssets.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+            sql`${projectAssets.id} IN ${wanted}`,
           ),
-        ),
-    );
+        );
+
+      return draftId
+        ? saved.unionAll(
+            db
+              .select({
+                id: draftChanges.resourceId,
+                key: sql<string>`${assetKey(projectId, '')} || ${draftChanges.resourceId}`,
+                contentType: sql<string>`${draftChanges.document} ->> '$.contentType'`,
+                size: sql<number>`${draftChanges.document} ->> '$.size'`,
+                deletedAt: sql<null>`NULL`,
+              })
+              .from(draftChanges)
+              .where(
+                and(
+                  eq(draftChanges.draftId, draftId),
+                  eq(draftChanges.kind, 'image'),
+                  sql`${draftChanges.resourceId} IN ${wanted}`,
+                ),
+              ),
+          )
+        : saved;
+    });
 
   const readSource = Effect.fnUntraced(function* (
     projectId: string,

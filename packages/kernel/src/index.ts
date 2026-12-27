@@ -125,6 +125,7 @@ export {
   CollectionSlugTakenError,
   ComponentsConflictError,
   ComponentUnavailableError,
+  DraftImageError,
   FieldCollectionMissingError,
   IconMissingError,
   ImageMissingError,
