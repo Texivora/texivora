@@ -1,13 +1,10 @@
-import {
-  defineResourceLayout,
-  errorState,
-  loadingState,
-} from '../../../-layout';
+import { defineResourceLayout, errorState } from '../../../-layout';
 import { defaultState } from './states/default';
 import { detailState } from './states/detail/default';
 import { detailErrorState } from './states/detail/error';
 import { detailLoadingState } from './states/detail/loading';
 import { detailNotFoundState } from './states/detail/not-found';
+import { loadingState } from './states/loading';
 
 const { createResourceLayout } = defineResourceLayout({
   render: {

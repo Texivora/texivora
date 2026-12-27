@@ -10,7 +10,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
-import { PaneError, PaneLoading } from '../../../../../-layout';
+import { PaneError } from '../../../../../-layout';
 import { PluginDeleteButton } from '../../../../-components/delete-button';
 import { EditPlugin } from '../../../../-components/edit-plugin';
 import { PluginIcon } from '../../../../-components/icon';
@@ -21,6 +21,7 @@ import {
 } from '../../../../-components/install-control';
 import { PluginRemoveButton } from '../../../../-components/remove-button';
 import { PluginPage, PluginSources } from '../../../../-components/renderer';
+import { PluginDetailSkeleton } from '../../../../-components/skeletons';
 import {
   useOpenPacks,
   useProjectPlugin,
@@ -61,11 +62,7 @@ export const detailState = detailFrame.createRenderState({
     }
 
     if (!plugin && openPacks.isLoading) {
-      return (
-        <composables.Ref {...props}>
-          <PaneLoading subject='the plugin' />
-        </composables.Ref>
-      );
+      return <PluginDetailSkeleton />;
     }
 
     if (!plugin && openPacks.isError) {

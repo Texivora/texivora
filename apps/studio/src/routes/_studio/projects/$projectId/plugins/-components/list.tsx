@@ -1,16 +1,13 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Spinner } from '@texivora/ui/components/spinner';
 import { motion } from 'motion/react';
 import { type RefObject, useState } from 'react';
 import { viewPlugins } from '../../../-utils/plugins';
-import {
-  useOpenPacks,
-  usePluginPanelOpen,
-  useProjectPlugins,
-} from '../-hooks/project-plugins';
+import { useOpenPacks, useProjectPlugins } from '../-hooks/project-plugins';
 import { PluginCard } from './card';
+import { PluginGrid } from './layout';
 import { pluginListId } from './search';
+import { PluginCardSkeletons } from './skeletons';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
@@ -24,7 +21,6 @@ export function PluginList({
   scroller: RefObject<HTMLElement | null>;
 }) {
   const view = pluginsRoute.useSearch();
-  const narrow = usePluginPanelOpen();
   const plugins = viewPlugins(useProjectPlugins(), view);
   const openPacks = useOpenPacks();
   const viewKey = JSON.stringify([view.q, view.show, view.sort]);
@@ -34,20 +30,15 @@ export function PluginList({
 
   return (
     <>
-      <ul
-        id={pluginListId}
-        aria-label='Plugins'
-        className={
-          narrow
-            ? 'flex flex-col gap-2'
-            : 'grid content-start gap-4 @3xl/plugins:grid-cols-2 @6xl/plugins:grid-cols-3'
-        }
-      >
+      <PluginGrid id={pluginListId} aria-label='Plugins'>
         {plugins.slice(0, limit).map((plugin) => (
           // An open pack stays the same card once the workspace has it.
           <PluginCard key={plugin.origin ?? plugin.id} plugin={plugin} />
         ))}
-      </ul>
+        {openPacks.isLoading && view.show !== 'installed' && (
+          <PluginCardSkeletons count={Math.max(pageSize - plugins.length, 0)} />
+        )}
+      </PluginGrid>
       {plugins.length > limit && (
         <motion.div
           // A new one each time, because it only tells when it comes into view.
@@ -58,11 +49,8 @@ export function PluginList({
         />
       )}
       {openPacks.isLoading && (
-        <p
-          role='status'
-          className='flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground'
-        >
-          <Spinner /> Loading more icon packs
+        <p role='status' className='sr-only'>
+          Loading more icon packs
         </p>
       )}
       {openPacks.isError && (

@@ -2,7 +2,6 @@ import { getRouteApi, Link, useParams } from '@tanstack/react-router';
 import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
 import { Check } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   isPluginAt,
   type ListedPlugin,
@@ -19,6 +18,7 @@ import {
   PluginInstallError,
   PluginInstallProgress,
 } from './install-control';
+import { PluginCardContent, PluginCardFrame, PluginCardHeader } from './layout';
 import { PluginMenu } from './menu';
 import { PluginPreview } from './renderer';
 
@@ -32,27 +32,23 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
   const row = usePluginPanelOpen();
-  const drawings = useSampleDrawings(plugin);
+  const listed = { ...plugin, ...useSampleDrawings(plugin) };
   const { name, description, category, installation, offered } = plugin;
   const open = isPluginAt(plugin, pluginId);
   const facts = pluginFacts(plugin);
-  const listed = { ...plugin, drawings };
 
   return (
     <PluginMenu plugin={plugin}>
-      <motion.li
+      <PluginCardFrame
         layout
         aria-label={name}
-        // Kept here, so that it is not stretched while the card changes size.
-        style={{ borderRadius: 12 }}
         className={cn(
-          'relative border bg-card text-card-foreground transition-colors hover:bg-accent/50',
-          row ? 'p-3' : 'p-5 shadow-sm',
+          'transition-colors hover:bg-accent/50',
           open && 'border-primary bg-accent',
         )}
       >
-        <motion.div layout='position' className='flex flex-col gap-3'>
-          <div className='flex min-h-8 items-center gap-2'>
+        <PluginCardContent layout='position'>
+          <PluginCardHeader>
             <PluginIcon plugin={listed} />
             <Link
               from='/projects/$projectId/plugins'
@@ -89,22 +85,25 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
                 )}
               </div>
             )}
-          </div>
+          </PluginCardHeader>
           {!row && (
             <>
-              <p className='text-sm text-muted-foreground'>
+              {/* One line, so that every card is as high as its skeleton. */}
+              <p className='flex gap-1 text-sm text-muted-foreground'>
+                <span className='truncate'>{description}</span>
                 {/* It can be installed from here, so its license has to show. */}
-                {[
-                  description,
-                  ...facts.map(({ label, value }) => `${label}: ${value}.`),
-                ].join(' ')}
+                {facts.map(({ label, value }) => (
+                  <span key={label} className='max-w-1/2 shrink-0 truncate'>
+                    {label}: {value}.
+                  </span>
+                ))}
               </p>
               <PluginPreview plugin={listed} />
             </>
           )}
           {!open && <PluginInstallError plugin={plugin} />}
-        </motion.div>
-      </motion.li>
+        </PluginCardContent>
+      </PluginCardFrame>
     </PluginMenu>
   );
 }
