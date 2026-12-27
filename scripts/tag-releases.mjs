@@ -8,7 +8,11 @@ export function readProjects(root = new URL('../', import.meta.url)) {
     .filter((group) => existsSync(new URL(`${group}/`, root)))
     .flatMap((group) =>
       readdirSync(new URL(`${group}/`, root), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
+        // Git leaves the folder of a removed project when it has files of its
+        // own, such as node_modules.
+        .filter((entry) =>
+          existsSync(new URL(`${group}/${entry.name}/package.json`, root)),
+        )
         .map((entry) => {
           const directory = `${group}/${entry.name}`;
           const manifest = JSON.parse(
