@@ -18,12 +18,12 @@ import {
   type PageDocument,
   type PageRole,
   PageSlugTakenError,
+  pageAddress,
   pageAddressSlug,
   pageDescription,
   pageDocument,
   pageName,
   pageRoleOf,
-  pageSlug,
   pageTitle,
   RevisionConflictError,
   readPageDocument,
@@ -443,7 +443,8 @@ const makePages = Effect.gen(function* () {
     const own =
       input.slug === undefined
         ? current.slug
-        : (yield* parseInput(pageSlug.or(z.literal('')), input.slug)) || null;
+        : (yield* parseInput(pageAddress.or(z.literal('')), input.slug)) ||
+          null;
     // A page made for each item is served under its slug, not at it.
     // A role page's slug says what it is for.
     const slug =

@@ -356,6 +356,7 @@ export { sectionId } from './sections';
 export {
   homePageId,
   itemPageAddress,
+  pageAddress,
   pageAddressSlug,
   pageDescription,
   pageSlug,

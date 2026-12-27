@@ -349,12 +349,23 @@ export function visitedPages(
         ),
       );
 
+    const items = document.itemsOf !== undefined;
+    const parent = `${pageAddressSlug(slug)}/`;
+    const taken = items
+      ? pages.flatMap((page) =>
+          page.document.itemsOf === undefined && page.slug.startsWith(parent)
+            ? [page.slug.slice(parent.length)]
+            : [],
+        )
+      : [];
+
     return parameters.length > 0 || clock
       ? [
           {
             id,
             slug,
-            items: document.itemsOf !== undefined,
+            items,
+            ...(taken.length > 0 && { taken }),
             parameters,
             clock,
           },

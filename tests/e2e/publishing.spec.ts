@@ -56,8 +56,8 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await addPage(page, 'About us');
   await page.getByLabel('Page URL').fill('Our Team');
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText(/Use up to 64 lowercase letters/)).toBeVisible();
-  await page.getByLabel('Page URL').fill('team');
+  await expect(page.getByText(/up to 64 lowercase letters/)).toBeVisible();
+  await page.getByLabel('Page URL').fill('about/team');
   await placeElement(page, 'Text', 60, 60, 320, 60);
   await page.getByLabel('Text content').fill('Meet the team');
   await savePage(page);
@@ -123,7 +123,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
     'A site published from Studio',
   );
   await site.getByRole('link', { name: 'Hello visitors' }).click();
-  await expect(site).toHaveURL(`${siteUrl}/team/`);
+  await expect(site).toHaveURL(`${siteUrl}/about/team/`);
   await expect(site.getByText('Meet the team')).toBeVisible();
   await expect(site).toHaveTitle('About us · Publish test');
   // An address the site does not have shows its Not found page.

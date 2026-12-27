@@ -306,3 +306,31 @@ it('renders a page drawn with data in its states, under a stylesheet of its own'
   expect(sheet.body).toContain('.e1,.e2{');
   expect(sheet.body).toMatch(/\.e3\{[^}]*display:none/);
 });
+
+it('keeps pages below one address apart, and a page before an item', () => {
+  const document = createPageDocument();
+  const files = renderSite({
+    name: 'Shop',
+    description: '',
+    pages: [
+      { id: 'home', name: 'Home', slug: '', document },
+      { id: 'notes', name: 'Notes', slug: 'work/notes', document },
+      { id: 'talks', name: 'Talks', slug: 'work/talks', document },
+      {
+        id: 'work',
+        name: 'Work',
+        slug: 'work/talks',
+        item: 'talks',
+        title: 'An item',
+        document,
+      },
+    ],
+  });
+  const paths = files.map((file) => file.path);
+
+  expect(new Set(paths).size).toBe(paths.length);
+  expect(paths).toContain('_site/work_notes.css');
+  expect(
+    files.find((file) => file.path === 'work/talks/index.html')?.body,
+  ).toContain('<title>Talks · Shop</title>');
+});

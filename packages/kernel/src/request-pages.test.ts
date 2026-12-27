@@ -13,6 +13,14 @@ const list: RequestPages = {
       items: true,
       parameters: ['tab'],
       clock: false,
+      taken: ['archive'],
+    },
+    {
+      id: 'note',
+      slug: 'work/notes/:slug',
+      items: true,
+      parameters: ['tab'],
+      clock: false,
     },
   ],
 };
@@ -42,4 +50,13 @@ it('tells an item’s page from the page of the same name', () => {
   });
   expect(visit('posts/index.html', 'tab=all')).toBeUndefined();
   expect(visit('_site/index.css', 'q=tea')).toBeUndefined();
+});
+
+it('finds an item’s page below any address, unless another page is there', () => {
+  expect(visit('work/notes/hello/index.html', 'tab=all')).toMatchObject({
+    pageId: 'note',
+    item: 'hello',
+  });
+  expect(visit('work/hello/index.html', 'tab=all')).toBeUndefined();
+  expect(visit('posts/archive/index.html', 'tab=all')).toBeUndefined();
 });

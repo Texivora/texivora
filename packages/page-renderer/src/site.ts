@@ -90,8 +90,13 @@ function pageKey(id: string, item: string | undefined) {
  * each load the rules they were made with.
  */
 function stylesheetPath(page: SitePage, css: string) {
-  // Pages of one design share their rules, so they share the file.
-  const name = page.slug.split('/')[0] || 'index';
+  // Pages of one design share their rules, so all items share the file.
+  const address =
+    page.item === undefined
+      ? page.slug
+      : page.slug.slice(0, page.slug.lastIndexOf('/'));
+  // An address has no underscores, so no two pages get the same name.
+  const name = address.replaceAll('/', '_') || 'index';
 
   return page.states
     ? `_site/${name}.${bytesToHex(sha256(utf8ToBytes(css))).slice(0, 16)}.css`
@@ -266,7 +271,8 @@ export function renderPageAlone({
 /**
  * Renders every page of a release to the static files a site serves.
  * Page actions link between these pages by slug; links to pages outside the
- * release are dropped. Without its own Not found or Error page, a site gets the
+ * release are dropped. A page with an address of its own is served there, also
+ * when an item's page would have the same one. Without its own Not found or Error page, a site gets the
  * default one. With a theme, its colors are written once to
  * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
@@ -278,7 +284,12 @@ export function renderSite(
     site.pages.map((page) => [pageKey(page.id, page.item), page.slug]),
   );
   const images = imagePaths(site.images);
-  const shown = site.pages.filter((page) => !page.missing);
+  const own = new Set(
+    site.pages.flatMap((page) => (page.item === undefined ? [page.slug] : [])),
+  );
+  const shown = site.pages.filter(
+    (page) => !page.missing && (page.item === undefined || !own.has(page.slug)),
+  );
   const home = site.pages.find((page) => page.slug === '');
   // A site always has something to show for an unknown address or a failure.
   const defaults = pageRole.options

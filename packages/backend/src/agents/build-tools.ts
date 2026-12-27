@@ -1,10 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
   componentName,
+  pageAddress,
   pageDescription,
   pageEdits,
   pageName,
-  pageSlug,
   pageTitle,
   partName,
 } from '@texivora/kernel';
@@ -21,11 +21,11 @@ const pageInput = draftInput.extend({
     .describe('The page’s ID, from create_app, create_page or read_project.'),
 });
 const pageDetails = z.strictObject({
-  address: pageSlug
+  address: pageAddress
     .or(z.literal(''))
     .optional()
     .describe(
-      'Its address without a slash, such as about. Left out, it follows the name. Home needs none.',
+      'Its address, such as about or work/notes, with up to 5 parts. Left out, it follows the name. Home needs none.',
     ),
   title: pageTitle
     .optional()

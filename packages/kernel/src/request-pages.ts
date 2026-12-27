@@ -19,6 +19,8 @@ export const requestPages = z
           slug: z.string(),
           /** Whether it is made for each item of a collection. */
           items: z.boolean(),
+          /** Items without a page here: another page has their address. */
+          taken: z.array(z.string()).optional(),
           /** The search parameters it reads. */
           parameters: z.array(z.string()),
           /** Whether it reads the time, so every visit may differ. */
@@ -66,10 +68,13 @@ export function pageVisit(
   }
 
   const address = file.slice(0, -'index.html'.length).replace(/\/$/, '');
-  const slash = address.indexOf('/');
+  const slash = address.lastIndexOf('/');
+  const item = address.slice(slash + 1);
   const page = pages.find((candidate) =>
     candidate.items
-      ? slash > 0 && pageAddressSlug(candidate.slug) === address.slice(0, slash)
+      ? slash > 0 &&
+        pageAddressSlug(candidate.slug) === address.slice(0, slash) &&
+        !candidate.taken?.includes(item)
       : candidate.slug === address,
   );
 
@@ -88,7 +93,7 @@ export function pageVisit(
   return page.clock || given.size > 0
     ? {
         pageId: page.id,
-        ...(page.items && { item: address.slice(slash + 1) }),
+        ...(page.items && { item }),
         search: given,
       }
     : undefined;

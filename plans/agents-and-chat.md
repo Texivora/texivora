@@ -142,3 +142,7 @@ Agreed on 2026-12-24.
 - **Components are built:** `create_component`, `edit_component` and `remove_component`. The app gets its components when it is accepted.
 - **Collections are built:** an app comes with collections, their items, and the variables its pages read them with. Accepting adds and publishes the items, and leaves the app for the person to publish. Claude Code built a site with articles, authors and walks from one description in under two minutes, without a refused edit.
 - **Images are built:** `download_image` adds one from a public address, and `prepare_image_upload` lets an agent upload files from where it runs. They join the library with the app, or are deleted with the draft. Claude Code moved a small website with four pictures, from its folder and from the web, in under a minute and a half.
+
+**Step 4** is being built:
+
+- **Nested addresses are built:** a page's address has up to five parts, such as `work/notes`, and so has the part before the items of a collection.
