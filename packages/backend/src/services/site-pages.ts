@@ -467,16 +467,22 @@ function sitePage(
 }
 
 /**
- * The file that shows a page: for one made for each item, that of its first.
- * It has none while there is nothing for it to show.
+ * The file that shows a page: for one made for each item, that of its first or
+ * of the one at `item`. It has none while there is nothing for it to show.
  */
 export function pageFile(
   site: Pick<ReleaseSource, 'name' | 'pages'>,
   drawn: readonly DrawnPage[],
   pageId: string,
+  item?: string,
 ) {
   const shown = drawn
-    .filter((page) => page.pageId === pageId && !page.missing)
+    .filter(
+      (page) =>
+        page.pageId === pageId &&
+        !page.missing &&
+        (item === undefined || page.item?.slug === item),
+    )
     .map((page) => sitePage(site, page))
     // A page of its own is served before an item with the same address.
     .find(

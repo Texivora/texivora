@@ -16,7 +16,7 @@ const draftSearch = z.object({
   /** Shows the app without the changes. */
   version: z.literal('before').optional().catch(undefined),
   /** The changes that are not accepted. */
-  without: z.array(z.uuid()).max(100).optional().catch(undefined),
+  without: z.array(z.uuid()).max(300).optional().catch(undefined),
 });
 
 const renderDraft = renderProjectPane.forResource('drafts');

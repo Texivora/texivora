@@ -4,11 +4,13 @@ import {
   collectionSlug,
   itemEnvironment,
   itemFilters,
+  maximumCollections,
   partId,
   sampleItemAmount,
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
+import { Applications } from '../../services/applications';
 import { Collections } from '../../services/collections';
 import { sampleGeneration } from '../../services/sample-data';
 import { SiteData } from '../../services/site-data';
@@ -78,7 +80,7 @@ function withSiteUpdate<A extends object | void, E, R>(
     const result = yield* change;
     const siteUpdate = published
       ? yield* SiteData.use((service) =>
-          service.renderAfterChange(projectId, collectionId),
+          service.renderAfterChange(projectId, [collectionId]),
         )
       : null;
 
@@ -100,6 +102,26 @@ export const collections = {
       Collections.use((service) =>
         service.environmentActivity(projectId, partId, environment),
       ),
+    ),
+  // For changes that were saved without it, in a request of its own.
+  updateSites: define
+    .member('collections.update_sites')
+    .input(
+      z.strictObject({
+        projectId: z.uuid(),
+        collectionIds: z.array(z.uuid()).min(1).max(maximumCollections),
+      }),
+    )
+    .run(({ projectId, collectionIds }) =>
+      Effect.gen(function* () {
+        yield* Applications.use((service) =>
+          service.requireApplication(projectId, 'content'),
+        );
+
+        return yield* SiteData.use((service) =>
+          service.renderAfterChange(projectId, collectionIds),
+        );
+      }),
     ),
   get: define
     .member('collection.read')

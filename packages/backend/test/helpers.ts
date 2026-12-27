@@ -14,6 +14,7 @@ import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
 import { DraftData } from '../src/services/draft-data';
 import { DraftImages } from '../src/services/draft-images';
+import { DraftItems } from '../src/services/draft-items';
 import { DraftRedirects } from '../src/services/draft-redirects';
 import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
@@ -110,8 +111,9 @@ function servicesFor(
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(DraftData.layer),
-    Layer.provideMerge(DraftImages.layer),
-    Layer.provideMerge(DraftRedirects.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(DraftItems.layer, DraftImages.layer, DraftRedirects.layer),
+    ),
     Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
@@ -237,6 +239,14 @@ export function createDraftData(
   agentId?: string,
 ) {
   return forAgent(DraftData.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftItems(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftItems.use(Effect.succeed), db, actorId, agentId);
 }
 
 export function createDraftStore(

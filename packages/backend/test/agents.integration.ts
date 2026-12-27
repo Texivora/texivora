@@ -10,6 +10,7 @@ import {
   oauthClient,
   oauthRefreshToken,
   projectPages,
+  projectParts,
   user,
 } from '@texivora/database/schema';
 import {
@@ -1709,6 +1710,7 @@ async function draftOfChanges(names: string[]) {
       useTool(tokens, tool, { ...draft, ...input }),
     components: operationsOf(designer.cookie).components,
     variables: operationsOf(designer.cookie).variables,
+    items: operationsOf(designer.cookie).items,
     accept: async (ids: string[]) => {
       const { version } = await appDrafts.reviewEdits(draft);
 
@@ -2049,6 +2051,161 @@ it('changes variables of a project in a draft, and saves those the person accept
     { ...before, name: 'Latest posts', source: expect.anything() },
   ]);
   expect(await save([about])).toMatchObject({ left: 0 });
+});
+
+it('changes items of a project in a draft, and saves those the person accepts', async () => {
+  const { draft, tokens, ids, use, accept, appDrafts, items } =
+    await draftOfChanges([]);
+  const [home] = ids as [string];
+  const { projectId } = draft;
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [{ name: 'Title', type: 'text', required: true }],
+  });
+  const { collectionId } = posts;
+  await use('edit_collection', {
+    collectionId,
+    addFields: [{ name: 'Next', type: 'reference', collectionId }],
+  });
+  const add = (titles: string[], input: object = {}) =>
+    use('create_items', {
+      collectionId,
+      items: titles.map((Title) => ({ values: { Title } })),
+      ...input,
+    });
+  await add(['Hello', 'Goodbye']);
+  const { value: variable } = await use('create_variable', {
+    name: 'Posts',
+    source: { type: 'query', sql: 'SELECT title FROM posts' },
+  });
+  await use('edit_page', {
+    pageId: home,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'list',
+            parentId: 'root',
+            type: 'rectangle',
+            list: { variable: variable.variableId },
+          },
+          {
+            id: 'title',
+            parentId: 'list',
+            type: 'text',
+            text: 'Title',
+            links: {
+              text: [
+                {
+                  variable: variable.variableId,
+                  column: variable.columns[0].key,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  await accept([home]);
+
+  // The project has all of it now, so the next draft changes it.
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+  const [backendPart] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const place = {
+    projectId,
+    partId: backendPart!.id,
+    collectionId,
+  };
+  const read = async () =>
+    (await items.list(place)).items.map(({ slug, published }) => ({
+      slug,
+      title: published && Object.values(published)[0],
+    }));
+
+  const save = async (chosen: string[]) => {
+    const { version } = await appDrafts.reviewEdits(next);
+
+    return appDrafts.acceptEdits({ ...next, version, ids: chosen });
+  };
+
+  const listed = (await items.list(place)).items;
+  const [hello, goodbye] = [listed[0]!, listed[1]!];
+
+  const change = (itemId: string, input: object) =>
+    use('edit_item', { itemId, ...input, ...next });
+
+  expect((await change(hello.id, { address: 'goodbye' })).error).toContain(
+    'already has the address',
+  );
+  const { value: made } = await add(['Later'], next);
+  const [{ itemId: later }] = made.items;
+  await change(hello.id, { values: { Title: 'Hi', Next: later } });
+  await change(goodbye.id, { published: false });
+  expect(await read()).toEqual([
+    { slug: 'hello', title: 'Hello' },
+    { slug: 'goodbye', title: 'Goodbye' },
+  ]);
+
+  const review = await appDrafts.reviewEdits(next);
+  expect(review.items).toMatchObject([
+    { id: later, name: 'Later', before: undefined, usedOn: ['Home'] },
+    {
+      name: 'Hi',
+      collection: 'Posts',
+      file: 'index.html',
+      before: { published: true, changedSince: false },
+      fields: [
+        { name: 'Title', before: 'Hello', after: 'Hi' },
+        { name: 'Next', before: '', after: 'later' },
+      ],
+    },
+    { name: 'Goodbye', published: false, file: undefined, fields: [] },
+  ]);
+  const after = review.files.find(({ path }) => path === 'index.html')!;
+  const before = (await appDrafts.previewSaved(next)).files.find(
+    ({ path }) => path === 'index.html',
+  )!;
+  expect(before.body).toContain('Goodbye');
+  expect(after.body).toContain('Hi');
+  expect(after.body).not.toContain('Goodbye');
+
+  await expect(save([hello.id])).rejects.toThrow('Accept Later too');
+  await items.save({
+    ...place,
+    itemId: hello.id,
+    expectedRevision: hello.revision,
+    values: hello.draft!,
+  });
+  await expect(
+    appDrafts.acceptEdits({
+      ...next,
+      version: review.version,
+      ids: [hello.id, later],
+    }),
+  ).rejects.toThrow();
+
+  expect(await save([hello.id, later])).toMatchObject({ left: 1 });
+  expect(await read()).toEqual([
+    { slug: 'hello', title: 'Hi' },
+    { slug: 'goodbye', title: 'Goodbye' },
+    { slug: 'later', title: 'Later' },
+  ]);
+  expect(await save([goodbye.id])).toMatchObject({ left: 0 });
+  expect((await read())[1]).toEqual({ slug: 'goodbye', title: null });
 });
 
 it('keeps the addresses of an app apart in a draft of changes', async () => {

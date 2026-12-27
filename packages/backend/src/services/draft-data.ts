@@ -40,6 +40,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Database } from './database';
 import { joinedComponents } from './draft-components';
+import { DraftItems, type ItemEdits } from './draft-items';
 import {
   type Draft,
   type DraftCollection,
@@ -47,6 +48,7 @@ import {
   type DraftPage,
   DraftStore,
   type DraftVariable,
+  refuse,
   roomInDraft,
 } from './draft-store';
 import {
@@ -63,30 +65,14 @@ import { Variables, writeVariables } from './variables';
 
 /** How many collections of its own an app has while it is a draft. */
 const maximumDraftCollections = 10;
-/** How many items those have together. */
-const maximumDraftItems = 200;
 /**
  * How many variables of its own an app has while it is a draft. Its preview runs
  * a query for each, and Cloudflare allows about 50 in one request.
  */
 const maximumDraftVariables = 20;
-/** The most text of new items that one statement takes. */
-const maximumNewItemsSize = 1_000_000;
-
 /** A new field, as someone writes it. It gets its ID when it is added. */
 export const newField = z.looseObject({ name: z.string(), type: z.string() });
 export const newFields = z.array(newField).min(1).max(30);
-/** An item's values by the names of its fields. A null empties one. */
-export const namedValues = z.record(z.string(), z.unknown());
-export const newItems = z
-  .array(
-    z.strictObject({
-      values: namedValues,
-      slug: collectionSlug.optional(),
-    }),
-  )
-  .min(1)
-  .max(50);
 const [, fixedSource, parameterSource] = variableSource.options;
 /** Where a variable's data comes from, with a query as text. */
 export const writtenSource = z.discriminatedUnion('type', [
@@ -100,7 +86,6 @@ export const writtenSource = z.discriminatedUnion('type', [
 ]);
 
 type NewField = z.infer<typeof newField>;
-type NewItem = z.infer<typeof newItems>[number];
 type VariableInput = {
   name?: string | undefined;
   source?: z.infer<typeof writtenSource> | undefined;
@@ -111,23 +96,6 @@ type CollectionInput = {
   /** Fields to add after the ones it has. */
   fields?: readonly NewField[] | undefined;
 };
-type DraftItem = {
-  id: string;
-  revision: number;
-  collectionId: string;
-  slug: string;
-  values: ItemValues;
-};
-
-const storedItem = z.strictObject({
-  collectionId: z.uuid(),
-  slug: collectionSlug,
-  values: z.record(z.string(), z.unknown()),
-});
-
-function refuse(problem: string) {
-  return Effect.fail(new PageEditError({ problem }));
-}
 
 /** What is wrong with a list of fields, by their names. */
 function fieldProblem(error: z.ZodError, fields: readonly NewField[]) {
@@ -157,78 +125,6 @@ function withFields(
     : refuse(fieldProblem(parsed.error, fields));
 }
 
-/** An item's values with those someone wrote by the names of its fields. */
-function writtenValues(
-  fields: CollectionFields,
-  saved: ItemValues,
-  written: Record<string, unknown>,
-) {
-  const values: Record<string, unknown> = { ...saved };
-
-  for (const [name, value] of Object.entries(written)) {
-    const field = fields.find(
-      (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
-    );
-
-    if (!field) {
-      return refuse(
-        `There is no field "${name}". There are: ${fields.map((item) => item.name).join(', ')}.`,
-      );
-    }
-
-    values[field.id] = value ?? undefined;
-  }
-
-  const parsed = itemValues(fields, { complete: true }).safeParse(values);
-
-  if (!parsed.success) {
-    return refuse(
-      parsed.error.issues
-        .slice(0, 5)
-        .map(({ path: [id, ...rest], message }) =>
-          [fields.find((field) => field.id === id)?.name, ...rest, message]
-            .filter(Boolean)
-            .join(': '),
-        )
-        .join('\n'),
-    );
-  }
-
-  if (JSON.stringify(parsed.data).length > maximumItemValuesSize) {
-    return refuse('An item holds up to 64 KB. Shorten its texts.');
-  }
-
-  return Effect.succeed(parsed.data);
-}
-
-/** The IDs among what items point at that neither project nor draft has. */
-function missingReferences(
-  projectId: string,
-  draftId: string,
-  references: ReturnType<typeof itemReferences>,
-) {
-  const { assetIds, pageIds, items } = references;
-  const drafted = (kind: 'page' | 'item' | 'image') =>
-    sql`SELECT 1 FROM draft_changes WHERE draft_id = ${draftId} AND kind = ${kind}`;
-
-  return sql`SELECT target.value AS id FROM json_each(${JSON.stringify(assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('image')} AND resource_id = target.value) UNION ALL SELECT target.value FROM json_each(${JSON.stringify(pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('page')} AND resource_id = target.value) UNION ALL SELECT target.value ->> '$.itemId' FROM json_each(${JSON.stringify(items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = target.value ->> '$.itemId' AND collection_id = target.value ->> '$.collectionId' AND environment = 'live' AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('item')} AND resource_id = target.value ->> '$.itemId' AND document ->> '$.collectionId' = target.value ->> '$.collectionId')`;
-}
-
-/** What several items point at, together. */
-function allReferences(
-  items: readonly { fields: CollectionFields; values: ItemValues }[],
-) {
-  const references = items.map(({ fields, values }) =>
-    itemReferences(fields, values),
-  );
-
-  return {
-    assetIds: references.flatMap(({ assetIds }) => assetIds),
-    pageIds: references.flatMap(({ pageIds }) => pageIds),
-    items: references.flatMap(({ items: pointed }) => pointed),
-  };
-}
-
 function storedCollection({ name, slug, fields }: DraftCollection) {
   return { name, slug, fields };
 }
@@ -242,8 +138,14 @@ function storedVariable({
   return item;
 }
 
+/** What is accepted of a draft, with the IDs of what stays in it. */
+export type AcceptedContents = DraftContents & {
+  items: ItemEdits;
+  left: readonly string[];
+};
+
 /**
- * The collections, items and variables that agents add to a draft of an app.
+ * The collections and variables that agents add to a draft of an app.
  * A draft can read those of the project, and changes only its own.
  */
 const makeDraftData = Effect.gen(function* () {
@@ -251,22 +153,9 @@ const makeDraftData = Effect.gen(function* () {
   const { db, query } = database;
   const store = yield* DraftStore;
   const variables = yield* Variables;
-  const { scope, readDraft, readDrafted, retried } = store;
-
-  /** The draft as it is now, with every collection its pages can read. */
-  const open = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-  ) {
-    const draft = yield* readDraft(projectId, draftId);
-    const drafted = yield* readDrafted(draftId, draft.app.id);
-    const { backendId, collections } = yield* variables.backendCollections(
-      projectId,
-      drafted,
-    );
-
-    return { draft, drafted, backendId, collections };
-  });
+  const draftItems = yield* DraftItems;
+  const { scope, retried } = store;
+  const { open, readItems } = draftItems;
 
   /** Refuses fields that point at a collection there is not. */
   const requireTargets = Effect.fnUntraced(function* (
@@ -395,199 +284,6 @@ const makeDraftData = Effect.gen(function* () {
         );
 
         return { ...changed, revision };
-      }),
-    );
-  });
-
-  /** The items of some collections in the order they were added. */
-  const readItems = Effect.fnUntraced(function* (
-    draftId: string,
-    collections: readonly DraftCollection[],
-  ) {
-    const rows = yield* store.readDocuments(draftId, ['item']);
-    const fields = new Map(collections.map((item) => [item.id, item.fields]));
-    const items: DraftItem[] = [];
-
-    for (const { id, revision, document } of rows) {
-      const item = yield* parseInput(storedItem, JSON.parse(document));
-      const itsFields = fields.get(item.collectionId);
-
-      if (itsFields) {
-        items.push({
-          ...item,
-          id,
-          revision,
-          values: itemValues(itsFields).parse(item.values),
-        });
-      }
-    }
-
-    return items;
-  });
-
-  const requireReferences = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    items: readonly { fields: CollectionFields; values: ItemValues }[],
-  ) {
-    const missing = missingReferences(projectId, draftId, allReferences(items));
-    const rows = yield* query(() => db.all<{ id: string }>(missing));
-
-    if (rows.length > 0) {
-      return yield* refuse(
-        `Items point at an image, a page or an item that is not there: ${rows.map(({ id }) => id).join(', ')}.`,
-      );
-    }
-
-    return sql`NOT EXISTS (${missing})`;
-  });
-
-  const addItems = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    collectionId: string,
-    input: readonly NewItem[],
-  ) {
-    yield* store.requireAgent;
-    yield* scope(projectId);
-
-    return yield* retried(
-      Effect.gen(function* () {
-        const { draft, drafted } = yield* open(projectId, draftId);
-        const collection = drafted.collections.find(
-          ({ id }) => id === collectionId,
-        );
-
-        if (!collection) {
-          return yield* Effect.fail(
-            new AppDraftError({ reason: 'collection' }),
-          );
-        }
-
-        if (draft.items.length + input.length > maximumDraftItems) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'items' }));
-        }
-
-        const { fields } = collection;
-        const today = new Date().toISOString().slice(0, 10);
-        const taken = new Set(
-          (yield* readItems(draftId, [collection])).map(({ slug }) => slug),
-        );
-        const items: DraftItem[] = [];
-
-        for (const { values: written, slug: chosen } of input) {
-          const values = yield* writtenValues(fields, {}, written);
-
-          if (chosen && taken.has(chosen)) {
-            return yield* refuse(
-              `Another item already has the address "${chosen}".`,
-            );
-          }
-
-          const slug = chosen ?? freeSlug(itemSlugBase(fields, values), taken);
-          taken.add(slug);
-          items.push({
-            id: crypto.randomUUID(),
-            revision: 1,
-            collectionId,
-            slug,
-            // It is published as soon as the person accepts it.
-            values: autofilledValues(
-              fields,
-              autofilledValues(fields, values, 'created', today),
-              'published',
-              today,
-            ),
-          });
-        }
-
-        const rows = JSON.stringify(
-          items.map(({ id, revision: _, ...document }) => ({ id, document })),
-        );
-
-        if (rows.length > maximumNewItemsSize) {
-          return yield* refuse('This is too much at once. Add fewer items.');
-        }
-
-        const referencesValid = yield* requireReferences(
-          projectId,
-          draftId,
-          items.map(({ values }) => ({ fields, values })),
-        );
-        yield* store.writeDraft(
-          projectId,
-          draftId,
-          sql`${roomInDraft(draftId, 'item', maximumDraftItems, items.length)} AND ${referencesValid} AND EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'collection' AND resource_id = ${collectionId} AND revision = ${collection.revision}) AND NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'item' AND document ->> '$.collectionId' = ${collectionId} AND document ->> '$.slug' IN (SELECT value ->> '$.document.slug' FROM json_each(${rows})))`,
-          [
-            db
-              .insert(draftChanges)
-              .select(
-                sql`SELECT ${draftId}, 'item', item.value ->> '$.id', 1, item.value -> '$.document' FROM json_each(${rows}) AS item WHERE TRUE`,
-              ),
-          ],
-        );
-
-        return items;
-      }),
-    );
-  });
-
-  /** Changes the values an item is given, and keeps the others. */
-  const changeItem = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    itemId: string,
-    input: {
-      values?: Record<string, unknown> | undefined;
-      slug?: string | undefined;
-    },
-  ) {
-    yield* store.requireAgent;
-    yield* scope(projectId);
-
-    return yield* retried(
-      Effect.gen(function* () {
-        const { drafted } = yield* open(projectId, draftId);
-        const [row] = yield* store.readDocuments(draftId, ['item'], itemId);
-        const place = row && storedItem.parse(JSON.parse(row.document));
-        const collection = drafted.collections.find(
-          ({ id }) => id === place?.collectionId,
-        );
-
-        if (!collection) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'item' }));
-        }
-
-        const { fields } = collection;
-        const items = yield* readItems(draftId, [collection]);
-        const saved = items.find(({ id }) => id === itemId)!;
-        const { slug = saved.slug } = input;
-
-        if (items.some((item) => item.slug === slug && item.id !== itemId)) {
-          return yield* refuse(
-            `Another item already has the address "${slug}".`,
-          );
-        }
-
-        const values = yield* writtenValues(
-          fields,
-          saved.values,
-          input.values ?? {},
-        );
-        const referencesValid = yield* requireReferences(projectId, draftId, [
-          { fields, values },
-        ]);
-        const { collectionId } = saved;
-        const revision = yield* store.updateChange(
-          projectId,
-          draftId,
-          'item',
-          saved,
-          { collectionId, slug, values },
-          sql`${referencesValid} AND NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'item' AND resource_id <> ${itemId} AND document ->> '$.collectionId' = ${collectionId} AND document ->> '$.slug' = ${slug})`,
-        );
-
-        return { ...saved, slug, values, revision };
       }),
     );
   });
@@ -900,34 +596,14 @@ const makeDraftData = Effect.gen(function* () {
     );
   });
 
-  /** A collection of the draft with all of its items. */
-  const readCollection = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    collectionId: string,
-  ) {
-    yield* scope(projectId);
-    const { drafted } = yield* open(projectId, draftId);
-    const collection = drafted.collections.find(
-      ({ id }) => id === collectionId,
-    );
-
-    if (!collection) {
-      return yield* Effect.fail(new AppDraftError({ reason: 'collection' }));
-    }
-
-    return { ...collection, items: yield* readItems(draftId, [collection]) };
-  });
-
   /**
    * What adds the draft's data to the project along with its app, and what
-   * that depends on. Items are published at once, since the person has seen
-   * them, and copied for designing with.
+   * that depends on.
    */
   const acceptance = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    drafted: DraftContents,
+    { items: itemEdits, left, ...drafted }: AcceptedContents,
     now: Date,
     actorId: string,
   ) {
@@ -960,12 +636,6 @@ const makeDraftData = Effect.gen(function* () {
       yield* requireTargets(collection.id, collection.fields, all);
     }
 
-    const items = (yield* readItems(draftId, collections)).map(
-      ({ collectionId, values }) => ({
-        fields: collections.find(({ id }) => id === collectionId)!.fields,
-        values,
-      }),
-    );
     const broken = drafted.variables.filter(
       ({ source }) =>
         source.type === 'query' && !readStoredQuery(source.query, all).query,
@@ -977,64 +647,23 @@ const makeDraftData = Effect.gen(function* () {
       );
     }
 
-    const referencesValid = yield* requireReferences(projectId, draftId, items);
+    const items = yield* draftItems.acceptance(
+      projectId,
+      draftId,
+      collections,
+      itemEdits,
+      left,
+      now,
+    );
     const current = yield* variables.currentVariables(projectId);
     const slugs = JSON.stringify(collections.map(({ slug }) => slug));
-    const item = (field: string) =>
-      sql<string>`json_extract(${draftChanges.document}, ${`$.${field}`})`;
-
-    // Copied inside the database, however many items there are.
-    function insertItems(environment: ItemEnvironment) {
-      const live = environment === 'live';
-
-      return db.insert(collectionItems).select(
-        db
-          .select({
-            id: draftChanges.resourceId,
-            collectionId: item('collectionId').as('collection_id'),
-            applicationId: sql<string>`${projectId}`.as('application_id'),
-            environment: sql<ItemEnvironment>`${environment}`.as('environment'),
-            slug: item('slug').as('slug'),
-            position:
-              sql<number>`row_number() OVER (PARTITION BY ${item('collectionId')} ORDER BY rowid) - 1`.as(
-                'position',
-              ),
-            draft: item('values').as('draft'),
-            published: (live ? item('values') : sql<null>`NULL`).as(
-              'published',
-            ),
-            publishedRevision: sql<number | null>`${live ? 1 : null}`.as(
-              'published_revision',
-            ),
-            publishedAt: sql<Date | null>`${live ? now.getTime() : null}`.as(
-              'published_at',
-            ),
-            revision: sql<number>`1`.as('revision'),
-            deletedAt: sql<null>`NULL`.as('deleted_at'),
-            // Queries can sort by it, so items keep their order.
-            createdAt:
-              sql<Date>`${now.getTime()} + row_number() OVER (ORDER BY rowid)`.as(
-                'created_at',
-              ),
-            updatedAt: sql<Date>`${now.getTime()}`.as('updated_at'),
-          })
-          .from(draftChanges)
-          .where(
-            and(
-              eq(draftChanges.draftId, draftId),
-              eq(draftChanges.kind, 'item'),
-            ),
-          ),
-      );
-    }
-
     const variablesUnchanged = sql`coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${current.revision}`;
 
     return {
       guard:
         collections.length > 0
-          ? sql`${variablesUnchanged} AND EXISTS (SELECT 1 FROM project_parts WHERE id = ${backendId} AND application_id = ${projectId} AND kind = 'backend' AND archived_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL AND slug IN (SELECT value FROM json_each(${slugs}))) AND (SELECT count(*) FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL) <= ${maximumCollections - collections.length} AND ${referencesValid}`
-          : variablesUnchanged,
+          ? sql`${variablesUnchanged} AND ${items.guard} AND EXISTS (SELECT 1 FROM project_parts WHERE id = ${backendId} AND application_id = ${projectId} AND kind = 'backend' AND archived_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL AND slug IN (SELECT value FROM json_each(${slugs}))) AND (SELECT count(*) FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL) <= ${maximumCollections - collections.length}`
+          : sql`${variablesUnchanged} AND ${items.guard}`,
       statements: [
         ...(collections.length > 0
           ? [
@@ -1050,10 +679,9 @@ const makeDraftData = Effect.gen(function* () {
                   createdAt: new Date(now.getTime() + index),
                 })),
               ),
-              insertItems('live'),
-              insertItems('development'),
             ]
           : []),
+        ...items.statements,
         ...(drafted.variables.length > 0
           ? writeVariables(db, {
               projectId,
@@ -1076,9 +704,6 @@ const makeDraftData = Effect.gen(function* () {
   return {
     addCollection,
     changeCollection,
-    readCollection,
-    addItems,
-    changeItem,
     addVariable,
     changeVariable,
     removeVariable,

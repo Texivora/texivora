@@ -99,7 +99,9 @@ const collectionInput = projectInput.extend({
   draftId: z
     .uuid()
     .optional()
-    .describe('For a collection of a draft: the draft’s ID.'),
+    .describe(
+      'The ID of a draft, for a collection that it adds or to see its items as it changes them.',
+    ),
   environment: itemEnvironment
     .default('live')
     .describe(
@@ -355,35 +357,58 @@ function shownValue(
     : value;
 }
 
+type DraftedCollection = Awaited<
+  ReturnType<OperationCalls['appDrafts']['readCollection']>
+>;
+type DraftedItem = DraftedCollection['items'][number];
+
+/** An item as a draft has it, with all of its values. */
+function fullDraftedItem(
+  fields: readonly CollectionField[],
+  { id, slug, revision, published, base, values }: DraftedItem,
+) {
+  return {
+    id,
+    address: slug,
+    revision,
+    status: draftedStatus({ published, base }),
+    values: namedValues(fields, values),
+  };
+}
+
+/** An item of a draft as a list shows it, with long values cut. */
+function listedDraftedItem(
+  fields: readonly CollectionField[],
+  { id, slug, published, base, values }: DraftedItem,
+) {
+  return {
+    id,
+    address: slug,
+    status: draftedStatus({ published, base }),
+    values: namedValues(fields, values, (value, field) =>
+      shownValue(value, field, {}),
+    ),
+  };
+}
+
+function draftedStatus({
+  published,
+  base,
+}: Pick<DraftedItem, 'published' | 'base'>) {
+  const change =
+    base === undefined ? 'new in this draft' : 'changed in this draft';
+
+  return published ? change : `${change}, not published`;
+}
+
 /** A collection that only a draft has, which gives all of its items at once. */
 function draftedCollection(
-  {
-    id,
-    name,
-    slug,
-    revision,
-    fields,
-    items,
-  }: Awaited<ReturnType<OperationCalls['appDrafts']['readCollection']>>,
+  { id, name, slug, revision, fields, items }: DraftedCollection,
   {
     search = '',
     page,
-    itemId,
-  }: Pick<z.infer<typeof collectionInput>, 'search' | 'page' | 'itemId'>,
+  }: Pick<z.infer<typeof collectionInput>, 'search' | 'page'>,
 ) {
-  if (itemId) {
-    const item = items.find((one) => one.id === itemId);
-
-    return item
-      ? answer({
-          id: item.id,
-          address: item.slug,
-          revision: item.revision,
-          values: namedValues(fields, item.values),
-        })
-      : refuse('This collection has no item with this ID.');
-  }
-
   const found = items.filter(({ slug: address, values }) =>
     `${address} ${JSON.stringify(values)}`
       .toLowerCase()
@@ -400,13 +425,7 @@ function draftedCollection(
     page,
     items: found
       .slice((page - 1) * listedItems, page * listedItems)
-      .map((item) => ({
-        id: item.id,
-        address: item.slug,
-        values: namedValues(fields, item.values, (value, field) =>
-          shownValue(value, field, {}),
-        ),
-      })),
+      .map((item) => listedDraftedItem(fields, item)),
   });
 }
 
@@ -687,15 +706,24 @@ export function registerReadTools(
         return unknownProject;
       }
 
-      if (draftId) {
-        return draftedCollection(
-          await operations.appDrafts.readCollection({
+      const drafted = draftId
+        ? await operations.appDrafts.readCollection({
             projectId,
             draftId,
             collectionId,
-          }),
-          input,
-        );
+          })
+        : undefined;
+      const draftedItem = drafted?.items.find(({ id }) => id === itemId);
+
+      if (drafted && draftedItem) {
+        return answer(fullDraftedItem(drafted.fields, draftedItem));
+      }
+
+      // The project does not have one with a revision in the draft yet.
+      if (drafted?.revision) {
+        return itemId
+          ? refuse('This collection has no item with this ID.')
+          : draftedCollection(drafted, input);
       }
 
       const { backend, collections } = await readCollections(
@@ -749,16 +777,28 @@ export function registerReadTools(
         environment,
         total: listed.total,
         page,
-        items: listed.items.map((item) => ({
-          id: item.id,
-          address: item.slug,
-          status: itemStatus(item),
-          values: namedValues(
-            fields,
-            item.draft ?? item.published,
-            (value, field) => shownValue(value, field, listed.referenced),
-          ),
-        })),
+        items: listed.items.map((item) => {
+          const changed =
+            environment === 'live' &&
+            drafted?.items.find(({ id: itsId }) => itsId === item.id);
+
+          return changed
+            ? listedDraftedItem(fields, changed)
+            : {
+                id: item.id,
+                address: item.slug,
+                status: itemStatus(item),
+                values: namedValues(
+                  fields,
+                  item.draft ?? item.published,
+                  (value, field) => shownValue(value, field, listed.referenced),
+                ),
+              };
+        }),
+        // They have no place in the project's list yet.
+        newItems: drafted?.items
+          .filter(({ base }) => base === undefined)
+          .map((item) => listedDraftedItem(fields, item)),
       });
     },
   );

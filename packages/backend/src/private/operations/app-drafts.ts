@@ -15,14 +15,9 @@ import { Effect } from 'effect';
 import { z } from 'zod';
 import { AppDrafts } from '../../services/app-drafts';
 import { AppEdits } from '../../services/app-edits';
-import {
-  DraftData,
-  namedValues,
-  newFields,
-  newItems,
-  writtenSource,
-} from '../../services/draft-data';
+import { DraftData, newFields, writtenSource } from '../../services/draft-data';
 import { DraftImages } from '../../services/draft-images';
+import { DraftItems, namedValues, newItems } from '../../services/draft-items';
 import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
@@ -79,6 +74,7 @@ const itemInput = draftInput.extend({ itemId: z.uuid() });
 const changeItemInput = itemInput.extend({
   values: namedValues.optional(),
   slug: collectionSlug.optional(),
+  published: z.boolean().optional(),
 });
 const addVariableInput = draftInput.extend({
   name: variableName,
@@ -106,8 +102,8 @@ const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
 const acceptEditsInput = acceptInput.extend({
-  /** The pages and components to accept. */
-  ids: z.array(z.uuid()).max(100),
+  /** Everything to accept. */
+  ids: z.array(z.uuid()).max(300),
 });
 
 /**
@@ -219,7 +215,7 @@ export const appDrafts = {
     .member('app_draft.read_collection')
     .input(collectionInput)
     .run(({ projectId, draftId, collectionId }) =>
-      DraftData.use((service) =>
+      DraftItems.use((service) =>
         service.readCollection(projectId, draftId, collectionId),
       ),
     ),
@@ -227,7 +223,7 @@ export const appDrafts = {
     .member('app_draft.add_items')
     .input(addItemsInput)
     .run(({ projectId, draftId, collectionId, items }) =>
-      DraftData.use((service) =>
+      DraftItems.use((service) =>
         service.addItems(projectId, draftId, collectionId, items),
       ),
     ),
@@ -235,7 +231,7 @@ export const appDrafts = {
     .member('app_draft.change_item')
     .input(changeItemInput)
     .run(({ projectId, draftId, itemId, ...changes }) =>
-      DraftData.use((service) =>
+      DraftItems.use((service) =>
         service.changeItem(projectId, draftId, itemId, changes),
       ),
     ),

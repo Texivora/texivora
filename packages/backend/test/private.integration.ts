@@ -232,6 +232,11 @@ const memberCalls = {
         partId: id,
         environment: 'live',
       }),
+    updateSites: () =>
+      operations.collections.updateSites({
+        projectId: id,
+        collectionIds: [id],
+      }),
     get: () =>
       operations.collections.get({
         projectId: id,
