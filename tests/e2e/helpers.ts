@@ -228,6 +228,19 @@ export async function projectResource(page: Page, name: string) {
   return page.getByRole('menuitem', { name, exact: true });
 }
 
+/** Starts a collection from the sidebar, where the Backend begins closed. */
+export async function startCollection(page: Page) {
+  await showProjectTools(page);
+  const tools = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+  await tools.getByRole('button', { name: 'Backend', exact: true }).click();
+  await tools
+    .getByRole('link', { name: 'Add collection', exact: true })
+    .click();
+}
+
 /**
  * Closes the publishing dialog that Studio opens after the first save of a
  * project that was never published.

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useMatch, useParams } from '@tanstack/react-router';
 import { isAppPart, partNames } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import {
@@ -8,11 +8,16 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
-import { openParts, partDetails, sortParts } from '../../-utils/parts';
+import {
+  backendPart,
+  openParts,
+  partDetails,
+  sortParts,
+} from '../../-utils/parts';
 import { appHref } from '../../-utils/project-href';
 import {
   ExplorerGroup,
@@ -31,8 +36,8 @@ import {
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
 /**
- * Every open part owns an independent resource group; navigation never
- * changes another group's expansion state.
+ * The part that someone works in is expanded, and the others are not. Opening
+ * or closing one by hand is remembered.
  */
 export function PartTree({
   project,
@@ -48,6 +53,7 @@ export function PartTree({
   children?: (part: Project['parts'][number]) => ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
+  const current = useCurrentPart(project.id, parts);
 
   return (
     <nav aria-label='Parts' className='mb-5'>
@@ -57,7 +63,10 @@ export function PartTree({
 
           return (
             <PartRow key={part.id}>
-              <ExplorerGroup groupId={part.id}>
+              <ExplorerGroup
+                groupId={part.id}
+                defaultOpen={part.id === current?.id}
+              >
                 <PartRowHeader>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -135,6 +144,28 @@ export function PartTree({
       </ul>
     </nav>
   );
+}
+
+/**
+ * The part whose page or data is open. Screens of the whole project, such as
+ * Theme, keep the last one, or else the first.
+ */
+function useCurrentPart(projectId: string, parts: Project['parts']) {
+  const { partId } = useParams({ strict: false });
+  const data = useMatch({
+    from: '/_studio/projects/$projectId/data',
+    shouldThrow: false,
+  });
+  const openId =
+    data?.params.projectId === projectId ? backendPart(parts)?.id : partId;
+  const open = parts.find((part) => part.id === openId);
+  const [last, setLast] = useState(open);
+
+  if (open && open.id !== last?.id) {
+    setLast(open);
+  }
+
+  return open ?? parts.find((part) => part.id === last?.id) ?? parts[0];
 }
 
 /** Opens an app's first page in split view. */

@@ -1,18 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearch,
-} from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { pageRole, pageRoleOf, rolePages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from '@texivora/ui/components/context-menu';
 import {
   Select,
   SelectContent,
@@ -20,16 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import {
-  Columns2,
-  FileText,
-  Plus,
-  SquareArrowOutUpRight,
-  Trash2,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { StudioLayersTarget } from '../../../-components/shell/header';
-import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
 import {
   ExplorerGroup,
@@ -38,8 +19,8 @@ import {
   ExplorerGroupTrigger,
   useExplorerSearch,
 } from '../explorer';
-import { SplitLink } from '../split/split-link';
 import { PageDeletion } from './page-deletion';
+import { PageRow } from './page-row';
 import { RolePageButton } from './role-page-button';
 
 type DeletingPage = {
@@ -64,10 +45,11 @@ export function PageNavigation({
   const query = useExplorerSearch();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const { pageId, partId: currentPartId } = useParams({ strict: false });
-  const { component } = useSearch({ strict: false });
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<DeletingPage>();
   const ordinary = pages.data?.filter((page) => !pageRoleOf(page.slug)) ?? [];
+  const systemPages =
+    pages.data?.filter((page) => pageRoleOf(page.slug) && matches(page)) ?? [];
   // Not found and Error pages nobody has opened yet, found by search too.
   const unmade =
     site && !preview && pages.data
@@ -78,14 +60,20 @@ export function PageNavigation({
         )
       : [];
 
+  function matches(page: { name: string }) {
+    return page.name.toLocaleLowerCase().includes(query);
+  }
+
   /**
-   * A project keeps at least one page, and the rail preview closes too
-   * readily to hold a confirmation.
+   * Deletes a page, unless it is the last one: a project keeps at least one.
+   * The rail preview closes too readily to hold a confirmation.
    */
-  function deletable(page: DeletingPage) {
-    return (
-      !preview && (ordinary.length > 1 || pageRoleOf(page.slug) !== undefined)
-    );
+  function deletion(page: DeletingPage) {
+    if (preview || (ordinary.length === 1 && !pageRoleOf(page.slug))) {
+      return undefined;
+    }
+
+    return () => setDeleting(page);
   }
 
   function setCreating() {
@@ -135,15 +123,11 @@ export function PageNavigation({
                 <SelectValue placeholder='Select page' />
               </SelectTrigger>
               <SelectContent>
-                {pages.data
-                  ?.filter((page) =>
-                    page.name.toLocaleLowerCase().includes(query),
-                  )
-                  .map((page) => (
-                    <SelectItem key={page.id} value={page.id}>
-                      {page.name}
-                    </SelectItem>
-                  ))}
+                {pages.data?.filter(matches).map((page) => (
+                  <SelectItem key={page.id} value={page.id}>
+                    {page.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -158,102 +142,41 @@ export function PageNavigation({
                 Retry pages
               </Button>
             ) : (
-              pages.data
-                ?.filter((page) =>
-                  page.name.toLocaleLowerCase().includes(query),
-                )
+              ordinary
+                .filter(matches)
                 .map((page) => (
-                  <ContextMenu key={page.id}>
-                    <ContextMenuTrigger asChild>
-                      <div className='group/page mb-1 flex items-center gap-0.5'>
-                        <Button
-                          variant={page.id === pageId ? 'secondary' : 'ghost'}
-                          size='sm'
-                          asChild
-                          className='min-w-0 flex-1 justify-start'
-                        >
-                          <Link
-                            to='/projects/$projectId/apps/$partId/pages/$pageId'
-                            params={{ projectId, partId, pageId: page.id }}
-                            search={{}}
-                            aria-current={
-                              page.id === pageId ? 'page' : undefined
-                            }
-                            className='cursor-pointer'
-                          >
-                            <FileText className='size-3.5 shrink-0' />
-                            <span className='truncate'>{page.name}</span>
-                          </Link>
-                        </Button>
-                        {deletable(page) && (
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon-xs'
-                            aria-label={`Delete ${page.name}`}
-                            title='Delete page'
-                            className='shrink-0 cursor-pointer text-muted-foreground opacity-0 group-hover/page:opacity-100 hover:text-destructive focus-visible:opacity-100'
-                            onClick={() => setDeleting(page)}
-                          >
-                            <Trash2 />
-                          </Button>
-                        )}
-                      </div>
-                    </ContextMenuTrigger>
-                    <ContextMenuContent>
-                      <ContextMenuItem className='cursor-pointer' asChild>
-                        <Link
-                          to='/projects/$projectId/apps/$partId/pages/$pageId'
-                          params={{ projectId, partId, pageId: page.id }}
-                          search={{}}
-                        >
-                          Edit page
-                        </Link>
-                      </ContextMenuItem>
-                      <ContextMenuItem className='cursor-pointer' asChild>
-                        <Link
-                          to='/projects/$projectId/apps/$partId/pages/$pageId'
-                          params={{ projectId, partId, pageId: page.id }}
-                          search={{ view: 'preview' }}
-                        >
-                          Preview page
-                        </Link>
-                      </ContextMenuItem>
-                      <ContextMenuItem asChild className='cursor-pointer'>
-                        <NewTabLink
-                          href={`/projects/${projectId}/apps/${partId}/pages/${page.id}`}
-                        >
-                          <SquareArrowOutUpRight />
-                          Open in new tab
-                        </NewTabLink>
-                      </ContextMenuItem>
-                      <ContextMenuItem asChild className='cursor-pointer'>
-                        <SplitLink
-                          projectId={projectId}
-                          pane={{ kind: 'page', part: partId, page: page.id }}
-                        >
-                          <Columns2 />
-                          Open in split view
-                        </SplitLink>
-                      </ContextMenuItem>
-                      {deletable(page) && (
-                        <ContextMenuItem
-                          className='cursor-pointer text-destructive'
-                          onSelect={() => setDeleting(page)}
-                        >
-                          <Trash2 />
-                          Delete page
-                        </ContextMenuItem>
-                      )}
-                    </ContextMenuContent>
-                    {page.id === pageId && !component && !preview && (
-                      <div className='ml-3 border-l pl-2'>
-                        <StudioLayersTarget />
-                      </div>
-                    )}
-                  </ContextMenu>
+                  <PageRow
+                    key={page.id}
+                    projectId={projectId}
+                    partId={partId}
+                    page={page}
+                    preview={preview}
+                    onDelete={deletion(page)}
+                  />
                 ))
             )}
+          </div>
+        </ExplorerGroupContent>
+      </ExplorerGroup>
+      {(systemPages.length > 0 || unmade.length > 0) && (
+        <ExplorerGroup
+          groupId={`${partId}:system-pages`}
+          defaultOpen={systemPages.some((page) => page.id === pageId)}
+        >
+          <ExplorerGroupHeading>
+            <ExplorerGroupTrigger>System pages</ExplorerGroupTrigger>
+          </ExplorerGroupHeading>
+          <ExplorerGroupContent>
+            {systemPages.map((page) => (
+              <PageRow
+                key={page.id}
+                projectId={projectId}
+                partId={partId}
+                page={page}
+                preview={preview}
+                onDelete={deletion(page)}
+              />
+            ))}
             {unmade.map((role) => (
               <RolePageButton
                 key={role}
@@ -262,9 +185,9 @@ export function PageNavigation({
                 role={role}
               />
             ))}
-          </div>
-        </ExplorerGroupContent>
-      </ExplorerGroup>
+          </ExplorerGroupContent>
+        </ExplorerGroup>
+      )}
       <PageDeletion
         projectId={projectId}
         partId={partId}

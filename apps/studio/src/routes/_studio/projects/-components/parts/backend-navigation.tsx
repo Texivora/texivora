@@ -39,27 +39,9 @@ export function BackendNavigation({
   );
 
   return (
-    <ExplorerGroup groupId={`${partId}:data`}>
+    <ExplorerGroup groupId={`${partId}:collections`}>
       <ExplorerGroupHeading>
-        <ExplorerGroupTrigger
-          aria-label='Toggle Data'
-          className='w-6 flex-none px-0'
-        />
-        <Button
-          variant='ghost'
-          size='sm'
-          className='min-w-0 flex-1 justify-start px-1 text-xs'
-          asChild
-        >
-          <Link
-            to='/projects/$projectId/data'
-            params={{ projectId }}
-            search={{ env }}
-          >
-            <Table2 className='size-3.5' />
-            Data
-          </Link>
-        </Button>
+        <ExplorerGroupTrigger>Collections</ExplorerGroupTrigger>
         {canCreate && (
           <Button variant='ghost' size='icon-xs' asChild>
             <Link
@@ -125,9 +107,7 @@ export function BackendNavigation({
           ))}
         {collections.isSuccess && shown?.length === 0 && (
           <p className='p-2 text-xs text-muted-foreground'>
-            {query
-              ? 'No matching collections.'
-              : 'Create a collection to start.'}
+            {query ? 'No matching collections.' : 'No collections yet.'}
           </p>
         )}
       </ExplorerGroupContent>

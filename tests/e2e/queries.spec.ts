@@ -6,7 +6,7 @@ import {
   createApplication,
   createWorkspace,
   selectQueryStep,
-  showProjectTools,
+  startCollection,
   waitForHydration,
   writeSql,
 } from './helpers';
@@ -21,12 +21,7 @@ async function createPosts(page: Page) {
   );
   const workspace = await createWorkspace(page, 'Queries workspace');
   await createApplication(page, workspace, 'Queries app');
-  await showProjectTools(page);
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Data', exact: true })
-    .click();
-  await page.getByRole('link', { name: 'New collection' }).click();
+  await startCollection(page);
   const dialog = page.getByRole('dialog', { name: 'New collection' });
   await dialog.getByRole('button', { name: 'Create collection' }).click();
   await expect(dialog).toHaveCount(0);

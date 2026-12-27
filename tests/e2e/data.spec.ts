@@ -4,7 +4,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
-  showProjectTools,
+  startCollection,
   waitForHydration,
 } from './helpers';
 
@@ -20,17 +20,8 @@ test('an owner creates a collection, writes items and publishes one', async ({
   const workspace = await createWorkspace(page, 'Data workspace');
   await createApplication(page, workspace, 'Data app');
 
-  await showProjectTools(page);
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Data', exact: true })
-    .click();
-  await expect(
-    page.getByText('No collections yet', { exact: true }),
-  ).toBeVisible();
-
   // A new collection starts from the Posts preset.
-  await page.getByRole('link', { name: 'New collection' }).click();
+  await startCollection(page);
   const dialog = page.getByRole('dialog', { name: 'New collection' });
   await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Posts');
   await expect(dialog.getByLabel('Field 1 name')).toHaveValue('Title');

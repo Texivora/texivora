@@ -9,6 +9,9 @@ The sidebar listed everything a project has at once, so its pages sat between li
 - **Each item keeps its right-click menu,** which opens it in a new tab or in split view.
 - **The sidebar's search covers what the sidebar shows,** so it no longer finds those four.
 - **Pointing at an app says its type.** Its icon alone did not tell a Web app from a Mobile app.
+- **Only the app that is open is expanded,** or the Backend while its data is open. Screens of the whole project, such as Theme, keep the last one expanded, so the sidebar does not jump between tabs. What someone opens or closes by hand is remembered.
+- **The Backend lists its collections directly.** Its Data link led to the first of them, and the other data tools are on that screen.
+- **Not found and Error are system pages,** in a closed group below the others, because few people edit them.
 
 ## 2026-12-27 — A plugin says what can be edited, and Texivora who may
 
