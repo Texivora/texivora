@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { useEffect, useRef } from 'react';
+import { DiscardDraft } from '../-components/agent-drafts/discard';
 import { DraftSummary } from '../-components/agent-drafts/summary';
 import { draftLink, draftTitle } from '../-utils/agent-drafts';
 import type { DraftNotification } from '../-utils/notifications';
@@ -56,16 +57,17 @@ export function useDraftAlerts(drafts: DraftNotification[]) {
 
       if (alerted.current.has(id)) {
         notify.news(id, draftTitle(draft), {
-          description: (
+          content: (
             <div className='mt-1 grid gap-2 text-foreground'>
               In {draft.project}
               <DraftSummary draft={draft} />
+              <div className='flex justify-end gap-2'>
+                <DiscardDraft draft={draft} />
+                <Button size='sm' asChild>
+                  <Link {...draftLink(draft)}>Review</Link>
+                </Button>
+              </div>
             </div>
-          ),
-          action: (
-            <Button size='sm' asChild>
-              <Link {...draftLink(draft)}>Review</Link>
-            </Button>
           ),
           onClose: () => alerted.current.delete(id),
         });

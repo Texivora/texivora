@@ -32,13 +32,13 @@ export const notify = {
   news: (
     id: string,
     title: string,
-    options: { description: ReactNode; action: ReactNode; onClose: () => void },
+    options: { content: ReactNode; onClose: () => void },
   ) =>
     toast.info(title, {
       id,
       duration: Number.POSITIVE_INFINITY,
-      description: options.description,
-      action: options.action,
+      description: options.content,
+      classNames: { content: 'w-full' },
       onDismiss: options.onClose,
     }),
   dismiss: (id: string) => toast.dismiss(id),
