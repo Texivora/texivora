@@ -1,3 +1,4 @@
+export { iconNames } from './file-names';
 export {
   type IconPackContent,
   IconPackError,
