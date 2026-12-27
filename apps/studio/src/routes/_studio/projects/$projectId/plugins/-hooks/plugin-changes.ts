@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, useNavigate, useParams } from '@tanstack/react-router';
+import { getRouteApi, useRouter } from '@tanstack/react-router';
+import { useStudioTabs } from '../../../../-components/tabs/state';
 import { notify } from '../../../../-utils/notify';
 import {
   deletePluginMutationOptions,
@@ -10,28 +11,34 @@ import {
 } from '../../../-utils/plugins';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
 /** Deletes a plugin that the workspace added, and leaves its page. */
 export function useDeletePlugin(plugin: ProjectPlugin) {
   const { projectId } = projectRoute.useParams();
-  const { pluginId } = useParams({ strict: false });
-  const navigate = useNavigate();
+  const { q, show, sort } = pluginsRoute.useSearch();
+  const router = useRouter();
+  const tabs = useStudioTabs();
   const client = useQueryClient();
   const { name } = plugin;
 
   return useMutation({
     ...deletePluginMutationOptions(projectId),
     onSuccess: async () => {
+      const { href } = router.buildLocation({
+        to: '/projects/$projectId/plugins',
+        params: { projectId },
+        search: { q, show, sort },
+      });
+
       // Its page is left before the list no longer has it.
-      if (isPluginAt(plugin, pluginId)) {
-        await navigate({
-          from: '/projects/$projectId/plugins',
-          to: '/projects/$projectId/plugins',
-          params: { projectId },
-          search: (previous) => previous,
-          replace: true,
-        });
-      }
+      await tabs.closeDeleted(
+        (resource) =>
+          resource.kind === 'plugins' &&
+          resource.projectId === projectId &&
+          isPluginAt(plugin, resource.pluginId),
+        href,
+      );
 
       notify.success(`Deleted ${name}`);
       await refreshPlugins(client, projectId);

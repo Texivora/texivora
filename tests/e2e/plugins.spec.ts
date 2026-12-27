@@ -89,7 +89,7 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   await expect(harbor.getByText('Installed', { exact: true })).toBeVisible();
 
   await harbor.getByRole('link', { name: 'Harbor' }).click();
-  await expect(page).toHaveURL(/\/plugins\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/plugins\/iconify%3Aharbor/);
   const detail = page.getByRole('article', { name: 'Harbor' });
   // The others stay in reach beside it.
   await expect(river).toBeVisible();

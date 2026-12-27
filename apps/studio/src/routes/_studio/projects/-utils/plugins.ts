@@ -47,6 +47,14 @@ export function pluginsQueryOptions(projectId: string) {
   });
 }
 
+/** What names a plugin in the address of its page. */
+export function pluginAddress({
+  id,
+  origin,
+}: Pick<ProjectPlugin, 'id' | 'origin'>) {
+  return origin ?? id;
+}
+
 /** The page of an open pack stays at its origin once it is installed. */
 export function isPluginAt(
   { id, origin }: Pick<ProjectPlugin, 'id' | 'origin'>,

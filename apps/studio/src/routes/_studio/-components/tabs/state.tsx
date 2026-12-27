@@ -39,6 +39,7 @@ import { noSplit } from '../../projects/-utils/split';
 import {
   isStudioPath,
   resourceKey,
+  type TabResource,
   tabHref,
   tabProject,
   tabResource,
@@ -102,6 +103,14 @@ const TabsContext = createContext<{
   /** Whether closing a tab would forget its project's session. */
   isLastOfProject: (id: string) => boolean;
   close: (id: string) => Promise<void>;
+  /**
+   * Closes the tabs of something that was deleted. `instead` is shown if one
+   * of them was, in the tab that has it already or else in that one.
+   */
+  closeDeleted: (
+    isDeleted: (resource: TabResource) => boolean,
+    instead: string,
+  ) => Promise<void>;
   /** Reloads Studio without the browser's unsaved-changes prompt. */
   reload: () => void;
   closeAll: () => Promise<void>;
@@ -554,7 +563,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
    * Shows `href`, as a switch between tabs that has chosen its tab, or as a
    * navigation that lets `resolve` choose one.
    */
-  async function go(href: string, switchingTabs: boolean) {
+  async function go(href: string, switchingTabs: boolean, replace = false) {
     switching.current = switchingTabs;
     traversing.current = false;
 
@@ -571,6 +580,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         to: url.pathname as '/',
         search: { ...cleared, ...router.options.parseSearch(url.search) },
         hash: url.hash.slice(1),
+        replace,
       });
     } finally {
       switching.current = false;
@@ -674,6 +684,33 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     updateTabs((previous) => previous.filter((tab) => tab.id !== id));
   }
 
+  async function closeDeleted(
+    isDeleted: (resource: TabResource) => boolean,
+    instead: string,
+  ) {
+    const deleted = new Set(
+      tabsRef.current
+        .filter((tab) => isDeleted(tabResource(tab.href)))
+        .map(({ id }) => id),
+    );
+
+    if (currentRef.current && deleted.has(currentRef.current)) {
+      const showing = showingTab(instead);
+      const shown = tabsRef.current.find((tab) => tab.id === showing);
+
+      if (shown) {
+        setCurrent(shown.id);
+      } else {
+        deleted.delete(currentRef.current);
+      }
+
+      // Going back does not lead to it either.
+      await go(shown?.href ?? instead, true, true);
+    }
+
+    updateTabs((previous) => previous.filter((tab) => !deleted.has(tab.id)));
+  }
+
   async function closeAll() {
     setCurrent(undefined);
     await navigate('/');
@@ -735,6 +772,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         discardProject,
         isLastOfProject,
         close,
+        closeDeleted,
         closeAll,
         reload: () => {
           reloading.current = true;

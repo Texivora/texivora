@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import {
   isPluginAt,
   type ListedPlugin,
+  pluginAddress,
   pluginFacts,
 } from '../../../-utils/plugins';
 import {
@@ -32,7 +33,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { pluginId } = useParams({ strict: false });
   const row = usePluginPanelOpen();
   const drawings = useSampleDrawings(plugin);
-  const { id, name, description, category, installation, offered } = plugin;
+  const { name, description, category, installation, offered } = plugin;
   const open = isPluginAt(plugin, pluginId);
   const facts = pluginFacts(plugin);
   const listed = { ...plugin, drawings };
@@ -56,7 +57,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
             <Link
               from='/projects/$projectId/plugins'
               to='/projects/$projectId/plugins/$pluginId'
-              params={{ projectId, pluginId: id }}
+              params={{ projectId, pluginId: pluginAddress(plugin) }}
               search={(previous) => previous}
               // The whole card opens the plugin.
               className='min-w-0 truncate rounded-sm text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50'

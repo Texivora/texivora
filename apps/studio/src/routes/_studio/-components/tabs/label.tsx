@@ -360,8 +360,23 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const plugins = useQueries({
     queries: pluginProjects.map(pluginsQueryOptions),
   });
-  // Only the Plugins screen reads the open packs, which are many.
-  const openPacks = useQuery({ ...openPacksQueryOptions(), enabled: false });
+  // The open packs are many, so they are read only to name a tab of one.
+  const openPacks = useQuery({
+    ...openPacksQueryOptions(),
+    enabled: resources.some((resource) => {
+      if (resource.kind !== 'plugins' || !resource.pluginId) {
+        return false;
+      }
+
+      const { projectId, pluginId } = resource;
+      const listed = plugins[pluginProjects.indexOf(projectId)]?.data;
+
+      return (
+        listed !== undefined &&
+        !listed.some((plugin) => isPluginAt(plugin, pluginId))
+      );
+    }),
+  });
   // Projects with a tab on a draft, which is named after its app.
   const draftProjects = [
     ...new Set(

@@ -23,7 +23,11 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { NewTabLink } from '../../../../-components/tabs/new-tab-link';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { startInstall } from '../../../-utils/plugin-installs';
-import type { ListedPlugin, PluginEdit } from '../../../-utils/plugins';
+import {
+  type ListedPlugin,
+  type PluginEdit,
+  pluginAddress,
+} from '../../../-utils/plugins';
 import { useDeletePlugin, useRemovePlugin } from '../-hooks/plugin-changes';
 import { usePluginInstall } from '../-hooks/plugin-install';
 
@@ -51,7 +55,7 @@ export function PluginMenu({
 
 /** Opens the plugin, with what its owner changes about it if `edit` says so. */
 function PluginLink({
-  plugin: { id },
+  plugin,
   edit,
   ...props
 }: {
@@ -65,7 +69,7 @@ function PluginLink({
     <Link
       from='/projects/$projectId/plugins'
       to='/projects/$projectId/plugins/$pluginId'
-      params={{ projectId, pluginId: id }}
+      params={{ projectId, pluginId: pluginAddress(plugin) }}
       search={(previous) => ({ ...previous, edit })}
       {...props}
     />
@@ -77,7 +81,7 @@ function OpenItems({ plugin }: { plugin: ListedPlugin }) {
   const router = useRouter();
   const { href } = router.buildLocation({
     to: '/projects/$projectId/plugins/$pluginId',
-    params: { projectId, pluginId: plugin.id },
+    params: { projectId, pluginId: pluginAddress(plugin) },
   });
 
   return (
