@@ -4,7 +4,7 @@ import {
   pageRevisions,
   projectPages,
 } from '@texivora/database/schema';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 
 type AcceptedPages = {
   draftId: string;
@@ -56,8 +56,15 @@ export function addPages(db: Database, pages: AcceptedPages) {
   );
 }
 
-/** Changes pages that their app has already as a draft has them. */
-export function changePages(db: Database, pages: AcceptedPages) {
+/**
+ * Changes pages that their app has already as a draft has them. Those in
+ * `addressed` keep their address.
+ */
+export function changePages(
+  db: Database,
+  pages: AcceptedPages,
+  addressed: readonly string[],
+) {
   const { draftId, pageIds } = pages;
   const changed = inArray(projectPages.id, [...pageIds]);
   const change = (name: string) =>
@@ -69,7 +76,13 @@ export function changePages(db: Database, pages: AcceptedPages) {
     db
       .update(projectPages)
       .set({ slug: null })
-      .where(and(changed, sql`substr(${projectPages.slug}, 1, 1) <> '_'`)),
+      .where(
+        and(
+          changed,
+          notInArray(projectPages.id, [...addressed]),
+          sql`substr(${projectPages.slug}, 1, 1) <> '_'`,
+        ),
+      ),
     db
       .update(projectPages)
       .set({

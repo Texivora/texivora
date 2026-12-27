@@ -1743,6 +1743,18 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
   ]);
   await expect(accept([home])).rejects.toThrow('Accept Team too');
 
+  // Nor can one change be swapped for another under the same approval.
+  await use('remove_page', { pageId: about });
+  await use('edit_page', { pageId: about, title: 'Something else' });
+  await expect(
+    person.appDrafts.acceptEdits({
+      ...draft,
+      version: review.version,
+      pageIds: [about],
+    }),
+  ).rejects.toThrow('changed while you looked at it');
+  await use('edit_page', { pageId: about, title: 'About us' });
+
   // What the person saves meanwhile is never replaced before they see it.
   const saved = await read(about);
   await person.pages.save({
@@ -1761,6 +1773,25 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
     }),
   ).rejects.toThrow('changed while you looked at it');
 
+  const { value: menu } = await use('create_collection', {
+    name: 'Menu',
+    fields: [
+      { name: 'Name', type: 'text' },
+      { name: 'Page', type: 'link' },
+    ],
+  });
+  await use('create_items', {
+    collectionId: menu.collectionId,
+    items: [
+      {
+        values: {
+          Name: 'Team',
+          Page: { type: 'navigate', pageId: team.pageId },
+        },
+      },
+    ],
+  });
+  await expect(accept([about])).rejects.toThrow('Accept Team too');
   expect(await accept([home, team.pageId])).toMatchObject({ left: 1 });
   expect(await read(home)).toMatchObject({ revision: 2 });
   expect(await read(team.pageId)).toMatchObject({ name: 'Team', revision: 1 });

@@ -9,6 +9,7 @@ import {
   pageAddressSlug,
   pageChanges,
   pageRoleOf,
+  slugFromName,
 } from '@texivora/kernel';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -19,6 +20,7 @@ import { Database } from './database';
 import { addPages, addRevisions, changePages } from './draft-pages';
 import { draftExpiry, insertDraft, openAppDrafts } from './draft-records';
 import {
+  countChange,
   type Draft,
   type DraftContents,
   type DraftPage,
@@ -28,9 +30,21 @@ import {
 import { DrawnSites, type UndrawnPage } from './drawn-sites';
 import { activeAppPart } from './parts';
 import { appPages } from './saved-pages';
-import { SitePages, shownImages, siteFiles } from './site-pages';
+import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
 
 type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
+
+/**
+ * A changed page with the address that publishing gave the saved one since, if
+ * that is the one its name gives it anyway.
+ */
+function addressedPage(page: DraftPage, saved: SavedPage) {
+  const own = saved.slug && pageAddressSlug(saved.slug);
+
+  return page.slug === null && own === slugFromName(page.name)
+    ? { ...page, slug: saved.slug }
+    : page;
+}
 
 /** The app's pages with those of a draft in place of its own. */
 function withChanges(
@@ -60,7 +74,13 @@ function withChanges(
 function editsVersion({ changes }: Draft, saved: readonly SavedPage[]) {
   return versionOf([
     ...changes,
-    ...saved.filter(({ id }) => changes.some((change) => change.id === id)),
+    ...saved
+      .filter(({ id }) => changes.some((change) => change.id === id))
+      // Publishing gives a page its address without a new revision.
+      .map(({ id, revision, slug }) => ({
+        id,
+        revision: `${revision}/${slug ?? ''}`,
+      })),
   ]);
 }
 
@@ -152,8 +172,10 @@ const makeAppEdits = Effect.gen(function* () {
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
-        ...saved.flatMap(({ id }) =>
-          pages.filter((page) => page.id === id && !isNew(page)),
+        ...saved.flatMap((own) =>
+          pages
+            .filter((page) => page.id === own.id && !isNew(page))
+            .map((page) => addressedPage(page, own)),
         ),
         ...pages.filter(isNew),
       ],
@@ -180,7 +202,29 @@ const makeAppEdits = Effect.gen(function* () {
       drafted?.draftId,
     );
 
-    return { site, files: siteFiles(site, drawn, images) };
+    return {
+      files: siteFiles(site, drawn, images),
+      fileOf: (pageId: string) => pageFile(site, drawn, pageId),
+    };
+  });
+
+  /** The same for the items of a draft, which come with any of its pages. */
+  const requireItemLinks = Effect.fnUntraced(function* (
+    draftId: string,
+    leftOut: readonly DraftPage[],
+  ) {
+    const items = yield* store.readDocuments(draftId, ['item']);
+    const target = leftOut.find(({ id }) =>
+      items.some(({ document }) => document.includes(id)),
+    );
+
+    if (target) {
+      return yield* Effect.fail(
+        new PageEditError({
+          problem: `An item of a new collection links to ${target.name}, which is new and left out. Accept ${target.name} too.`,
+        }),
+      );
+    }
   });
 
   /** Starts a draft of changes to an app. It has none yet. */
@@ -229,7 +273,7 @@ const makeAppEdits = Effect.gen(function* () {
     );
     const { app } = draft;
     const drafted = yield* store.readDrafted(draftId, app.id);
-    const { site, files } = yield* draw(
+    const { files, fileOf } = yield* draw(
       project,
       app.id,
       withChanges(saved, pages),
@@ -248,8 +292,8 @@ const makeAppEdits = Effect.gen(function* () {
         return {
           id: page.id,
           name: page.name,
-          /** Where the site shows it, which can follow its name. */
-          path: site.pages.find(({ id }) => id === page.id)!.slug,
+          /** What shows it, unless it is made for items and there are none. */
+          file: fileOf(page.id),
           address: pageAddressSlug(page.slug ?? ''),
           title: page.title,
           description: page.description,
@@ -282,11 +326,11 @@ const makeAppEdits = Effect.gen(function* () {
   ) {
     const { project } = yield* scope(projectId);
     const { draft, saved } = yield* open(projectId, draftId);
-    const { site, files } = yield* draw(project, draft.app.id, saved);
+    const { files, fileOf } = yield* draw(project, draft.app.id, saved);
 
     return {
       files,
-      pages: site.pages.map(({ id, slug }) => ({ id, path: slug })),
+      pages: saved.map(({ id }) => ({ id, file: fileOf(id) })),
     };
   });
 
@@ -325,6 +369,10 @@ const makeAppEdits = Effect.gen(function* () {
       [...chosen, ...drafted.components.map(asPage)],
       leftOut.filter(({ base }) => base === undefined),
     );
+    yield* requireItemLinks(
+      draftId,
+      leftOut.filter(({ base }) => base === undefined),
+    );
     const after = withChanges(saved, chosen);
     const slugs = after.flatMap(({ slug }) => (slug ? [slug] : []));
 
@@ -353,24 +401,33 @@ const makeAppEdits = Effect.gen(function* () {
       pageIds: chosen.map(({ id }) => id),
     };
     const revisions = JSON.stringify(
-      saved.map(({ id, revision }) => ({ id, revision })),
+      saved.map(({ id, revision, slug }) => ({ id, revision, slug })),
     );
-    const savedUnchanged = sql`(SELECT count(*) FROM project_pages WHERE application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL) = ${saved.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision') AND deleted_at IS NULL))`;
+    const savedUnchanged = sql`(SELECT count(*) FROM project_pages WHERE application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL) = ${saved.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision') AND slug IS json_extract(seen.value, '$.slug') AND deleted_at IS NULL))`;
     const kept = JSON.stringify(leftOut.map(({ id }) => id));
 
     yield* commit(
       sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${contents.guard}`,
       [
-        ...changePages(db, {
-          ...accepted,
-          pageIds: chosen.flatMap(({ id, base }) => (base ? [id] : [])),
-        }),
+        ...changePages(
+          db,
+          {
+            ...accepted,
+            pageIds: chosen.flatMap(({ id, base }) => (base ? [id] : [])),
+          },
+          chosen.flatMap(({ id, slug }) =>
+            saved.some((page) => page.id === id && page.slug === slug)
+              ? [id]
+              : [],
+          ),
+        ),
         addPages(db, {
           ...accepted,
           pageIds: chosen.flatMap(({ id, base }) => (base ? [] : [id])),
         }),
         addRevisions(db, accepted),
         ...contents.statements,
+        countChange(db, draftId),
         leftOut.length > 0
           ? db
               .delete(draftChanges)

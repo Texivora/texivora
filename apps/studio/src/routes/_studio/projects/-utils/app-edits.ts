@@ -1,5 +1,4 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
-import { pageRoleOf, rolePages } from '@texivora/kernel';
 import {
   acceptAppEdits,
   previewSavedApp,
@@ -38,7 +37,7 @@ export function acceptAppEditsMutationOptions(draftId: string) {
     mutationKey: ['accept-app-edits', draftId],
     mutationFn: acceptAppEdits,
     onSuccess: (
-      { appId },
+      { appId, left },
       { data: { projectId, draftId } },
       _result,
       { client },
@@ -56,29 +55,12 @@ export function acceptAppEditsMutationOptions(draftId: string) {
           queryKey: variablesQueryOptions(projectId).queryKey,
         }),
         reloadCollections(client, projectId),
-        client.invalidateQueries({
-          queryKey: appEditsQueryOptions(projectId, draftId).queryKey,
-        }),
+        // Without any left, the draft is gone and so is its review.
+        left > 0 &&
+          client.invalidateQueries({
+            queryKey: appEditsQueryOptions(projectId, draftId).queryKey,
+          }),
       ]);
     },
   });
-}
-
-/**
- * The file a site serves a page from. A page made for each item is shown with
- * the first one, and has no file while there are none.
- */
-export function pageFile(files: { path: string }[], address: string) {
-  const role = pageRoleOf(address);
-
-  if (role) {
-    return rolePages[role].file;
-  }
-
-  const [folder, item] = address.split(':');
-
-  return item === undefined
-    ? `${address && `${address}/`}index.html`
-    : files.find(({ path }) => path.startsWith(folder!) && /\.html$/.test(path))
-        ?.path;
 }

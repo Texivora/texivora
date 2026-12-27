@@ -1,14 +1,12 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { DiscardDraft } from '../../../../-components/agent-drafts/discard';
 import { notify } from '../../../../-utils/notify';
 import { useAppEdits } from '../../../-hooks/app-edits';
-import {
-  type AppEdits,
-  acceptAppEditsMutationOptions,
-} from '../../../-utils/app-edits';
+import { appDraftsQueryOptions } from '../../../-utils/app-drafts';
+import { acceptAppEditsMutationOptions } from '../../../-utils/app-edits';
 import { useAfterSave } from '../../editor/form/after-save';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
@@ -54,20 +52,18 @@ export function EditsActions() {
           })
         }
       />
-      <AcceptEdits edits={review.data} />
+      <AcceptEdits />
     </>
   );
 }
 
 /** Saves the chosen pages, and leaves once none are left to decide on. */
-function AcceptEdits({
-  edits: { appId, name, version, pages },
-}: {
-  edits: AppEdits;
-}) {
+function AcceptEdits() {
   const { projectId, draftId } = draftRoute.useParams();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { review, chosen } = useAppEdits();
+  const { appId = '', name, version = '', pages = [] } = review.data ?? {};
   const afterSave = useAfterSave(projectId, appId);
   const accept = useMutation(acceptAppEditsMutationOptions(draftId));
 
@@ -83,6 +79,11 @@ function AcceptEdits({
                 params: { projectId, partId: appId },
                 replace: true,
               }));
+          // The lists still have the draft, or what it had before.
+          void queryClient.invalidateQueries({
+            ...appDraftsQueryOptions(projectId),
+            exact: true,
+          });
 
           if (!autoPublish) {
             notify.success(
@@ -91,7 +92,7 @@ function AcceptEdits({
             );
           }
 
-          await afterSave(autoPublish);
+          await afterSave(autoPublish, { offers: left === 0 });
         },
         // The review says why. What changed is what the person looks at now.
         onError: () => void review.refetch(),

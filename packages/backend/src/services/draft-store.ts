@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Database as Db } from '@texivora/database';
 import {
   auditEvents,
   draftChanges,
@@ -90,22 +91,34 @@ export type DraftContents = Pick<Drafted, 'draftId'> & {
  * What a draft holds, by the revision of each thing in it. A person accepts
  * the version they looked at.
  */
-export function versionOf(changes: readonly Revised[]) {
+export function versionOf(
+  changes: readonly { id: string; revision: number | string }[],
+) {
   return createHash('sha256')
     .update(changes.map(({ id, revision }) => `${id}:${revision}`).join(' '))
     .digest('hex');
 }
 
 /** Whether a draft still holds exactly what was read. */
-export function draftUnchanged({ id, changes }: Pick<Draft, 'id' | 'changes'>) {
-  const revisions = JSON.stringify(
-    changes.map(({ id: resourceId, revision }) => ({
-      id: resourceId,
-      revision,
-    })),
-  );
+export function draftUnchanged({ id, app }: Pick<Draft, 'id' | 'app'>) {
+  return sql`EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${id} AND kind = ${app.kind} AND revision = ${app.revision})`;
+}
 
-  return sql`(SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${id}) = ${changes.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${id} AND resource_id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision')))`;
+/**
+ * Counts one more change in the revision of a draft's app. Something taken out
+ * and added again starts from its first revision, so its own cannot tell a
+ * draft from the one that a person looked at.
+ */
+export function countChange(db: Db, draftId: string) {
+  return db
+    .update(draftChanges)
+    .set({ revision: sql`${draftChanges.revision} + 1` })
+    .where(
+      and(
+        eq(draftChanges.draftId, draftId),
+        inArray(draftChanges.kind, ['app', 'edits']),
+      ),
+    );
 }
 
 /** One change of a draft. */
@@ -361,6 +374,7 @@ const makeDraftStore = Effect.gen(function* () {
       sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${guard}`,
       [
         db.update(drafts).set({ expiresAt }).where(eq(drafts.id, draftId)),
+        countChange(db, draftId),
         ...statements,
         audit('app_draft.changed'),
       ],

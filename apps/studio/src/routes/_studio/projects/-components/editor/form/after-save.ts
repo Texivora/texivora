@@ -19,7 +19,11 @@ export function useAfterSave(projectId: string, partId: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  return async (autoPublish: AutoPublishResult) => {
+  return async (
+    autoPublish: AutoPublishResult,
+    // Only where the app itself is open can its publishing be.
+    { offers = true }: { offers?: boolean } = {},
+  ) => {
     if (autoPublish?.published) {
       notify.success(
         'Saved and published',
@@ -30,6 +34,10 @@ export function useAfterSave(projectId: string, partId: string) {
         'Saved, but the site was not published',
         autoPublish.message,
       );
+    }
+
+    if (!offers) {
+      return;
     }
 
     const releases = await queryClient

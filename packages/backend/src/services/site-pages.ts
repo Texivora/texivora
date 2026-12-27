@@ -26,6 +26,7 @@ import {
   releaseKey,
   releaseSourceKey,
   requiredVariable,
+  rolePages,
   type Variable,
   type VariableInput,
   variablesDocument,
@@ -457,6 +458,37 @@ function sitePage(
       title: `${item.title || item.slug} · ${page.title || site.name}`,
     }),
   };
+}
+
+/**
+ * The file that shows a page: for one made for each item, that of its first.
+ * It has none while there is nothing for it to show.
+ */
+export function pageFile(
+  site: Pick<ReleaseSource, 'name' | 'pages'>,
+  drawn: readonly DrawnPage[],
+  pageId: string,
+) {
+  const shown = drawn
+    .filter((page) => page.pageId === pageId && !page.missing)
+    .map((page) => sitePage(site, page))
+    // A page of its own is served before an item with the same address.
+    .find(
+      ({ id, slug }) =>
+        !site.pages.some((page) => page.slug === slug && page.id !== id),
+    );
+
+  if (!shown) {
+    return undefined;
+  }
+
+  const role = pageRoleOf(shown.slug);
+
+  if (role) {
+    return rolePages[role].file;
+  }
+
+  return shown.slug ? `${shown.slug}/index.html` : 'index.html';
 }
 
 /** A release's files, from its pages as their data shows them. */

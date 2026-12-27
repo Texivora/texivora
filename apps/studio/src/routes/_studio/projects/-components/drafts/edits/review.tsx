@@ -8,10 +8,8 @@ import {
 } from '@texivora/ui/components/segmented-control';
 import { useAppEdits } from '../../../-hooks/app-edits';
 import {
-  type AppEdits,
   acceptAppEditsMutationOptions,
   type EditedPage,
-  pageFile,
   savedAppQueryOptions,
 } from '../../../-utils/app-edits';
 import { assetUrl } from '../../../-utils/asset-files';
@@ -64,14 +62,13 @@ export function EditsReview() {
           {notAccepted.message}
         </p>
       )}
-      <Edits edits={review.data} />
+      <Edits />
     </DraftArea>
   );
 }
 
-function Edits({ edits }: { edits: AppEdits }) {
-  const { pages, added } = edits;
-  const { current } = useShownPage(edits);
+function Edits() {
+  const { pages, current } = useShownPage();
 
   return (
     <EditsLayout>
@@ -97,9 +94,9 @@ function Edits({ edits }: { edits: AppEdits }) {
             </EditedPageItem>
           ))}
         </EditedPages>
-        <AddedWithPages added={added} />
+        <AddedWithPages />
       </EditsList>
-      <PageComparison edits={edits} />
+      <PageComparison />
     </EditsLayout>
   );
 }
@@ -108,8 +105,10 @@ function Edits({ edits }: { edits: AppEdits }) {
  * The page to look at: the one chosen in the list, or the one that a link in
  * the site led to, before or after the changes.
  */
-function useShownPage({ files, pages }: AppEdits) {
+function useShownPage() {
   const { projectId, draftId } = draftRoute.useParams();
+  const { review } = useAppEdits();
+  const { files = [], pages = [] } = review.data ?? {};
   const { page: linked, change, version = 'after' } = draftRoute.useSearch();
   const saved = useQuery({
     ...savedAppQueryOptions(projectId, draftId),
@@ -118,9 +117,7 @@ function useShownPage({ files, pages }: AppEdits) {
   const site = version === 'before' ? saved.data : { files, pages };
 
   function fileOf({ id }: EditedPage) {
-    const path = site?.pages.find((page) => page.id === id)?.path;
-
-    return site && path !== undefined ? pageFile(site.files, path) : undefined;
+    return site?.pages.find((page) => page.id === id)?.file;
   }
 
   const current = linked
@@ -128,6 +125,7 @@ function useShownPage({ files, pages }: AppEdits) {
     : (pages.find(({ id }) => id === change) ?? pages[0]);
 
   return {
+    pages,
     current,
     version,
     saved,
@@ -194,10 +192,12 @@ const addedKinds = [
 ] as const;
 
 /** What else the draft has, which comes with whatever is accepted first. */
-function AddedWithPages({ added }: Pick<AppEdits, 'added'>) {
-  const kinds = addedKinds.filter(({ key }) => added[key].length > 0);
+function AddedWithPages() {
+  const { review } = useAppEdits();
+  const added = review.data?.added;
+  const kinds = addedKinds.filter(({ key }) => added?.[key].length);
 
-  if (kinds.length === 0) {
+  if (!added || kinds.length === 0) {
     return null;
   }
 
@@ -219,10 +219,10 @@ function AddedWithPages({ added }: Pick<AppEdits, 'added'>) {
 }
 
 /** A page as it is, or with the changes. */
-function PageComparison({ edits }: { edits: AppEdits }) {
+function PageComparison() {
   const { projectId } = draftRoute.useParams();
   const navigate = useNavigate();
-  const { current, version, saved, files, file } = useShownPage(edits);
+  const { current, version, saved, files, file } = useShownPage();
 
   function show(next: string) {
     void navigate({
@@ -274,9 +274,15 @@ function PageComparison({ edits }: { edits: AppEdits }) {
             </Button>
           </div>
         )}
-        {files && (
+        {files && !file && (
+          <p className='text-sm text-muted-foreground'>
+            There is nothing to show yet. This page is made for each item of a
+            collection, and none is published.
+          </p>
+        )}
+        {files && file && (
           <SitePreview
-            title={`${current?.name ?? edits.name} ${version} the changes`}
+            title={`${current?.name ?? 'The app'} ${version} the changes`}
             files={files}
             page={file}
             // Named after the image, which the draft shows from the library.
