@@ -156,8 +156,8 @@ Agreed on 2026-12-24.
 - **Collections are built:** an app comes with collections, their items, and the variables its pages read them with. Accepting adds and publishes the items, and leaves the app for the person to publish. Claude Code built a site with articles, authors and walks from one description in under two minutes, without a refused edit.
 - **Images are built:** `download_image` adds one from a public address, and `prepare_image_upload` lets an agent upload files from where it runs. They join the library with the app, or are deleted with the draft. Claude Code moved a small website with four pictures, from its folder and from the web, in under a minute and a half.
 
-**Step 4** is being built:
+**Step 4** is built:
 
 - **Nested addresses are built:** a page's address has up to five parts, such as `work/notes`, and so has the part before the items of a collection.
 - **Formatted content is built:** a collection field can hold Markdown, which a page shows as an article. Pictures inside an article are left out so far, and so is a toolbar for people who do not write Markdown.
-- **Redirects are built:** a site sends an old address, or everything below one, to a new one. People add them in Studio. An agent cannot yet: its redirects have to wait in the app's draft until someone accepts it.
+- **Redirects are built:** a site sends an old address, or everything below one, to a new one. People add them in Studio, and an agent adds them to its draft with `edit_redirects`. The site gets those when the app is accepted.

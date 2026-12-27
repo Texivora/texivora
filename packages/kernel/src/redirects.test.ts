@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  loopingRedirect,
   redirectLocation,
-  redirectLoops,
   redirectSources,
   siteRedirect,
 } from './redirects';
@@ -97,21 +97,21 @@ describe('redirects', () => {
     }
   });
 
-  it('finds redirects that only lead to each other', () => {
-    const none = () => false;
-    const back = redirect('/b', '/a');
+  it('finds a redirect that leads visitors around in circles', () => {
+    const loops = (pages: string[], ...redirects: [string, string][]) =>
+      loopingRedirect(
+        redirects.map(([source, target]) => redirect(source, target)),
+        pages,
+      )?.source;
 
-    expect(redirectLoops(redirect('/a', '/b'), [back], none)).toBe(true);
-    expect(redirectLoops(redirect('/a/*', '/a/b/*'), [], none)).toBe(true);
-    expect(redirectLoops(redirect('/*', '/welcome'), [], none)).toBe(true);
-    expect(
-      redirectLoops(redirect('/*', '/welcome'), [], (path) =>
-        ['/welcome'].includes(path),
-      ),
-    ).toBe(false);
-    expect(
-      redirectLoops(redirect('/a', '/b'), [redirect('/b', '/c')], none),
-    ).toBe(false);
-    expect(redirectLoops(redirect('/a/*', '/b/*'), [], none)).toBe(false);
+    expect(loops([], ['/a', '/b'], ['/b', '/a'])).toBe('/a');
+    expect(loops([], ['/x', '/y'], ['/a/*', '/a/b/*'])).toBe('/a/*');
+    expect(loops([], ['/*', '/welcome'])).toBe('/*');
+    expect(loops([], ['/a', '/b'], ['/b', '/c'])).toBeUndefined();
+    expect(loops([], ['/a/*', '/b/*'])).toBeUndefined();
+    // A page ends the circle, and so does the page of an item.
+    expect(loops(['welcome'], ['/*', '/welcome'])).toBeUndefined();
+    expect(loops(['posts/:slug'], ['/*', '/posts/hello'])).toBeUndefined();
+    expect(loops(['posts'], ['/*', '/posts/hello'])).toBe('/*');
   });
 });

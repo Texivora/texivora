@@ -2,6 +2,7 @@ import {
   collectionName,
   collectionSlug,
   componentName,
+  maximumRedirects,
   pageAddress,
   pageDescription,
   pageEdits,
@@ -21,6 +22,7 @@ import {
   writtenSource,
 } from '../../services/draft-data';
 import { DraftImages } from '../../services/draft-images';
+import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
 import { define } from './define';
@@ -90,6 +92,14 @@ const downloadImageInput = draftInput.extend({
   name: z.string().trim().min(1).max(120).optional(),
 });
 const imageInput = draftInput.extend({ assetId: z.uuid() });
+const changeRedirectsInput = draftInput.extend({
+  // The service reads the addresses, and says which one is wrong.
+  redirects: z
+    .array(z.strictObject({ source: z.string(), target: z.string() }))
+    .max(maximumRedirects)
+    .optional(),
+  remove: z.array(z.string()).max(maximumRedirects).optional(),
+});
 const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
@@ -269,6 +279,14 @@ export const appDrafts = {
     .run(({ projectId, draftId, assetId }) =>
       DraftStore.use((service) =>
         service.removeChange(projectId, draftId, 'image', assetId),
+      ),
+    ),
+  changeRedirects: define
+    .member('app_draft.change_redirects')
+    .input(changeRedirectsInput)
+    .run(({ projectId, draftId, ...changes }) =>
+      DraftRedirects.use((service) =>
+        service.changeRedirects(projectId, draftId, changes),
       ),
     ),
   photographPage: define

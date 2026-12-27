@@ -103,7 +103,7 @@ export const buildingGuide = `
 7. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
 8. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
 
-To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words and images. Say what you left out.
+To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words and images. Say what you left out. Keep the addresses of its pages where you can, and send the others to their new ones with edit_redirects.
 
 ### Edits
 
