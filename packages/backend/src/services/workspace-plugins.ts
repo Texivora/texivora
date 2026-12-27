@@ -17,7 +17,7 @@ import {
   WorkspacePluginError,
 } from '@texivora/kernel';
 import { type Plugin, pluginSchema } from '@texivora/plugin-sdk';
-import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
@@ -95,7 +95,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
       actor,
       authorized: ownsWorkspace(actor.id, workspaceId),
       audit: (
-        operation: `workspace_plugin.${'added' | 'changed' | 'deleted'}`,
+        operation: `workspace_plugin.${'added' | 'changed' | 'deleted' | 'discarded'}`,
       ) =>
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
@@ -130,11 +130,31 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     return plugin ?? (yield* Effect.fail(new AccessDeniedError(undefined)));
   });
 
-  /** Files that stay behind cost little, so this never fails what it is for. */
+  /**
+   * Removes the files of plugins that are gone. One that is still there keeps
+   * them, because it can have been finished while others were cleared. Files
+   * that stay behind cost little, so this never fails what it is for.
+   */
   function removeFiles(plugins: readonly { digest: string; icons: number }[]) {
-    return Effect.forEach(plugins, (plugin) =>
-      storage.remove(packKeys(plugin)),
+    return query(() =>
+      db
+        .select({ digest: workspacePlugins.digest })
+        .from(workspacePlugins)
+        .where(
+          inArray(
+            workspacePlugins.digest,
+            plugins.map(({ digest }) => digest),
+          ),
+        ),
     ).pipe(
+      Effect.andThen((kept) =>
+        Effect.forEach(
+          plugins.filter(
+            ({ digest }) => !kept.some((plugin) => plugin.digest === digest),
+          ),
+          (plugin) => storage.remove(packKeys(plugin)),
+        ),
+      ),
       Effect.catch(() =>
         Effect.sync(() =>
           execution.logger.diagnostic('workspace_plugin.cleanup_failed'),

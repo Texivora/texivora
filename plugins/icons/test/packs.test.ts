@@ -2,13 +2,16 @@ import lucide from '@iconify-json/lucide/icons.json' with { type: 'json' };
 import brands from '@iconify-json/simple-icons/icons.json' with {
   type: 'json',
 };
-import { expect, it } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
 import {
   IconPackError,
   type PackStore,
   readUsableIcons,
   sendIcons,
 } from '../src/index';
+import { listOpenPacks, readOpenPack } from '../src/open-packs';
+
+afterEach(() => vi.unstubAllGlobals());
 
 function pack(body: string) {
   return { icons: { test: { body } }, width: 24, height: 24 };
@@ -101,4 +104,56 @@ it('sends nothing more once it is stopped', async () => {
   ).rejects.toThrow();
   // Those that were on their way are waited for, so they can be deleted.
   expect(done).toEqual(['file 0', 'file 1', 'file 2', 'file 3']);
+});
+
+it('keeps the license that the makers of an open pack wrote', async () => {
+  const own = 'ISC License\n\nCopyright (c) Line drawers\n\nThe MIT License';
+  const common =
+    'ISC License:\n\nCopyright (c) 2004-2010 by Internet Systems Consortium, Inc.\nCopyright (c) 1995-2003 by Internet Software Consortium\n\nPermission';
+  let status = 200;
+  vi.stubGlobal('fetch', async (address: string) => {
+    if (address.startsWith('https://raw.githubusercontent.com/')) {
+      expect(address).toBe(
+        'https://raw.githubusercontent.com/lines/lines/main/LICENSE',
+      );
+
+      return new Response(own, { status });
+    }
+
+    if (address.endsWith('/collections')) {
+      return Response.json({
+        lines: {
+          name: 'Lines',
+          total: 1,
+          author: { name: 'Line drawers' },
+          license: {
+            title: 'ISC',
+            spdx: 'ISC',
+            url: 'https://github.com/lines/lines/blob/main/LICENSE',
+          },
+          samples: ['test'],
+        },
+      });
+    }
+
+    return Response.json(
+      address.includes('spdx-license-list')
+        ? { licenseText: common }
+        : { version: '1.0.0', ...pack('<path d="M0 0"/>') },
+    );
+  });
+  const [lines] = await listOpenPacks();
+  const license = async () => (await readOpenPack(lines!)).content.license;
+
+  expect(await license()).toContain(own);
+
+  // Without that file, its author is named and nobody else.
+  status = 404;
+  expect(await license()).toContain(
+    'ISC License:\n\nCopyright (c) Line drawers\n\nPermission',
+  );
+
+  // Not reading it now is no reason to leave out who made the icons.
+  status = 503;
+  await expect(license()).rejects.toThrow('could not be reached');
 });

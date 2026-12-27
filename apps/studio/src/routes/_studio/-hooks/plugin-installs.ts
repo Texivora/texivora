@@ -17,18 +17,11 @@ export type PluginNotification = PluginInstall & {
   project: string;
 };
 
-/**
- * The plugin installs to notify about. The Plugins screen shows its project's
- * itself, so while it is open they are left out.
- */
-export function usePluginInstalls() {
-  const { pathname } = useLocation();
-  const { applications, workspaces } = useWorkspace();
-  const installs = useStore(pluginInstalls, (current) => current);
-  const running = installs.some(({ status }) => status === 'running');
-  const shownProject = /^\/projects\/([^/]+)\/plugins(?:\/|$)/.exec(
-    pathname,
-  )?.[1];
+/** Has the browser ask before leaving ends an install, wherever one is. */
+export function useInstallWarning() {
+  const running = useStore(pluginInstalls, (installs) =>
+    installs.some(({ status }) => status === 'running'),
+  );
 
   useEffect(() => {
     if (!running) {
@@ -44,6 +37,19 @@ export function usePluginInstalls() {
 
     return () => window.removeEventListener('beforeunload', warn);
   }, [running]);
+}
+
+/**
+ * The plugin installs to notify about. The Plugins screen shows its project's
+ * itself, so while it is open they are left out.
+ */
+export function usePluginInstalls() {
+  const { pathname } = useLocation();
+  const { applications, workspaces } = useWorkspace();
+  const installs = useStore(pluginInstalls, (current) => current);
+  const shownProject = /^\/projects\/([^/]+)\/plugins(?:\/|$)/.exec(
+    pathname,
+  )?.[1];
 
   return useMemo(
     () =>

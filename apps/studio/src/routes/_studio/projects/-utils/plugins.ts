@@ -56,6 +56,13 @@ export function offeredPlugins(plugins: ProjectPlugin[], canDesign: boolean) {
     : plugins.filter(({ installation }) => installation !== undefined);
 }
 
+/** What a plugin states as facts, such as its license. */
+export function pluginFacts({ sections }: Pick<ProjectPlugin, 'sections'>) {
+  return sections.flatMap((section) =>
+    section.type === 'facts' ? section.items : [],
+  );
+}
+
 /** The plugins that match the search and filter, in the chosen order. */
 export function viewPlugins(
   plugins: readonly ListedPlugin[],
@@ -63,8 +70,16 @@ export function viewPlugins(
 ) {
   const words = (q ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matching = plugins.filter((plugin) => {
-    const text =
-      `${plugin.name} ${plugin.description} ${plugin.category}`.toLocaleLowerCase();
+    const text = [
+      plugin.name,
+      plugin.description,
+      plugin.category,
+      // An open pack is often known by its short name, such as "mdi".
+      plugin.origin,
+      ...pluginFacts(plugin).map(({ value }) => value),
+    ]
+      .join(' ')
+      .toLocaleLowerCase();
     const installed = plugin.installation !== undefined;
 
     return (

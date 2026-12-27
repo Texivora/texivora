@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { getRouteApi, notFound } from '@tanstack/react-router';
+import { getRouteApi, Navigate, notFound } from '@tanstack/react-router';
 import {
   Alert,
   AlertDescription,
@@ -7,6 +7,7 @@ import {
 } from '@texivora/ui/components/alert';
 import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
 import { PaneError, PaneLoading } from '../../../../../-layout';
@@ -39,6 +40,25 @@ export const detailState = detailFrame.createRenderState({
     const plugin = useProjectPlugin(pluginId);
     const openPacks = useOpenPacks();
     const remove = useMutation(removePluginMutationOptions(projectId));
+    const [found, setFound] = useState(Boolean(plugin));
+
+    if (plugin && !found) {
+      setFound(true);
+    }
+
+    // Some plugins are only there for projects that have them, so removing
+    // one also takes away its page.
+    if (!plugin && found) {
+      return (
+        <Navigate
+          from='/projects/$projectId/plugins/$pluginId'
+          to='/projects/$projectId/plugins'
+          params={{ projectId }}
+          search={(previous) => previous}
+          replace
+        />
+      );
+    }
 
     if (!plugin && openPacks.isLoading) {
       return (

@@ -23,6 +23,7 @@ Studio came with two icon packs, and a workspace's owner found all others in a d
 - **There are no included packs any more.** The open packs have the same two and 280 others, so ours only added code, build steps and a second way to install. Projects that have one keep it, with its icons.
 - **Open packs are plugins in the list,** with the same card, search and Install button. Only the owner of the workspace sees those it does not have yet, because only they can add plugins to it.
 - **The browser installs, and can be stopped.** Reading a large pack takes more than a Worker may use, so the page has always done it for open packs. Installing in the background after the response is gone with the packs that used it. An install ends when Studio is closed, so the browser asks first.
+- **A card says under which license a plugin is,** because it can be installed from there.
 - **Its progress is where its Install button was,** with a button that cancels it and deletes what was stored.
 - **Uploading icons opens beside the list,** as a plugin does, instead of over it.
 

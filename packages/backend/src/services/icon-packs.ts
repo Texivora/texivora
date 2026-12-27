@@ -248,19 +248,17 @@ const makeIconPacks = Effect.gen(function* () {
     projectId: string,
     pluginId: string,
   ) {
-    const { authorized, workspaceId } = yield* scope(projectId);
+    const { audit, authorized, workspaceId } = yield* scope(projectId);
     const plugin = yield* requirePlugin(workspaceId, pluginId, 'adding');
 
-    yield* commit(authorized, [
-      db
-        .delete(workspacePlugins)
-        .where(
-          and(
-            eq(workspacePlugins.id, pluginId),
-            eq(workspacePlugins.status, 'adding'),
-          ),
-        ),
-    ]);
+    // Refused when it was finished since, so that one stays whole.
+    yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
+      [
+        db.delete(workspacePlugins).where(eq(workspacePlugins.id, pluginId)),
+        audit('workspace_plugin.discarded'),
+      ],
+    );
     yield* removeFiles([plugin]);
   });
 

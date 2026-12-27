@@ -18,7 +18,7 @@ export type PluginInstall = {
   /** Why it failed. */
   message?: string;
   /** Stops it. Without this, it is too quick to stop. */
-  cancel?: () => void;
+  cancel?: (() => void) | undefined;
 };
 
 /**
@@ -91,7 +91,12 @@ export async function startInstall(
     const leftOut = openPack
       ? await addOpenPack(projectId, openPack, {
           signal: stop.signal,
-          onProgress: (percent) => changeInstall(key, { percent }),
+          onProgress: (percent) =>
+            changeInstall(key, {
+              percent,
+              // With everything there, it only has to be recorded.
+              ...(percent === 100 && { cancel: undefined }),
+            }),
         })
       : 0;
 

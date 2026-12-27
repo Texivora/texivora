@@ -3,7 +3,11 @@ import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
 import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
-import { isPluginAt, type ListedPlugin } from '../../../-utils/plugins';
+import {
+  isPluginAt,
+  type ListedPlugin,
+  pluginFacts,
+} from '../../../-utils/plugins';
 import {
   usePluginPanelOpen,
   useSampleDrawings,
@@ -29,6 +33,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const drawings = useSampleDrawings(plugin);
   const { id, name, description, category, installation, offered } = plugin;
   const open = isPluginAt(plugin, pluginId);
+  const facts = pluginFacts(plugin);
 
   return (
     <motion.li
@@ -81,7 +86,13 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
         </div>
         {!row && (
           <>
-            <p className='text-sm text-muted-foreground'>{description}</p>
+            <p className='text-sm text-muted-foreground'>
+              {/* It can be installed from here, so its license has to show. */}
+              {[
+                description,
+                ...facts.map(({ label, value }) => `${label}: ${value}.`),
+              ].join(' ')}
+            </p>
             <PluginPreview plugin={{ ...plugin, drawings }} />
           </>
         )}

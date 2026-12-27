@@ -30,11 +30,15 @@ export type OpenPack = z.infer<typeof listedPack> & {
   plugin: Plugin<'assets'>;
 };
 
+function unreachable() {
+  return new Error('The icon packs could not be reached. Try again.');
+}
+
 async function fetchJson(address: string, signal?: AbortSignal) {
   const response = await fetch(address, { signal: signal ?? null });
 
   if (!response.ok) {
-    throw new Error('The icon packs could not be reached. Try again.');
+    throw unreachable();
   }
 
   return response.json() as Promise<unknown>;
@@ -89,9 +93,41 @@ export async function readSamples({ prefix, samples }: OpenPack) {
   return readUsableIcons(set).pack.icons;
 }
 
-/** The text of a pack's license, which has to come with its icons. */
-async function readLicense(
-  { name, author, license }: OpenPack,
+/**
+ * The license as the makers of a pack wrote it, with everyone it names. Most
+ * packs link to that file on GitHub.
+ */
+async function readOwnLicense(address = '', signal?: AbortSignal) {
+  const [, repository, file] =
+    /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\/([^?#]+)/.exec(
+      address,
+    ) ?? [];
+
+  // One pack links to its package.json, which only names the license.
+  if (!file || file.endsWith('.json')) {
+    return undefined;
+  }
+
+  const response = await fetch(
+    `https://raw.githubusercontent.com/${repository}/${file}`,
+    { signal: signal ?? null },
+  );
+
+  // Some of these files were moved since the pack was listed.
+  if (response.status === 404) {
+    return undefined;
+  }
+
+  if (!response.ok) {
+    throw unreachable();
+  }
+
+  return (await response.text()).trim();
+}
+
+/** The common text of a license, in the name of the pack's author. */
+async function readCommonLicense(
+  { author, license }: OpenPack,
   signal?: AbortSignal,
 ) {
   const { licenseText } = z
@@ -103,15 +139,26 @@ async function readLicense(
       ),
     );
 
+  // The common text of ISC names those who wrote the license.
+  return licenseText.replace(
+    /^(?:copyright \(c\) .*(?:<year>|internet s\w+ consortium).*\n?)+/im,
+    `Copyright (c) ${author.name}\n`,
+  );
+}
+
+/** The text of a pack's license, which has to come with its icons. */
+async function readLicense(pack: OpenPack, signal?: AbortSignal) {
+  const { name, author, license } = pack;
+  const text =
+    (await readOwnLicense(license.url, signal)) ??
+    (await readCommonLicense(pack, signal));
+
   return [
     [`${name} by ${author.name}`, author.url].filter(Boolean).join('\n'),
     ['License: ', license.title, license.url && ` (${license.url})`]
       .filter(Boolean)
       .join(''),
-    licenseText.replace(
-      /copyright \(c\) <year>.*$/im,
-      `Copyright (c) ${author.name}`,
-    ),
+    text,
   ].join('\n\n');
 }
 

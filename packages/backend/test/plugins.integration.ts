@@ -836,12 +836,43 @@ it('forgets a pack that is not sent to the end', async () => {
   await packs.discardPack(project.id, pluginId);
   expect((await bucket.list({ prefix })).objects).toHaveLength(0);
 
+  // One that is finished meanwhile stays whole.
+  const finished = await packs.startPack(project.id, {
+    ...newPack(1),
+    origin: 'iconify:late',
+  });
+  await packs.storeIcons(project.id, finished.pluginId, {
+    file: 0,
+    icons: drawnIcons(1),
+  });
+  const racing = {
+    prepare: (query: string) => binding.prepare(query),
+    batch: async (statements: D1PreparedStatement[]) => {
+      await packs.finishPack(project.id, finished.pluginId, {
+        names: ['icon-0'],
+        aliases: {},
+        license: 'MIT',
+      });
+
+      return binding.batch(statements);
+    },
+  } as unknown as D1Database;
+  await expect(
+    createIconPacks(createDatabase(racing).db, ownerId, bucket).discardPack(
+      project.id,
+      finished.pluginId,
+    ),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  expect(
+    await createIcons(db, ownerId, bucket).listIcons(project.id),
+  ).toMatchObject([{ id: finished.pluginId }]);
+
   // One that was added stays, and can be added after a try that was given up.
   const added = await addPack(ownerId, project.id);
   await expect(
     packs.discardPack(project.id, added.pluginId),
   ).rejects.toMatchObject({ code: 'access_denied' });
-  expect(await viewer.listPlugins(project.id)).toHaveLength(1);
+  expect(await viewer.listPlugins(project.id)).toHaveLength(2);
 });
 
 it('keeps the packs that came with Texivora in projects that have them', async () => {
@@ -871,9 +902,6 @@ it('keeps the packs that came with Texivora in projects that have them', async (
     releaseVersion: '0.1.0',
     artifactDigest: digest,
   });
-
-  // It ran without any installation at first, and added nothing then.
-  await migrate('0049_included_packs.sql');
 
   const [first, second] = (await owner.listPlugins(project.id)).sort(
     (one, two) => one.name.localeCompare(two.name),
