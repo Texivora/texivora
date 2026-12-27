@@ -1,5 +1,113 @@
 # @texivora/icons
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/kernel@0.54.0
+
+## 0.4.0
+
+### Minor Changes
+
+- 7310947: The owner of a workspace can turn a folder of SVG files into an icon pack, under **Plugins**. It shows how the icons will look first, and which files can't be used.
+
+## 0.3.0
+
+### Minor Changes
+
+- d408878: The owner of a workspace can add any open icon pack under **Plugins**, from a list of more than 200. All projects in the workspace can install it.
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/kernel@0.53.0
+
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/kernel@0.52.1
+
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/kernel@0.52.0
+
+## 0.2.13
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/kernel@0.51.0
+
+## 0.2.12
+
+### Patch Changes
+
+- Updated dependencies [909636a]
+  - @texivora/kernel@0.50.0
+
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/kernel@0.49.6
+
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/kernel@0.49.5
+
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/kernel@0.49.4
+
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/kernel@0.49.3
+
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [5dd9bef]
+  - @texivora/kernel@0.49.2
+
+## 0.2.6
+
+### Patch Changes
+
+- Updated dependencies [227881f]
+  - @texivora/kernel@0.49.1
+
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/kernel@0.49.0
+
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/kernel@0.48.0
+
 ## 0.2.3
 
 ### Patch Changes

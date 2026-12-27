@@ -1,7 +1,7 @@
 {
   "name": "@texivora/icons",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.4.1",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

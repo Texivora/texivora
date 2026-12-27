@@ -1,5 +1,107 @@
 # @texivora/theme-import
 
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/kernel@0.54.0
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/kernel@0.53.0
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/kernel@0.52.1
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/kernel@0.52.0
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/kernel@0.51.0
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [909636a]
+  - @texivora/kernel@0.50.0
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/kernel@0.49.6
+
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/kernel@0.49.5
+
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/kernel@0.49.4
+
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/kernel@0.49.3
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [5dd9bef]
+  - @texivora/kernel@0.49.2
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [227881f]
+  - @texivora/kernel@0.49.1
+
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/kernel@0.49.0
+
+## 0.3.0
+
+### Minor Changes
+
+- 6a2b0db: A connected agent can read a project's theme, check one and propose one. It gives you an address that opens its proposal in the theme import steps, where you choose what to take. Nothing changes until you save.
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/kernel@0.48.0
+
 ## 0.2.9
 
 ### Patch Changes

@@ -1,5 +1,113 @@
 # @texivora/page-renderer
 
+## 0.19.4
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/kernel@0.54.0
+
+## 0.19.3
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/kernel@0.53.0
+
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/kernel@0.52.1
+
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/kernel@0.52.0
+
+## 0.19.0
+
+### Minor Changes
+
+- 23b1745: Collections have a new kind of field, **Formatted text**. It holds Markdown, and pages show it as an article with headings, lists, quotes, tables, code and links.
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/kernel@0.51.0
+
+## 0.18.7
+
+### Patch Changes
+
+- 909636a: A page's address can have several parts, such as `work/notes`. So can the address that the pages of a collection's items start with.
+- Updated dependencies [909636a]
+  - @texivora/kernel@0.50.0
+
+## 0.18.6
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/kernel@0.49.6
+
+## 0.18.5
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/kernel@0.49.5
+
+## 0.18.4
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/kernel@0.49.4
+
+## 0.18.3
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/kernel@0.49.3
+
+## 0.18.2
+
+### Patch Changes
+
+- Updated dependencies [5dd9bef]
+  - @texivora/kernel@0.49.2
+
+## 0.18.1
+
+### Patch Changes
+
+- 227881f: A connected agent sees a page on a phone, a tablet and a laptop at once, instead of asking for each. When the browser that takes the screenshots is busy, Studio waits for it, so the agent does not have to try again.
+- Updated dependencies [227881f]
+  - @texivora/kernel@0.49.1
+
+## 0.18.0
+
+### Minor Changes
+
+- 705b1f0: A connected agent can look at your pages. It takes a screenshot of a page on a phone, a tablet or a laptop, as visitors would see it, and is told about text that is cut off, overlaps or is hard to read. Ask it what to fix on a page, or have it try a theme on one before it proposes it.
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/kernel@0.49.0
+
+## 0.17.5
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/kernel@0.48.0
+
 ## 0.17.4
 
 ### Patch Changes
