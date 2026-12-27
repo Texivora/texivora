@@ -962,47 +962,6 @@ export const pluginInstallations = sqliteTable(
 );
 
 /**
- * How installs ended while the server did them. Nothing uses it any more; it
- * is dropped once no deployed version reads it.
- */
-export const pluginInstalls = sqliteTable(
-  'plugin_installs',
-  {
-    id: text().primaryKey(),
-    actorId: text('actor_id')
-      .notNull()
-      .references(() => user.id),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => applications.id),
-    pluginId: text('plugin_id').notNull(),
-    /** The version the person chose to install. */
-    version: text().notNull().default(''),
-    status: text({ enum: ['running', 'completed', 'failed'] })
-      .notNull()
-      .default('running'),
-    /** Files to store, or 0 until the plugin has been read. */
-    total: integer().notNull().default(0),
-    completed: integer().notNull().default(0),
-    dismissedAt: integer('dismissed_at'),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (table) => [
-    uniqueIndex('plugin_installs_plugin_unique').on(
-      table.projectId,
-      table.pluginId,
-    ),
-    index('plugin_installs_actor').on(table.actorId, table.createdAt),
-    index('plugin_installs_pending').on(table.status, table.updatedAt),
-    check(
-      'plugin_installs_status',
-      sql`${table.status} IN ('running', 'completed', 'failed')`,
-    ),
-  ],
-);
-
-/**
  * A plugin that a workspace has, for all of its projects. One without a
  * workspace came with Texivora before workspaces added their own, and is only
  * there for the projects that still have it installed.
@@ -1016,8 +975,6 @@ export const workspacePlugins = sqliteTable(
     /** Where it was copied from, such as `iconify:ph`, so it is added once. */
     origin: text(),
     version: text().notNull(),
-    /** No longer read or written: `definition` says who made it. */
-    author: text(),
     /** The IDs of the projects that can use it, or null for all of them. */
     projects: text(),
     /** What the plugin says about itself, as the plugin SDK defines it. */

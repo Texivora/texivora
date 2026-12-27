@@ -8,7 +8,7 @@ import {
   workspacePlugins,
 } from '@texivora/database/schema';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
@@ -934,26 +934,25 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   const { ownerId, owner, project } = await fixture();
   const open = await addPack(ownerId, project.id);
   const brought = await addPack(ownerId, project.id, 'Brand');
+
   const store = (
     pluginId: string,
     origin: string | null,
     author: string | null,
     description: string,
-  ) =>
-    db
-      .update(workspacePlugins)
-      .set({
-        origin,
-        author,
-        icons: 1200,
-        definition: JSON.stringify({
-          type: 'assets',
-          name: 'Before',
-          about: { category: 'Icons', description },
-          icons: { file: './icons.json', license: newPack(1).license },
-        }),
-      })
-      .where(eq(workspacePlugins.id, pluginId));
+  ) => {
+    const definition = JSON.stringify({
+      type: 'assets',
+      name: 'Before',
+      about: { category: 'Icons', description },
+      icons: { file: './icons.json', license: newPack(1).license },
+    });
+
+    return db.run(
+      sql`UPDATE workspace_plugins SET origin = ${origin}, author = ${author}, icons = 1200, definition = ${definition} WHERE id = ${pluginId}`,
+    );
+  };
+
   // The first ones only named their author in the description made for them.
   await store(open.pluginId, 'iconify:before', null, '1,200 icons by Someone.');
   await store(brought.pluginId, null, 'Us', 'For buttons');
