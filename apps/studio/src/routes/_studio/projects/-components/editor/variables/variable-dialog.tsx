@@ -45,6 +45,7 @@ import { useEditedPage } from '../../../-hooks/edited-page';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
 import { allItemsSql, variableNameFrom } from '../../../-utils/variables';
 import { ScopeSelect } from './scope-select';
+import { VariableFormSkeleton } from './variable-form-skeleton';
 
 const pageRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/pages/$pageId',
@@ -524,14 +525,16 @@ function VariableDialogContent() {
   const missing =
     open !== 'new' && !document.variables.some((item) => item.id === open);
 
-  if (!loaded || missing) {
+  if (!loaded) {
+    return <VariableFormSkeleton />;
+  }
+
+  if (missing) {
     return (
       <DialogHeader>
         <DialogTitle>Variable</DialogTitle>
         <DialogDescription role='status'>
-          {loaded
-            ? 'This variable may have been deleted.'
-            : 'Loading the variable…'}
+          This variable may have been deleted.
         </DialogDescription>
       </DialogHeader>
     );

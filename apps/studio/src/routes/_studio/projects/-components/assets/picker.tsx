@@ -6,8 +6,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
-import { Spinner } from '@texivora/ui/components/spinner';
-import type { ReactNode } from 'react';
+import { Skeleton } from '@texivora/ui/components/skeleton';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   assetDragType,
   assetRule,
@@ -18,6 +18,21 @@ import { assetsQueryOptions, type ProjectAsset } from '../../-utils/assets';
 import { AssetGrid, AssetUploadButton, useAssetUpload } from './library';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+// Two rows. How many there are is not known, and more would cover the page.
+const tiles = Array.from({ length: 6 }, (_, tile) => `tile-${tile}`);
+
+/** The library's images, smaller than on the Assets screen. */
+function PickerGrid(
+  props: Omit<ComponentProps<typeof AssetGrid>, 'className'>,
+) {
+  return (
+    <AssetGrid
+      className='grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2'
+      {...props}
+    />
+  );
+}
 
 function placed(
   asset: Pick<ProjectAsset, 'id' | 'name' | 'width' | 'height'>,
@@ -75,9 +90,15 @@ export function AssetPicker({
         </div>
         <div className='min-h-0 flex-1 overflow-auto'>
           {assets.isPending ? (
-            <p className='flex items-center gap-2 text-sm text-muted-foreground'>
-              <Spinner /> Loading images
-            </p>
+            <div role='status' aria-label='Loading images'>
+              <PickerGrid aria-hidden='true'>
+                {tiles.map((tile) => (
+                  <li key={tile}>
+                    <Skeleton className='aspect-square size-full' />
+                  </li>
+                ))}
+              </PickerGrid>
+            </div>
           ) : assets.isError ? (
             <p role='alert' className='text-sm'>
               Unable to load the images.
@@ -87,10 +108,7 @@ export function AssetPicker({
               No images yet. Upload a {assetRule}, or drop one on the page.
             </p>
           ) : (
-            <AssetGrid
-              aria-label='Library images'
-              className='grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2'
-            >
+            <PickerGrid aria-label='Library images'>
               {assets.data.map((asset) => (
                 <li key={asset.id}>
                   <Button
@@ -122,7 +140,7 @@ export function AssetPicker({
                   </Button>
                 </li>
               ))}
-            </AssetGrid>
+            </PickerGrid>
           )}
         </div>
       </PopoverContent>

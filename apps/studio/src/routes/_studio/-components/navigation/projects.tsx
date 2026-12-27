@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@texivora/ui/components/sidebar';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
 import { useProjectSidebar } from '../../-hooks/project-sidebar';
@@ -25,6 +26,28 @@ import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
 import { NewTabLink } from '../tabs/new-tab-link';
 import { useProjectPreview } from './preview';
+
+const names = ['w-24', 'w-32', 'w-20'];
+
+/** The projects while they load, as icons alone where there is little room. */
+function ProjectsSkeleton({ compact }: { compact: boolean }) {
+  return (
+    <div role='status' aria-label='Loading projects' className='space-y-1'>
+      {names.map((width) =>
+        compact ? (
+          <div key={width} className='flex size-10 items-center justify-center'>
+            <Skeleton className='size-5' />
+          </div>
+        ) : (
+          <div key={width} className='flex h-8 items-center gap-2 p-2'>
+            <Skeleton className='size-5 shrink-0' />
+            <Skeleton className={cn('h-3.5', width)} />
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
 
 export function StudioNavigation() {
   const {
@@ -86,12 +109,7 @@ export function StudioNavigation() {
           <SidebarMenu className={cn({ 'items-center': compact })}>
             {query.isPending ? (
               <SidebarMenuItem>
-                <p
-                  role='status'
-                  className='px-2 py-2 text-xs text-muted-foreground'
-                >
-                  Loading applications…
-                </p>
+                <ProjectsSkeleton compact={compact} />
               </SidebarMenuItem>
             ) : query.isError ? (
               <SidebarMenuItem>

@@ -3,7 +3,8 @@ import { getRouteApi } from '@tanstack/react-router';
 import { findFile, findIcons, iconTitle } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { useState } from 'react';
+import { Skeleton } from '@texivora/ui/components/skeleton';
+import { type ComponentProps, useState } from 'react';
 import { type InstalledPack, iconFileQueryOptions } from '../../-utils/icons';
 import { PackIcon } from './drawing';
 
@@ -11,6 +12,30 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** How many icons are shown at first, and added by Show more. */
 const pageSize = 48;
+
+const placeholders = Array.from({ length: pageSize }, (_, icon) => `${icon}`);
+
+function PackIconGrid(props: Omit<ComponentProps<'ul'>, 'className'>) {
+  return <ul className='grid grid-cols-8 gap-1' {...props} />;
+}
+
+/** A pack that is not known yet. */
+export function PackIconsSkeleton() {
+  return (
+    <div aria-hidden='true' className='space-y-2'>
+      <div className='flex h-4 items-center'>
+        <Skeleton className='h-3 w-24' />
+      </div>
+      <PackIconGrid>
+        {placeholders.map((icon) => (
+          <li key={icon} className='flex size-8 items-center justify-center'>
+            <Skeleton className='size-5' />
+          </li>
+        ))}
+      </PackIconGrid>
+    </div>
+  );
+}
 
 /** The icons of one pack that match a search, a few rows at a time. */
 export function PackIcons({
@@ -49,7 +74,7 @@ export function PackIcons({
           Unable to load some of the icons.
         </p>
       )}
-      <ul className='grid grid-cols-8 gap-1'>
+      <PackIconGrid>
         {shown.map((name) => {
           const icon = drawings.icons.get(name);
 
@@ -64,12 +89,16 @@ export function PackIcons({
                 className='cursor-pointer'
                 onClick={() => onPick({ pack: pack.id, name })}
               >
-                {icon && <PackIcon icon={icon} />}
+                {icon ? (
+                  <PackIcon icon={icon} />
+                ) : (
+                  !drawings.failed && <Skeleton className='size-5' />
+                )}
               </Button>
             </li>
           );
         })}
-      </ul>
+      </PackIconGrid>
       {found.length > limit && (
         <Button
           type='button'

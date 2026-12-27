@@ -3,13 +3,34 @@ import { getRouteApi } from '@tanstack/react-router';
 import { findIcons } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
 import { Input } from '@texivora/ui/components/input';
-import { Spinner } from '@texivora/ui/components/spinner';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { iconsQueryOptions } from '../../-utils/icons';
 import { NoPacks } from './no-packs';
-import { PackIcons } from './pack-icons';
+import { PackIcons, PackIconsSkeleton } from './pack-icons';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+// Its height stays the same while a search leaves fewer icons.
+function IconSearchArea(props: Omit<ComponentProps<'div'>, 'className'>) {
+  return <div className='flex h-96 min-h-0 flex-col gap-3' {...props} />;
+}
+
+function IconSearchInput(props: ComponentProps<typeof Input>) {
+  return (
+    <Input
+      type='search'
+      aria-label='Search icons'
+      placeholder='Search icons'
+      {...props}
+    />
+  );
+}
+
+function IconSearchResults(props: Omit<ComponentProps<'div'>, 'className'>) {
+  return (
+    <div className='min-h-0 flex-1 space-y-4 overflow-y-auto' {...props} />
+  );
+}
 
 /** Searches the icons of every pack the project has installed. */
 export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
@@ -19,9 +40,13 @@ export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
 
   if (packs.isPending) {
     return (
-      <p className='flex items-center gap-2 text-sm text-muted-foreground'>
-        <Spinner /> Loading icons
-      </p>
+      // Another field than the one that takes the focus once there are icons.
+      <IconSearchArea key='loading' role='status' aria-label='Loading icons'>
+        <IconSearchInput disabled />
+        <IconSearchResults>
+          <PackIconsSkeleton />
+        </IconSearchResults>
+      </IconSearchArea>
     );
   }
 
@@ -40,17 +65,13 @@ export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
   const found = packs.data.some((pack) => findIcons(pack, search).length > 0);
 
   return (
-    // Its height stays the same while a search leaves fewer icons.
-    <div className='flex h-96 min-h-0 flex-col gap-3'>
-      <Input
+    <IconSearchArea>
+      <IconSearchInput
         autoFocus
-        type='search'
-        aria-label='Search icons'
-        placeholder='Search icons'
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      <div className='min-h-0 flex-1 space-y-4 overflow-y-auto'>
+      <IconSearchResults>
         {packs.data.map((pack) => (
           <PackIcons
             // A new search starts from its first icons.
@@ -65,7 +86,7 @@ export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
             No icons match.
           </p>
         )}
-      </div>
-    </div>
+      </IconSearchResults>
+    </IconSearchArea>
   );
 }

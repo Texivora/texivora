@@ -11,11 +11,13 @@ import {
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
+import { cn } from '@texivora/ui/lib/utils';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import {
   setWorkspaceCanvasView,
@@ -37,6 +39,19 @@ import { SettingsLink } from './link';
 import { LinkTargetSetting } from './link-target';
 import { settingsWorkspaceQueryOptions } from './queries';
 import { useSettings, useSettingsWorkspace } from './use-settings';
+
+/** A workspace's projects while they load. */
+function WorkspaceProjectsSkeleton() {
+  return ['w-28', 'w-36', 'w-24'].map((width) => (
+    <div key={width} aria-hidden='true' className='flex items-center gap-3 p-4'>
+      <Skeleton className='size-8 shrink-0' />
+      <span className='min-w-0 flex-1'>
+        <Skeleton className={cn('h-3.5', width)} />
+      </span>
+      <ChevronRight className='size-4 shrink-0 text-muted-foreground' />
+    </div>
+  ));
+}
 
 /** One of your workspaces: its details, look, canvas and projects. */
 export function WorkspaceDetailSettings() {
@@ -134,9 +149,7 @@ export function WorkspaceDetailSettings() {
               </Button>
             </div>
           ) : applications.isPending ? (
-            <p role='status' className='p-4 text-sm text-muted-foreground'>
-              Loading projects…
-            </p>
+            <WorkspaceProjectsSkeleton />
           ) : (
             <>
               {applications.data

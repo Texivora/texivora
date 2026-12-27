@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useMatch } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
+import { Skeleton } from '@texivora/ui/components/skeleton';
+import { cn } from '@texivora/ui/lib/utils';
 import { Plus, Table2 } from 'lucide-react';
 import { use } from 'react';
 import { collectionsQueryOptions, freshView } from '../../-utils/collections';
@@ -13,6 +15,8 @@ import {
   ExplorerProjectContext,
   useExplorerSearch,
 } from '../explorer';
+
+const names = ['w-20', 'w-28', 'w-16'];
 
 export function BackendNavigation({
   partId,
@@ -105,11 +109,20 @@ export function BackendNavigation({
             Retry collections
           </Button>
         )}
-        {collections.isPending && (
-          <p className='p-2 text-xs text-muted-foreground'>
-            Loading collections…
-          </p>
-        )}
+        {collections.isPending &&
+          names.map((width) => (
+            <Button
+              key={width}
+              variant='ghost'
+              size='sm'
+              disabled
+              aria-hidden='true'
+              className='w-full justify-start text-xs'
+            >
+              <Table2 className='size-3.5 shrink-0' />
+              <Skeleton className={cn('h-3', width)} />
+            </Button>
+          ))}
         {collections.isSuccess && shown?.length === 0 && (
           <p className='p-2 text-xs text-muted-foreground'>
             {query

@@ -309,11 +309,7 @@ function PageEditorContent() {
   }
 
   if (component && components.isPending) {
-    return (
-      <p className='p-8' role='status'>
-        Loading component…
-      </p>
-    );
+    return <EditorSkeleton />;
   }
 
   if (component && !designed) {

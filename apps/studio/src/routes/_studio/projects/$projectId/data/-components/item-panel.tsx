@@ -30,7 +30,6 @@ import {
   FieldLabel,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { Spinner } from '@texivora/ui/components/spinner';
 import { dequal } from 'dequal';
 import { Check, EyeOff, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
@@ -54,6 +53,7 @@ import {
 } from '../../../-utils/collections';
 import { storedDate } from '../-utils/dates';
 import { FieldInput } from './field-input';
+import { ItemPanelSkeleton } from './item-panel-skeleton';
 import {
   ItemPanelBody,
   ItemPanelDescription,
@@ -232,15 +232,19 @@ export function ItemPanel({ collection }: { collection: ProjectCollection }) {
     return null;
   }
 
+  if (query.isError && !item) {
+    return (
+      <ItemPanelProblem onClose={close}>
+        {errorMessage(query.error, 'This item could not be opened.')}
+      </ItemPanelProblem>
+    );
+  }
+
   if (existing && !item) {
     return (
-      <ItemPanelStatus onClose={close}>
-        {query.isError ? (
-          errorMessage(query.error, 'This item could not be opened.')
-        ) : (
-          <Spinner />
-        )}
-      </ItemPanelStatus>
+      <ItemPanelSkeleton collection={collection}>
+        <ClosePanel onClose={close} />
+      </ItemPanelSkeleton>
     );
   }
 
@@ -269,8 +273,8 @@ function ClosePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Shown in the panel while its item loads, or why it could not. */
-function ItemPanelStatus({
+/** Shown in the panel when its item could not be opened. */
+function ItemPanelProblem({
   onClose,
   children,
 }: {
@@ -286,7 +290,7 @@ function ItemPanelStatus({
         <ClosePanel onClose={onClose} />
       </ItemPanelHeader>
       <div
-        role='status'
+        role='alert'
         className='flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground'
       >
         {children}

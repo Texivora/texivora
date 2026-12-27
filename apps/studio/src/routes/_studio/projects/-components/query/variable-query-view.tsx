@@ -31,6 +31,7 @@ import {
   QueryEditorBody,
   QueryTabs,
 } from './query-view';
+import { VariableQuerySkeleton } from './variable-query-skeleton';
 
 /** Saves the variable's draft query, or lets it go. */
 function DraftActions({ onDiscard }: { onDiscard: () => void }) {
@@ -140,19 +141,7 @@ export function VariableQueryView() {
 
   // The editor starts from the saved query, so it waits for it.
   if (!draft.loaded) {
-    return (
-      <CollectionView className='min-h-0 flex-1'>
-        <CollectionHeader>
-          <CollectionTitle>Query</CollectionTitle>
-          <CollectionActions>
-            <QueryDockActions />
-          </CollectionActions>
-        </CollectionHeader>
-        <p role='status' className='p-6 text-sm text-muted-foreground'>
-          Loading the query…
-        </p>
-      </CollectionView>
-    );
+    return <VariableQuerySkeleton />;
   }
 
   if (draft.variable?.source.type !== 'query') {

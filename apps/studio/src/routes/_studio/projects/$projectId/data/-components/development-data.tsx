@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import {
   Check,
@@ -187,7 +188,7 @@ function editedText(activity: DataActivity | undefined, failed: boolean) {
   }
 
   if (!activity) {
-    return 'Loading…';
+    return <Skeleton className='h-3 w-24' />;
   }
 
   return activity.lastEdited

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Spinner } from '@texivora/ui/components/spinner';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { usePublishSite } from '../../-hooks/publish-site';
 import { domainsQueryOptions, isServed } from '../../-utils/domains';
@@ -14,6 +13,7 @@ import {
 import { themeQueryOptions } from '../../-utils/theme';
 import { PublishChanges } from './publish-changes';
 import { PublishForm } from './publish-form';
+import { PublishPanelSkeleton } from './publish-panel-skeleton';
 import { SiteAddress } from './site-address';
 import { SiteLinks } from './site-links';
 
@@ -49,11 +49,7 @@ export function PublishPanel({
     theme.isPending ||
     domains.isLoading
   ) {
-    return (
-      <p className='flex items-center gap-2 text-sm text-muted-foreground'>
-        <Spinner /> Loading
-      </p>
-    );
+    return <PublishPanelSkeleton partId={partId} />;
   }
 
   if (releases.isError || pages.isError || theme.isError) {
