@@ -104,7 +104,10 @@ function PackIconsForm({
   onDone: () => void;
 }) {
   const { projectId } = pluginRoute.useParams();
-  const content = useQuery(packContentQueryOptions(projectId, plugin));
+  // The version this began with, so that one saved elsewhere meanwhile is not
+  // overwritten: saving is refused then.
+  const [started] = useState(plugin);
+  const content = useQuery(packContentQueryOptions(projectId, started));
   const [change, setChange] = useState(noChange);
   const [progress, setProgress] = useState<number | null>(null);
   const read = useMutation({
@@ -155,29 +158,35 @@ function PackIconsForm({
 
   return (
     <>
-      {read.isPending ? (
-        <PackProgress label='Reading the files' percent={progress} />
-      ) : (
-        <SvgDrop className='py-3' onFiles={(files) => read.mutate(files)} />
-      )}
-      {read.isError && (
-        <p role='alert' className='text-sm text-destructive'>
-          {read.error.message}
-        </p>
-      )}
-      {read.data && <LeftOutFiles files={read.data.leftOut} />}
-      {change.added.some(({ icon }) => icon.textBody) && (
-        <TextColorField
-          checked={change.textColor}
-          onChange={(textColor) => setChange({ ...change, textColor })}
+      {/* What is changed while it is being saved would be lost. */}
+      <div
+        inert={save.isPending}
+        className='flex min-h-0 flex-1 flex-col gap-4 inert:opacity-60'
+      >
+        {read.isPending ? (
+          <PackProgress label='Reading the files' percent={progress} />
+        ) : (
+          <SvgDrop className='py-3' onFiles={(files) => read.mutate(files)} />
+        )}
+        {read.isError && (
+          <p role='alert' className='text-sm text-destructive'>
+            {read.error.message}
+          </p>
+        )}
+        {read.data && <LeftOutFiles files={read.data.leftOut} />}
+        {change.added.some(({ icon }) => icon.textBody) && (
+          <TextColorField
+            checked={change.textColor}
+            onChange={(textColor) => setChange({ ...change, textColor })}
+          />
+        )}
+        <IconChoice
+          icons={changed.icons}
+          added={change.added.map(({ name }) => name)}
+          removed={change.removed}
+          onToggle={(name) => setChange(toggleIcon(change, name))}
         />
-      )}
-      <IconChoice
-        icons={changed.icons}
-        added={change.added.map(({ name }) => name)}
-        removed={change.removed}
-        onToggle={(name) => setChange(toggleIcon(change, name))}
-      />
+      </div>
       {save.isError && (
         <p role='alert' className='text-sm text-destructive'>
           Nothing was saved. {save.error.message}
