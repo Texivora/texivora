@@ -213,7 +213,10 @@ export function pageVariables(document: VariablesDocument, page: ScopedPage) {
 }
 
 /** A name like `name` that no variable of the document has yet. */
-export function freeVariableName(document: VariablesDocument, name: string) {
+export function freeVariableName(
+  document: { variables: readonly Pick<Variable, 'name'>[] },
+  name: string,
+) {
   const taken = new Set(
     document.variables.map((item) => variableKey(item.name)),
   );

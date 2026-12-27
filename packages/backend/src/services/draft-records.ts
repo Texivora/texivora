@@ -16,12 +16,15 @@ export type DraftedComponent = Component & {
   base?: string | undefined;
 };
 
+/** A variable of a draft, in the same way. */
+export type DraftedVariable = Variable & { base?: string | undefined };
+
 /** What only a draft has, for the pages of its app to use. */
 export type Drafted = {
   draftId: string;
   components: readonly DraftedComponent[];
   collections: readonly QueryCollection[];
-  variables: readonly Variable[];
+  variables: readonly DraftedVariable[];
 };
 
 /** When a draft that changes now stops waiting. */

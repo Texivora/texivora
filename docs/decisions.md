@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-27 — An agent changes the variables of an app in a draft
+
+What a list shows, and in what order, is decided by its variable, so an agent could not change that on an app that was there.
+
+- **A variable joins the draft with its first change,** as pages and components do, and is accepted by itself or with them.
+- **The review shows what it read before and after,** and the first page that shows it, because a variable is nothing to look at by itself.
+- **A column that pages show cannot go.** Those pages could not be published any more, in this app or another one. The agent is told which pages show it, to change them first.
+- **Accepting some changes checks the same.** A page that shows a new column cannot be accepted without its variable, nor a variable that loses a column without the page that stopped showing it.
+
 ## 2026-12-27 — An agent changes the components of an app in a draft
 
 A header is on every page, so an agent that could only change pages could not change it without breaking its copies.

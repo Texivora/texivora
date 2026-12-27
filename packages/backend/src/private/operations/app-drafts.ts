@@ -266,8 +266,8 @@ export const appDrafts = {
     .member('app_draft.remove_variable')
     .input(variableInput)
     .run(({ projectId, draftId, variableId }) =>
-      DraftStore.use((service) =>
-        service.removeChange(projectId, draftId, 'variable', variableId),
+      DraftData.use((service) =>
+        service.removeVariable(projectId, draftId, variableId),
       ),
     ),
   downloadImage: define

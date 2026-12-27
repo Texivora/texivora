@@ -52,14 +52,16 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     return null;
   }
 
-  const { pages, components } = apps;
+  const { pages, components, variables } = apps;
   const parts = [
     counted(pages.filter(({ isNew }) => isNew).length, 'page'),
     counted(components.filter(({ isNew }) => isNew).length, 'component'),
     counted(apps.collections.length, 'collection'),
   ].filter((part) => part !== undefined);
 
-  const changed = [...pages, ...components].filter(({ isNew }) => !isNew);
+  const changed = [...pages, ...components, ...variables].filter(
+    ({ isNew }) => !isNew,
+  );
 
   return (
     <div className='grid gap-1.5'>

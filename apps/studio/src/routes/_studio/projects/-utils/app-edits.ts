@@ -11,12 +11,13 @@ import { variablesQueryOptions } from './saved-variables';
 export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
 export type EditedPage = AppEdits['pages'][number];
 export type EditedComponent = AppEdits['components'][number];
-/** A page or a component that a draft changes. */
-export type AppEdit = EditedPage | EditedComponent;
+export type EditedVariable = AppEdits['variables'][number];
+/** Something that a draft changes. */
+export type AppEdit = EditedPage | EditedComponent | EditedVariable;
 
 /** Everything a person decides on by itself. */
-export function editsOf({ pages, components }: AppEdits): AppEdit[] {
-  return [...pages, ...components];
+export function editsOf({ pages, components, variables }: AppEdits): AppEdit[] {
+  return [...pages, ...components, ...variables];
 }
 
 /** The pages a draft changes in an app, and the app's site with them. */

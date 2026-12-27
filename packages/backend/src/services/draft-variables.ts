@@ -1,0 +1,111 @@
+import {
+  expandCopies,
+  freeVariableName,
+  type PageDocument,
+  pageDataColumns,
+  pageDataVariables,
+  type Variable,
+  variableKey,
+} from '@texivora/kernel';
+import {
+  describeQuery,
+  type QueryCollection,
+  readStoredQuery,
+} from '@texivora/queries';
+import { contentVersion, withDrafted } from './draft-overlay';
+import type { DraftedVariable } from './draft-records';
+
+/** The project's variables with the new and changed ones of a draft. */
+export function joinedVariables(
+  saved: readonly Variable[],
+  drafted: readonly DraftedVariable[] = [],
+): Variable[] {
+  return withDrafted(
+    saved,
+    drafted,
+    {
+      keyOf: variableKey,
+      free: (taken, name) =>
+        freeVariableName(
+          { variables: taken.map((item) => ({ name: item })) },
+          name,
+        ),
+    },
+    ({ id, name, source, scope, loading, required }) => ({
+      id,
+      name,
+      source,
+      scope,
+      loading,
+      ...(required && { required }),
+    }),
+  );
+}
+
+/** What an agent can change of a variable, in short. */
+export function variableVersion({ name, source, loading, required }: Variable) {
+  return contentVersion(name, source, loading, required);
+}
+
+/** The columns pages can show of a variable, by the key links name them by. */
+export function variableColumns(
+  { source }: Pick<Variable, 'source'>,
+  collections: readonly QueryCollection[],
+) {
+  if (source.type !== 'query') {
+    return [{ key: 'value', name: 'value', type: 'text' as const }];
+  }
+
+  const { query } = readStoredQuery(source.query, collections);
+
+  return query
+    ? describeQuery(query, collections).columns.map(({ key, name, type }) => ({
+        key,
+        name,
+        type,
+      }))
+    : [];
+}
+
+type Shown = { name: string; document: PageDocument };
+
+/** The pages that show a variable, also in copies of components. */
+export function pagesOfVariable<Page extends Shown>(
+  variableId: string,
+  pages: readonly Page[],
+  components: Parameters<typeof expandCopies>[1],
+) {
+  return pages.filter(({ document }) =>
+    pageDataVariables(expandCopies(document, components)).includes(variableId),
+  );
+}
+
+/** The columns that only the first of two versions of a variable has. */
+export function ownColumns(
+  [having, lacking]: readonly [Variable, Variable],
+  collections: readonly QueryCollection[],
+) {
+  const others = variableColumns(lacking, collections);
+
+  return variableColumns(having, collections).filter(
+    ({ key }) => !others.some((column) => column.key === key),
+  );
+}
+
+/** Where pages show some columns of a variable, also in copies. */
+export function shownColumns(
+  variableId: string,
+  columns: ReturnType<typeof variableColumns>,
+  pages: readonly Shown[],
+  components: Parameters<typeof expandCopies>[1],
+) {
+  return pages.flatMap(({ name, document }) => {
+    const shown = pageDataColumns(expandCopies(document, components)).get(
+      variableId,
+    );
+
+    return columns
+      .filter(({ key }) => shown?.has(key))
+      .map((column) => ({ page: name, column: column.name }));
+  });
+}

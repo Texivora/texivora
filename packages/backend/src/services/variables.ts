@@ -34,6 +34,7 @@ import { Applications } from './applications';
 import { Collections } from './collections';
 import { Database } from './database';
 import type { Drafted } from './draft-records';
+import { joinedVariables } from './draft-variables';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
@@ -130,7 +131,7 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
-  /** The current revision, with the variables that only a draft has. */
+  /** The current revision, with the new and changed variables of a draft. */
   const currentVariables = Effect.fnUntraced(function* (
     projectId: string,
     drafted?: Drafted,
@@ -141,10 +142,10 @@ const makeVariables = Effect.gen(function* () {
       ...saved,
       variables: {
         ...saved.variables,
-        variables: [
-          ...saved.variables.variables,
-          ...(drafted?.variables ?? []),
-        ],
+        variables: joinedVariables(
+          saved.variables.variables,
+          drafted?.variables,
+        ),
       },
     };
   });

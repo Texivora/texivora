@@ -16,7 +16,7 @@ import {
 import { assetUrl } from '../../../-utils/asset-files';
 import { SitePreview, SitePreviewSkeleton } from '../../site-preview';
 import { DraftArea, DraftSite } from '../layout';
-import { ComponentChanges, PageChanges } from './changes';
+import { ComponentChanges, PageChanges, VariableChanges } from './changes';
 import {
   EditBadge,
   EditBar,
@@ -69,7 +69,7 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { pages, components, current } = useShownEdit();
+  const { pages, components, variables, current } = useShownEdit();
 
   return (
     <EditsLayout>
@@ -110,6 +110,24 @@ function Edits() {
             ))}
           </EditGroup>
         )}
+        {variables.length > 0 && (
+          <EditGroup title='Variables'>
+            {variables.map((variable) => (
+              <EditItem
+                key={variable.id}
+                aria-current={variable === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={variable} />
+                  <OpenEdit edit={variable} />
+                  <EditBadge isNew={false} />
+                </EditBar>
+                <VariableChanges variable={variable} />
+                {variable.before.changedSince && <ChangedSince />}
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
         <AddedWithEdits />
       </EditsList>
       <EditComparison />
@@ -127,13 +145,18 @@ function ChangedSince() {
 }
 
 /**
- * The page or component to look at: the one chosen in the list, or the page
- * that a link in the site led to, before or after the changes.
+ * The change to look at: the one chosen in the list, or the page that a link
+ * in the site led to, before or after the changes.
  */
 function useShownEdit() {
   const { projectId, draftId } = draftRoute.useParams();
   const { review } = useAppEdits();
-  const { files = [], pages = [], components = [] } = review.data ?? {};
+  const {
+    files = [],
+    pages = [],
+    components = [],
+    variables = [],
+  } = review.data ?? {};
   const { page: linked, change, version = 'after' } = draftRoute.useSearch();
   const saved = useQuery({
     ...savedAppQueryOptions(projectId, draftId),
@@ -153,6 +176,7 @@ function useShownEdit() {
   return {
     pages,
     components,
+    variables,
     current,
     version,
     saved,
@@ -245,7 +269,7 @@ function AddedWithEdits() {
   );
 }
 
-/** A page or component as it is, or with the changes. */
+/** What a change shows as it is, or with the changes. */
 function EditComparison() {
   const { projectId } = draftRoute.useParams();
   const navigate = useNavigate();
@@ -303,8 +327,9 @@ function EditComparison() {
         )}
         {files && !file && (
           <p className='text-sm text-muted-foreground'>
-            There is nothing to show yet. This page is made for each item of a
-            collection, and none is published.
+            {current && 'usedOn' in current
+              ? 'There is nothing to show. No page of this app shows it.'
+              : 'There is nothing to show yet. This page is made for each item of a collection, and none is published.'}
           </p>
         )}
         {files && file && (
