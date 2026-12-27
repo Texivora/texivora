@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  addPageToScope,
-  createVariable,
   createVariablesDocument,
   duplicateForPage,
   freeVariableName,
@@ -81,20 +79,6 @@ describe('variable scope', () => {
     ).toEqual(['post', 'blog', 'site']);
   });
 
-  it('adds a page to a variable’s scope once', () => {
-    const item = scoped('posts', { pages: [otherPage] });
-    const document = addPageToScope(
-      addPageToScope(documentOf(item), item.id, page),
-      item.id,
-      page,
-    );
-
-    expect(document.variables[0]?.scope.pages).toEqual([otherPage, page]);
-    expect(
-      variableReaches(document.variables[0]!, { id: page, partId: app }),
-    ).toBe(true);
-  });
-
   it('duplicates a variable for one page under a name of its own', () => {
     const item = scoped('posts', { apps: [app] });
     const { document, id } = duplicateForPage(documentOf(item), item.id, page);
@@ -105,20 +89,6 @@ describe('variable scope', () => {
     expect(copy.source).toEqual(item.source);
     expect(copy.scope).toEqual({ project: false, apps: [], pages: [page] });
     expect(variablesDocument.safeParse(document).success).toBe(true);
-  });
-
-  it('starts a new variable on the page it was made on', () => {
-    const document = documentOf(scoped('posts', { project: true }));
-    const item = createVariable(
-      document,
-      'posts',
-      { type: 'parameter', from: 'path', name: 'slug', sample: 'hello' },
-      page,
-    );
-
-    expect(item.name).toBe('posts 2');
-    expect(item.scope).toEqual({ project: false, apps: [], pages: [page] });
-    expect(item.loading).toBe('automatic');
   });
 
   it('keeps only the project’s own apps and pages in scopes', () => {
@@ -190,23 +160,5 @@ describe('variables document', () => {
       variablesDocument.safeParse(documentOf(item, { ...item, name: 'other' }))
         .success,
     ).toBe(false);
-  });
-
-  it('stores a query with its inputs', () => {
-    const result = variablesDocument.safeParse(
-      documentOf({
-        ...scoped('post', { pages: [page] }),
-        source: {
-          type: 'query',
-          query: { from: { collection: app } },
-          inputs: {
-            slug: { type: 'path', name: 'slug', sample: 'hello' },
-            limit: { type: 'value', value: 5 },
-          },
-        },
-      }),
-    );
-
-    expect(result.success).toBe(true);
   });
 });

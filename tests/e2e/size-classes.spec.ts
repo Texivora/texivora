@@ -6,7 +6,6 @@ import {
   createWorkspace,
   dismissPublishOffer,
   freePage,
-  pageWidth,
   placeElement,
 } from './helpers';
 import { pressKeybinding, studioKeys } from './keybindings';
@@ -31,74 +30,6 @@ async function setWidth(page: Page, width: number) {
   await input.fill(String(width));
   await input.press('Tab');
 }
-
-test('the size class switcher previews the page at each class width', async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await createAccount(
-    page,
-    `sizes-${crypto.randomUUID()}@example.test`,
-    'Size owner',
-  );
-  const workspace = await createWorkspace(page, 'Size workspace');
-  await createApplication(page, workspace, 'Size test');
-  const canvas = page.getByLabel('Page canvas', { exact: true });
-  const root = canvas.locator('[data-element-id="root"]');
-  const sizes = page.getByRole('radiogroup', { name: 'Size class' });
-  await placeElement(page, 'Text', 60, 60, 320, 80);
-  await expect.poll(() => pageWidth(root)).toBe(1440);
-
-  // A web app is designed for desktops; other classes edit their overrides.
-  await expect(
-    sizes.getByRole('radio', { name: 'Desktop (designed for)' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await sizes.getByRole('radio', { name: 'Phone' }).click();
-  await expect(page).toHaveURL(/size=compact/);
-  await expect.poll(() => pageWidth(root)).toBe(393);
-  await expect(page.getByText('Editing the Phone layout.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Text', exact: true }),
-  ).toBeEnabled();
-  await sizes.getByRole('radio', { name: 'Tablet' }).click();
-  await expect(page).toHaveURL(/size=medium/);
-  await expect.poll(() => pageWidth(root)).toBe(834);
-
-  await page.getByRole('link', { name: 'Back to Desktop' }).click();
-  await expect(page).not.toHaveURL(/size=/);
-  await expect.poll(() => pageWidth(root)).toBe(1440);
-  await expect(page.getByText(/^Editing the/)).toBeHidden();
-
-  // A preview fills its pane, as the published page fills its window.
-  await page.getByRole('button', { name: 'Preview page', exact: true }).click();
-  await expect
-    .poll(() =>
-      root.evaluate((element) => {
-        const pane = element.closest('[data-canvas-viewport]')!;
-
-        return Math.abs(
-          element.getBoundingClientRect().width - pane.clientWidth,
-        );
-      }),
-    )
-    .toBeLessThan(2);
-  await sizes.getByRole('radio', { name: 'Phone' }).click();
-  await expect.poll(() => pageWidth(root)).toBe(393);
-  await sizes.getByRole('radio', { name: /^Desktop/ }).click();
-  await page.getByRole('button', { name: 'Edit page', exact: true }).click();
-  await expect.poll(() => pageWidth(root)).toBe(1440);
-
-  // Narrow windows keep one button with a menu, so the header still fits.
-  await page.setViewportSize({ width: 834, height: 1194 });
-  await expect(sizes).toBeHidden();
-  await page.getByRole('button', { name: 'Size class: Desktop' }).click();
-  await page.getByRole('menuitemradio', { name: 'Phone' }).click();
-  await expect(page).toHaveURL(/size=compact/);
-  await expect.poll(() => pageWidth(root)).toBe(393);
-  await expect(
-    page.getByRole('button', { name: 'Size class: Phone' }),
-  ).toBeVisible();
-});
 
 test('an owner adapts a page for phones and publishes it', async ({
   page,

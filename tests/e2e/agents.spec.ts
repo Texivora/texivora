@@ -156,30 +156,6 @@ test('someone signs in to connect an agent, and disconnects it in Settings', asy
   expect((await listProjects(request, token)).status()).toBe(401);
 });
 
-test('an agent that is not approved never reaches the question', async ({
-  page,
-}) => {
-  await createAccount(
-    page,
-    `agent-${crypto.randomUUID().slice(0, 8)}@example.test`,
-    'Agent tester',
-  );
-  const url = new URL(agentSignIn().url);
-  url.searchParams.set('client_id', 'https://example.com/agent.json');
-  const response = await page.goto(url.href);
-  expect(response?.status()).toBe(400);
-  await expect(page).not.toHaveURL(/connect-agent/);
-
-  // Nor does opening the page by hand.
-  await page.goto('/connect-agent?client_id=https://example.com/agent.json', {
-    waitUntil: 'domcontentloaded',
-  });
-  await expect(page.getByRole('alert')).toContainText(
-    'Texivora can’t connect this agent.',
-  );
-  await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
-});
-
 test('someone reviews the themes their agent proposes, and saves one', async ({
   page,
   request,

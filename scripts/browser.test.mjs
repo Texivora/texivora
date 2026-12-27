@@ -7,7 +7,6 @@ import { browserAccount } from './browser-account.mjs';
 import {
   browserOrigins,
   browserWorkerConfig,
-  browserWorkers,
   sitesOrigin,
   sitesWorkerConfig,
   studioOrigin,
@@ -116,28 +115,6 @@ test('a run skips ports that another server is using', async () => {
     assert.equal(picks.length, 0);
   } finally {
     other.close();
-  }
-});
-
-test('the worker count is a small whole number', () => {
-  const previous = process.env.BROWSER_WORKERS;
-
-  try {
-    delete process.env.BROWSER_WORKERS;
-    assert.equal(browserWorkers(), 2);
-    process.env.BROWSER_WORKERS = '3';
-    assert.equal(browserWorkers(), 3);
-
-    for (const invalid of ['0', '1.5', '9', 'many']) {
-      process.env.BROWSER_WORKERS = invalid;
-      assert.throws(() => browserWorkers());
-    }
-  } finally {
-    if (previous === undefined) {
-      delete process.env.BROWSER_WORKERS;
-    } else {
-      process.env.BROWSER_WORKERS = previous;
-    }
   }
 });
 

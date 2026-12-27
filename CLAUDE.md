@@ -6,4 +6,4 @@ Read AGENTS.md and load each jfdevelops skill it lists before the applicable tas
 
 <!-- jfdevelops:end -->
 
-Every pull request that changes something a person can see carries screenshots in its description. AGENTS.md's workflow says how to take, store and embed them.
+[AGENTS.md](AGENTS.md) is the one source of this project's rules, for every agent: engineering, testing, workflow and pull requests. Follow all of it, and add new rules there rather than here.

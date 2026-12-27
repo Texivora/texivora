@@ -6,8 +6,6 @@
 // Claim a file only for every spec that exercises it. A claim from a spec of
 // the file's own app replaces that app's whole suite, so a claim that misses a
 // spec skips it. A claim from another app's spec only adds that spec.
-const canvasContentDrop =
-  'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts';
 const componentPropEditor = [
   'apps/studio/src/routes/_studio/projects/-components/editor/components/props-editor.tsx',
   'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-details.tsx',
@@ -32,36 +30,9 @@ export const coverage = {
   ],
   'collection-lists.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
-    canvasContentDrop,
   ],
-  'domains.spec.ts': [
-    'apps/studio/src/routes/_studio/projects/-components/domains/**',
-    'apps/studio/src/routes/_studio/projects/-utils/domains.ts',
-    'packages/backend/src/services/domains.ts',
-  ],
-  'item-pages.spec.ts': [
-    'apps/studio/src/routes/_studio/projects/-components/editor/item-page.tsx',
-    'apps/studio/src/routes/_studio/projects/-hooks/collection-samples.ts',
-    'apps/studio/src/routes/_studio/projects/-utils/item-pages.ts',
-  ],
-  'page-images.spec.ts': [canvasContentDrop],
-  'page-icons.spec.ts': [
-    'packages/icons/**',
-    'packages/backend/src/services/icons.ts',
-    'packages/backend/src/services/plugins.ts',
-    'apps/studio/src/routes/_studio/projects/-components/icons/**',
-    'apps/studio/src/routes/_studio/projects/-components/editor/icon-inspector.tsx',
-    'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',
-    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/icon.tsx',
-    'apps/studio/src/routes/_studio/projects/-hooks/icon-drawing.ts',
-    'apps/studio/src/routes/_studio/projects/-utils/icons.ts',
-    'apps/studio/src/routes/_studio/projects/-utils/icon-names.ts',
-  ],
-  'hover-designs.spec.ts': [
-    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/hover-border.tsx',
-    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/hover-rules.tsx',
-    'apps/studio/src/routes/_studio/projects/-components/editor/hover-design.ts',
-    'packages/page-renderer/src/hover.ts',
+  'page-images.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts',
   ],
   'text-links.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',
@@ -92,16 +63,9 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-rows.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/section-scroll.ts',
   ],
-  'theme-import.spec.ts': [
-    'packages/theme-import/**',
-    'packages/backend/src/website/**',
-    'apps/studio/src/routes/_studio/projects/-components/theme/import/**',
-    'apps/studio/src/routes/_studio/projects/-components/theme/export-button.tsx',
-  ],
   'theme.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/theme/sortable-row.tsx',
   ],
-  'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
   'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],

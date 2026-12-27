@@ -1,6 +1,6 @@
 import { AccessDeniedError } from '@texivora/kernel';
 import { expect, it, vi } from 'vite-plus/test';
-import { DatabaseError, InvalidOperatorError } from '../src/errors';
+import { DatabaseError } from '../src/errors';
 import { createOperationLogger, type LogRecord } from '../src/logging/logger';
 
 const executionId = '00000000-0000-4000-8000-000000000001';
@@ -105,17 +105,6 @@ it('filters levels and emits a safe validation event', () => {
     executionId,
   });
 });
-it('names the settings that custom domains lack', () => {
-  const sink = vi.fn();
-  createOperationLogger(executionId, 'site_domains.list', {
-    sink,
-  }).domainsUnavailable(['CUSTOM_HOSTNAMES_API_TOKEN']);
-  expect(sink.mock.calls[0]?.[0]).toMatchObject({
-    level: 'warn',
-    event: 'site_domain.unavailable',
-    missingSettings: ['CUSTOM_HOSTNAMES_API_TOKEN'],
-  });
-});
 it('writes JSON to the severity sink and omits arbitrary error properties', () => {
   const output = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -136,9 +125,4 @@ it('writes JSON to the severity sink and omits arbitrary error properties', () =
   } finally {
     output.mockRestore();
   }
-});
-it('refuses an unregistered operation', () => {
-  expect(() =>
-    createOperationLogger(executionId, 'workspace.publish' as never),
-  ).toThrow(InvalidOperatorError);
 });

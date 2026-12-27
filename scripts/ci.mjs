@@ -134,14 +134,11 @@ export function browserCommand(apps, specs = []) {
     throw new Error('APPS must contain studio and/or website.');
   }
 
-  // Polish tests cover interface details and run locally with pnpm test:e2e.
   // Paths, not names: a name also matches longer ones, such as editor.spec.ts
   // matching workspace-editor.spec.ts. Playwright reads them before options.
   return [
     'test:e2e',
     ...specs.map((spec) => `tests/e2e/${spec}`),
-    '--grep-invert',
-    '@polish',
     ...[...new Set(apps)].flatMap((app) => ['--project', app]),
   ];
 }

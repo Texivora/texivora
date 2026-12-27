@@ -229,8 +229,6 @@ export async function dismissPublishOffer(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
-/** Picks a project type from the project header's actions menu. */
-
 /**
  * New pages stack their children vertically. Tests that place elements by
  * position switch the page to free placement first.

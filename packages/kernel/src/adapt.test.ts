@@ -74,12 +74,6 @@ function node(document: PageDocument, id: string) {
 }
 
 describe('adapting to narrower size classes', () => {
-  it('leaves the base class alone', () => {
-    const document = page();
-
-    expect(adaptDocument(document, 'expanded', 'expanded')).toBe(document);
-  });
-
   it('turns a spread out row into a column on phones', () => {
     const row = node(adaptDocument(page(), 'compact', 'expanded'), 'row');
 
@@ -326,12 +320,6 @@ describe('adapting to narrower size classes', () => {
     expect(fontSize(phone, 'tok_text_heading1')).toBe(34);
     expect(fontSize(tablet, 'tok_text_heading1')).toBe(41);
     expect(fontSize(phone, 'tok_text_body')).toBe(16);
-  });
-
-  it('keeps the theme on desktops', () => {
-    const theme = starterTheme();
-
-    expect(adaptTheme(theme, 'expanded')).toBe(theme);
   });
 
   it('keeps a phone-first page in a centered column on wider screens', () => {

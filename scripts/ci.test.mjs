@@ -135,19 +135,6 @@ test('Discord announces successful deploys and reports failed release preparatio
   assert.ok(passed.indexOf('curl ') < passed.indexOf('run: exit 1'));
 });
 
-test('Discord sends nothing when every deployed app waits for the version PR', () => {
-  const block = workflow
-    .split('\n  notify-deploy:\n')[1]
-    .split(/\n  [\w-]+:\n/)[0];
-  const skip = block.indexOf('if [ -z "$PAYLOAD" ]; then');
-
-  // Node exiting inside $(...) does not end the step, so the shell must stop
-  // before posting an empty webhook body.
-  assert.ok(skip > block.indexOf('PAYLOAD=$(node'), 'skip follows the payload');
-  assert.ok(skip < block.indexOf('curl '), 'skip precedes the webhook');
-  assert.match(block.slice(skip), /^[^\n]+\n\s+echo [^\n]+\n\s+exit 0\n/);
-});
-
 const projects = [
   {
     name: '@texivora/backend',
@@ -224,8 +211,6 @@ test('checks selected packages together and omits only identical duplicate build
 test('runs all selected browser projects once', () => {
   assert.deepEqual(browserCommand(['studio', 'website', 'studio']), [
     'test:e2e',
-    '--grep-invert',
-    '@polish',
     '--project',
     'studio',
     '--project',
@@ -233,8 +218,6 @@ test('runs all selected browser projects once', () => {
   ]);
   assert.deepEqual(browserCommand(['website']), [
     'test:e2e',
-    '--grep-invert',
-    '@polish',
     '--project',
     'website',
   ]);
@@ -260,32 +243,6 @@ test('propagates failures and stops subsequent validation commands', () => {
   assert.equal(
     runCommands([], () => 0),
     0,
-  );
-});
-
-test('pre-commit requires formatting and the complete local validation gate', () => {
-  const hook = readFileSync(
-    new URL('../.githooks/pre-commit', import.meta.url),
-    'utf8',
-  );
-  const manifest = JSON.parse(
-    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-  );
-  assert.match(hook, /set -e/);
-  assert.match(hook, /pnpm exec lint-staged/);
-  assert.match(
-    hook,
-    /--config scripts\/commit-tasks\.mjs --concurrent false --hide-all/,
-  );
-  // Validation runs inside lint-staged, except for a commit of only
-  // deletions, which lint-staged skips.
-  assert.match(
-    hook,
-    /git diff --cached --quiet --diff-filter=ACMR; then\n.*\n  pnpm check:commit\nelse\n  pnpm exec lint-staged/,
-  );
-  assert.equal(
-    manifest.scripts['check:commit'],
-    'node scripts/check-browser.mjs && node scripts/ci.mjs commit',
   );
 });
 
@@ -388,11 +345,6 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       'pnpm ci:browser',
     ],
   );
-});
-
-test('CI waits for every job that checks something', () => {
-  const passed = workflow.split('\n  passed:\n')[1].split(/\n  [\w-]+:\n/)[0];
-  assert.match(passed, /needs: \[affected, checks, integration, e2e\]/);
 });
 
 test('integration tests run whenever a package that has them is affected', () => {

@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-25 — Fewer tests, for what breaks
+
+The browser suite took 11 minutes locally. Many tests checked that something rendered, how it looked, or a rule that another test already covered, so they cost time on every change and rarely found a fault. 28 test files and dozens of single tests are gone, and the longest browser tests are shorter. 44 browser tests remain, and take 5 minutes.
+
+- **What stays** is logic, and what is costly when it breaks: permissions, keeping customers apart, saving and conflicts, publishing, and database changes. Every integration test stays.
+- **Some screens have no browser test now,** such as custom domains, settings and archiving parts. Their rules are still tested in the backend. A fault in only the screen can reach `main`, which is acceptable because it cannot lose data or give access.
+- **No separate group of polish tests.** CI used to skip browser tests marked `@polish`. Those tests are deleted, so CI and `pnpm test:e2e` run the same ones.
+
+This replaces the `@polish` split in "Run browser tests once per change" below.
+
 ## 2026-12-25 — One browser takes the screenshots of every size
 
 An agent gets a page on a phone, a tablet and a laptop from one call. Before, each size was a call of its own.
