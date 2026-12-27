@@ -1,5 +1,138 @@
 [
   {
+    "version": "0.86.0",
+    "changes": [
+      "Workspace owners can now change the icons of a pack they uploaded by adding or replacing them with SVG files, or removing icons.",
+      "The new icons appear in every project that uses the pack.",
+      "An icon that a page still shows can't be removed."
+    ]
+  },
+  {
+    "version": "0.85.0",
+    "changes": [
+      "Workspace owners can now edit the plugins they added, including the name, description, icon maker, and license.",
+      "They can also choose which projects can use a plugin, instead of all of them."
+    ]
+  },
+  {
+    "version": "0.84.2",
+    "changes": [
+      "A project now appears as soon as you click it, and its editor fills in right after."
+    ]
+  },
+  {
+    "version": "0.84.1",
+    "changes": [
+      "Project links now go straight to the first page, so opening a project no longer passes through two intermediate addresses."
+    ]
+  },
+  {
+    "version": "0.84.0",
+    "changes": [
+      "Workspace owners can turn a folder of SVG files into an icon pack from `Plugins`.",
+      "A preview shows how the icons will look first, and which files can't be used."
+    ]
+  },
+  {
+    "version": "0.83.1",
+    "changes": [
+      "You can now type a page's name or address without the canvas redrawing unexpectedly.",
+      "Editing a page no longer copies its design around unexpectedly."
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "changes": [
+      "Workspace owners can now add any open icon pack from a list of more than 200 in `Plugins`, and every project in the workspace can install it."
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "changes": [
+      "An agent can move a website and transfer its old addresses to the new ones.",
+      "Redirects created during the move wait in draft mode until the app is added to the project.",
+      "Once the app is added to the project, the site receives those redirects."
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "changes": [
+      "You can now set up redirects for sites, which forward old URLs to new ones so existing links continue to work after a site move."
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.79.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.78.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.78.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.77.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.76.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.75.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.74.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.73.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.72.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.72.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.71.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.70.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.69.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.68.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.67.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.66.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.65.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.64.2",
     "changes": ["Studio now uses layout library version 4.8."]
   },

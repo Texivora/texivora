@@ -1,5 +1,71 @@
 # @texivora/database
 
+## 0.33.0
+
+### Minor Changes
+
+- a03aca5: The owner of a workspace can change the icons of a pack they uploaded: add or replace icons with SVG files, and remove others. Every project that has the pack gets the new icons, and an icon that a page still shows can't be removed.
+
+## 0.32.0
+
+### Minor Changes
+
+- a53c9b4: The owner of a workspace can edit the plugins they added: the name, the description, who made the icons and their license. They can also choose which projects can use a plugin, instead of all of them.
+
+## 0.31.0
+
+### Minor Changes
+
+- d408878: The owner of a workspace can add any open icon pack under **Plugins**, from a list of more than 200. All projects in the workspace can install it.
+
+## 0.30.1
+
+### Patch Changes
+
+- 2473a77: An agent that moves a website can send its old addresses to the new ones. The redirects wait in the draft, and the site gets them when you add the app to the project.
+
+## 0.30.0
+
+### Minor Changes
+
+- 0d80a99: Sites have **Redirects**, beside Releases. They send an old address, or everything below one, to a new one, so old links keep working after a site moves.
+
+## 0.29.4
+
+### Patch Changes
+
+- 4ea107e: An app that an agent builds comes with its images. The agent takes them from a website or uploads the files it works with. They join your library when you add the app to the project, and are deleted if you discard it.
+
+## 0.29.3
+
+### Patch Changes
+
+- 174a20e: An app that an agent builds comes with its content. Posts, projects or team members go into collections with their items, with lists that show them and a page for each one, and you edit them in Studio like any other.
+
+## 0.29.2
+
+### Patch Changes
+
+- 262a9a1: An app that an agent builds comes with components. Its header, footer and cards are each made once and used everywhere, so you change them in one place.
+
+## 0.29.1
+
+### Patch Changes
+
+- 5dd9bef: Keep new apps that an agent builds in a draft on the server, until the person accepts them.
+
+## 0.29.0
+
+### Minor Changes
+
+- 6a2b0db: A connected agent can read a project's theme, check one and propose one. It gives you an address that opens its proposal in the theme import steps, where you choose what to take. Nothing changes until you save.
+
+## 0.28.0
+
+### Minor Changes
+
+- 578359a: Connect Claude Code or Codex to Texivora. Your agent asks for access in the browser, you choose whether to allow it, and it can then list the projects you design in. Settings has a new Agents section to connect one and to disconnect it again.
+
 ## 0.27.0
 
 ### Minor Changes

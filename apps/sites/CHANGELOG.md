@@ -1,5 +1,181 @@
 # @texivora/sites
 
+## 0.8.5
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/backend@0.69.0
+  - @texivora/kernel@0.54.0
+
+## 0.8.4
+
+### Patch Changes
+
+- Updated dependencies [a53c9b4]
+  - @texivora/backend@0.68.0
+
+## 0.8.3
+
+### Patch Changes
+
+- @texivora/backend@0.67.1
+
+## 0.8.2
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/backend@0.67.0
+  - @texivora/kernel@0.53.0
+
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/backend@0.66.0
+  - @texivora/kernel@0.52.1
+
+## 0.8.0
+
+### Minor Changes
+
+- 0d80a99: Sites have **Redirects**, beside Releases. They send an old address, or everything below one, to a new one, so old links keep working after a site moves.
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/backend@0.65.0
+  - @texivora/kernel@0.52.0
+
+## 0.7.0
+
+### Minor Changes
+
+- 23b1745: Collections have a new kind of field, **Formatted text**. It holds Markdown, and pages show it as an article with headings, lists, quotes, tables, code and links.
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/backend@0.64.0
+  - @texivora/kernel@0.51.0
+
+## 0.6.22
+
+### Patch Changes
+
+- 909636a: A page's address can have several parts, such as `work/notes`. So can the address that the pages of a collection's items start with.
+- Updated dependencies [909636a]
+  - @texivora/backend@0.63.0
+  - @texivora/kernel@0.50.0
+
+## 0.6.21
+
+### Patch Changes
+
+- Updated dependencies [32eb031]
+  - @texivora/backend@0.62.0
+
+## 0.6.20
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/backend@0.61.0
+  - @texivora/kernel@0.49.6
+
+## 0.6.19
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/backend@0.60.0
+  - @texivora/kernel@0.49.5
+
+## 0.6.18
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/backend@0.59.0
+  - @texivora/kernel@0.49.4
+
+## 0.6.17
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/backend@0.58.0
+  - @texivora/kernel@0.49.3
+
+## 0.6.16
+
+### Patch Changes
+
+- Updated dependencies [5dd9bef]
+  - @texivora/backend@0.57.1
+  - @texivora/kernel@0.49.2
+
+## 0.6.15
+
+### Patch Changes
+
+- Updated dependencies [93c9e07]
+  - @texivora/backend@0.57.0
+
+## 0.6.14
+
+### Patch Changes
+
+- Updated dependencies [227881f]
+  - @texivora/backend@0.56.0
+  - @texivora/kernel@0.49.1
+
+## 0.6.13
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/backend@0.55.0
+  - @texivora/kernel@0.49.0
+
+## 0.6.12
+
+### Patch Changes
+
+- Updated dependencies [3d7ff7d]
+  - @texivora/backend@0.54.0
+
+## 0.6.11
+
+### Patch Changes
+
+- Updated dependencies [c8932ae]
+  - @texivora/backend@0.53.0
+
+## 0.6.10
+
+### Patch Changes
+
+- Updated dependencies [f74b01e]
+  - @texivora/backend@0.52.0
+
+## 0.6.9
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/backend@0.51.0
+  - @texivora/kernel@0.48.0
+
+## 0.6.8
+
+### Patch Changes
+
+- Updated dependencies [578359a]
+  - @texivora/backend@0.50.0
+
 ## 0.6.7
 
 ### Patch Changes

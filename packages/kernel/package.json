@@ -1,7 +1,7 @@
 {
   "name": "@texivora/kernel",
   "private": true,
-  "version": "0.47.0",
+  "version": "0.54.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

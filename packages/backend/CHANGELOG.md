@@ -1,5 +1,280 @@
 # @texivora/backend
 
+## 0.69.0
+
+### Minor Changes
+
+- a03aca5: The owner of a workspace can change the icons of a pack they uploaded: add or replace icons with SVG files, and remove others. Every project that has the pack gets the new icons, and an icon that a page still shows can't be removed.
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/database@0.33.0
+  - @texivora/kernel@0.54.0
+  - @texivora/icons@0.4.1
+  - @texivora/page-renderer@0.19.4
+  - @texivora/queries@0.10.4
+  - @texivora/theme-import@0.3.13
+
+## 0.68.0
+
+### Minor Changes
+
+- a53c9b4: The owner of a workspace can edit the plugins they added: the name, the description, who made the icons and their license. They can also choose which projects can use a plugin, instead of all of them.
+
+### Patch Changes
+
+- Updated dependencies [a53c9b4]
+  - @texivora/database@0.32.0
+
+## 0.67.1
+
+### Patch Changes
+
+- Updated dependencies [7310947]
+  - @texivora/icons@0.4.0
+
+## 0.67.0
+
+### Minor Changes
+
+- d408878: The owner of a workspace can add any open icon pack under **Plugins**, from a list of more than 200. All projects in the workspace can install it.
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/database@0.31.0
+  - @texivora/icons@0.3.0
+  - @texivora/kernel@0.53.0
+  - @texivora/page-renderer@0.19.3
+  - @texivora/queries@0.10.3
+  - @texivora/theme-import@0.3.12
+
+## 0.66.0
+
+### Minor Changes
+
+- 2473a77: An agent that moves a website can send its old addresses to the new ones. The redirects wait in the draft, and the site gets them when you add the app to the project.
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/database@0.30.1
+  - @texivora/kernel@0.52.1
+  - @texivora/icons@0.2.15
+  - @texivora/page-renderer@0.19.2
+  - @texivora/queries@0.10.2
+  - @texivora/theme-import@0.3.11
+
+## 0.65.0
+
+### Minor Changes
+
+- 0d80a99: Sites have **Redirects**, beside Releases. They send an old address, or everything below one, to a new one, so old links keep working after a site moves.
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/database@0.30.0
+  - @texivora/kernel@0.52.0
+  - @texivora/icons@0.2.14
+  - @texivora/page-renderer@0.19.1
+  - @texivora/queries@0.10.1
+  - @texivora/theme-import@0.3.10
+
+## 0.64.0
+
+### Minor Changes
+
+- 23b1745: Collections have a new kind of field, **Formatted text**. It holds Markdown, and pages show it as an article with headings, lists, quotes, tables, code and links.
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/kernel@0.51.0
+  - @texivora/page-renderer@0.19.0
+  - @texivora/queries@0.10.0
+  - @texivora/icons@0.2.13
+  - @texivora/theme-import@0.3.9
+
+## 0.63.0
+
+### Minor Changes
+
+- 909636a: A page's address can have several parts, such as `work/notes`. So can the address that the pages of a collection's items start with.
+
+### Patch Changes
+
+- Updated dependencies [909636a]
+  - @texivora/kernel@0.50.0
+  - @texivora/page-renderer@0.18.7
+  - @texivora/icons@0.2.12
+  - @texivora/queries@0.9.20
+  - @texivora/theme-import@0.3.8
+
+## 0.62.0
+
+### Minor Changes
+
+- 32eb031: Projects open much faster. Studio gets a project ready when you point at it, so it is there when you click, and moving between screens no longer waits for the server to check who you are.
+
+## 0.61.0
+
+### Minor Changes
+
+- 4ea107e: An app that an agent builds comes with its images. The agent takes them from a website or uploads the files it works with. They join your library when you add the app to the project, and are deleted if you discard it.
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/kernel@0.49.6
+  - @texivora/database@0.29.4
+  - @texivora/icons@0.2.11
+  - @texivora/page-renderer@0.18.6
+  - @texivora/queries@0.9.19
+  - @texivora/theme-import@0.3.7
+
+## 0.60.0
+
+### Minor Changes
+
+- 174a20e: An app that an agent builds comes with its content. Posts, projects or team members go into collections with their items, with lists that show them and a page for each one, and you edit them in Studio like any other.
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/kernel@0.49.5
+  - @texivora/database@0.29.3
+  - @texivora/icons@0.2.10
+  - @texivora/page-renderer@0.18.5
+  - @texivora/queries@0.9.18
+  - @texivora/theme-import@0.3.6
+
+## 0.59.0
+
+### Minor Changes
+
+- 262a9a1: An app that an agent builds comes with components. Its header, footer and cards are each made once and used everywhere, so you change them in one place.
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/kernel@0.49.4
+  - @texivora/database@0.29.2
+  - @texivora/icons@0.2.9
+  - @texivora/page-renderer@0.18.4
+  - @texivora/queries@0.9.17
+  - @texivora/theme-import@0.3.5
+
+## 0.58.0
+
+### Minor Changes
+
+- 9aaec66: A connected agent can build a new app for you. Describe the site, or have it rebuild one you already have, and it makes the pages in a draft. You open the draft in Studio, click through it like a real site, and add it to your project or discard it. Nothing is published until you do that yourself.
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/kernel@0.49.3
+  - @texivora/icons@0.2.8
+  - @texivora/page-renderer@0.18.3
+  - @texivora/queries@0.9.16
+  - @texivora/theme-import@0.3.4
+
+## 0.57.1
+
+### Patch Changes
+
+- 5dd9bef: Keep new apps that an agent builds in a draft on the server, until the person accepts them.
+- Updated dependencies [5dd9bef]
+  - @texivora/kernel@0.49.2
+  - @texivora/database@0.29.1
+  - @texivora/icons@0.2.7
+  - @texivora/page-renderer@0.18.2
+  - @texivora/queries@0.9.15
+  - @texivora/theme-import@0.3.3
+
+## 0.57.0
+
+### Minor Changes
+
+- 93c9e07: You can connect Claude on claude.ai and in its apps, not only Claude Code and Codex. If you try an agent that Texivora does not work with yet, a page says so and names the ones that do.
+
+## 0.56.0
+
+### Minor Changes
+
+- 227881f: A connected agent sees a page on a phone, a tablet and a laptop at once, instead of asking for each. When the browser that takes the screenshots is busy, Studio waits for it, so the agent does not have to try again.
+
+### Patch Changes
+
+- Updated dependencies [227881f]
+  - @texivora/kernel@0.49.1
+  - @texivora/page-renderer@0.18.1
+  - @texivora/icons@0.2.6
+  - @texivora/queries@0.9.14
+  - @texivora/theme-import@0.3.2
+
+## 0.55.0
+
+### Minor Changes
+
+- 705b1f0: A connected agent can look at your pages. It takes a screenshot of a page on a phone, a tablet or a laptop, as visitors would see it, and is told about text that is cut off, overlaps or is hard to read. Ask it what to fix on a page, or have it try a theme on one before it proposes it.
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/kernel@0.49.0
+  - @texivora/page-renderer@0.18.0
+  - @texivora/icons@0.2.5
+  - @texivora/queries@0.9.13
+  - @texivora/theme-import@0.3.1
+
+## 0.54.0
+
+### Minor Changes
+
+- 3d7ff7d: Tell your agent what your theme should look like. **For your agent** now asks for it in your own words: describe a look, name a website you like, point to your code, or mix them. Your agent reads a website's real colors, fonts and corners through Texivora, and asks you when you leave it open.
+
+## 0.53.0
+
+### Minor Changes
+
+- c8932ae: A connected agent can read your projects: their pages, components, variables and collections, as short outlines with any part in full. It also gets a guide to how Texivora works, so you can ask it how a page is built or where its content comes from. It still changes nothing without your review.
+
+## 0.52.0
+
+### Minor Changes
+
+- f74b01e: Have your agent make the theme. Choose **For your agent** when you import a theme, and paste the prompt into Claude Code or Codex. The theme opens for review as soon as your agent is done.
+
+## 0.51.0
+
+### Minor Changes
+
+- 6a2b0db: A connected agent can read a project's theme, check one and propose one. It gives you an address that opens its proposal in the theme import steps, where you choose what to take. Nothing changes until you save.
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/database@0.29.0
+  - @texivora/kernel@0.48.0
+  - @texivora/theme-import@0.3.0
+  - @texivora/icons@0.2.4
+  - @texivora/page-renderer@0.17.5
+  - @texivora/queries@0.9.12
+
+## 0.50.0
+
+### Minor Changes
+
+- 578359a: Connect Claude Code or Codex to Texivora. Your agent asks for access in the browser, you choose whether to allow it, and it can then list the projects you design in. Settings has a new Agents section to connect one and to disconnect it again.
+
+### Patch Changes
+
+- Updated dependencies [578359a]
+  - @texivora/database@0.28.0
+
 ## 0.49.0
 
 ### Minor Changes

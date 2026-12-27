@@ -1,5 +1,107 @@
 # @texivora/queries
 
+## 0.10.4
+
+### Patch Changes
+
+- Updated dependencies [a03aca5]
+  - @texivora/kernel@0.54.0
+
+## 0.10.3
+
+### Patch Changes
+
+- Updated dependencies [d408878]
+  - @texivora/kernel@0.53.0
+
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [2473a77]
+  - @texivora/kernel@0.52.1
+
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [0d80a99]
+  - @texivora/kernel@0.52.0
+
+## 0.10.0
+
+### Minor Changes
+
+- 23b1745: Collections have a new kind of field, **Formatted text**. It holds Markdown, and pages show it as an article with headings, lists, quotes, tables, code and links.
+
+### Patch Changes
+
+- Updated dependencies [23b1745]
+  - @texivora/kernel@0.51.0
+
+## 0.9.20
+
+### Patch Changes
+
+- Updated dependencies [909636a]
+  - @texivora/kernel@0.50.0
+
+## 0.9.19
+
+### Patch Changes
+
+- Updated dependencies [4ea107e]
+  - @texivora/kernel@0.49.6
+
+## 0.9.18
+
+### Patch Changes
+
+- Updated dependencies [174a20e]
+  - @texivora/kernel@0.49.5
+
+## 0.9.17
+
+### Patch Changes
+
+- Updated dependencies [262a9a1]
+  - @texivora/kernel@0.49.4
+
+## 0.9.16
+
+### Patch Changes
+
+- Updated dependencies [9aaec66]
+  - @texivora/kernel@0.49.3
+
+## 0.9.15
+
+### Patch Changes
+
+- Updated dependencies [5dd9bef]
+  - @texivora/kernel@0.49.2
+
+## 0.9.14
+
+### Patch Changes
+
+- Updated dependencies [227881f]
+  - @texivora/kernel@0.49.1
+
+## 0.9.13
+
+### Patch Changes
+
+- Updated dependencies [705b1f0]
+  - @texivora/kernel@0.49.0
+
+## 0.9.12
+
+### Patch Changes
+
+- Updated dependencies [6a2b0db]
+  - @texivora/kernel@0.48.0
+
 ## 0.9.11
 
 ### Patch Changes

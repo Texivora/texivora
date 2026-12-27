@@ -1,5 +1,89 @@
 # @texivora/kernel
 
+## 0.54.0
+
+### Minor Changes
+
+- a03aca5: The owner of a workspace can change the icons of a pack they uploaded: add or replace icons with SVG files, and remove others. Every project that has the pack gets the new icons, and an icon that a page still shows can't be removed.
+
+## 0.53.0
+
+### Minor Changes
+
+- d408878: The owner of a workspace can add any open icon pack under **Plugins**, from a list of more than 200. All projects in the workspace can install it.
+
+## 0.52.1
+
+### Patch Changes
+
+- 2473a77: An agent that moves a website can send its old addresses to the new ones. The redirects wait in the draft, and the site gets them when you add the app to the project.
+
+## 0.52.0
+
+### Minor Changes
+
+- 0d80a99: Sites have **Redirects**, beside Releases. They send an old address, or everything below one, to a new one, so old links keep working after a site moves.
+
+## 0.51.0
+
+### Minor Changes
+
+- 23b1745: Collections have a new kind of field, **Formatted text**. It holds Markdown, and pages show it as an article with headings, lists, quotes, tables, code and links.
+
+## 0.50.0
+
+### Minor Changes
+
+- 909636a: A page's address can have several parts, such as `work/notes`. So can the address that the pages of a collection's items start with.
+
+## 0.49.6
+
+### Patch Changes
+
+- 4ea107e: An app that an agent builds comes with its images. The agent takes them from a website or uploads the files it works with. They join your library when you add the app to the project, and are deleted if you discard it.
+
+## 0.49.5
+
+### Patch Changes
+
+- 174a20e: An app that an agent builds comes with its content. Posts, projects or team members go into collections with their items, with lists that show them and a page for each one, and you edit them in Studio like any other.
+
+## 0.49.4
+
+### Patch Changes
+
+- 262a9a1: An app that an agent builds comes with components. Its header, footer and cards are each made once and used everywhere, so you change them in one place.
+
+## 0.49.3
+
+### Patch Changes
+
+- 9aaec66: A connected agent can build a new app for you. Describe the site, or have it rebuild one you already have, and it makes the pages in a draft. You open the draft in Studio, click through it like a real site, and add it to your project or discard it. Nothing is published until you do that yourself.
+
+## 0.49.2
+
+### Patch Changes
+
+- 5dd9bef: Keep new apps that an agent builds in a draft on the server, until the person accepts them.
+
+## 0.49.1
+
+### Patch Changes
+
+- 227881f: A connected agent sees a page on a phone, a tablet and a laptop at once, instead of asking for each. When the browser that takes the screenshots is busy, Studio waits for it, so the agent does not have to try again.
+
+## 0.49.0
+
+### Minor Changes
+
+- 705b1f0: A connected agent can look at your pages. It takes a screenshot of a page on a phone, a tablet or a laptop, as visitors would see it, and is told about text that is cut off, overlaps or is hard to read. Ask it what to fix on a page, or have it try a theme on one before it proposes it.
+
+## 0.48.0
+
+### Minor Changes
+
+- 6a2b0db: A connected agent can read a project's theme, check one and propose one. It gives you an address that opens its proposal in the theme import steps, where you choose what to take. Nothing changes until you save.
+
 ## 0.47.0
 
 ### Minor Changes
