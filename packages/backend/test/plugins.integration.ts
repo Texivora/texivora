@@ -335,7 +335,7 @@ it('changes what a plugin says and which projects can use it', async () => {
   const changes = {
     name: 'Brand',
     description: '',
-    author: { name: 'Studio North' },
+    author: { icons: 'Studio North' },
     license: { name: 'Bought', url: 'https://example.com/terms' },
     projects: [project.id],
   };
@@ -350,6 +350,8 @@ it('changes what a plugin says and which projects can use it', async () => {
     description: '1 icon by Studio North.',
     offered: true,
     editable: { projects: [project.id] },
+    // Their workspace made the plugin, whoever drew its icons.
+    authors: [{ name: 'Plugins' }, { name: 'Studio North' }],
   });
   // What a site publishes names whoever made them, as it says now.
   const { licenses } = await createIcons(db, ownerId, bucket).drawings(
@@ -518,7 +520,7 @@ it('keeps an open pack crediting who made it', async () => {
   const changes = { name: 'Ours', description: 'For buttons', projects: null };
   const { license } = newPack(1);
 
-  for (const credits of [{ author: { name: 'Us' } }, { license }]) {
+  for (const credits of [{ author: { icons: 'Us' } }, { license }]) {
     await expect(
       own.changePlugin(project.id, pluginId, {
         ...changes,
@@ -963,20 +965,21 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   // One that the Studio before it added while it was still live.
   await store(late.pluginId, null, 'Late', '1,200 icons by Late.');
   await migrate('0051_unused_plugin_records.sql');
+  await migrate('0052_plugin_authors.sql');
 
   const plugins = await owner.listPlugins(project.id);
 
   const find = (pluginId: string) => {
-    const { description, author, editable } = plugins.find(
+    const { description, editable } = plugins.find(
       ({ id }) => id === pluginId,
     )!;
 
-    return { description, author, ...JSON.parse(editable!.definition) };
+    return { description, ...JSON.parse(editable!.definition) };
   };
 
   expect(find(open.pluginId)).toMatchObject({
     description: '1,200 icons by Someone.',
-    author: { name: 'Someone' },
+    author: { plugin: 'Texivora', icons: 'Someone' },
     editable: ['name', 'description'],
     about: { category: 'Icons' },
     icons: { count: 1200 },
@@ -984,12 +987,12 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   expect(find(open.pluginId).about.description).toBeUndefined();
   expect(find(brought.pluginId)).toMatchObject({
     description: 'For buttons',
-    author: { name: 'Us' },
+    author: { plugin: 'Plugins', icons: 'Us' },
     editable: ['name', 'description', 'author', 'license'],
   });
   expect(find(late.pluginId)).toMatchObject({
     description: '1,200 icons by Late.',
-    author: { name: 'Late' },
+    author: { plugin: 'Plugins', icons: 'Late' },
     editable: ['name', 'description', 'author', 'license'],
   });
   expect(find(late.pluginId).about.description).toBeUndefined();

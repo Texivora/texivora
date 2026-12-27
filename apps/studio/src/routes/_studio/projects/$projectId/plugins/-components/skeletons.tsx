@@ -82,6 +82,10 @@ export function PluginDetailSkeleton() {
           <div className='flex h-4 items-center'>
             <Skeleton className='h-3 w-12' />
           </div>
+          <div className='flex h-4 items-center gap-4'>
+            <Skeleton className='h-3 w-24' />
+            <Skeleton className='h-3 w-24' />
+          </div>
         </PluginDetailHeading>
         {canDesign && <Skeleton className='h-8 w-16' />}
         <PluginCloseButton />

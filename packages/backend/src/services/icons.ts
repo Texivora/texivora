@@ -72,7 +72,7 @@ const makeIcons = Effect.gen(function* () {
           name: sql<string>`json_extract(${workspacePlugins.definition}, '$.name')`,
           author: sql<
             string | null
-          >`json_extract(${workspacePlugins.definition}, '$.author.name')`,
+          >`json_extract(${workspacePlugins.definition}, '$.author.icons')`,
           origin: workspacePlugins.origin,
           license: sql<string>`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
         })
