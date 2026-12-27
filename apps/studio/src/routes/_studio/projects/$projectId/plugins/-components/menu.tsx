@@ -186,7 +186,7 @@ function OwnerItems({ plugin }: { plugin: ListedPlugin }) {
         </PluginLink>
       </ContextMenuItem>
       {/* An open pack stays as its makers published it. */}
-      {editable.credits && (
+      {!plugin.origin && (
         <ContextMenuItem asChild className='cursor-pointer'>
           <PluginLink plugin={plugin} edit='icons'>
             <Shapes />

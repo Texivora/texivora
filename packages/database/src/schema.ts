@@ -1016,7 +1016,7 @@ export const workspacePlugins = sqliteTable(
     /** Where it was copied from, such as `iconify:ph`, so it is added once. */
     origin: text(),
     version: text().notNull(),
-    /** Who made what it holds, unless it was added before this was kept. */
+    /** No longer read or written: `definition` says who made it. */
     author: text(),
     /** The IDs of the projects that can use it, or null for all of them. */
     projects: text(),

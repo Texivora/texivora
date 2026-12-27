@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-27 — A plugin says what can be edited, and Texivora who may
+
+Studio and the backend each had their own list of what can change about an icon pack, so any other kind of plugin would have needed another form.
+
+- **The definition lists what can change,** as `editable`. Whoever writes a plugin knows best what has to stay, such as the credits of an open pack.
+- **Editing is part of the plugin SDK.** `definePlugin` and `loadPlugin` return the plugin with `edit`, `editForm` and `describe`, so Studio has one form for every plugin, and the backend checks a change with the same rules.
+- **Who may edit stays with Texivora,** because a plugin knows nothing of workspaces and people. The same goes for which projects can use it.
+- **The author and the number of icons are in the definition too,** so a description that nobody wrote is always made from what is true now.
+
 ## 2026-12-27 — The whole browser suite runs once per pull request
 
 Almost every commit ran 30 or 31 of the 31 browser spec files, because most source files are claimed by no spec. That made a commit take 8 to 12 minutes.

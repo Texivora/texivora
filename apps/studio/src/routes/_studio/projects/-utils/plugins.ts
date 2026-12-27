@@ -4,6 +4,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import type { OpenPack } from '@texivora/icons-plugin/open-packs';
+import { matchesSearch } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import {
   deletePlugin,
@@ -81,34 +82,18 @@ export function offeredPlugins(plugins: ProjectPlugin[], canDesign: boolean) {
     : plugins.filter(({ installation }) => installation !== undefined);
 }
 
-/** What a plugin states as facts, such as its license. */
-export function pluginFacts({ sections }: Pick<ProjectPlugin, 'sections'>) {
-  return sections.flatMap((section) =>
-    section.type === 'facts' ? section.items : [],
-  );
-}
-
 /** The plugins that match the search and filter, in the chosen order. */
 export function viewPlugins(
   plugins: readonly ListedPlugin[],
-  { q, show, sort }: PluginView,
+  { q = '', show, sort }: PluginView,
 ) {
-  const words = (q ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matching = plugins.filter((plugin) => {
-    const text = [
-      plugin.name,
-      plugin.description,
-      plugin.category,
-      // An open pack is often known by its short name, such as "mdi".
-      plugin.origin,
-      ...pluginFacts(plugin).map(({ value }) => value),
-    ]
-      .join(' ')
-      .toLocaleLowerCase();
+    // An open pack is often known by its short name, such as "mdi".
+    const others = plugin.origin ? [plugin.origin] : [];
     const installed = plugin.installation !== undefined;
 
     return (
-      words.every((word) => text.includes(word)) &&
+      matchesSearch(plugin, q, others) &&
       (show === undefined || installed === (show === 'installed'))
     );
   });

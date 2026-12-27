@@ -13,14 +13,11 @@ export {
 } from './packs/change';
 export {
   defineIconPack,
-  editIconPack,
   iconChange,
   iconPackContents,
-  iconPackDetails,
   type NewIconPack,
   newIconPack,
   nextVersion,
-  ownDescription,
   replaceIcons,
   writeCredits,
 } from './packs/define';
