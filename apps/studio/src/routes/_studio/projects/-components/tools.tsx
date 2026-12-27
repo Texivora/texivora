@@ -45,7 +45,7 @@ export function ProjectTools({
           </div>
           <Input
             aria-label='Search project explorer'
-            placeholder='Search pages and data…'
+            placeholder='Search this sidebar…'
             value={query}
             onChange={(event) => {
               const value = event.target.value;
