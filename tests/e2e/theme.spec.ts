@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  projectResource,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -33,8 +34,7 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
-  await showProjectTools(page);
-  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await (await projectResource(page, 'Theme')).click();
   await expect(page).toHaveURL(/\/theme$/);
   const preview = page.getByRole('figure', { name: 'Light preview' });
   const button = preview.locator('[data-preview="button"]');
@@ -120,9 +120,7 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
     page.getByRole('link', { name: 'Show light colors' }),
   ).toBeVisible();
 
-  await page
-    .getByRole('link', { name: 'Theme', exact: true })
-    .click({ button: 'right' });
+  await (await projectResource(page, 'Theme')).click({ button: 'right' });
   await page
     .getByRole('menuitem', { name: 'Open in split view', exact: true })
     .click();
@@ -148,8 +146,7 @@ test('each project keeps its own theme draft, even mid-edit across a reload', as
   );
   const workspace = await createWorkspace(page, 'Theme tabs workspace');
   await createApplication(page, workspace, 'Project Alpha');
-  await showProjectTools(page);
-  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await (await projectResource(page, 'Theme')).click();
   await expect(page).toHaveURL(/\/theme$/);
 
   await page
@@ -168,8 +165,7 @@ test('each project keeps its own theme draft, even mid-edit across a reload', as
     .getByRole('button', { name: 'Create project', exact: true })
     .click();
   await expect(page.getByText('Project Beta').first()).toBeVisible();
-  await showProjectTools(page);
-  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await (await projectResource(page, 'Theme')).click();
   await expect(page).toHaveURL(/\/theme$/);
   const alpha = page.getByRole('tab', { name: 'Theme · Project Alpha' });
   const beta = page.getByRole('tab', { name: 'Theme · Project Beta' });

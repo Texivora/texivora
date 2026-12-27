@@ -5,7 +5,7 @@ import {
   createApplication,
   createWorkspace,
   dropFiles,
-  showProjectTools,
+  projectResource,
 } from './helpers';
 
 // A 2×1 PNG: one red pixel and one transparent one.
@@ -87,11 +87,7 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
   await site.close();
 
   // The library keeps an image a saved page shows.
-  await showProjectTools(page);
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Assets', exact: true })
-    .click();
+  await (await projectResource(page, 'Assets')).click();
   // A used image wears a link badge that names its pages on hover.
   const usage = page.getByRole('button', { name: 'Used on 1 page' });
   await usage.hover();

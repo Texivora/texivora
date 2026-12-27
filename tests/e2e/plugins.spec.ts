@@ -3,7 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
-  showProjectTools,
+  projectResource,
   waitForHydration,
 } from './helpers';
 
@@ -58,8 +58,7 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   );
   const workspace = await createWorkspace(page, 'Plugins workspace');
   await createApplication(page, workspace, 'Plugins test');
-  await showProjectTools(page);
-  await page.getByRole('link', { name: 'Plugins', exact: true }).click();
+  await (await projectResource(page, 'Plugins')).click();
   await expect(page).toHaveURL(/\/plugins$/);
 
   const harbor = page.getByRole('listitem', { name: 'Harbor', exact: true });

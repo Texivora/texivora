@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   placeElement,
+  projectResource,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -120,11 +121,8 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await expect(homeTabs).toHaveCount(1);
   await expect(homeTabs).toHaveAttribute('aria-selected', 'true');
 
-  // The row menu opens Releases in a tab of its own.
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Releases', exact: true })
-    .click({ button: 'right' });
+  // A menu item's own menu opens Releases in a tab of its own.
+  await (await projectResource(page, 'Releases')).click({ button: 'right' });
   const openReleases = page.getByRole('menuitem', {
     name: 'Open in new tab',
     exact: true,
@@ -139,10 +137,7 @@ test('tabs per resource share page drafts and survive a reload', async ({
 
   // Opening Releases again from Home selects its tab.
   await homeTabs.click();
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Releases', exact: true })
-    .click({ button: 'right' });
+  await (await projectResource(page, 'Releases')).click({ button: 'right' });
   await openReleases.click();
   await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
   await expect(releasesTab).toHaveCount(1);
@@ -179,10 +174,7 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await homeTabs.click();
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Shared draft');
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Releases', exact: true })
-    .click();
+  await (await projectResource(page, 'Releases')).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
   await expect(releasesTab).toHaveCount(1);

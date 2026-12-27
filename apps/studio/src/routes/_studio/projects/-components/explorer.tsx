@@ -72,7 +72,7 @@ export function ExplorerGroupTrigger({
         variant='ghost'
         size='sm'
         className={cn(
-          'min-w-0 flex-1 justify-start gap-1 px-1 text-xs font-medium data-[state=open]:[&>svg:first-child]:rotate-90',
+          'min-w-0 flex-1 justify-start gap-1 px-1 text-xs font-medium aria-expanded:[&>svg:first-child]:rotate-90',
           className,
         )}
         {...props}
