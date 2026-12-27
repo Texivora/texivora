@@ -30,7 +30,8 @@ export function PluginsScroller({
   return (
     <motion.div
       className={cn(
-        'h-full overflow-x-hidden overflow-y-auto',
+        // Room for a scrollbar, which the skeleton doesn't have.
+        'h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]',
         beside && 'w-1/4 @max-3xl/plugins:invisible',
         className,
       )}
@@ -79,7 +80,7 @@ export function PluginPanel({
   return (
     <motion.div
       className={cn(
-        'absolute inset-y-0 right-0 w-full overflow-y-auto border-l bg-background @3xl/plugins:w-3/4',
+        'absolute inset-y-0 right-0 w-full overflow-y-auto border-l bg-background [scrollbar-gutter:stable] @3xl/plugins:w-3/4',
         className,
       )}
       {...props}

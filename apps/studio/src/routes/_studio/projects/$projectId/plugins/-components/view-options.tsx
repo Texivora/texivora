@@ -1,4 +1,4 @@
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Select,
   SelectContent,
@@ -8,8 +8,7 @@ import {
 } from '@texivora/ui/components/select';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import type { PluginView } from '../../../-utils/plugins';
-
-const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
+import { usePluginSearch } from '../-hooks/plugin-search';
 
 const filters = { all: 'All', installed: 'Installed', available: 'Available' };
 const sorts = {
@@ -24,7 +23,7 @@ export function PluginViewOptions({
 }: {
   disabled?: boolean;
 }) {
-  const { show, sort } = pluginsRoute.useSearch();
+  const { show, sort } = usePluginSearch();
   const navigate = useNavigate();
   // Others only see plugins that are installed.
   const canDesign = useProjectPermission('design');

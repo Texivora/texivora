@@ -88,12 +88,17 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
           </PluginCardHeader>
           {!row && (
             <>
-              {/* One line, so that every card is as high as its skeleton. */}
-              <p className='flex gap-1 text-sm text-muted-foreground'>
-                <span className='truncate'>{description}</span>
-                {/* It can be installed from here, so its license has to show. */}
+              {/*
+               * One line, so that every card is as high as its skeleton. It can
+               * be installed from here, so a long license still shows in full,
+               * below the description.
+               */}
+              <p className='flex flex-wrap gap-x-1 text-sm text-muted-foreground'>
+                <span className='max-w-max flex-[1_1_8rem] truncate'>
+                  {description}
+                </span>
                 {facts.map(({ label, value }) => (
-                  <span key={label} className='max-w-1/2 shrink-0 truncate'>
+                  <span key={label} className='max-w-full'>
                     {label}: {value}.
                   </span>
                 ))}
