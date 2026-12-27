@@ -31,7 +31,15 @@ export const {
   createReusable,
   defineLazyDefaults,
 } = defineResourceSurface({
-  resources: ['assets', 'data', 'plugins', 'theme', 'releases', 'domains'],
+  resources: [
+    'assets',
+    'data',
+    'plugins',
+    'theme',
+    'releases',
+    'domains',
+    'drafts',
+  ],
   host: { resources: ['projects'] },
   options: {
     title: reactNode(),
@@ -297,6 +305,11 @@ const DomainsPane = defineResourceLayout.lazy({
   load: () => import('./-panes/domains'),
 });
 
+const DraftsPane = defineResourceLayout.lazy({
+  resource: 'drafts',
+  load: () => import('./-panes/drafts'),
+});
+
 // A pane's own states are unknown until its module loads, so they are named.
 const paneStates = ['Loading', 'Error'] as const;
 const detailPaneStates = [
@@ -316,6 +329,7 @@ export const projectPaneConfig = createResourceConfig({
   theme: createResourceConfig.fromPage(ThemePane, { states: paneStates }),
   releases: createResourceConfig.fromPage(ReleasesPane, { states: paneStates }),
   domains: createResourceConfig.fromPage(DomainsPane, { states: paneStates }),
+  drafts: createResourceConfig.fromPage(DraftsPane, { states: paneStates }),
 });
 
 export const renderProjectPane = projectPaneConfig.createRenderer({

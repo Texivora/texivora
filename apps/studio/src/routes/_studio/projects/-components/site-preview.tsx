@@ -1,0 +1,158 @@
+import { useNavigate } from '@tanstack/react-router';
+import { pageRole, rolePages } from '@texivora/kernel';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
+import { cn } from '@texivora/ui/lib/utils';
+import { useState } from 'react';
+import {
+  releaseLink,
+  releasePages,
+  releasePreview,
+} from '../-utils/release-preview';
+
+type SiteFiles = { path: string; body: string }[];
+
+/** The page a site serves at a path, named for the page picker. */
+function pageLabel(path: string) {
+  if (path === 'index.html') {
+    return 'Home';
+  }
+
+  const role = pageRole.options.find((role) => rolePages[role].file === path);
+
+  if (role) {
+    return rolePages[role].name;
+  }
+
+  return `/${path.replace(/\/index\.html$/, '')}`;
+}
+
+/** A site's pages, and which one the address names, or else its Home page. */
+function shownPage(files: SiteFiles, page: string | undefined) {
+  const pages = releasePages(files);
+
+  return { pages, current: page && pages.includes(page) ? page : pages[0] };
+}
+
+/** Shows another page of the site, as `page` in the address. */
+function useOpenPage() {
+  const navigate = useNavigate();
+
+  return (path: string) =>
+    void navigate({
+      to: '.',
+      search: (previous) => ({ ...previous, page: path }),
+    });
+}
+
+/** Chooses the page of a site to look at, when it has more than one. */
+export function SitePagePicker({
+  label,
+  files,
+  page,
+}: {
+  label: string;
+  files: SiteFiles;
+  page: string | undefined;
+}) {
+  const { pages, current } = shownPage(files, page);
+  const openPage = useOpenPage();
+
+  if (pages.length < 2 || !current) {
+    return null;
+  }
+
+  return (
+    <Select value={current} onValueChange={openPage}>
+      <SelectTrigger aria-label={label} size='sm' className='w-40'>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {pages.map((path) => (
+          <SelectItem key={path} value={path}>
+            {pageLabel(path)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/**
+ * A site from its files, working as if it was published: its links open its
+ * other pages, scroll to sections and open outside addresses in a new tab.
+ * Pages render in a sandboxed frame without scripts. The frame shares Studio's
+ * origin only so Studio can follow its links; with scripts off, the markup
+ * cannot use it.
+ */
+export function SitePreview({
+  title,
+  files,
+  page,
+  imageSrc,
+}: {
+  title: string;
+  files: SiteFiles;
+  page: string | undefined;
+  /** Where Studio loads an image file of the site from. */
+  imageSrc: (file: string) => string;
+}) {
+  // The page whose links Studio follows, once the frame has loaded it.
+  const [followed, setFollowed] = useState<string>();
+  const { pages, current } = shownPage(files, page);
+  const openPage = useOpenPage();
+  const html = current ? releasePreview(files, current, imageSrc) : '';
+
+  /** Follows links inside the frame, which cannot navigate on its own. */
+  function followLinks(frame: HTMLIFrameElement) {
+    const content = frame.contentDocument;
+
+    content?.addEventListener('click', (event) => {
+      const anchor =
+        event.target instanceof content.defaultView!.Element
+          ? event.target.closest('a[href]')
+          : null;
+
+      if (!anchor) {
+        return;
+      }
+
+      event.preventDefault();
+      const link = releaseLink(anchor.getAttribute('href') ?? '', pages);
+
+      if (link?.type === 'page') {
+        openPage(link.path);
+      } else if (link?.type === 'section') {
+        content
+          .getElementById(link.id)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (link?.type === 'external') {
+        window.open(link.href, '_blank', 'noopener,noreferrer');
+      }
+    });
+  }
+
+  return (
+    <iframe
+      title={title}
+      sandbox='allow-same-origin'
+      srcDoc={html}
+      onLoad={(event) => {
+        followLinks(event.currentTarget);
+        setFollowed(html);
+      }}
+      // A page shows before it has loaded. Until then a click on a link
+      // would be lost, so the frame takes none.
+      aria-busy={followed !== html}
+      className={cn(
+        'size-full rounded-md border bg-white',
+        followed !== html && 'pointer-events-none',
+      )}
+    />
+  );
+}

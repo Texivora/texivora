@@ -60,7 +60,10 @@ describe('editing a page in small steps', () => {
       },
     });
     // A row does not stretch what is in it, and a stack does.
-    expect(find(page, 'one')).toMatchObject({ width: { mode: 'hug' } });
+    expect(find(page, 'one')).toMatchObject({
+      width: { mode: 'hug' },
+      appearance: { fill: 'transparent' },
+    });
     expect(find(page, 'title')).toMatchObject({
       width: { mode: 'fill' },
       variant: 'paragraph',
@@ -109,6 +112,7 @@ describe('editing a page in small steps', () => {
           overrides: { compact: { layout: { direction: 'vertical' } } },
         },
       },
+      { do: 'change', id: 'root', set: { appearance: { fill: '#fbf6ee' } } },
     ]);
 
     expect(find(page, 'row')).toMatchObject({
@@ -118,6 +122,10 @@ describe('editing a page in small steps', () => {
       overrides: { compact: { layout: { direction: 'vertical' } } },
     });
     expect(find(page, 'row')?.appearance).not.toHaveProperty('color');
+    expect(find(page, 'root')).toMatchObject({
+      parentId: null,
+      appearance: { fill: '#fbf6ee' },
+    });
   });
 
   it('says which element is wrong, and then changes nothing', () => {

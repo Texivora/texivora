@@ -1467,6 +1467,87 @@ it('opens a proposal only for its person, while they can design', async () => {
   });
 });
 
+it('builds an app in a draft, which the project only gets once it is accepted', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { value: started } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Studio site',
+  });
+  const { draftId, homePageId } = started;
+  expect(started.reviewAt).toBe(
+    `${origin}/projects/${projectId}/drafts/${draftId}`,
+  );
+  const draft = { projectId, draftId };
+  const { value: about } = await useTool(tokens, 'create_page', {
+    ...draft,
+    name: 'About us',
+    title: 'About our studio',
+  });
+
+  const home = { ...draft, pageId: homePageId };
+  const link = {
+    id: 'more',
+    parentId: 'root',
+    type: 'text',
+    text: 'About us',
+    action: { type: 'navigate', pageId: about.pageId },
+  };
+  expect(
+    (
+      await useTool(tokens, 'edit_page', {
+        ...home,
+        edits: [{ do: 'add', elements: [link] }],
+      })
+    ).value,
+  ).toMatchObject({ revision: 2, elements: 2 });
+  expect(
+    await useTool(tokens, 'edit_page', {
+      ...home,
+      edits: [{ do: 'remove', id: 'less' }],
+    }),
+  ).toEqual({ error: expect.stringContaining('less') });
+
+  // The tools for looking at pages take one in a draft too.
+  const read = await useTool(tokens, 'read_page', home);
+  expect(read.value).toMatchObject({ name: 'Home', revision: 2 });
+  expect(read.text).toContain('About us');
+  nextBrowser();
+  const shown = await useTool(tokens, 'take_screenshot', {
+    ...home,
+  });
+  expect(shown.error).toBeUndefined();
+  expect(
+    await useTool(tokens, 'read_page', { projectId, pageId: homePageId }),
+  ).toEqual({ error: expect.stringContaining('draftId') });
+
+  const { value: before } = await useTool(tokens, 'read_project', {
+    projectId,
+  });
+  expect(before.drafts).toMatchObject([{ id: draftId, name: 'Studio site' }]);
+  expect(before.apps).not.toContainEqual(
+    expect.objectContaining({ name: 'Studio site' }),
+  );
+
+  const { appDrafts } = operationsOf(person.cookie);
+  const { version } = await appDrafts.preview(draft);
+  await appDrafts.accept({ ...draft, version });
+  const { value: after } = await useTool(tokens, 'read_project', {
+    projectId,
+  });
+  expect(after.drafts).toEqual([]);
+  expect(after.apps).toContainEqual(
+    expect.objectContaining({
+      name: 'Studio site',
+      pages: [
+        expect.objectContaining({ id: homePageId, address: '/' }),
+        expect.objectContaining({ id: about.pageId, name: 'About us' }),
+      ],
+    }),
+  );
+});
+
 it('proposes nothing without the permission for it', async () => {
   const person = await signUp();
   const { id: projectId } = await project(person.id, 'Mine');

@@ -9,12 +9,14 @@ import {
   LayoutGrid,
   Palette,
   Puzzle,
+  Sparkles,
   Table2,
   Variable,
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type {
+  listAppDrafts,
   listPages,
   listProjects,
   listReleases,
@@ -24,6 +26,7 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
+import { appDraftsQueryOptions } from '../../projects/-utils/app-drafts';
 import {
   collectionsQueryOptions,
   type ProjectCollection,
@@ -108,6 +111,7 @@ function getMetaData(options: {
   resource: TabResource;
   pages: Awaited<ReturnType<typeof listPages>> | undefined;
   releases: Awaited<ReturnType<typeof listReleases>>['releases'] | undefined;
+  drafts: Awaited<ReturnType<typeof listAppDrafts>> | undefined;
   collections: ProjectCollection[] | undefined;
   variables: SavedVariables | undefined;
   part: Project['parts'][number] | undefined;
@@ -118,6 +122,7 @@ function getMetaData(options: {
     resource,
     pages,
     releases,
+    drafts,
     collections,
     variables,
     part,
@@ -165,6 +170,15 @@ function getMetaData(options: {
 
     case 'app': {
       return { title: part?.name, description: app, icon: appIcon };
+    }
+
+    case 'draft': {
+      return {
+        title:
+          drafts?.find(({ id }) => id === resource.draftId)?.name ?? 'Draft',
+        description: 'Draft of an app',
+        icon: <Sparkles className='size-3.5 shrink-0' />,
+      };
     }
 
     case 'assets': {
@@ -313,6 +327,17 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const variables = useQueries({
     queries: variableProjects.map(variablesQueryOptions),
   });
+  // Projects with a tab on a draft, which is named after its app.
+  const draftProjects = [
+    ...new Set(
+      resources.flatMap((resource) =>
+        resource.kind === 'draft' ? [resource.projectId] : [],
+      ),
+    ),
+  ];
+  const drafts = useQueries({
+    queries: draftProjects.map(appDraftsQueryOptions),
+  });
   const pages = useQueries({
     queries: pageParts.map((key) => {
       const [projectId = '', partId = ''] = key.split('/');
@@ -347,6 +372,7 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       resource,
       pages: pages[pageParts.indexOf(key ?? '')]?.data,
       releases: releases[releaseParts.indexOf(key ?? '')]?.data?.releases,
+      drafts: drafts[draftProjects.indexOf(projectId ?? '')]?.data,
       collections:
         collections[collectionProjects.indexOf(projectId ?? '')]?.data,
       variables: variables[variableProjects.indexOf(projectId ?? '')]?.data,

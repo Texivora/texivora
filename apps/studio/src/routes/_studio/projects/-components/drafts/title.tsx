@@ -1,0 +1,22 @@
+import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
+import { appDraftQueryOptions } from '../../-utils/app-drafts';
+
+const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
+
+/** What the app is called, and which agent built it. */
+export function DraftTitle() {
+  const { projectId, draftId } = draftRoute.useParams();
+  const { data } = useQuery(appDraftQueryOptions(projectId, draftId));
+
+  return data ? (
+    <>
+      {data.name}{' '}
+      <span className='font-normal text-muted-foreground'>
+        Draft by {data.agent}
+      </span>
+    </>
+  ) : (
+    'Draft'
+  );
+}

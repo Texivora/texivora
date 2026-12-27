@@ -149,6 +149,9 @@ function usualValues(type: PageNode['type'], parent: PageNode): Values {
       return {
         ...box,
         layout: { ...emptyLayout, direction: 'vertical', align: 'stretch' },
+        // Studio draws a shape without a fill in gray, which suits drawing by
+        // hand and not a stack that only holds other elements.
+        appearance: { fill: 'transparent' },
         text: '',
       };
     case 'text':
@@ -278,7 +281,10 @@ function changeElement(
   const parent = node.parentId && find(document.nodes, node.parentId);
   // What is taken away goes back to what a new element has.
   const usual = parent ? usualValues(node.type, parent) : {};
-  const changed = readElement(merge(usual, merge(node, set)), id);
+  const changed = readElement(
+    { ...merge(usual, merge(node, set)), parentId: node.parentId },
+    id,
+  );
 
   return {
     ...document,
