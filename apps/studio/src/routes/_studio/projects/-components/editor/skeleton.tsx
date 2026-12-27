@@ -1,16 +1,21 @@
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
+import { useFillsHeader } from '../../../-components/shell/header-slot';
+import { ScreenHeaderLoading } from '../header-loading';
 
 const inspectorRows = ['w-24', 'w-full', 'w-full', 'w-20', 'w-full', 'w-3/4'];
 
 /** The editor's shape while its page loads: the canvas beside the inspector. */
 export function EditorSkeleton() {
+  useFillsHeader();
+
   return (
     <div
       role='status'
       aria-label='Loading page'
       className='grid h-full min-h-0 overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_17rem]'
     >
+      <ScreenHeaderLoading />
       <div className='flex min-h-0 items-center justify-center overflow-hidden p-8'>
         <div className='aspect-[7/5] w-full border bg-card' />
       </div>

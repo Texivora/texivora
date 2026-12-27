@@ -34,7 +34,7 @@ import {
   WorkspaceCardSkeleton,
 } from './-components/pages/skeleton';
 import { StudioFrame } from './-components/shell/frame';
-import { StudioHeaderSlot } from './-components/shell/header';
+import { StudioHeaderSlot } from './-components/shell/header-slot';
 import { NewTabLink } from './-components/tabs/new-tab-link';
 
 function LoadingStatus({

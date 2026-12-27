@@ -12,8 +12,6 @@ import {
 } from '@tanstack/react-router';
 import {
   type BaseSizeClass,
-  baseSizeClass,
-  isAppPart,
   roleAllows,
   type SizeClass,
   sizeClass,
@@ -54,7 +52,10 @@ import {
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
-import { StudioHeaderSlot } from '../../-components/shell/header';
+import {
+  StudioHeaderSlot,
+  useFillsHeader,
+} from '../../-components/shell/header-slot';
 import {
   setProjectSidebar,
   useProjectSidebar,
@@ -73,24 +74,17 @@ import { PageCreation } from '../-components/editor/page-creation';
 import { AddPart } from '../-components/parts/add-part';
 import { PartDialogs } from '../-components/parts/part-dialogs';
 import { PublishPopover } from '../-components/publish/publish-popover';
-import { useSplit } from '../-components/split/state';
 import { SplitView } from '../-components/split/view';
 import { ProjectTools } from '../-components/tools';
+import { useProjectBar } from '../-hooks/project-bar';
 import {
   projectIcon,
   projectSummary,
   selectedApp,
   selectedWebApp,
 } from '../-utils/parts';
-import { projectScreen } from '../-utils/screens';
 import { sizeClassLabels } from '../-utils/size-preview';
 import { decodePane, noSplit, splitKeys, splitSearch } from '../-utils/split';
-
-const sizeClassIcons = {
-  compact: Smartphone,
-  medium: Tablet,
-  expanded: Monitor,
-} as const satisfies Record<SizeClass, unknown>;
 
 const searchSchema = z.object({
   panel: z
@@ -173,112 +167,6 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
   component: Project,
 });
 
-/** Shows every canvas in the project in the other color scheme. */
-function CanvasSchemeToggle() {
-  const { scheme } = useCanvasTheme();
-  const next = scheme === 'dark' ? 'light' : 'dark';
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant='ghost' size='icon-sm' asChild>
-          <Link
-            to='.'
-            search={(previous) => ({ ...previous, scheme: next })}
-            aria-label={`Show ${next} colors`}
-            className='cursor-pointer'
-          >
-            {scheme === 'dark' ? <Moon /> : <Sun />}
-          </Link>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>
-        Canvases show {scheme} colors. Click for {next}.
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * Shows an app's canvases in another size class. The class the app is
- * designed in is marked, and choosing it clears the choice.
- */
-function CanvasSizeSwitcher({ base }: { base: BaseSizeClass }) {
-  const { size } = Route.useSearch();
-  const navigate = useNavigate();
-  const shown = size ?? base;
-  const ShownIcon = sizeClassIcons[shown];
-
-  function choose(next: string) {
-    void navigate({
-      to: '.',
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        size: next === base ? undefined : sizeClass.parse(next),
-      }),
-    });
-  }
-
-  function label(item: SizeClass) {
-    return `${sizeClassLabels[item]}${item === base ? ' (designed for)' : ''}`;
-  }
-
-  return (
-    <>
-      <SegmentedControl
-        aria-label='Size class'
-        value={shown}
-        onValueChange={choose}
-        className='hidden @3xl/studio-header:flex'
-      >
-        {sizeClassOrder(base).map((item) => {
-          const Icon = sizeClassIcons[item];
-
-          return (
-            <Tooltip key={item}>
-              <TooltipTrigger asChild>
-                <SegmentedControlItem value={item} aria-label={label(item)}>
-                  <Icon />
-                </SegmentedControlItem>
-              </TooltipTrigger>
-              <TooltipContent>{label(item)}</TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </SegmentedControl>
-      {/* Smaller headers keep only the shown class's icon. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label={`Size class: ${sizeClassLabels[shown]}`}
-            className='cursor-pointer @3xl/studio-header:hidden'
-          >
-            <ShownIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end'>
-          <DropdownMenuRadioGroup value={shown} onValueChange={choose}>
-            {sizeClassOrder(base).map((item) => {
-              const Icon = sizeClassIcons[item];
-
-              return (
-                <DropdownMenuRadioItem key={item} value={item}>
-                  <Icon />
-                  {label(item)}
-                </DropdownMenuRadioItem>
-              );
-            })}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  );
-}
-
 function Project() {
   const { projectId } = Route.useParams();
   // The header acts on the open app, or the first app outside one.
@@ -289,24 +177,7 @@ function Project() {
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  const screen = useLocation({
-    select: (location) => projectScreen(location.pathname),
-  });
-  // Every screen fills the project's content area itself, except its overview
-  // and those that open over it.
-  const contentOpen =
-    screen !== undefined &&
-    ['canvas', 'app', 'theme', 'assets', 'plugins', 'data', 'drafts'].includes(
-      screen,
-    );
-  const { zones } = useSplit(projectId);
-  // The bar has only what the screen can use. Pages and the theme beside
-  // another screen are drawn as the canvas is.
-  const showsCanvas =
-    screen === 'canvas' ||
-    !!zones?.some((zone) => zone?.kind === 'page' || zone?.kind === 'theme');
-  const showsPublished =
-    screen !== undefined && ['canvas', 'app', 'theme', 'data'].includes(screen);
+  const { contentOpen } = useProjectBar();
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -320,19 +191,12 @@ function Project() {
   const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);
 
+  // Only the overview is not a screen that says so itself.
+  useFillsHeader(!contentOpen);
+
   const sidebarVisible = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();
 
-  function toggleSidebar() {
-    if (!hasOpenDialog()) {
-      setProjectSidebar(projectId, !sidebarVisible);
-    }
-  }
-
-  useHotkey(studioKeys.sidebar, toggleSidebar, {
-    ignoreInputs: false,
-    preventDefault: true,
-  });
   useHotkey(
     studioKeys.publish,
     () => {
@@ -399,99 +263,6 @@ function Project() {
           >
             <ProjectTools project={project} />
           </aside>
-          <StudioHeaderSlot name='sidebar'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-sm'
-              aria-label='Toggle project sidebar'
-              aria-pressed={sidebarVisible}
-              className='cursor-pointer'
-              onClick={toggleSidebar}
-            >
-              <PanelLeft />
-            </Button>
-          </StudioHeaderSlot>
-          <StudioHeaderSlot name='actions'>
-            {showsCanvas && partId && app && isAppPart(app.kind) && (
-              <CanvasSizeSwitcher base={baseSizeClass(app.kind)} />
-            )}
-            {showsCanvas && <CanvasSchemeToggle />}
-            {screen === 'canvas' && canDesign && app && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant='ghost' size='icon-sm' asChild>
-                    <Link
-                      to='.'
-                      search={(previous) => ({
-                        ...previous,
-                        panel: 'new-page',
-                      })}
-                      aria-label='New page'
-                      className='cursor-pointer'
-                    >
-                      <FilePlus className='size-4' />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>New page in {app.name}</TooltipContent>
-              </Tooltip>
-            )}
-            {/* Its key opens it from every screen. */}
-            {canDesign && web && (showsPublished || panel === 'publish') && (
-              <PublishPopover
-                projectName={project.name}
-                partId={web.id}
-                open={!settingsOpen && panel === 'publish'}
-              />
-            )}
-            {project.externalUrl && (showsPublished || !contentOpen) && (
-              <Button variant='ghost' size='icon-sm' asChild>
-                <a
-                  href={project.externalUrl}
-                  target='_blank'
-                  rel='noreferrer'
-                  aria-label='Open connected site'
-                  title='Open connected site'
-                  className='cursor-pointer'
-                >
-                  <ExternalLink className='size-4' />
-                </a>
-              </Button>
-            )}
-            {canManage && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    id='project-actions'
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label='Project actions'
-                    className='cursor-pointer'
-                  >
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  <DropdownMenuItem asChild className='cursor-pointer'>
-                    <SettingsLink path={`applications/${project.id}`}>
-                      <Settings2 className='size-4' />
-                      Manage project
-                    </SettingsLink>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild className='cursor-pointer'>
-                    <Link
-                      to='.'
-                      search={(previous) => ({ ...previous, panel: 'sharing' })}
-                    >
-                      <Share2 className='size-4' />
-                      Share project
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </StudioHeaderSlot>
           {contentOpen ? (
             <SplitView>
               <Outlet />

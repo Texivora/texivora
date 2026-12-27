@@ -17,6 +17,7 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { z } from 'zod';
+import { useFillsHeader } from '../../../../../../-components/shell/header-slot';
 import { useStudioTabs } from '../../../../../../-components/tabs/state';
 import { appearanceQueryOptions } from '../../../../../../-utils/appearance';
 import {
@@ -185,6 +186,8 @@ export const Route = createFileRoute(
 });
 
 function PageEditor() {
+  useFillsHeader();
+
   return (
     <>
       <PageEditorContent />

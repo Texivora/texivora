@@ -10,7 +10,7 @@ import { Shortcut } from '../../../-components/editor/shortcut';
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
 /** A search through the plugins, sent to the URL once typing pauses. */
-export function PluginSearch() {
+export function PluginSearch({ disabled = false }: { disabled?: boolean }) {
   const { q } = pluginsRoute.useSearch();
   const navigate = useNavigate();
   const input = useSearchKey();
@@ -47,6 +47,7 @@ export function PluginSearch() {
       <Input
         ref={input}
         type='search'
+        disabled={disabled}
         aria-label='Search plugins'
         placeholder='Search'
         className='peer h-8 w-full pr-16 pl-8'

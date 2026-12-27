@@ -23,6 +23,7 @@ The bar below the tabs had the canvas's buttons on every screen, and most screen
 - **A screen's title and actions go into the project bar,** instead of a bar of their own. One place is easier to find, and the content gets the room.
 - **Colors, sizes and New page show with the canvas,** and Publish where something is made that it publishes. The sidebar toggle and the project actions menu stay on every screen.
 - **Mod+F focuses the screen's own search,** on Plugins and in a collection. A browser's search only finds what is drawn, while ours also finds the rest. On other screens the browser keeps the key.
+- **Controls are there while a screen loads.** They never change, so a skeleton would only make them flicker. Those that act on what is loading are disabled until it is there, and the others work.
 
 ## 2026-12-26 — A pack's new icons reach every project at once
 

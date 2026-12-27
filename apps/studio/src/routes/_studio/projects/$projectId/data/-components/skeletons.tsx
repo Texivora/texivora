@@ -26,6 +26,7 @@ import {
   CollectionHeader,
   CollectionView,
 } from '../../../-components/collection-frame';
+import { ScreenHeaderLoading } from '../../../-components/header-loading';
 import { ProjectPane, ProjectPaneContent } from '../../../-components/pane';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import {
@@ -162,6 +163,7 @@ export function DataSkeleton() {
 
   return (
     <DataLayout role='status' aria-label='Loading collections'>
+      <ScreenHeaderLoading />
       <CollectionNav>
         <SidebarContent>
           <SidebarGroup>

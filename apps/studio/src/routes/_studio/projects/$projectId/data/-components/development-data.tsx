@@ -100,7 +100,11 @@ function ago(at: number) {
  * was last published and edited. Only roles that design see development
  * data, so only they get the choice.
  */
-export function DataEnvironmentMenu() {
+export function DataEnvironmentMenu({
+  disabled = false,
+}: {
+  disabled?: boolean;
+}) {
   const environment = useItemEnvironment();
   const canDesign = useProjectPermission('design');
   const navigate = useNavigate();
@@ -116,6 +120,7 @@ export function DataEnvironmentMenu() {
         <Button
           size='sm'
           variant='ghost'
+          disabled={disabled}
           aria-label={`Data environment: ${shown.name}`}
           className='cursor-pointer'
         >

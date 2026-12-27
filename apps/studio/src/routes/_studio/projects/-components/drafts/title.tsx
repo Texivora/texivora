@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { appDraftQueryOptions } from '../../-utils/app-drafts';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
@@ -10,7 +11,13 @@ const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
  */
 export function DraftTitle() {
   const { projectId, draftId } = draftRoute.useParams();
-  const { data } = useQuery(appDraftQueryOptions(projectId, draftId));
+  const { data, isPending } = useQuery(
+    appDraftQueryOptions(projectId, draftId),
+  );
+
+  if (isPending) {
+    return <Skeleton className='h-4 w-40' />;
+  }
 
   return data ? (
     <>
