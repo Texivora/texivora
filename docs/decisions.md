@@ -20,12 +20,13 @@ December used about 7,170 GitHub minutes, $43 against the $18 a month that the p
 
 Studio came with two icon packs, and a workspace's owner found all others in a dialog.
 
-- **There are no included packs any more.** The open packs have the same two and 280 others, so ours only added code, build steps and a second way to install. Projects that have one keep it, with its icons.
+- **There are no included packs any more.** The same two are among the 280 open packs, so ours only added code, build steps and a second way to install. Projects that have one keep it, with its icons.
 - **Open packs are plugins in the list,** with the same card, search and Install button. Only the owner of the workspace sees those it does not have yet, because only they can add plugins to it.
 - **The browser installs, and can be stopped.** Reading a large pack takes more than a Worker may use, so the page has always done it for open packs. Installing in the background after the response is gone with the packs that used it. An install ends when Studio is closed, so the browser asks first.
 - **A card says under which license a plugin is,** because it can be installed from there.
 - **Its progress is where its Install button was,** with a button that cancels it and deletes what was stored.
 - **Uploading icons opens beside the list,** as a plugin does, instead of over it.
+- **A plugin without an icon of its own shows who makes it:** the picture of the GitHub account it links to. No list of open packs has logos, and 266 of the 280 link to an account. For some that is a photo of a person. The others, and packs that someone uploads, show the first icon they bring.
 
 ## 2026-12-26 — One plugin package holds everything about icons
 
