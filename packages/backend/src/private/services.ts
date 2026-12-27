@@ -29,6 +29,7 @@ import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
 import { Queries } from '../services/queries';
+import { Redirects } from '../services/redirects';
 import { Screenshots } from '../services/screenshots';
 import { Sharing } from '../services/sharing';
 import { SiteData } from '../services/site-data';
@@ -80,6 +81,7 @@ export function createServices(
     AppDrafts.layer,
     Sites.layer,
     Domains.layer,
+    Redirects.layer,
     DomainUpkeep.layer,
     Drafts.layer,
     Screenshots.layer,

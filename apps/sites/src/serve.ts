@@ -1,4 +1,10 @@
-import { releaseKey, rolePages } from '@texivora/kernel';
+import {
+  redirectLocation,
+  redirectSources,
+  releaseKey,
+  rolePages,
+  type SiteRedirect,
+} from '@texivora/kernel';
 import { releasePath, siteFromHost } from './paths';
 import {
   findVisit,
@@ -139,11 +145,54 @@ function notFound(request: Request) {
   });
 }
 
+/**
+ * Where a site's redirects send an address, if one of them applies. The
+ * closest one does: the address itself comes before `/*` of one above it.
+ */
+async function findRedirect(db: D1Database, live: ServedRelease, url: URL) {
+  const sources = redirectSources(url.pathname);
+
+  if (sources.length === 0) {
+    return undefined;
+  }
+
+  const { results } = await db
+    .prepare(
+      `SELECT source, target FROM site_redirects
+       WHERE target_id = (SELECT target_id FROM project_releases WHERE id = ?)
+         AND source IN (${sources.map(() => '?').join(', ')})`,
+    )
+    .bind(live.releaseId, ...sources)
+    .all<SiteRedirect>();
+  const source = sources.find((item) =>
+    results.some((redirect) => redirect.source === item),
+  );
+  const redirect = results.find((item) => item.source === source);
+
+  return redirect && redirectLocation(redirect, url);
+}
+
+/**
+ * What an address without a page answers: where a redirect leads, or the
+ * release's Not found page. Only these requests look for redirects, so a page
+ * always comes before one and never waits for it.
+ */
 async function releaseNotFound(
   request: Request,
   env: SitesEnv,
   live: ServedRelease,
+  url: URL,
 ) {
+  const location = await findRedirect(env.DB, live, url);
+
+  if (location) {
+    return respond(request, 301, null, {
+      Location: location,
+      // Asked for again each time, so changing one works for everybody.
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+    });
+  }
+
   const page = await env.SITES.get(
     releaseKey(live.projectId, live.releaseId, rolePages.notFound.file),
   );
@@ -286,7 +335,7 @@ async function serveFile(
   const path = releasePath(url.pathname);
 
   if (!path || (await isOldVisitImage(env, live, path))) {
-    return releaseNotFound(request, env, live);
+    return releaseNotFound(request, env, live, url);
   }
 
   const [file, visit] = await Promise.all([
@@ -297,11 +346,11 @@ async function serveFile(
   if (visit) {
     await file?.body.cancel();
 
-    return servePage(request, env, live, visit, cache);
+    return servePage(request, env, live, url, visit, cache);
   }
 
   if (!file) {
-    return releaseNotFound(request, env, live);
+    return releaseNotFound(request, env, live, url);
   }
 
   // The release is part of the tag, so publishing again changes every ETag
@@ -326,13 +375,14 @@ async function servePage(
   request: Request,
   env: SitesEnv,
   live: ServedRelease,
+  url: URL,
   visit: NonNullable<Awaited<ReturnType<typeof findVisit>>>,
   cache: VisitCache | undefined,
 ) {
   const page = await renderedVisit(env, live, visit, cache);
 
   if (page.status === 'missing') {
-    return releaseNotFound(request, env, live);
+    return releaseNotFound(request, env, live, url);
   }
 
   if (page.status === 'failed') {

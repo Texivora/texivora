@@ -38,6 +38,7 @@ export const {
     'theme',
     'releases',
     'domains',
+    'redirects',
     'drafts',
   ],
   host: { resources: ['projects'] },
@@ -305,6 +306,11 @@ const DomainsPane = defineResourceLayout.lazy({
   load: () => import('./-panes/domains'),
 });
 
+const RedirectsPane = defineResourceLayout.lazy({
+  resource: 'redirects',
+  load: () => import('./-panes/redirects'),
+});
+
 const DraftsPane = defineResourceLayout.lazy({
   resource: 'drafts',
   load: () => import('./-panes/drafts'),
@@ -329,6 +335,9 @@ export const projectPaneConfig = createResourceConfig({
   theme: createResourceConfig.fromPage(ThemePane, { states: paneStates }),
   releases: createResourceConfig.fromPage(ReleasesPane, { states: paneStates }),
   domains: createResourceConfig.fromPage(DomainsPane, { states: paneStates }),
+  redirects: createResourceConfig.fromPage(RedirectsPane, {
+    states: paneStates,
+  }),
   drafts: createResourceConfig.fromPage(DraftsPane, { states: paneStates }),
 });
 

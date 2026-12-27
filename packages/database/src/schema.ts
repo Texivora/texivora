@@ -395,6 +395,26 @@ export const retiredHostnames = sqliteTable('retired_hostnames', {
   dueAt: integer('due_at', { mode: 'timestamp_ms' }).notNull().default(sql`0`),
 });
 
+/**
+ * Where a site sends visits to addresses it has no page at. They apply to
+ * its live release, and to every later one, as soon as they are saved.
+ */
+export const siteRedirects = sqliteTable(
+  'site_redirects',
+  {
+    targetId: text('target_id')
+      .notNull()
+      .references(() => partTargets.id),
+    /** A path as `redirectSource` writes it, with a slash before it. */
+    source: text().notNull(),
+    target: text().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [primaryKey({ columns: [table.targetId, table.source] })],
+);
+
 export const projectPages = sqliteTable(
   'project_pages',
   {

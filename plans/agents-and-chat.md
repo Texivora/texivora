@@ -160,3 +160,4 @@ Agreed on 2026-12-24.
 
 - **Nested addresses are built:** a page's address has up to five parts, such as `work/notes`, and so has the part before the items of a collection.
 - **Formatted content is built:** a collection field can hold Markdown, which a page shows as an article. Pictures inside an article are left out so far, and so is a toolbar for people who do not write Markdown.
+- **Redirects are built:** a site sends an old address, or everything below one, to a new one. People add them in Studio. An agent cannot yet: its redirects have to wait in the app's draft until someone accepts it.

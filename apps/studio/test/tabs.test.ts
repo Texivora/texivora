@@ -53,6 +53,9 @@ describe('Studio tab locations', () => {
       projectId: id,
       partId: 'web',
     });
+    expect(tabResource(`/projects/${id}/apps/web/redirects`)).toMatchObject({
+      kind: 'redirects',
+    });
     expect(tabResource(`/projects/${id}/apps/web`)).toEqual({
       kind: 'app',
       projectId: id,

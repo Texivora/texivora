@@ -26,6 +26,7 @@ import { Plugins } from '../src/services/plugins';
 import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
 import { Queries } from '../src/services/queries';
+import { Redirects } from '../src/services/redirects';
 import { Sharing } from '../src/services/sharing';
 import { SiteData } from '../src/services/site-data';
 import { SitePages } from '../src/services/site-pages';
@@ -99,6 +100,7 @@ function servicesFor(
     AppDrafts.layer,
     Sites.layer,
     Domains.layer,
+    Redirects.layer,
     DomainUpkeep.layer,
     Assets.layer,
     Plugins.layer,
@@ -380,6 +382,15 @@ export function createCollections(
 export function createDomains(db: DatabaseClient, actorId: string) {
   return promised(
     Domains.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
+}
+
+export function createRedirects(db: DatabaseClient, actorId: string) {
+  return promised(
+    Redirects.use(Effect.succeed),
     db,
     { id: actorId },
     crypto.randomUUID(),

@@ -8,7 +8,7 @@ export type TabResource =
       /** The release open in the list, if one was chosen. */
       releaseId?: string | undefined;
     }
-  | { kind: 'domains'; projectId: string; partId: string }
+  | { kind: 'domains' | 'redirects'; projectId: string; partId: string }
   | { kind: 'app'; projectId: string; partId: string }
   /** An app an agent built, before it is added. */
   | { kind: 'draft'; projectId: string; draftId: string }
@@ -28,7 +28,7 @@ export type TabResource =
   | { kind: 'projects' };
 
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains|redirects)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const variablePath =
   /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const draftPath =
@@ -70,8 +70,8 @@ export function tabResource(href: string): TabResource {
       return { kind: 'page', projectId, partId, pageId };
     }
 
-    if (partId && site === 'domains') {
-      return { kind: 'domains', projectId, partId };
+    if (partId && (site === 'domains' || site === 'redirects')) {
+      return { kind: site, projectId, partId };
     }
 
     if (partId && site) {

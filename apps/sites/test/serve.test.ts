@@ -222,6 +222,37 @@ it("uses the release's 404 page for missing paths", async () => {
   expect(unsafe.status).toBe(404);
 });
 
+it('redirects an address without a page, for its own site only', async () => {
+  const { slug, projectId } = await publishedSite(siteFiles);
+  const other = await publishedSite(siteFiles);
+  const add = db.prepare(
+    'INSERT INTO site_redirects (target_id, source, target) VALUES (?, ?, ?)',
+  );
+
+  await db.batch([
+    add.bind(projectId, '/blog/*', '/about'),
+    add.bind(projectId, '/blog/hello', 'https://new.example/hello'),
+    // The page there comes first.
+    add.bind(projectId, '/about', '/blog/hello'),
+  ]);
+
+  const near = await get(`https://${slug}.texivora.app/Blog/Hello/`);
+  const below = await get(`https://${slug}.texivora.app/blog/other?a=1`);
+
+  expect([near.status, near.headers.get('Location')]).toEqual([
+    301,
+    'https://new.example/hello',
+  ]);
+  expect(below.headers.get('Location')).toBe(
+    `https://${slug}.texivora.app/about?a=1`,
+  );
+  expect((await get(`https://${slug}.texivora.app/about`)).status).toBe(200);
+  expect((await get(`https://${slug}.texivora.app/blog`)).status).toBe(404);
+  expect(
+    (await get(`https://${other.slug}.texivora.app/blog/hello`)).status,
+  ).toBe(404);
+});
+
 it("shows the release's Error page when a file cannot be read", async () => {
   const { slug } = await publishedSite({
     ...siteFiles,

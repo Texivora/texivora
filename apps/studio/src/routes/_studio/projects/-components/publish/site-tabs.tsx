@@ -11,7 +11,7 @@ const tab = {
   inactiveProps: { className: 'font-normal text-muted-foreground' },
 };
 
-/** Names a site's pages, Releases and Domains, and moves between them. */
+/** Names a site's pages, such as Releases, and moves between them. */
 export function SiteTabs() {
   const { projectId } = projectRoute.useParams();
   const { partId } = useParams({ strict: false });
@@ -21,7 +21,7 @@ export function SiteTabs() {
     enabled: canManage && !!partId,
   });
 
-  if (!partId || !canManage || !domains.data?.available) {
+  if (!partId) {
     return 'Releases';
   }
 
@@ -36,12 +36,21 @@ export function SiteTabs() {
       >
         Releases
       </Link>
+      {canManage && domains.data?.available && (
+        <Link
+          to='/projects/$projectId/apps/$partId/domains'
+          params={params}
+          {...tab}
+        >
+          Domains
+        </Link>
+      )}
       <Link
-        to='/projects/$projectId/apps/$partId/domains'
+        to='/projects/$projectId/apps/$partId/redirects'
         params={params}
         {...tab}
       >
-        Domains
+        Redirects
       </Link>
     </span>
   );

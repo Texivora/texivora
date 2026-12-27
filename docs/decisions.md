@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-25 — Redirects work at once, and never replace a page
+
+A site that moves to Texivora has old links in search results and on other sites. A redirect sends such an address to a new one.
+
+- **A page always comes first.** Redirects are only looked for when the site has nothing at an address, so a wrong one can never hide a page, and visits to pages stay as fast as they were.
+- **They are not part of a release.** Someone who finds a broken link should fix it right away, without publishing unfinished work along with it. Restoring an earlier release keeps them too.
+- **One kind of pattern:** `/*` at the end, for everything below an address. That covers a blog that moved, and people can still see which redirect applies.
+- **They are permanent (301),** so search engines pass on what an old address had. Browsers are told to ask again each time, so a mistake can still be corrected.
+- **Anyone who can design the project can change them.** They decide what visitors see, like publishing does, while a domain also decides who owns an address.
+
 ## 2026-12-25 — Articles are Markdown in a collection field
 
 Text on a page was plain, so a site with long articles could not move to Texivora. A collection field can now be **Formatted text**, with headings, lists, quotes, tables, code and links.

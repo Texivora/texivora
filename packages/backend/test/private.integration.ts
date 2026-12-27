@@ -557,6 +557,22 @@ const memberCalls = {
     linkTarget: () =>
       operations.workspaces.linkTarget({ id, linkTarget: null }),
   },
+  redirects: {
+    list: () => operations.redirects.list({ projectId: id, partId: id }),
+    save: () =>
+      operations.redirects.save({
+        projectId: id,
+        partId: id,
+        source: '/old',
+        target: '/new',
+      }),
+    remove: () =>
+      operations.redirects.remove({
+        projectId: id,
+        partId: id,
+        source: '/old',
+      }),
+  },
   domains: {
     list: () => operations.domains.list({ projectId: id, partId: id }),
     add: () =>

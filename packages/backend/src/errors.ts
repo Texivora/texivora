@@ -30,6 +30,7 @@ import type {
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,
+  SiteRedirectError,
   ThemeConflictError,
   ThemeProposalError,
   ThemeTokenInUseError,
@@ -136,6 +137,7 @@ export type BackendError =
   | RevisionConflictError
   | ScreenshotError
   | SiteDomainError
+  | SiteRedirectError
   | ThemeConflictError
   | ThemeProposalError
   | ThemeTokenInUseError
