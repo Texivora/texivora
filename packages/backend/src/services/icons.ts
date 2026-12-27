@@ -28,6 +28,17 @@ export const packIndex = z.object({
 });
 const packFile = z.record(z.string(), iconDrawing);
 
+const packLicense = z.object({ name: z.string(), url: z.string() });
+
+/** Who made a pack that someone brought, as it was last written down. */
+function credits(
+  pack: string,
+  author: string,
+  { name, url }: z.infer<typeof packLicense>,
+) {
+  return `${pack} by ${author}\nLicense: ${name} (${url})`;
+}
+
 /** Where the checked icons of an installed pack are kept. */
 export function packKey(digest: string, name: string) {
   return `plugins/${digest.replace('sha256:', '')}/${name}.json`;
@@ -47,6 +58,11 @@ const makeIcons = Effect.gen(function* () {
           name: sql<
             string | null
           >`json_extract(${workspacePlugins.definition}, '$.name')`,
+          author: workspacePlugins.author,
+          origin: workspacePlugins.origin,
+          license: sql<
+            string | null
+          >`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
         })
         .from(pluginInstallations)
         .leftJoin(
@@ -67,10 +83,20 @@ const makeIcons = Effect.gen(function* () {
         ),
     );
 
-    return packs.map(({ name, ...pack }) => ({
-      ...pack,
-      name: name ?? catalog.find((entry) => entry.id === pack.id)!.plugin.name,
-    }));
+    return packs.map(({ id, digest, name: own, author, origin, license }) => {
+      const name = own ?? catalog.find((entry) => entry.id === id)!.plugin.name;
+
+      return {
+        id,
+        digest,
+        name,
+        // The text of an open pack names who made it, whatever it is called.
+        credits:
+          author && license && !origin
+            ? credits(name, author, packLicense.parse(JSON.parse(license)))
+            : null,
+      };
+    });
   });
 
   const read = Effect.fnUntraced(function* <Content>(
@@ -142,7 +168,9 @@ const makeIcons = Effect.gen(function* () {
       return { icons: found, licenses };
     }
 
-    for (const { id, digest, name } of yield* installedPacks(projectId)) {
+    for (const { id, digest, name, credits: made } of yield* installedPacks(
+      projectId,
+    )) {
       const wanted = icons.filter(({ pack }) => pack === id);
 
       if (wanted.length === 0) {
@@ -153,7 +181,10 @@ const makeIcons = Effect.gen(function* () {
         packKey(digest, 'index'),
         packIndex,
       );
-      licenses.push({ pack: name, text: license });
+      licenses.push({
+        pack: name,
+        text: [made, license].filter(Boolean).join('\n\n'),
+      });
       const files = new Set(
         wanted.flatMap((icon) => {
           const at = names.indexOf(icon.name);

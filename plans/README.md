@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at step 8 of its [order](static-site-essentials.md#order), custom domains: only its production setup is left, which needs an operator. Step 9, themes through an agent, is built: it is step 1 of the [agents and chat plan](agents-and-chat.md), and still has to be tried on Cloudflare's network. Steps 2 and 3 of that plan, reading a project and building a new app, are built too, and step 4, what moving a site needs, is built too. Step 5, icon packs and plugins from Studio, is under way: open icon packs and SVG files can be added. Upgrading icon packs, the last part of step 6, waits until a pack has a newer version.
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 8 of its [order](static-site-essentials.md#order), custom domains: only its production setup is left, which needs an operator. Step 9, themes through an agent, is built: it is step 1 of the [agents and chat plan](agents-and-chat.md), and still has to be tried on Cloudflare's network. Steps 2 and 3 of that plan, reading a project and building a new app, are built too, and step 4, what moving a site needs, is built too. Step 5, icon packs and plugins from Studio, is under way: open icon packs and SVG files can be added, and the owner of a workspace can edit its plugins and choose which projects use them. Upgrading icon packs, the last part of step 6, waits until a pack has a newer version.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 

@@ -1016,6 +1016,10 @@ export const workspacePlugins = sqliteTable(
     /** Where it was copied from, such as `iconify:ph`, so it is added once. */
     origin: text(),
     version: text().notNull(),
+    /** Who made what it holds, unless it was added before this was kept. */
+    author: text(),
+    /** The IDs of the projects that can use it, or null for all of them. */
+    projects: text(),
     /** What the plugin says about itself, as the plugin SDK defines it. */
     definition: text().notNull(),
     /** The drawings of the icons its page shows, by name. */
@@ -1048,6 +1052,10 @@ export const workspacePlugins = sqliteTable(
     check(
       'workspace_plugins_drawings_json',
       sql`json_valid(${table.drawings})`,
+    ),
+    check(
+      'workspace_plugins_projects_json',
+      sql`json_valid(${table.projects})`,
     ),
   ],
 );

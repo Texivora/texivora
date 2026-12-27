@@ -47,7 +47,7 @@ export async function storePack(
     content: IconPackContent;
     /** The names of the icons its page shows. */
     samples: readonly string[];
-    /** The text its icons have to come with wherever they are copied. */
+    /** The text its icons have to come with, if there is one. */
     license: string;
   },
   onProgress: OnProgress,

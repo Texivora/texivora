@@ -13,6 +13,16 @@ export function useOpenProject() {
   return projects.data?.find((item) => item.id === projectId);
 }
 
+/** The projects of the open project's workspace that you can see, by name. */
+export function useWorkspaceProjects() {
+  const project = useOpenProject();
+  const { data = [] } = useQuery(applicationQueryOptions());
+
+  return data
+    .filter(({ workspaceId }) => workspaceId === project?.workspaceId)
+    .sort((first, second) => first.name.localeCompare(second.name));
+}
+
 /**
  * Whether your role in the open project gives `permission`. The server checks
  * every operation again; this only decides what Studio offers.

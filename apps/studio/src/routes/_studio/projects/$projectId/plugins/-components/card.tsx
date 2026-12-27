@@ -19,7 +19,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
   const canDesign = useProjectPermission('design');
-  const { id, name, description, category, installation } = plugin;
+  const { id, name, description, category, installation, offered } = plugin;
   const row = pluginId !== undefined;
 
   return (
@@ -49,7 +49,10 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
           </Link>
           {!row && <Badge variant='outline'>{category}</Badge>}
           {installation && <Badge variant='secondary'>Installed</Badge>}
-          {canDesign && !installation && !row && (
+          {!offered && !row && (
+            <Badge variant='outline'>Other projects only</Badge>
+          )}
+          {canDesign && offered && !installation && !row && (
             <div className='ml-auto'>
               <PluginInstallButton plugin={plugin} />
             </div>
