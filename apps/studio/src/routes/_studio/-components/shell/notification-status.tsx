@@ -19,7 +19,7 @@ export const notificationStates = {
   completed: {
     label: 'Completed',
     Icon: CircleCheck,
-    color: 'text-emerald-600 dark:text-emerald-400',
+    color: 'text-success',
   },
   failed: {
     label: 'Failed',
@@ -29,12 +29,12 @@ export const notificationStates = {
   waiting: {
     label: 'Waiting for capacity',
     Icon: Clock3,
-    color: 'text-amber-600 dark:text-amber-400',
+    color: 'text-warning',
   },
   paused: {
     label: 'Paused',
     Icon: CirclePause,
-    color: 'text-amber-600 dark:text-amber-400',
+    color: 'text-warning',
   },
   stopped: {
     label: 'Stopped',
@@ -49,7 +49,7 @@ export const notificationStates = {
   running: {
     label: 'In progress',
     Icon: LoaderCircle,
-    color: 'text-blue-600 dark:text-blue-400',
+    color: 'text-info',
   },
 };
 export type NotificationState = keyof typeof notificationStates;

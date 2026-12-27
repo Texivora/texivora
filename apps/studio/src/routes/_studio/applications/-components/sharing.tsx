@@ -313,7 +313,7 @@ export function SharingPanel({
         )}
       </SettingsGroup>
       {message ? (
-        <Alert role='status'>
+        <Alert variant='success' role='status'>
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ) : null}

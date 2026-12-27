@@ -22,10 +22,7 @@ export function LiveDot({
           )}
           {...props}
         >
-          <span
-            aria-hidden='true'
-            className='size-2 rounded-full bg-green-500'
-          />
+          <span aria-hidden='true' className='size-2 rounded-full bg-success' />
           <span className='sr-only'>Live</span>
         </span>
       </TooltipTrigger>

@@ -126,7 +126,7 @@ export function SampleNotificationCard({ item }: { item: SampleNotification }) {
         </span>
       </div>
       {state === 'waiting' && item.providerWaitUntil && (
-        <p className='text-amber-700 dark:text-amber-400'>
+        <p className='text-warning'>
           Limit reached · retry after{' '}
           <time
             dateTime={new Date(item.providerWaitUntil).toISOString()}

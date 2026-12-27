@@ -462,7 +462,7 @@ function ItemForm({
             <ItemPanelDescription>
               {live && (
                 <Badge
-                  variant={status === 'published' ? 'default' : 'secondary'}
+                  variant={status === 'published' ? 'success' : 'secondary'}
                 >
                   {itemStatusLabels[status]}
                 </Badge>

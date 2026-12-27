@@ -61,9 +61,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
               {name}
             </Link>
             {!row && <Badge variant='outline'>{category}</Badge>}
-            {installation && !row && (
-              <Badge variant='secondary'>Installed</Badge>
-            )}
+            {installation && !row && <Badge variant='success'>Installed</Badge>}
             {/* A row has little room, which its name needs more. */}
             {installation && row && (
               <Check

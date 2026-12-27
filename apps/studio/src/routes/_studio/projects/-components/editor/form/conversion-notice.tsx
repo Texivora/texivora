@@ -23,7 +23,11 @@ export function ConversionNotice({ notes }: { notes: PageConversionNote[] }) {
   }
 
   return (
-    <Alert aria-label='Page format update' className='shrink-0 rounded-none'>
+    <Alert
+      variant='info'
+      aria-label='Page format update'
+      className='shrink-0 rounded-none'
+    >
       <AlertDescription className='flex flex-wrap items-center gap-2'>
         <span>
           This page was updated to the new page format.{' '}

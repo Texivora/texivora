@@ -48,7 +48,7 @@ export function Notifications() {
         >
           <Bell />
           {running > 0 && (
-            <span className='absolute top-0 right-0 size-2 rounded-full bg-blue-500' />
+            <span className='absolute top-0 right-0 size-2 rounded-full bg-info' />
           )}
         </Button>
       </PopoverTrigger>

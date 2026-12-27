@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import { Sparkles } from 'lucide-react';
 import { appDraftsQueryOptions } from '../../-utils/app-drafts';
@@ -36,9 +37,9 @@ export function DraftLinks({ projectId }: { projectId: string }) {
               >
                 <Sparkles className='size-4 shrink-0' />
                 <span className='truncate'>{name}</span>
-                <span className='ml-auto text-xs text-muted-foreground'>
+                <Badge variant='info' className='ml-auto'>
                   Draft
-                </span>
+                </Badge>
               </Link>
             </Button>
           </li>
