@@ -1,8 +1,8 @@
+import { iconTitle } from '@texivora/icons-plugin';
 import type { IconNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { useIconDrawing } from '../../-hooks/icon-drawing';
-import { iconTitle } from '../../-utils/icon-names';
 import { PackIcon } from '../icons/drawing';
 import { IconPicker } from '../icons/picker';
 import {

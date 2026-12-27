@@ -1,16 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { findOpenPacks } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { useDeferredValue, useState } from 'react';
-import { notify } from '../../../../-utils/notify';
+import { notify } from '../../../../../-utils/notify';
 import {
   addOpenPackMutationOptions,
-  findOpenPacks,
   openPacksQueryOptions,
-} from '../../../-utils/open-packs';
-import { useProjectPlugins } from '../-hooks/project-plugins';
+} from '../../../../-utils/icon-packs';
+import { useProjectPlugins } from '../../-hooks/project-plugins';
 import { OpenPackRow } from './open-pack-row';
 import { PackProgress } from './pack-progress';
 

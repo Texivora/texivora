@@ -1,9 +1,8 @@
 import { mutationOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { changePlugin } from '../../../../server/functions';
+import { packCredits, packName, refreshChangedPack } from './icon-packs';
 import type { ProjectPlugin } from './plugins';
-import { refreshChangedPack } from './store-pack';
-import { packCredits, packName } from './svg-files';
 
 const editedPlugin = z.object({
   name: packName,

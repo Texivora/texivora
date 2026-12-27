@@ -13,7 +13,7 @@ import {
   type Plugin as StudioPlugin,
 } from '@texivora/plugin-sdk';
 import type { Plugin } from 'vite-plus';
-import { iconSubset } from '../../packages/icons/src/preview';
+import { iconSubset } from '../../plugins/icons/src/packs/subset';
 import { lucide } from '../../plugins/lucide/src/index';
 import { simpleIcons } from '../../plugins/simple-icons/src/index';
 

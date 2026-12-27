@@ -1,5 +1,5 @@
+import { iconTitle } from '@texivora/icons-plugin';
 import type { PageNode } from '@texivora/kernel';
-import { iconTitle } from './icon-names';
 import { shapeLabels } from './shapes';
 
 /** What a layer is called until it has a name of its own. */

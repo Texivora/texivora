@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { findFile } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
-import { iconFile } from '../-utils/icon-names';
 import { iconFileQueryOptions, iconsQueryOptions } from '../-utils/icons';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -14,7 +14,7 @@ export function useIconDrawing({ pack: id, name }: IconRef) {
   const { projectId } = projectRoute.useParams();
   const packs = useQuery(iconsQueryOptions(projectId));
   const pack = packs.data?.find((item) => item.id === id);
-  const file = pack && iconFile(pack, name);
+  const file = pack && findFile(pack, name);
   const options = iconFileQueryOptions(
     projectId,
     pack ?? { id, digest: '' },

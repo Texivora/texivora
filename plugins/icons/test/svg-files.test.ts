@@ -1,6 +1,6 @@
 import { expect, it } from 'vite-plus/test';
-import { iconNames } from '../src/index';
-import { readSvgIcon } from '../src/svg';
+import { readSvgIcon } from '../src/svg-files/icon';
+import { iconNames } from '../src/svg-files/names';
 
 function svg(content: string, attributes = 'viewBox="0 0 24 24"') {
   return `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${content}</svg>`;

@@ -5,7 +5,7 @@ import {
   applications as projects,
   workspaces,
 } from '@texivora/database/schema';
-import { readIconPack } from '@texivora/icons';
+import { iconsPerFile, readIconPack, splitIcons } from '@texivora/icons-plugin';
 import type { IconDrawing } from '@texivora/kernel';
 import {
   AccessDeniedError,
@@ -45,8 +45,6 @@ import {
   WorkspacePlugins,
 } from './workspace-plugins';
 
-/** How many icons are stored together, so a few can be read without the rest. */
-const iconsPerFile = 200;
 /** An install that has not moved for this long has lost its Worker. */
 const stalledAfter = 60 * 1000;
 /** One that nothing goes on with by then has failed, and can be tried again. */
@@ -138,10 +136,9 @@ const makePlugins = Effect.gen(function* () {
     const digest = yield* Effect.promise(() =>
       fingerprint(encoder.encode(JSON.stringify({ ...pack, license }))),
     );
-    const icons = Object.entries(pack.icons);
-    const fileCount = Math.ceil(icons.length / iconsPerFile);
+    const parts = splitIcons(pack.icons);
     // The index counts too, as the last file.
-    const total = fileCount + 1;
+    const total = parts.length + 1;
     let stored = 0;
 
     function put(name: string, content: unknown) {
@@ -156,14 +153,9 @@ const makePlugins = Effect.gen(function* () {
     if (!(yield* storage.exists(packKey(digest, 'index')))) {
       yield* progress(0, total);
       yield* Effect.forEach(
-        Array.from({ length: fileCount }, (_, file) => file),
-        (file) =>
-          put(
-            `icons-${file}`,
-            Object.fromEntries(
-              icons.slice(file * iconsPerFile, (file + 1) * iconsPerFile),
-            ),
-          ).pipe(
+        parts,
+        (part, file) =>
+          put(`icons-${file}`, part).pipe(
             Effect.andThen(
               Effect.suspend(() => {
                 stored += 1;
@@ -176,7 +168,7 @@ const makePlugins = Effect.gen(function* () {
       );
       yield* put('index', {
         iconsPerFile,
-        names: icons.map(([name]) => name),
+        names: Object.keys(pack.icons),
         aliases: pack.aliases,
         license,
       });

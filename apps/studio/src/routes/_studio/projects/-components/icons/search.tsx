@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { findIcons } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { useState } from 'react';
-import { findIcons } from '../../-utils/icon-names';
 import { iconsQueryOptions } from '../../-utils/icons';
 import { NoPacks } from './no-packs';
 import { PackIcons } from './pack-icons';

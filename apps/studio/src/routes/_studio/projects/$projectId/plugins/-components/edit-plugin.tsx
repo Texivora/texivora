@@ -29,7 +29,7 @@ import {
   pluginValues,
 } from '../../../-utils/edit-plugin';
 import type { ProjectPlugin } from '../../../-utils/plugins';
-import { creditFields, PackField } from './pack-field';
+import { creditFields, PackField } from './icon-packs/pack-field';
 
 const pluginRoute = getRouteApi(
   '/_studio/projects/$projectId/plugins/$pluginId',

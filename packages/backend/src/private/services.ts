@@ -21,6 +21,7 @@ import { Drafts } from '../services/drafts';
 import { DrawnSites } from '../services/drawn-sites';
 import { Execution } from '../services/execution';
 import { Hostnames } from '../services/hostnames';
+import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
@@ -89,6 +90,7 @@ export function createServices(
     Screenshots.layer,
     Assets.layer,
     Plugins.layer,
+    IconPacks.layer,
   ).pipe(
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),

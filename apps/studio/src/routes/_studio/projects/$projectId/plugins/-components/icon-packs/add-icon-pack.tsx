@@ -15,8 +15,8 @@ import {
 } from '@texivora/ui/components/tabs';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { useProjectPermission } from '../../../-hooks/project-access';
-import { pluginsSearch } from '../../../-utils/plugins';
+import { useProjectPermission } from '../../../../-hooks/project-access';
+import { pluginsSearch } from '../../../../-utils/plugins';
 import { OpenPacks } from './open-packs';
 import { UploadPack } from './upload-pack';
 

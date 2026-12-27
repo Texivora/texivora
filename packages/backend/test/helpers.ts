@@ -19,6 +19,7 @@ import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
+import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
@@ -106,6 +107,7 @@ function servicesFor(
     DomainUpkeep.layer,
     Assets.layer,
     Plugins.layer,
+    IconPacks.layer,
   ).pipe(
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
@@ -426,7 +428,21 @@ export function createIcons(
   );
 }
 
-/** `files` stands in for the plugin files Studio serves, by their path. */
+export function createIconPacks(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    IconPacks.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
+  );
+}
+
 export function createWorkspacePlugins(
   db: DatabaseClient,
   actorId: string,
@@ -442,6 +458,7 @@ export function createWorkspacePlugins(
   );
 }
 
+/** `files` stands in for the plugin files Studio serves, by their path. */
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,

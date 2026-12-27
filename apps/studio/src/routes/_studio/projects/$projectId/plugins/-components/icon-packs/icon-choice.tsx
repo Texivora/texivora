@@ -1,10 +1,10 @@
-import type { IconPackContent } from '@texivora/icons';
+import type { IconPackContent } from '@texivora/icons-plugin';
+import { findIcons, iconTitle } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
 import { useState } from 'react';
-import { PackIcon } from '../../../-components/icons/drawing';
-import { findIcons, iconTitle } from '../../../-utils/icon-names';
+import { PackIcon } from '../../../../-components/icons/drawing';
 
 /** How many icons are shown at first, and added by Show more. */
 const pageSize = 120;

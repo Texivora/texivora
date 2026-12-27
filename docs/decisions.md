@@ -16,6 +16,14 @@ December used about 7,170 GitHub minutes, $43 against the $18 a month that the p
 - **One run can check a whole stack,** started by hand on its top branch.
 - **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
 
+## 2026-12-26 — One plugin package holds everything about icons
+
+What a pack is, how it is checked and how it is stored was spread over a package, five Studio files and one backend service.
+
+- **`plugins/icons` has all of it, as plain functions.** It draws nothing and reaches no server, so Studio and the backend each decide how to use it.
+- **Every pack is defined through the plugin SDK's `definePlugin`,** an open one as well as someone's own. A pack we make for a workspace is then no different from a plugin a developer writes.
+- **Reading packs from elsewhere has entry points of its own,** `/open-packs` and `/svg-files`, because they are large and only needed while adding icons.
+
 ## 2026-12-26 — The project bar shows what the open screen can do
 
 The bar below the tabs had the canvas's buttons on every screen, and most screens had a third bar of their own below it.

@@ -1,7 +1,7 @@
+import { iconTitle } from '@texivora/icons-plugin';
 import type { IconNode } from '@texivora/kernel';
 import { CircleHelp } from 'lucide-react';
 import { useIconDrawing } from '../../../-hooks/icon-drawing';
-import { iconTitle } from '../../../-utils/icon-names';
 import { PackIcon } from '../../icons/drawing';
 
 /**

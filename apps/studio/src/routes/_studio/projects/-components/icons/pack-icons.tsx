@@ -1,9 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { findFile, findIcons, iconTitle } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { useState } from 'react';
-import { findIcons, iconFile, iconTitle } from '../../-utils/icon-names';
 import { type InstalledPack, iconFileQueryOptions } from '../../-utils/icons';
 import { PackIcon } from './drawing';
 
@@ -26,7 +26,7 @@ export function PackIcons({
   const [limit, setLimit] = useState(pageSize);
   const found = findIcons(pack, search);
   const shown = found.slice(0, limit);
-  const files = [...new Set(shown.map((name) => iconFile(pack, name)!))];
+  const files = [...new Set(shown.map((name) => findFile(pack, name)!))];
   const drawings = useQueries({
     queries: files.map((file) => iconFileQueryOptions(projectId, pack, file)),
     combine: (results) => ({

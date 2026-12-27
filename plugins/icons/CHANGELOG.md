@@ -1,4 +1,4 @@
-# @texivora/icons
+# @texivora/icons-plugin
 
 ## 0.4.1
 

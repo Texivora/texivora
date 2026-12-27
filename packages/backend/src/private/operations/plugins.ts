@@ -1,11 +1,14 @@
-import { iconDrawing } from '@texivora/kernel';
-import { z } from 'zod';
-import { Plugins } from '../../services/plugins';
 import {
   iconChange,
+  iconPackContents,
   iconsPerFile,
-  newPack,
-  packContents,
+  newIconPack,
+} from '@texivora/icons-plugin';
+import { iconDrawing } from '@texivora/kernel';
+import { z } from 'zod';
+import { IconPacks } from '../../services/icon-packs';
+import { Plugins } from '../../services/plugins';
+import {
   pluginChanges,
   WorkspacePlugins,
 } from '../../services/workspace-plugins';
@@ -15,7 +18,7 @@ const projectInput = z.object({ projectId: z.uuid() }).strict();
 const installInput = projectInput.extend({ pluginId: z.uuid() });
 const dismissInput = z.object({ installId: z.uuid() }).strict();
 const removeInput = projectInput.extend({ installationId: z.uuid() });
-const startPackInput = projectInput.extend({ pack: newPack });
+const startPackInput = projectInput.extend({ pack: newIconPack });
 const pluginInput = projectInput.extend({ pluginId: z.uuid() });
 const storeIconsInput = pluginInput.extend({
   file: z.number().int().min(0),
@@ -28,7 +31,7 @@ const readIconsInput = pluginInput.extend({
 });
 const startChangeInput = pluginInput.extend({ change: iconChange });
 const changeInput = pluginInput.extend({ changes: pluginChanges });
-const finishPackInput = pluginInput.extend({ contents: packContents });
+const finishPackInput = pluginInput.extend({ contents: iconPackContents });
 
 export const plugins = {
   list: define
@@ -53,21 +56,19 @@ export const plugins = {
     .member('workspace_plugin.start_pack')
     .input(startPackInput)
     .run(({ projectId, pack }) =>
-      WorkspacePlugins.use((service) => service.startPack(projectId, pack)),
+      IconPacks.use((service) => service.startPack(projectId, pack)),
     ),
   readIcons: define
     .member('workspace_plugin.read_icons')
     .input(readIconsInput)
     .run(({ projectId, pluginId, file }) =>
-      WorkspacePlugins.use((service) =>
-        service.readIcons(projectId, pluginId, file),
-      ),
+      IconPacks.use((service) => service.readIcons(projectId, pluginId, file)),
     ),
   startIconChange: define
     .member('workspace_plugin.start_icon_change')
     .input(startChangeInput)
     .run(({ projectId, pluginId, change }) =>
-      WorkspacePlugins.use((service) =>
+      IconPacks.use((service) =>
         service.startIconChange(projectId, pluginId, change),
       ),
     ),
@@ -75,7 +76,7 @@ export const plugins = {
     .member('workspace_plugin.store_icons')
     .input(storeIconsInput)
     .run(({ projectId, pluginId, ...content }) =>
-      WorkspacePlugins.use((service) =>
+      IconPacks.use((service) =>
         service.storeIcons(projectId, pluginId, content),
       ),
     ),
@@ -83,7 +84,7 @@ export const plugins = {
     .member('workspace_plugin.finish_pack')
     .input(finishPackInput)
     .run(({ projectId, pluginId, contents }) =>
-      WorkspacePlugins.use((service) =>
+      IconPacks.use((service) =>
         service.finishPack(projectId, pluginId, contents),
       ),
     ),
