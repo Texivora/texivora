@@ -12,7 +12,11 @@ import {
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { type DiscardedDraft, discardDraft } from '../../-utils/agent-drafts';
+import {
+  type DiscardedDraft,
+  discardDraft,
+  draftSubject,
+} from '../../-utils/agent-drafts';
 import { notify } from '../../-utils/notify';
 
 /** Deletes a draft, once the person confirms it. */
@@ -23,9 +27,9 @@ export function DiscardDraft({
   draft: DiscardedDraft;
   onDiscarded?: () => void;
 }) {
-  const { agent, change, name } = draft;
+  const { agent } = draft;
   const client = useQueryClient();
-  const what = change === 'theme' ? 'theme changes' : name;
+  const what = draftSubject(draft);
   const discard = useMutation({
     mutationFn: () => discardDraft(draft, client),
     onSuccess: () => {

@@ -177,6 +177,15 @@ export const previewAppDraft = createServerFn({ method: 'GET' })
 export const acceptAppDraft = createServerFn({ method: 'POST' })
   .validator(getAppDraftInput('accept'))
   .handler(({ data }) => getOperations().appDrafts.accept(data));
+export const reviewAppEdits = createServerFn({ method: 'GET' })
+  .validator(getAppDraftInput('reviewEdits'))
+  .handler(({ data }) => getOperations().appDrafts.reviewEdits(data));
+export const previewSavedApp = createServerFn({ method: 'GET' })
+  .validator(getAppDraftInput('previewSaved'))
+  .handler(({ data }) => getOperations().appDrafts.previewSaved(data));
+export const acceptAppEdits = createServerFn({ method: 'POST' })
+  .validator(getAppDraftInput('acceptEdits'))
+  .handler(({ data }) => getOperations().appDrafts.acceptEdits(data));
 export const discardAppDraft = createServerFn({ method: 'POST' })
   .validator(getAppDraftInput('discard'))
   .handler(({ data }) => getOperations().appDrafts.discard(data));

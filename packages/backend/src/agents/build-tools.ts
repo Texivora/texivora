@@ -16,6 +16,9 @@ import { answer, draftInput, projectInput, readOnly, writes } from './tool';
 const appInput = projectInput.extend({
   name: partName.describe('What to call the app, such as “Website”.'),
 });
+const changedAppInput = projectInput.extend({
+  appId: z.uuid().describe('The app’s ID, from read_project.'),
+});
 const pageInput = draftInput.extend({
   pageId: z
     .uuid()
@@ -166,7 +169,7 @@ function savedComponent({ id, name, revision, design, props }: SavedComponent) {
   });
 }
 
-/** Tools that build a new app in a draft, for the person to accept. */
+/** Tools that build an app or change one in a draft, for the person to accept. */
 export function registerBuildTools(
   server: McpServer,
   operations: OperationCalls,
@@ -181,6 +184,21 @@ export function registerBuildTools(
       annotations: writes,
     },
     async (input) => answer(await operations.appDrafts.start(input)),
+  );
+
+  server.registerTool(
+    'edit_app',
+    {
+      title: 'Start changing an app',
+      description:
+        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, and create_page adds one. The app itself stays as it is: the person compares each page before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
+      inputSchema: changedAppInput,
+      annotations: writes,
+    },
+    async ({ projectId, appId }) =>
+      answer(
+        await operations.appDrafts.startEdits({ projectId, partId: appId }),
+      ),
   );
 
   server.registerTool(
@@ -201,7 +219,7 @@ export function registerBuildTools(
     {
       title: 'Edit a page of a draft',
       description:
-        'Adds, changes, moves and removes elements of a page in a draft, or changes the page’s details. Edits are made in order, and if one cannot be made, none are and you are told why. Build a page section by section, and look at it with take_screenshot.',
+        'Adds, changes, moves and removes elements of a page, or changes the page’s details. In a draft from edit_app, that is any page of the app: the draft has it from its first edit on, and only what you change differs. Edits are made in order, and if one cannot be made, none are and you are told why. Build a page section by section, and look at it with take_screenshot.',
       inputSchema: editInput,
       annotations: writes,
     },
@@ -216,7 +234,7 @@ export function registerBuildTools(
     {
       title: 'Remove a page from a draft',
       description:
-        'Removes a page from a draft of an app. The first page of a draft is the one at the site’s own address.',
+        'Removes a page from a draft of an app. The first page of a new app is the one at the site’s own address. In a draft from edit_app, it takes back your changes to a page, and never deletes one that the app has.',
       inputSchema: pageInput,
       annotations: { ...writes, destructiveHint: true },
     },
@@ -274,7 +292,7 @@ export function registerBuildTools(
     {
       title: 'Edit the redirects of a draft',
       description:
-        'Sends old addresses of a website to new ones, so links that people have keep working once the app takes its place. A page always comes before a redirect, so only addresses that change need one. It answers with all redirects of the draft, also when you change none.',
+        'Sends old addresses of a website to new ones, in a draft of a new app, so links that people have keep working once the app takes its place. A page always comes before a redirect, so only addresses that change need one. It answers with all redirects of the draft, also when you change none.',
       inputSchema: redirectsInput,
       annotations: writes,
     },

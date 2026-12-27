@@ -26,7 +26,7 @@ import { DraftActionsLoading } from './actions-loading';
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
 /** Chooses the page to look at, and decides what becomes of the draft. */
-export function DraftActions() {
+export function AppDraftActions() {
   const { projectId, draftId } = draftRoute.useParams();
   const { page } = draftRoute.useSearch();
   const queryClient = useQueryClient();

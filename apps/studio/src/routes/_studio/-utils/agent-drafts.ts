@@ -50,6 +50,12 @@ export function draftTitle({
     return `${agent} proposed theme changes`;
   }
 
+  if (change === 'edits') {
+    return working
+      ? `${agent} is changing ${name}`
+      : `${agent} changed ${name}`;
+  }
+
   return working ? `${agent} is building ${name}` : `${agent} built ${name}`;
 }
 
@@ -80,6 +86,18 @@ export function themeChangesQueryOptions(projectId: string, id: string) {
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
+}
+
+/** What a draft is, in a sentence about discarding it. */
+export function draftSubject({ change, name }: DiscardedDraft) {
+  switch (change) {
+    case 'theme':
+      return 'theme changes';
+    case 'edits':
+      return `changes to ${name}`;
+    default:
+      return name;
+  }
 }
 
 /** What has to be known of a draft to discard it. */

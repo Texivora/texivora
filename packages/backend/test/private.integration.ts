@@ -54,6 +54,19 @@ const memberCalls = {
   appDrafts: {
     list: () => operations.appDrafts.list({ projectId: id }),
     start: () => operations.appDrafts.start({ projectId: id, name: 'App' }),
+    startEdits: () =>
+      operations.appDrafts.startEdits({ projectId: id, partId: id }),
+    reviewEdits: () =>
+      operations.appDrafts.reviewEdits({ projectId: id, draftId: id }),
+    previewSaved: () =>
+      operations.appDrafts.previewSaved({ projectId: id, draftId: id }),
+    acceptEdits: () =>
+      operations.appDrafts.acceptEdits({
+        projectId: id,
+        draftId: id,
+        version: '',
+        pageIds: [],
+      }),
     addPage: () =>
       operations.appDrafts.addPage({
         projectId: id,

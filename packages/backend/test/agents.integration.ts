@@ -1663,6 +1663,159 @@ it('gives an app in a draft content of its own', async () => {
   expect(shown.value).toMatchObject({ item: 'hello' });
 });
 
+/** An agent of a designer, and the app they work on: Home and these pages. */
+async function draftOfChanges(names: string[]) {
+  const owner = await signUp();
+  const designer = await signUp();
+  const { id: projectId } = await project(owner.id, 'Shared');
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: designer.id,
+    role: 'designer',
+  });
+  const tokens = await connect(designer.cookie);
+  const { appDrafts, pages } = operationsOf(designer.cookie);
+  const app = { projectId, partId: projectId };
+  const ids = (await pages.list(app)).map(({ id }) => id);
+
+  for (const name of names) {
+    ids.push((await pages.create({ ...app, name })).id);
+  }
+
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const draft = { projectId, draftId: value.draftId as string };
+
+  return {
+    owner,
+    tokens,
+    draft,
+    ids,
+    appDrafts,
+    pages,
+    read: (pageId: string) => pages.get({ ...app, pageId }),
+    use: (tool: string, input: object = {}) =>
+      useTool(tokens, tool, { ...draft, ...input }),
+    accept: async (pageIds: string[]) => {
+      const { version } = await appDrafts.reviewEdits(draft);
+
+      return appDrafts.acceptEdits({ ...draft, version, pageIds });
+    },
+  };
+}
+
+it('changes pages of an app in a draft, and saves those the person accepts', async () => {
+  const { owner, tokens, draft, ids, read, use, accept, ...person } =
+    await draftOfChanges(['About']);
+  const [home, about] = ids as [string, string];
+  const { projectId } = draft;
+  const { value: team } = await use('create_page', { name: 'Team' });
+  const link = {
+    id: 'more',
+    parentId: 'root',
+    type: 'text',
+    text: 'Team',
+    action: { type: 'navigate', pageId: team.pageId },
+  };
+  await use('edit_page', {
+    pageId: home,
+    edits: [{ do: 'add', elements: [link] }],
+  });
+  await use('edit_page', { pageId: about, title: 'About us' });
+  expect((await use('read_page', { pageId: home })).text).toContain('Team');
+  expect(await read(home)).toMatchObject({ revision: 1 });
+
+  // Only a designer's own project role is needed, and nobody else sees it.
+  await expect(
+    operationsOf(owner.cookie).appDrafts.reviewEdits(draft),
+  ).rejects.toThrow('no longer there');
+  expect(
+    await useTool(tokens, 'create_app', { projectId, name: 'New' }),
+  ).toEqual({ error: 'You do not have access to this resource.' });
+
+  const review = await person.appDrafts.reviewEdits(draft);
+  expect(review.pages).toMatchObject([
+    { name: 'Home', elements: { added: [{ id: 'more' }] } },
+    { name: 'About', title: 'About us', before: { changedSince: false } },
+    { name: 'Team', before: undefined },
+  ]);
+  await expect(accept([home])).rejects.toThrow('Accept Team too');
+
+  // What the person saves meanwhile is never replaced before they see it.
+  const saved = await read(about);
+  await person.pages.save({
+    projectId,
+    partId: projectId,
+    pageId: about,
+    expectedRevision: 1,
+    name: 'About me',
+    document: saved.document,
+  });
+  await expect(
+    person.appDrafts.acceptEdits({
+      ...draft,
+      version: review.version,
+      pageIds: [about],
+    }),
+  ).rejects.toThrow('changed while you looked at it');
+
+  expect(await accept([home, team.pageId])).toMatchObject({ left: 1 });
+  expect(await read(home)).toMatchObject({ revision: 2 });
+  expect(await read(team.pageId)).toMatchObject({ name: 'Team', revision: 1 });
+  expect(await read(about)).toMatchObject({ name: 'About me', title: '' });
+
+  const { pages: left } = await person.appDrafts.reviewEdits(draft);
+  expect(left).toMatchObject([{ id: about, before: { changedSince: true } }]);
+  expect(await accept([about])).toMatchObject({ left: 0 });
+  expect(await read(about)).toMatchObject({ title: 'About us', revision: 3 });
+  expect(await person.appDrafts.list({ projectId })).toEqual([]);
+});
+
+it('keeps the addresses of an app apart in a draft of changes', async () => {
+  const { draft, ids, pages, read, use, accept } = await draftOfChanges([
+    'One',
+    'Two',
+  ]);
+  const [, one, two] = ids as [string, string, string];
+  const app = { projectId: draft.projectId, partId: draft.projectId };
+  const { id: missing } = await pages.create({
+    ...app,
+    name: 'Not found',
+    role: 'notFound',
+  });
+  const move = (pageId: string, address: string) =>
+    use('edit_page', { pageId, address });
+
+  for (const [pageId, slug] of [
+    [one, 'a'],
+    [two, 'b'],
+  ] as const) {
+    const { name, document } = await read(pageId);
+    await pages.save({
+      ...app,
+      pageId,
+      name,
+      document,
+      slug,
+      expectedRevision: 1,
+    });
+  }
+
+  expect((await move(one, 'b')).error).toContain('already uses');
+  expect((await move(missing, 'lost')).error).toContain('no address');
+  await move(two, 'c');
+  await move(one, 'b');
+  await move(two, 'a');
+  await use('edit_page', { pageId: missing, title: 'Lost?' });
+  await accept([one, two, missing]);
+  const listed = await pages.list(app);
+  expect(
+    Object.fromEntries(listed.map(({ name, slug }) => [name, slug])),
+  ).toEqual({ Home: null, One: 'b', Two: 'a', 'Not found': '_not-found' });
+});
+
 // A 2×1 PNG: one red pixel and one transparent one.
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',

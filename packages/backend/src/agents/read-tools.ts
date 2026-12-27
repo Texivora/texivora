@@ -43,7 +43,9 @@ const onePage = projectInput.extend({
   draftId: z
     .uuid()
     .optional()
-    .describe('For a page in a draft: the draft’s ID, instead of appId.'),
+    .describe(
+      'For a page in a draft: the draft’s ID, instead of appId. In a draft of changes to an app, that is any of its pages.',
+    ),
   pageId: z.uuid().describe('The page’s ID, from read_project.'),
 });
 const pageInput = onePage.extend({ elementId });
@@ -257,7 +259,7 @@ async function readApp(
   };
 }
 
-/** Where a page is: in an app of the project, or in a draft of a new one. */
+/** Where a page is: in an app of the project, or in a draft. */
 type PagePlace = {
   projectId: string;
   pageId: string;
@@ -437,7 +439,7 @@ export function registerReadTools(
     {
       title: 'Read a project',
       description:
-        'Outlines what a project holds: its apps with their pages, its collections with their fields, its components with their props, the variables pages get data from, and the drafts of new apps this person has not decided on. It has the IDs that the other tools need. A page without an address gets one when the site is published.',
+        'Outlines what a project holds: its apps with their pages, its collections with their fields, its components with their props, the variables pages get data from, and the drafts this person has not decided on: new apps, and with an appId, changes to that app. It has the IDs that the other tools need. A page without an address gets one when the site is published.',
       inputSchema: projectInput,
       annotations: readOnly,
     },
@@ -458,10 +460,7 @@ export function registerReadTools(
           readCollections(operations, project),
           operations.components.get({ projectId }),
           operations.variables.get({ projectId }),
-          // Only someone who can add an app has drafts of one.
-          roleAllows(project.role, 'manage')
-            ? operations.appDrafts.list({ projectId })
-            : [],
+          operations.appDrafts.list({ projectId }),
         ]);
 
       return answer({

@@ -97,7 +97,7 @@ An agent's work was easy to miss, and an agent could only propose themes and new
 
 - **Live alerts.** Studio says when an agent made something, shows what it changes, and lets the person review or discard it from there.
 - **A view of the changes,** with each one before and after. The person accepts all of them, or one at a time.
-- **Drafts of what is there already.** An agent can change existing pages, components and data, not only build new apps. In the end it can do everything that the person can.
+- **Drafts of what is there already.** An agent can change existing pages, components and data, not only build new apps. Pages are first, then components, then collections with their items. In the end it can do everything that the person can.
 - **How much an agent may do** is a setting with three choices: always make drafts, make drafts unless the person says otherwise in their request, or work directly. It has a default, which a workspace or a project can override. An agent can never change its own permission.
 - **Watching an agent work,** with its changes appearing as it makes them.
 

@@ -6,6 +6,7 @@ import { Feedback } from '../feedback/feedback';
 import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
 import { Agents } from '../services/agents';
 import { AppDrafts } from '../services/app-drafts';
+import { AppEdits } from '../services/app-edits';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
@@ -77,7 +78,7 @@ export function createServices(
     Feedback.layer,
     Notes.layer,
     Projects.layer,
-    AppDrafts.layer,
+    AppEdits.layer,
     Sites.layer,
     Domains.layer,
     Redirects.layer,
@@ -88,6 +89,7 @@ export function createServices(
     Plugins.layer,
     IconPacks.layer,
   ).pipe(
+    Layer.provideMerge(AppDrafts.layer),
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
     // Drafts of apps are checked and drawn as saved ones are.

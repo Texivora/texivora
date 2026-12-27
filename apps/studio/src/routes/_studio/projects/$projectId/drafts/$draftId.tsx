@@ -11,6 +11,12 @@ const draftSearch = z.object({
     .regex(/^[a-z0-9/_.-]{1,200}$/)
     .optional()
     .catch(undefined),
+  /** The changed page to look at, unless a link led to another one. */
+  change: z.uuid().optional().catch(undefined),
+  /** Shows the app without the changes. */
+  version: z.literal('before').optional().catch(undefined),
+  /** The changed pages that are not accepted. */
+  without: z.array(z.uuid()).max(20).optional().catch(undefined),
 });
 
 const renderDraft = renderProjectPane.forResource('drafts');
@@ -24,8 +30,8 @@ export const Route = createFileRoute(
     const { applications } = await loadStudioData(queryClient);
     const project = applications.find(({ id }) => id === projectId);
 
-    // Only someone who can add an app has drafts of one.
-    if (project && !roleAllows(project.role, 'manage')) {
+    // Only someone who designs in the project has drafts there.
+    if (project && !roleAllows(project.role, 'design')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId },

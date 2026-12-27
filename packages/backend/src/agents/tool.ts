@@ -5,7 +5,7 @@ export const projectInput = z.strictObject({
 });
 
 export const draftInput = projectInput.extend({
-  draftId: z.uuid().describe('The draft’s ID, from create_app.'),
+  draftId: z.uuid().describe('The draft’s ID, from create_app or edit_app.'),
 });
 
 /** Only reads what is in Texivora. */

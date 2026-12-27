@@ -1,9 +1,4 @@
-import {
-  draftChanges,
-  drafts,
-  pageRevisions,
-  projectPages,
-} from '@texivora/database/schema';
+import { draftChanges, drafts, projectPages } from '@texivora/database/schema';
 import {
   AccessDeniedError,
   AppDraftError,
@@ -27,9 +22,10 @@ import {
   pageAddressSlug,
   pageAssetIds,
   pageIcons,
+  pageRoleOf,
   partName,
 } from '@texivora/kernel';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
@@ -37,19 +33,22 @@ import { Config } from '../config/config';
 import { Database } from './database';
 import { DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
+import { addPages, addRevisions } from './draft-pages';
 import {
   type Drafted,
   draftExpiry,
   insertDraft,
-  openDrafts,
+  openAppDrafts,
 } from './draft-records';
 import { DraftRedirects } from './draft-redirects';
 import {
+  type Draft,
   type DraftComponent,
   type DraftContents,
   type DraftKind,
   type DraftPage,
   DraftStore,
+  draftUnchanged,
   roomInDraft,
 } from './draft-store';
 import { DrawnSites } from './drawn-sites';
@@ -95,6 +94,15 @@ function changedPage(
 
   if (!edited.success) {
     return Effect.fail(new PageEditError({ problem: edited.problem }));
+  }
+
+  if (page.document.role && (details.slug || itemsOf)) {
+    return Effect.fail(
+      new PageEditError({
+        problem:
+          'This page shows when something goes wrong, so it has no address and no items.',
+      }),
+    );
   }
 
   const { slug = pageAddressSlug(page.slug ?? ''), ...rest } = details;
@@ -163,7 +171,7 @@ function newDesign() {
 }
 
 /** A component's design, to check as if it was a page. */
-function asPage({ id, name, design }: Component) {
+export function asPage({ id, name, design }: Component) {
   return { id, name, document: design };
 }
 
@@ -188,8 +196,9 @@ function joinedComponents(
 }
 
 /**
- * New apps that agents build for one person to look at. Until the person
- * accepts one, nothing in the project knows of it.
+ * What agents draft for one person to look at: new apps, and changes to those
+ * that are there. Until the person accepts it, nothing in the project knows
+ * of it.
  */
 const makeAppDrafts = Effect.gen(function* () {
   const database = yield* Database;
@@ -219,7 +228,13 @@ const makeAppDrafts = Effect.gen(function* () {
   const checkPages = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
-    pages: readonly { id: string; name: string; document: PageDocument }[],
+    pages: readonly {
+      id: string;
+      name: string;
+      document: PageDocument;
+      /** What the project has now. That stays, even if it is out of reach. */
+      previous?: PageDocument | undefined;
+    }[],
     linked: readonly { id: string }[],
     drafted: Drafted,
   ) {
@@ -282,7 +297,7 @@ const makeAppDrafts = Effect.gen(function* () {
         ),
       },
       {
-        text: 'The draft has no page with this ID to link to',
+        text: 'The app has no page with this ID to link to',
         ids: shown.nodes
           .flatMap(nodeActions)
           .flatMap((action) =>
@@ -307,11 +322,14 @@ const makeAppDrafts = Effect.gen(function* () {
     return guard;
   });
 
-  /** Whether no other page of a draft has the address. */
+  /** Whether no other page has the address, with the draft's changes. */
   function slugFree(draftId: string, pageId: string, slug: string | null) {
+    const changed = sql`SELECT resource_id FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'page'`;
+    const app = sql`SELECT resource_id FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'edits'`;
+
     return slug === null
       ? sql`TRUE`
-      : sql`NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'page' AND resource_id <> ${pageId} AND json_extract(document, '$.slug') = ${slug})`;
+      : sql`NOT EXISTS (SELECT 1 FROM ${projectPages} WHERE part_id IN (${app}) AND slug = ${slug} AND deleted_at IS NULL AND id <> ${pageId} AND id NOT IN (${changed})) AND NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'page' AND resource_id <> ${pageId} AND json_extract(document, '$.slug') = ${slug})`;
   }
 
   const requireSlug = Effect.fnUntraced(function* (
@@ -341,6 +359,61 @@ const makeAppDrafts = Effect.gen(function* () {
     return { name, props, design };
   }
 
+  /** The pages that others can link to, with those the app has already. */
+  const linkedPages = Effect.fnUntraced(function* (
+    projectId: string,
+    { app, edits, pages }: Draft,
+  ) {
+    if (!edits) {
+      return pages;
+    }
+
+    const saved = yield* pagesService.listPages(projectId, app.id).pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        () => Effect.fail(new AppDraftError({ reason: 'app' })),
+      ),
+    );
+
+    return [
+      ...saved.filter(({ slug }) => !pageRoleOf(slug)),
+      ...pages.filter(({ base }) => base === null),
+    ];
+  });
+
+  /** A page the draft does not change yet, as the app has it now. */
+  const savedPage = Effect.fnUntraced(function* (
+    projectId: string,
+    { app, edits }: Draft,
+    pageId: string,
+  ) {
+    const page = edits
+      ? yield* pagesService.getPage(projectId, app.id, pageId).pipe(
+          Effect.catchIf(
+            (error) => error instanceof AccessDeniedError,
+            () => Effect.succeed(undefined),
+          ),
+        )
+      : undefined;
+
+    if (!page) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'page' }));
+    }
+
+    const { name, slug, title, description, document, revision } = page;
+
+    return {
+      id: pageId,
+      name,
+      slug,
+      title,
+      description,
+      document,
+      revision,
+      base: revision,
+    } satisfies DraftPage;
+  });
+
   /** The person's open drafts in the project, the newest first. */
   const listDrafts = Effect.fnUntraced(function* (projectId: string) {
     const { actor } = yield* scope(projectId);
@@ -353,10 +426,13 @@ const makeAppDrafts = Effect.gen(function* () {
           kind: draftChanges.kind,
           id: draftChanges.resourceId,
           name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
+          base: sql<
+            number | null
+          >`json_extract(${draftChanges.document}, '$.base')`,
         })
         .from(drafts)
         .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
-        .where(openDrafts(actor.id, projectId))
+        .where(openAppDrafts(actor.id, projectId))
         .orderBy(
           desc(drafts.createdAt),
           desc(sql`${drafts}.rowid`),
@@ -371,13 +447,21 @@ const makeAppDrafts = Effect.gen(function* () {
     }
 
     return rows
-      .filter(({ kind }) => kind === 'app')
-      .map(({ draftId, agentId, expiresAt, name }) => ({
+      .filter(({ kind }) => kind === 'app' || kind === 'edits')
+      .map(({ draftId, agentId, expiresAt, kind, id, name }) => ({
         id: draftId,
         name,
+        /** The app it changes, unless it is a new one. */
+        appId: kind === 'edits' ? id : undefined,
         agent: findApprovedAgent(agentId)?.name ?? agentId,
         expiresAt: expiresAt.toISOString(),
-        pages: ofKind(draftId, 'page'),
+        pages: rows
+          .filter((row) => row.draftId === draftId && row.kind === 'page')
+          .map((page) => ({
+            id: page.id,
+            name: page.name,
+            isNew: page.base === null,
+          })),
         components: ofKind(draftId, 'component'),
         collections: ofKind(draftId, 'collection'),
         variables: ofKind(draftId, 'variable'),
@@ -390,7 +474,7 @@ const makeAppDrafts = Effect.gen(function* () {
     name: string,
   ) {
     const agent = yield* store.requireAgent;
-    const { actor, audit, authorized } = yield* scope(projectId);
+    const { actor, audit, authorized } = yield* scope(projectId, 'manage');
     const app = yield* parseInput(appChange, { name });
     const id = crypto.randomUUID();
     const pageId = crypto.randomUUID();
@@ -443,7 +527,8 @@ const makeAppDrafts = Effect.gen(function* () {
 
     return yield* retried(
       Effect.gen(function* () {
-        const { app, pages } = yield* readDraft(projectId, draftId);
+        const draft = yield* readDraft(projectId, draftId);
+        const { app, pages } = draft;
 
         if (pages.length >= maximumPages) {
           return yield* Effect.fail(new AppDraftError({ reason: 'limit' }));
@@ -465,7 +550,7 @@ const makeAppDrafts = Effect.gen(function* () {
           projectId,
           app.id,
           [page],
-          [...pages, page],
+          [...(yield* linkedPages(projectId, draft)), page],
           yield* readDrafted(draftId, app.id),
         );
         yield* requireSlug(draftId, pageId, page.slug);
@@ -481,7 +566,10 @@ const makeAppDrafts = Effect.gen(function* () {
     );
   });
 
-  /** Changes a page's details, and makes edits to what is on it. */
+  /**
+   * Changes a page's details, and makes edits to what is on it. The first
+   * change to a page the app has already takes it into the draft.
+   */
   const changePage = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -493,22 +581,36 @@ const makeAppDrafts = Effect.gen(function* () {
 
     return yield* retried(
       Effect.gen(function* () {
-        const { app, pages } = yield* readDraft(projectId, draftId);
-        const [saved] = yield* readPages(draftId, pageId);
+        const draft = yield* readDraft(projectId, draftId);
+        const { app, pages } = draft;
+        const [drafted] = yield* readPages(draftId, pageId);
 
-        if (!saved) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'page' }));
+        if (!drafted && pages.length >= maximumPages) {
+          return yield* Effect.fail(new AppDraftError({ reason: 'limit' }));
         }
 
+        const saved = drafted ?? (yield* savedPage(projectId, draft, pageId));
         const page = yield* changedPage(saved, input);
         yield* checkPages(
           projectId,
           app.id,
-          [page],
-          pages,
+          [{ ...page, previous: saved.document }],
+          yield* linkedPages(projectId, draft),
           yield* readDrafted(draftId, app.id),
         );
         yield* requireSlug(draftId, pageId, page.slug);
+
+        if (!drafted) {
+          yield* store.insertChange(
+            projectId,
+            draftId,
+            { kind: 'page', id: pageId, document: storedPage(page) },
+            sql`${roomInDraft(draftId, 'page', maximumPages)} AND ${slugFree(draftId, pageId, page.slug)}`,
+          );
+
+          return { ...page, revision: 1 };
+        }
+
         const revision = yield* store.updateChange(
           projectId,
           draftId,
@@ -538,7 +640,7 @@ const makeAppDrafts = Effect.gen(function* () {
   /** A component with its changes, once it can be saved in the project. */
   const checkedComponent = Effect.fnUntraced(function* (
     projectId: string,
-    { app, pages }: { app: { id: string }; pages: readonly { id: string }[] },
+    draft: Draft,
     saved: DraftComponent,
     input: ComponentInput,
     drafted: DraftContents,
@@ -551,10 +653,13 @@ const makeAppDrafts = Effect.gen(function* () {
       ...components.components,
       ...others,
     ]);
-    yield* checkPages(projectId, app.id, [asPage(item)], pages, {
-      ...drafted,
-      components: [...others, item],
-    });
+    yield* checkPages(
+      projectId,
+      draft.app.id,
+      [asPage(item)],
+      yield* linkedPages(projectId, draft),
+      { ...drafted, components: [...others, item] },
+    );
 
     return item;
   });
@@ -661,17 +766,13 @@ const makeAppDrafts = Effect.gen(function* () {
     pageId: string,
   ) {
     yield* scope(projectId);
-    const { app } = yield* readDraft(projectId, draftId);
+    const draft = yield* readDraft(projectId, draftId);
     const [page] = yield* readPages(draftId, pageId);
 
-    if (!page) {
-      return yield* Effect.fail(new AppDraftError({ reason: 'page' }));
-    }
-
     return {
-      ...page,
-      partId: app.id,
-      drafted: yield* readDrafted(draftId, app.id),
+      ...(page ?? (yield* savedPage(projectId, draft, pageId))),
+      partId: draft.app.id,
+      drafted: yield* readDrafted(draftId, draft.app.id),
     };
   });
 
@@ -681,7 +782,16 @@ const makeAppDrafts = Effect.gen(function* () {
     draftId: string,
   ) {
     const { project } = yield* scope(projectId);
-    const { app, collections, version } = yield* readDraft(projectId, draftId);
+    const { app, edits, collections, version } = yield* readDraft(
+      projectId,
+      draftId,
+    );
+
+    // It has no app of its own to show.
+    if (edits) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'missing' }));
+    }
+
     const { site, drawn } = yield* drawnSites.drawSite(
       project,
       app.id,
@@ -708,112 +818,45 @@ const makeAppDrafts = Effect.gen(function* () {
   });
 
   /**
-   * Adds the app to the project, all of it or none, if the draft still is what
-   * the person looked at. It publishes nothing.
+   * What accepting a draft adds besides its pages: its content, images and
+   * components, once `pages` can be saved with them. The guard holds while
+   * the draft and what it depends on are as they were read.
    */
-  const acceptDraft = Effect.fnUntraced(function* (
+  const acceptance = Effect.fnUntraced(function* (
     projectId: string,
-    draftId: string,
-    version: string,
+    draft: Draft,
+    drafted: DraftContents,
+    pages: Parameters<typeof checkPages>[2],
+    linked: readonly { id: string }[],
+    { now, actorId }: { now: Date; actorId: string },
   ) {
-    yield* store.requirePerson;
-    const { actor, audit, authorized } = yield* scope(projectId);
-    const draft = yield* readDraft(projectId, draftId);
-    const { app } = draft;
-
-    if (draft.version !== version) {
-      return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
-    }
-
-    const pages = yield* readPages(draftId);
-    const drafted = yield* readDrafted(draftId, app.id);
-    const now = Date.now();
+    const { id: draftId, app } = draft;
     const data = yield* draftData.acceptance(
       projectId,
       draftId,
       drafted,
-      new Date(now),
-      actor.id,
+      now,
+      actorId,
     );
     const images = yield* draftImages.acceptance(projectId, draftId, {
       count: draft.images.length,
-      now: new Date(now),
-      actorId: actor.id,
+      now,
+      actorId,
     });
     const valid = yield* checkPages(
       projectId,
       app.id,
       [...pages, ...drafted.components.map(asPage)],
-      pages,
+      linked,
       drafted,
     );
     const saved = yield* projectComponents(projectId);
-    const revisions = JSON.stringify(
-      draft.changes.map(({ id, revision }) => ({ id, revision })),
-    );
-    const unchanged = sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${saved.revision} AND (SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${draftId}) = ${draft.changes.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND resource_id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision')))`;
-    const page = (field: string) =>
-      sql<string>`json_extract(${draftChanges.document}, ${`$.${field}`})`;
-    const ofPages = and(
-      eq(draftChanges.draftId, draftId),
-      eq(draftChanges.kind, 'page'),
-    );
-    // Copied inside the database, however many pages there are.
-    const [, records] = yield* commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openDrafts(actor.id, projectId)}) AND ${unchanged} AND ${valid} AND ${data.guard} AND ${images.guard}`,
-      [
-        ...insertApp(db, {
-          id: app.id,
-          applicationId: projectId,
-          kind: 'web',
-          name: app.name,
-        }),
-        db.insert(projectPages).select(
-          db
-            .select({
-              id: draftChanges.resourceId,
-              applicationId: sql<string>`${projectId}`.as('application_id'),
-              partId: sql<string>`${app.id}`.as('part_id'),
-              name: page('name').as('name'),
-              revision: sql<number>`1`.as('page_revision'),
-              slug: page('slug').as('slug'),
-              deletedAt: sql<null>`NULL`.as('deleted_at'),
-              // Pages keep their order, which follows when they were made.
-              createdAt:
-                sql<Date>`${now} + row_number() OVER (ORDER BY rowid)`.as(
-                  'created_at',
-                ),
-            })
-            .from(draftChanges)
-            .where(ofPages),
-        ),
-        db.insert(pageRevisions).select(
-          db
-            .select({
-              pageId: draftChanges.resourceId,
-              applicationId: sql<string>`${projectId}`.as('application_id'),
-              revision: sql<number>`1`.as('page_revision'),
-              name: page('name').as('name'),
-              document: page('document').as('page_document'),
-              title: sql<string>`nullif(${page('title')}, '')`.as('title'),
-              description: sql<string>`nullif(${page('description')}, '')`.as(
-                'description',
-              ),
-              actorId: sql<string>`${actor.id}`.as('actor_id'),
-              autosaveStartedAt: sql<null>`NULL`.as('autosave_started_at'),
-              createdAt: sql<Date>`${now}`.as('created_at'),
-            })
-            .from(draftChanges)
-            .where(ofPages),
-        ),
+
+    return {
+      guard: sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${saved.revision} AND ${draftUnchanged(draft)} AND ${valid} AND ${data.guard} AND ${images.guard}`,
+      statements: [
         ...data.statements,
         ...images.statements,
-        ...draftRedirects.acceptance(
-          draftId,
-          app.id,
-          draft.redirects,
-          new Date(now),
-        ),
         ...(drafted.components.length > 0
           ? writeComponents(db, {
               projectId,
@@ -825,10 +868,63 @@ const makeAppDrafts = Effect.gen(function* () {
                   drafted.components,
                 ),
               }),
-              actorId: actor.id,
-              updatedAt: new Date(now),
+              actorId,
+              updatedAt: now,
             })
           : []),
+      ],
+    };
+  });
+
+  /**
+   * Adds the app to the project, all of it or none, if the draft still is what
+   * the person looked at. It publishes nothing.
+   */
+  const acceptDraft = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    version: string,
+  ) {
+    yield* store.requirePerson;
+    const { actor, audit, authorized } = yield* scope(projectId, 'manage');
+    const draft = yield* readDraft(projectId, draftId);
+    const { app } = draft;
+
+    if (draft.edits || draft.version !== version) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
+    }
+
+    const pages = yield* readPages(draftId);
+    const now = new Date();
+    const contents = yield* acceptance(
+      projectId,
+      draft,
+      yield* readDrafted(draftId, app.id),
+      pages,
+      pages,
+      { now, actorId: actor.id },
+    );
+    const accepted = {
+      draftId,
+      projectId,
+      partId: app.id,
+      pageIds: pages.map(({ id }) => id),
+      actorId: actor.id,
+      now,
+    };
+    const [, records] = yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
+      [
+        ...insertApp(db, {
+          id: app.id,
+          applicationId: projectId,
+          kind: 'web',
+          name: app.name,
+        }),
+        addPages(db, accepted),
+        addRevisions(db, accepted),
+        ...contents.statements,
+        ...draftRedirects.acceptance(draftId, app.id, draft.redirects, now),
         db.delete(drafts).where(eq(drafts.id, draftId)),
         audit('app_draft.accepted'),
       ],
@@ -869,6 +965,7 @@ const makeAppDrafts = Effect.gen(function* () {
     removeComponent,
     readContents,
     previewDraft,
+    acceptance,
     acceptDraft,
     discardDraft,
   };

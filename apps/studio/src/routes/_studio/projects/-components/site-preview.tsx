@@ -9,7 +9,7 @@ import {
 } from '@texivora/ui/components/select';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import {
   releaseLink,
   releasePages,
@@ -106,13 +106,20 @@ export function SitePreview({
   // The page whose links Studio follows, once the frame has loaded it.
   const [followed, setFollowed] = useState<string>();
   const { pages, current } = shownPage(files, page);
+  // How far each page is scrolled, so another version of it opens there too.
+  const scrolled = useRef<{ page: string | undefined; top: number }>(undefined);
   const openPage = useOpenPage();
   const html = current ? releasePreview(files, current, imageSrc) : '';
 
   /** Follows links inside the frame, which cannot navigate on its own. */
   function followLinks(frame: HTMLIFrameElement) {
     const content = frame.contentDocument;
-
+    content?.addEventListener('scroll', () => {
+      scrolled.current = {
+        page: current,
+        top: content.scrollingElement?.scrollTop ?? 0,
+      };
+    });
     content?.addEventListener('click', (event) => {
       const anchor =
         event.target instanceof content.defaultView!.Element
@@ -144,7 +151,13 @@ export function SitePreview({
       sandbox='allow-same-origin'
       srcDoc={html}
       onLoad={(event) => {
-        followLinks(event.currentTarget);
+        const { currentTarget: frame } = event;
+
+        if (scrolled.current?.page === current) {
+          frame.contentWindow?.scrollTo(0, scrolled.current?.top ?? 0);
+        }
+
+        followLinks(frame);
         setFollowed(html);
       }}
       // A page shows before it has loaded. Until then a click on a link

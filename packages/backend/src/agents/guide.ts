@@ -182,4 +182,12 @@ For example, a section with a heading, two cards beside each other and a button:
   {"id": "work_all", "parentId": "work", "type": "rectangle", "text": "All work", "width": {"mode": "hug"}, "layout": {"padding": {"top": 12, "right": 20, "bottom": 12, "left": 20}}, "appearance": {"fill": {"token": "tok_color_primary"}, "color": {"token": "tok_color_onPrimary"}, "radius": {"token": "tok_radius_medium"}}}
 ]}]
 \`\`\`
+
+## Changing an app
+
+1. Start with edit_app and the ID of the app from read_project. If read_project lists a draft with that \`appId\` that you started before and the person still wants, go on with that one instead.
+2. Look at a page with read_page and take_screenshot before you change it, and give both the draft's ID.
+3. Change it with edit_page. Change only what the person asked for: they compare each page before and after, and whatever else moved is in their way. Keep the IDs of elements, so the comparison can say what changed. So change an element rather than remove it and add another.
+4. A draft can also have new pages, components, collections and images. The app gets them when the person accepts. The components, collections and items it has already cannot be changed yet.
+5. Look at every page you changed with take_screenshot, and give the person the address in reviewAt with a line about each page. They accept all pages or some. The others stay in the draft for you to change. With remove_page you take back your changes to a page.
 `;

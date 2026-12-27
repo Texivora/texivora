@@ -1,7 +1,9 @@
-import { DraftActions } from '../../-components/drafts/actions';
-import { DraftPreview } from '../../-components/drafts/preview';
+import {
+  DraftActions,
+  DraftContent,
+  DraftTitle,
+} from '../../-components/drafts/draft';
 import { DraftSkeleton } from '../../-components/drafts/skeleton';
-import { DraftTitle } from '../../-components/drafts/title';
 import {
   defineResourceLayout,
   errorState,
@@ -9,13 +11,13 @@ import {
   paneState,
 } from '../-layout';
 
-/** An app an agent built, to look through before it is added. */
+/** What an agent built or changed, to look through before it is accepted. */
 const draftState = paneState.createRenderState({
   state: 'default',
   render: function DraftPage(props, { composables }) {
     return (
       <composables.Ref {...props}>
-        <DraftPreview />
+        <DraftContent />
       </composables.Ref>
     );
   },
