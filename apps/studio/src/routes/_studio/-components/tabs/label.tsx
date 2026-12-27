@@ -40,7 +40,7 @@ import {
 import {
   type SavedVariables,
   variablesQueryOptions,
-} from '../../projects/-utils/variables';
+} from '../../projects/-utils/saved-variables';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { ApplicationIcon } from '../projects/icon';
 import { type TabResource, tabResource } from './location';

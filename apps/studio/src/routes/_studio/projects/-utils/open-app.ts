@@ -5,8 +5,8 @@ import { componentsQueryOptions } from './components';
 import { pageQueryOptions, pagesQueryOptions } from './pages';
 import { backendPart } from './parts';
 import { releasesQueryOptions } from './releases';
+import { variablesQueryOptions } from './saved-variables';
 import { themeQueryOptions } from './theme';
-import { variablesQueryOptions } from './variables';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 type PageParams = { projectId: string; partId: string; pageId: string };

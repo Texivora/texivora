@@ -7,7 +7,7 @@ import {
 import { saveVariables } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
 import { releasesKey } from '../-utils/releases';
-import { variablesQueryOptions } from '../-utils/variables';
+import { variablesQueryOptions } from '../-utils/saved-variables';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const noVariables = createVariablesDocument();

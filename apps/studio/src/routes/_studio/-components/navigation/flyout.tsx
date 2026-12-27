@@ -1,6 +1,13 @@
+import { lazy, Suspense } from 'react';
 import { useWorkspace } from '../../-hooks/workspace';
-import { ProjectTools } from '../../projects/-components/tools';
 import { useProjectPreview } from './preview';
+
+// Part of the editor's code, which every screen would load otherwise.
+const ProjectTools = lazy(() =>
+  import('../../projects/-components/tools').then((module) => ({
+    default: module.ProjectTools,
+  })),
+);
 
 export function ProjectFlyout() {
   const preview = useProjectPreview();
@@ -31,7 +38,9 @@ export function ProjectFlyout() {
         }
       }}
     >
-      <ProjectTools project={project} preview />
+      <Suspense fallback={null}>
+        <ProjectTools project={project} preview />
+      </Suspense>
     </aside>
   );
 }

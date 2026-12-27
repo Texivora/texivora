@@ -1,4 +1,3 @@
-import { queryOptions } from '@tanstack/react-query';
 import type {
   ScopedPage,
   Variable,
@@ -15,11 +14,8 @@ import {
   type QueryColumn,
   quoteName,
 } from '@texivora/queries';
-import { getVariables } from '../../../../server/functions';
 import type { VariableDraft } from '../../-utils/studio-session';
 import type { ReadyPreview } from './query-preview';
-
-export type SavedVariables = Awaited<ReturnType<typeof getVariables>>;
 
 /** A value of a development row: text, a number, yes or no, or nothing. */
 export type VariableCell = ReadyPreview['rows'][number][number];
@@ -41,14 +37,6 @@ export type LinkableVariable = {
 
 /** The column a fixed value or a URL parameter is read by, in links. */
 export const valueColumn = 'value';
-
-export function variablesQueryOptions(projectId: string) {
-  return queryOptions({
-    queryKey: ['variables', projectId],
-    queryFn: () => getVariables({ data: { projectId } }),
-    staleTime: 30_000,
-  });
-}
 
 /** A variable's query as SQL, with today's names; empty when it has none. */
 export function variableSql(

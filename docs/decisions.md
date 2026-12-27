@@ -10,6 +10,7 @@ Opening a project took a second on an ordinary connection: its code, its list of
 - **Moving around Studio does not wait for the session check.** It runs beside the navigation, and Studio reloads if someone else is signed in or nobody is. The server still checks every request, so this never decides what someone can read.
 - **Browsers keep built files for a year.** Their names change with their content.
 - **A project shows its frame at once** when its page is not there yet, as after a click without pointing first. Its sidebar and header need nothing more from the server, and the page's shape fills the rest.
+- **The SQL parser and the drawing library belong to the editor.** Every screen used to download them, because the tabs and the sidebar's preview shared a file with something that needs them. Code that every screen shows must not import the query helpers or the project tools directly.
 
 ## 2026-12-25 — An agent builds a new app inside a draft
 
