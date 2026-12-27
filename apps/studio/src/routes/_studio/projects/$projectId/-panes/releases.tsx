@@ -1,11 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { SiteTabs } from '../../-components/publish/site-tabs';
 import { UnpublishSite } from '../../-components/publish/unpublish-site';
+import { ReleasesSkeleton } from '../../-components/releases-skeleton';
 import { ReleasesView } from '../../-components/releases-view';
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   paneState,
 } from '../-layout';
 
@@ -31,7 +32,7 @@ const releasesState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...releasesState,
-    ...loadingState,
+    ...loadingStateOf(ReleasesSkeleton),
     ...errorState,
   },
 });

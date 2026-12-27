@@ -21,6 +21,11 @@ import {
   ReleaseListTitle,
 } from './release-list';
 import { ReleasePreview } from './release-preview';
+import {
+  ReleaseHistory,
+  ReleaseHistoryHeading,
+  ReleasesLayout,
+} from './releases-layout';
 import { SplitLink } from './split/split-link';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -67,20 +72,14 @@ export function ReleasesView({
   }
 
   return (
-    <div className='grid h-full min-h-0 flex-1 grid-rows-[auto_1fr] @xl/pane:grid-cols-[16rem_1fr] @xl/pane:grid-rows-1'>
-      <nav
-        aria-labelledby='release-history-heading'
-        className='min-h-0 overflow-y-auto border-b p-2 @max-xl/pane:max-h-48 @xl/pane:border-r @xl/pane:border-b-0'
-      >
-        <h2
-          id='release-history-heading'
-          className='flex items-baseline justify-between px-3 py-2 text-sm font-semibold'
-        >
+    <ReleasesLayout>
+      <ReleaseHistory aria-labelledby='release-history-heading'>
+        <ReleaseHistoryHeading id='release-history-heading'>
           History
           <span className='text-xs font-normal text-muted-foreground'>
             {total}
           </span>
-        </h2>
+        </ReleaseHistoryHeading>
         <ReleaseList>
           {releases.data.releases.map((release) => (
             <ReleaseListItem key={release.id}>
@@ -141,7 +140,7 @@ export function ReleasesView({
             </ReleaseListItem>
           ))}
         </ReleaseList>
-      </nav>
+      </ReleaseHistory>
       <ReleasePreview
         key={selected.id}
         partId={partId}
@@ -152,6 +151,6 @@ export function ReleasesView({
         sitesUrl={sitesUrl ?? ''}
         page={page}
       />
-    </div>
+    </ReleasesLayout>
   );
 }

@@ -1,13 +1,14 @@
 import { useMutationState, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Spinner } from '@texivora/ui/components/spinner';
 import {
   acceptAppDraftMutationOptions,
   appDraftQueryOptions,
 } from '../../-utils/app-drafts';
 import { assetUrl } from '../../-utils/asset-files';
 import { SitePreview } from '../site-preview';
+import { DraftArea, DraftSite } from './layout';
+import { DraftPreviewSkeleton } from './skeleton';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
@@ -23,11 +24,7 @@ export function DraftPreview() {
   }).at(-1);
 
   if (draft.isPending) {
-    return (
-      <div className='flex h-full items-center justify-center'>
-        <Spinner />
-      </div>
-    );
+    return <DraftPreviewSkeleton />;
   }
 
   if (draft.isError) {
@@ -42,14 +39,14 @@ export function DraftPreview() {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-3 bg-muted/40 p-4'>
+    <DraftArea>
       {/* Not a notification, which would cover the button to try again. */}
       {notAdded && (
         <p role='alert' className='text-sm text-destructive'>
           {notAdded.message}
         </p>
       )}
-      <div className='min-h-0 flex-1'>
+      <DraftSite>
         <SitePreview
           title={`${draft.data.name} preview`}
           files={draft.data.files}
@@ -59,7 +56,7 @@ export function DraftPreview() {
             assetUrl(projectId, file.replace(/\.[a-z]+$/, ''))
           }
         />
-      </div>
-    </div>
+      </DraftSite>
+    </DraftArea>
   );
 }

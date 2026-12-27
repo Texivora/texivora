@@ -42,6 +42,16 @@ export function AssetTile({ className, ...props }: ComponentProps<'li'>) {
   );
 }
 
+/** What an image is called and what can be done with it, below its preview. */
+export function AssetTileDetails({
+  className,
+  ...props
+}: ComponentProps<'div'>) {
+  return (
+    <div className={cn('flex items-center gap-1 p-2', className)} {...props} />
+  );
+}
+
 /** The square, checkered area an image's preview sits on. */
 export function AssetTileMedia({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -194,5 +204,21 @@ export function AssetDropZone({
         </div>
       )}
     </div>
+  );
+}
+
+/** The whole library, which takes images dropped anywhere on it. */
+export function AssetLibraryArea({
+  className,
+  ...props
+}: ComponentProps<typeof AssetDropZone>) {
+  return (
+    <AssetDropZone
+      className={cn(
+        'flex min-h-0 flex-1 flex-col overflow-auto p-4 [scrollbar-gutter:stable]',
+        className,
+      )}
+      {...props}
+    />
   );
 }

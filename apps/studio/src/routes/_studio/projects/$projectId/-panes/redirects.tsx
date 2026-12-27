@@ -1,9 +1,10 @@
 import { SiteTabs } from '../../-components/publish/site-tabs';
 import { RedirectsView } from '../../-components/redirects/redirects-view';
+import { RedirectsSkeleton } from '../../-components/redirects/skeleton';
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   paneState,
 } from '../-layout';
 
@@ -21,7 +22,7 @@ const redirectsState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...redirectsState,
-    ...loadingState,
+    ...loadingStateOf(RedirectsSkeleton),
     ...errorState,
   },
 });

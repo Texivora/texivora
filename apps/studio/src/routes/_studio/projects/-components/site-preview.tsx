@@ -7,8 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import {
   releaseLink,
   releasePages,
@@ -153,6 +154,19 @@ export function SitePreview({
         'size-full rounded-md border bg-white',
         followed !== html && 'pointer-events-none',
       )}
+    />
+  );
+}
+
+/** Where a site shows once its files are there. */
+export function SitePreviewSkeleton({
+  className,
+  ...props
+}: ComponentProps<typeof Skeleton>) {
+  return (
+    <Skeleton
+      className={cn('size-full rounded-md border', className)}
+      {...props}
     />
   );
 }

@@ -1,9 +1,10 @@
 import { DomainsView } from '../../-components/domains/domains-view';
+import { DomainsSkeleton } from '../../-components/domains/skeleton';
 import { SiteTabs } from '../../-components/publish/site-tabs';
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   paneState,
 } from '../-layout';
 
@@ -21,7 +22,7 @@ const domainsState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...domainsState,
-    ...loadingState,
+    ...loadingStateOf(DomainsSkeleton),
     ...errorState,
   },
 });

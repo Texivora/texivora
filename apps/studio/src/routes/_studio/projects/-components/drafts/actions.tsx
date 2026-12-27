@@ -21,6 +21,7 @@ import {
   discardAppDraftMutationOptions,
 } from '../../-utils/app-drafts';
 import { SitePagePicker } from '../site-preview';
+import { DraftActionsLoading } from './actions-loading';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
@@ -34,6 +35,10 @@ export function DraftActions() {
   const accept = useMutation(acceptAppDraftMutationOptions(draftId));
   const discard = useMutation(discardAppDraftMutationOptions());
   const deciding = accept.isPending || discard.isPending;
+
+  if (draft.isPending) {
+    return <DraftActionsLoading />;
+  }
 
   if (!draft.data) {
     return null;
