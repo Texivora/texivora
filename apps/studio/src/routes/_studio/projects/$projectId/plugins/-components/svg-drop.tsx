@@ -6,7 +6,13 @@ import { useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 /** Where SVG files, or a folder of them, are dropped or chosen. */
-export function SvgDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
+export function SvgDrop({
+  onFiles,
+  className,
+}: {
+  onFiles: (files: File[]) => void;
+  className?: string;
+}) {
   const folderInput = useRef<HTMLInputElement>(null);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (files) => {
@@ -25,6 +31,7 @@ export function SvgDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
           className: cn(
             'flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-muted-foreground/50 px-4 py-12 text-center outline-none hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
             isDragActive && 'border-primary bg-primary/5',
+            className,
           ),
         })}
       >

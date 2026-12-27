@@ -42,7 +42,10 @@ export const PluginDetailTitle = withRenderIf(function PluginDetailTitle({
 }: ComponentProps<'h2'>) {
   return (
     <h2
-      className={cn('flex items-center gap-2 text-xl font-semibold', className)}
+      className={cn(
+        'flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold',
+        className,
+      )}
       {...props}
     />
   );

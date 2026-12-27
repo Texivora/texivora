@@ -383,7 +383,7 @@ const makePlugins = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${offersPlugin(pluginId, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,

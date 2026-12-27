@@ -26,6 +26,12 @@ export const pluginsSearch = z.object({
   add: z.enum(['icons', 'files']).optional().catch(undefined),
 });
 
+/** What is open over the plugin that is shown in full. */
+export const pluginSearch = z.object({
+  /** What its owner is changing: what it says about itself, or its icons. */
+  edit: z.enum(['details', 'icons']).optional().catch(undefined),
+});
+
 export type PluginView = z.infer<typeof pluginsSearch>;
 
 /**

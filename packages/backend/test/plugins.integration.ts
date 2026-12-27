@@ -591,6 +591,106 @@ it('changes what a plugin says and which projects can use it', async () => {
   expect((await find(viewer, second.id))?.installation).toBeDefined();
 });
 
+it('gives a pack other icons, but keeps those that are shown', async () => {
+  const { ownerId, owner, viewer, project } = await fixture();
+  const other = await fixture();
+  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const { origin: _origin, ...pack } = newPack(2);
+  const names = Object.keys(drawnIcons(2));
+  const contents = { names, aliases: {}, license: 'All rights reserved.' };
+  const { pluginId } = await own.startPack(project.id, pack);
+  await own.storeIcons(project.id, pluginId, {
+    file: 0,
+    icons: drawnIcons(2),
+  });
+  await own.finishPack(project.id, pluginId, contents);
+  const { installation } = (await owner.listPlugins(project.id)).at(-1)!;
+  const [first] = await db
+    .select()
+    .from(pluginInstallations)
+    .where(eq(pluginInstallations.id, installation!.id));
+
+  /** Sends all icons of the pack again, without the last step. */
+  async function send(icons: ReturnType<typeof drawnIcons>, version: string) {
+    const change = await own.startIconChange(project.id, pluginId, {
+      version,
+      icons: Object.keys(icons).length,
+      samples: icons,
+    });
+    await own.storeIcons(project.id, change.pluginId, { file: 0, icons });
+
+    return () =>
+      own.finishPack(project.id, change.pluginId, {
+        names: Object.keys(icons),
+        aliases: {},
+        license: '',
+      });
+  }
+
+  // A page shows the first icon.
+  const pages = createPages(db, ownerId);
+  const document = createPageDocument();
+  const size = { mode: 'fixed' as const, value: 24 };
+  document.nodes.push({
+    id: 'icon',
+    parentId: 'root',
+    type: 'icon',
+    icon: { pack: pluginId, name: 'icon-0' },
+    label: '',
+    width: size,
+    height: size,
+  });
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document,
+  });
+  await expect((await send(drawnIcons(1, 1), '1.0.0'))()).rejects.toThrow(
+    'Pages or components of Site still show icons you removed: icon-0.',
+  );
+  expect((await own.readIcons(project.id, pluginId, 0)).icons).toEqual(
+    drawnIcons(2),
+  );
+
+  // The other one can go, and a drawing can change.
+  const { 'icon-9': redrawn } = drawnIcons(1, 9);
+  const next = { 'icon-0': redrawn!, ...drawnIcons(1, 5) };
+  const finish = await send(next, '1.0.0');
+  await finish();
+  expect((await viewer.listPlugins(project.id)).at(-1)).toMatchObject({
+    description: '2 icons by Someone.',
+    drawings: next,
+    installation: { id: installation!.id, version: '1.1.0' },
+  });
+  const icons = createIcons(db, ownerId, bucket);
+  const { icons: found, licenses } = await icons.drawings(project.id, [
+    { pack: pluginId, name: 'icon-0' },
+  ]);
+  expect([...found.values()]).toEqual([redrawn]);
+  expect(licenses[0]!.text).toContain(contents.license);
+  // Nothing uses the files it had before.
+  const folder = first!.artifactDigest.replace('sha256:', '');
+  expect(
+    (await bucket.list({ prefix: `plugins/${folder}` })).objects,
+  ).toHaveLength(0);
+
+  // What was read before a change does not undo it.
+  await expect(send(next, '1.0.0')).rejects.toMatchObject({
+    details: { reason: 'changed' },
+  });
+  // Nor does someone else change or read it.
+  const stranger = createWorkspacePlugins(db, other.ownerId, bucket);
+  const change = { version: '1.1.0', icons: 1, samples: {} };
+
+  for (const projectId of [project.id, other.project.id]) {
+    await expect(
+      stranger.startIconChange(projectId, pluginId, change),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      stranger.readIcons(projectId, pluginId, 0),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  }
+});
+
 it('keeps an open pack crediting who made it', async () => {
   const { ownerId, owner, project } = await fixture();
   const own = createWorkspacePlugins(db, ownerId, bucket);
@@ -611,6 +711,14 @@ it('keeps an open pack crediting who made it', async () => {
     own.changePlugin(project.id, pluginId, {
       ...changes,
       credits: { author: 'Us', license },
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  // Nor can its icons be other ones than were published.
+  await expect(
+    own.startIconChange(project.id, pluginId, {
+      version: '1.0.0',
+      icons: 1,
+      samples: {},
     }),
   ).rejects.toMatchObject({ code: 'access_denied' });
   await own.changePlugin(project.id, pluginId, changes);

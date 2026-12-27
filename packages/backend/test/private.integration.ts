@@ -487,6 +487,14 @@ const memberCalls = {
           samples: {},
         },
       }),
+    readIcons: () =>
+      operations.plugins.readIcons({ projectId: id, pluginId: id, file: 0 }),
+    startIconChange: () =>
+      operations.plugins.startIconChange({
+        projectId: id,
+        pluginId: id,
+        change: { version: '1.0.0', icons: 1, samples: {} },
+      }),
     storeIcons: () =>
       operations.plugins.storeIcons({
         projectId: id,

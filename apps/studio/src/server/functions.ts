@@ -198,6 +198,12 @@ export const removePlugin = createServerFn({ method: 'POST' })
 export const startIconPack = createServerFn({ method: 'POST' })
   .validator(getPluginInput('startPack'))
   .handler(({ data }) => getOperations().plugins.startPack(data));
+export const readPackIcons = createServerFn({ method: 'GET' })
+  .validator(getPluginInput('readIcons'))
+  .handler(({ data }) => getOperations().plugins.readIcons(data));
+export const startIconChange = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('startIconChange'))
+  .handler(({ data }) => getOperations().plugins.startIconChange(data));
 export const storeIcons = createServerFn({ method: 'POST' })
   .validator(getPluginInput('storeIcons'))
   .handler(({ data }) => getOperations().plugins.storeIcons(data));

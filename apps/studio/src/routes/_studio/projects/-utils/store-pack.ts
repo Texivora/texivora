@@ -17,9 +17,17 @@ type PackFacts = Omit<
   'icons' | 'samples'
 >;
 
+type PackParts = {
+  content: IconPackContent;
+  /** The names of the icons its page shows. */
+  samples: readonly string[];
+  /** The text its icons have to come with, if there is one. */
+  license: string;
+};
+
 export type OnProgress = (percent: number) => void;
 
-async function retried<Result>(send: () => Promise<Result>) {
+export async function retried<Result>(send: () => Promise<Result>) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await send();
@@ -31,40 +39,27 @@ async function retried<Result>(send: () => Promise<Result>) {
   }
 }
 
+/** The icons its page shows, by their names. */
+export function packSamples(
+  icons: IconPackContent['icons'],
+  names: readonly string[],
+) {
+  return Object.fromEntries(
+    Object.entries(icons).filter(([name]) => names.includes(name)),
+  );
+}
+
 /**
- * Stores a pack in the project's workspace and installs it here. Its icons are
- * sent in parts, which the server checks again, because one request could not
- * check a large pack.
+ * Sends the icons of a pack that was started. They are sent in parts, which
+ * the server checks again, because one request could not check a large pack.
  */
-export async function storePack(
+export async function sendIcons(
   projectId: string,
-  facts: PackFacts,
-  {
-    content,
-    samples,
-    license,
-  }: {
-    content: IconPackContent;
-    /** The names of the icons its page shows. */
-    samples: readonly string[];
-    /** The text its icons have to come with, if there is one. */
-    license: string;
-  },
+  { pluginId, iconsPerFile }: Awaited<ReturnType<typeof startIconPack>>,
+  { content, license }: Pick<PackParts, 'content' | 'license'>,
   onProgress: OnProgress,
 ) {
   const icons = Object.entries(content.icons);
-  const { pluginId, iconsPerFile } = await startIconPack({
-    data: {
-      projectId,
-      pack: {
-        ...facts,
-        icons: icons.length,
-        samples: Object.fromEntries(
-          icons.filter(([name]) => samples.includes(name)),
-        ),
-      },
-    },
-  });
   const count = Math.ceil(icons.length / iconsPerFile);
   const files = Array.from({ length: count }, (_, file) => file).values();
   let stored = 0;
@@ -96,8 +91,29 @@ export async function storePack(
       },
     },
   });
+}
 
-  return pluginId;
+/** Stores a pack in the project's workspace and installs it here. */
+export async function storePack(
+  projectId: string,
+  facts: PackFacts,
+  { content, samples, license }: PackParts,
+  onProgress: OnProgress,
+) {
+  const started = await startIconPack({
+    data: {
+      projectId,
+      pack: {
+        ...facts,
+        icons: Object.keys(content.icons).length,
+        samples: packSamples(content.icons, samples),
+      },
+    },
+  });
+
+  await sendIcons(projectId, started, { content, license }, onProgress);
+
+  return started.pluginId;
 }
 
 /** Shows a pack that was just added, and its icons, wherever they are listed. */
@@ -108,4 +124,17 @@ export function refreshAddedPack(projectId: string) {
     _result: unknown,
     { client }: { client: QueryClient },
   ) => refreshPlugins(client, projectId);
+}
+
+/** Shows what changed about a pack in every project that lists it. */
+export function refreshChangedPack(
+  _changed: unknown,
+  _change: unknown,
+  _result: unknown,
+  { client }: { client: QueryClient },
+) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['plugins'] }),
+    client.invalidateQueries({ queryKey: ['icons'] }),
+  ]);
 }

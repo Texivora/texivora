@@ -456,8 +456,15 @@ export class WorkspacePluginError extends createPlatformError({
 })
   .defineContext(
     z.discriminatedUnion('reason', [
-      z.object({ reason: z.enum(['added', 'limit', 'icons', 'incomplete']) }),
+      z.object({
+        reason: z.enum(['added', 'limit', 'icons', 'incomplete', 'changed']),
+      }),
       z.object({ reason: z.literal('used'), projects: z.array(z.string()) }),
+      z.object({
+        reason: z.literal('icons_used'),
+        icons: z.array(z.string()),
+        projects: z.array(z.string()),
+      }),
     ]),
   )
   .implement((context) => {
@@ -470,6 +477,10 @@ export class WorkspacePluginError extends createPlatformError({
         return 'Some of these icons have more than a drawing in them, or a name that cannot be used.';
       case 'incomplete':
         return 'Some of its icons are missing. Add it again.';
+      case 'changed':
+        return 'This plugin was changed in the meantime. Reload the page and try again.';
+      case 'icons_used':
+        return `Pages or components of ${context.projects.join(', ')} still show icons you removed: ${context.icons.join(', ')}. Change them there first.`;
       case 'used':
         return `Projects still have it: ${context.projects.join(', ')}. Remove it there first.`;
     }

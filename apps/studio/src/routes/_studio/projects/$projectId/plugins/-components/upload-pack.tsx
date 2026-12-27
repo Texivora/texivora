@@ -2,8 +2,6 @@ import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Checkbox } from '@texivora/ui/components/checkbox';
-import { Field, FieldLabel } from '@texivora/ui/components/field';
 import { useState } from 'react';
 import { notify } from '../../../../-utils/notify';
 import {
@@ -16,6 +14,7 @@ import { creditFields, PackField } from './pack-field';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
 import { LeftOutFiles, SvgPackPreview } from './svg-pack-preview';
+import { TextColorField } from './text-color-field';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -117,19 +116,10 @@ function PackForm({
       {pack.icons.some(({ icon }) => icon.textBody) && (
         <form.Field name='textColor'>
           {(field) => (
-            <Field orientation='horizontal'>
-              <Checkbox
-                id='pack-text-color'
-                className='cursor-pointer'
-                checked={field.state.value}
-                onCheckedChange={(checked) =>
-                  field.handleChange(checked === true)
-                }
-              />
-              <FieldLabel htmlFor='pack-text-color' className='cursor-pointer'>
-                Icons with one color use the color of the text around them
-              </FieldLabel>
-            </Field>
+            <TextColorField
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
           )}
         </form.Field>
       )}

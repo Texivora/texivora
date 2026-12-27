@@ -1,8 +1,11 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
-import { z } from 'zod';
 import { applicationQueryOptions } from '../../../-utils/queries';
-import { offeredPlugins, pluginsQueryOptions } from '../../-utils/plugins';
+import {
+  offeredPlugins,
+  pluginSearch,
+  pluginsQueryOptions,
+} from '../../-utils/plugins';
 import { renderPlugins } from './route';
 
 const renderPlugin = renderPlugins.forResource('detail');
@@ -11,10 +14,7 @@ const renderPlugin = renderPlugins.forResource('detail');
 export const Route = createFileRoute(
   '/_studio/projects/$projectId/plugins/$pluginId',
 )({
-  validateSearch: z.object({
-    /** Whether the plugin is being edited. */
-    edit: z.literal(true).optional().catch(undefined),
-  }),
+  validateSearch: pluginSearch,
   // A failed removal is about the plugin it was for, not the next one opened.
   remountDeps: ({ params }) => params,
   loader: async ({ context, params: { projectId, pluginId } }) => {

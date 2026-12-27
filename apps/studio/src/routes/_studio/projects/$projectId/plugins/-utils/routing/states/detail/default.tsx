@@ -9,6 +9,7 @@ import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
+import { ChangeIcons } from '../../../../-components/change-icons';
 import { PluginDeleteButton } from '../../../../-components/delete-button';
 import { EditPlugin } from '../../../../-components/edit-plugin';
 import { PluginIcon } from '../../../../-components/icon';
@@ -68,6 +69,7 @@ export const detailState = detailFrame.createRenderState({
         buttons={
           <>
             <EditPlugin plugin={plugin} />
+            <ChangeIcons plugin={plugin} />
             {canDesign && offered && !installation && (
               <PluginInstallButton plugin={plugin} />
             )}
