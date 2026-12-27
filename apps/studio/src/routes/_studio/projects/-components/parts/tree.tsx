@@ -8,9 +8,10 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
+import { updateProjectSession } from '../../../-utils/studio-session';
 import { pagesQueryOptions } from '../../-utils/pages';
 import {
   backendPart,
@@ -37,7 +38,7 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
 /**
  * The part that someone works in is expanded, and the others are not. Opening
- * or closing one by hand is remembered.
+ * or closing one by hand holds until they go to another part.
  */
 export function PartTree({
   project,
@@ -54,6 +55,7 @@ export function PartTree({
 }) {
   const parts = sortParts(openParts(project.parts));
   const current = useCurrentPart(project.id, parts);
+  useForgetToggles(project.id, parts, current?.id);
 
   return (
     <nav aria-label='Parts' className='mb-5'>
@@ -166,6 +168,35 @@ function useCurrentPart(projectId: string, parts: Project['parts']) {
   }
 
   return open ?? parts.find((part) => part.id === last?.id) ?? parts[0];
+}
+
+/** Forgets which parts were opened or closed once another part is current. */
+function useForgetToggles(
+  projectId: string,
+  parts: Project['parts'],
+  currentId: string | undefined,
+) {
+  const previous = useRef({ projectId, currentId });
+
+  useEffect(() => {
+    const { current: before } = previous;
+    previous.current = { projectId, currentId };
+
+    if (before.projectId !== projectId || before.currentId === currentId) {
+      return;
+    }
+
+    const partIds = new Set<string>(parts.map(({ id }) => id));
+
+    updateProjectSession(projectId, (session) => ({
+      ...session,
+      explorer: Object.fromEntries(
+        Object.entries(session.explorer ?? {}).filter(
+          ([groupId]) => !partIds.has(groupId),
+        ),
+      ),
+    }));
+  }, [projectId, parts, currentId]);
 }
 
 /** Opens an app's first page in split view. */
