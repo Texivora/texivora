@@ -2,6 +2,7 @@ import { mutationOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { changePlugin } from '../../../../server/functions';
 import type { ProjectPlugin } from './plugins';
+import { refreshChangedPack } from './store-pack';
 import { packCredits, packName } from './svg-files';
 
 const editedPlugin = z.object({
@@ -84,11 +85,6 @@ export function changePluginMutationOptions(
           },
         },
       }),
-    // Other projects of the workspace show it too.
-    onSuccess: (_data, _values, _result, { client }) =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ['plugins'] }),
-        client.invalidateQueries({ queryKey: ['icons'] }),
-      ]),
+    onSuccess: refreshChangedPack,
   });
 }

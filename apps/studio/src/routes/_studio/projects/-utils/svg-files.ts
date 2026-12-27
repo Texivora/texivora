@@ -139,7 +139,7 @@ export function readSvgFilesMutationOptions(onProgress: OnProgress) {
 
 /** What the icons draw, in their own colors or in that of the text. */
 export function packDrawings(
-  { icons }: SvgPack,
+  { icons }: Pick<SvgPack, 'icons'>,
   textColor: boolean,
 ): IconPackContent['icons'] {
   return Object.fromEntries(
@@ -151,13 +151,12 @@ export function packDrawings(
 }
 
 /** Some of the icons, from the first to the last. */
-function sampleNames({ icons }: SvgPack) {
-  const step = Math.max(1, icons.length / sampleCount);
+export function sampleNames(names: readonly string[]) {
+  const step = Math.max(1, names.length / sampleCount);
 
-  return icons
+  return names
     .filter((_, index) => Math.floor(index % step) === 0)
-    .slice(0, sampleCount)
-    .map(({ name }) => name);
+    .slice(0, sampleCount);
 }
 
 /** Stores icons that someone brings in the project's workspace. */
@@ -184,7 +183,7 @@ export function uploadPackMutationOptions(
         },
         {
           content: { icons: packDrawings(pack, textColor), aliases: {} },
-          samples: sampleNames(pack),
+          samples: sampleNames(pack.icons.map((icon) => icon.name)),
           license: pack.license ?? '',
         },
         onProgress,

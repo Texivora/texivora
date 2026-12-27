@@ -50,7 +50,10 @@ export function EditPlugin({ plugin }: { plugin: ProjectPlugin }) {
       to: '.',
       replace: !open,
       resetScroll: false,
-      search: (previous) => ({ ...previous, edit: open || undefined }),
+      search: (previous) => ({
+        ...previous,
+        edit: open ? ('details' as const) : undefined,
+      }),
     });
   }
 
@@ -64,7 +67,7 @@ export function EditPlugin({ plugin }: { plugin: ProjectPlugin }) {
       >
         Edit
       </Button>
-      <Dialog open={edit === true} onOpenChange={show}>
+      <Dialog open={edit === 'details'} onOpenChange={show}>
         <DialogContent className='flex max-h-[85vh] flex-col sm:max-w-xl'>
           <DialogHeader>
             <DialogTitle>Edit {plugin.name}</DialogTitle>

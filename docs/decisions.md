@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-26 — A pack's new icons reach every project at once
+
+The owner of a workspace can add, replace and remove icons of a pack they brought.
+
+- **Every project that has the pack gets them,** without an update for each. The owner made the change, and one pack that looks different in each project would be harder to understand. This differs from packs that come with Texivora or are open, whose new versions someone else makes.
+- **An icon that a page or component shows cannot be removed.** The page would lose it, and could not be published. Studio names the icons and the projects.
+- **All icons are sent again.** Changing only some files would need a second format for packs. A pack of 650 icons takes about a second.
+- **Published sites do not change,** because they have the drawings in their pages.
+
 ## 2026-12-26 — The owner of a workspace edits its plugins and chooses their projects
 
 A plugin was fixed once it was added, and every project of the workspace could install it.

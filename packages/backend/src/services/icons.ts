@@ -26,7 +26,7 @@ export const packIndex = z.object({
   /** The license text its icons have to come with wherever they are copied. */
   license: z.string(),
 });
-const packFile = z.record(z.string(), iconDrawing);
+export const packFile = z.record(z.string(), iconDrawing);
 
 const packLicense = z.object({ name: z.string(), url: z.string() });
 
@@ -43,6 +43,24 @@ function credits(
 export function packKey(digest: string, name: string) {
   return `plugins/${digest.replace('sha256:', '')}/${name}.json`;
 }
+
+/** Reads one of the files of a pack. */
+export const readPackFile = Effect.fnUntraced(function* <Content>(
+  storage: Storage['Service'],
+  key: string,
+  content: z.ZodType<Content>,
+) {
+  const bytes = yield* storage.bytes(key);
+
+  if (!bytes) {
+    return yield* Effect.fail(new StorageError(undefined));
+  }
+
+  return yield* Effect.try({
+    try: () => content.parse(JSON.parse(new TextDecoder().decode(bytes))),
+    catch: (cause) => new StorageError(undefined, { cause }),
+  });
+});
 
 const makeIcons = Effect.gen(function* () {
   const { db, query } = yield* Database;
@@ -99,21 +117,9 @@ const makeIcons = Effect.gen(function* () {
     });
   });
 
-  const read = Effect.fnUntraced(function* <Content>(
-    key: string,
-    content: z.ZodType<Content>,
-  ) {
-    const bytes = yield* storage.bytes(key);
-
-    if (!bytes) {
-      return yield* Effect.fail(new StorageError(undefined));
-    }
-
-    return yield* Effect.try({
-      try: () => content.parse(JSON.parse(new TextDecoder().decode(bytes))),
-      catch: (cause) => new StorageError(undefined, { cause }),
-    });
-  });
+  function read<Content>(key: string, content: z.ZodType<Content>) {
+    return readPackFile(storage, key, content);
+  }
 
   /** The names of the icons a project can use, by the pack they are in. */
   const listIcons = Effect.fnUntraced(function* (projectId: string) {

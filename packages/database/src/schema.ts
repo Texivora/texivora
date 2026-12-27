@@ -1028,6 +1028,8 @@ export const workspacePlugins = sqliteTable(
     digest: text().notNull(),
     /** How many icons it has. */
     icons: integer().notNull(),
+    /** The plugin that gets these icons once they are all stored. */
+    replaces: text(),
     /** Its files are still being stored until it is ready. */
     status: text({ enum: ['adding', 'ready'] })
       .notNull()

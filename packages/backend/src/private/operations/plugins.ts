@@ -2,6 +2,7 @@ import { iconDrawing } from '@texivora/kernel';
 import { z } from 'zod';
 import { Plugins } from '../../services/plugins';
 import {
+  iconChange,
   iconsPerFile,
   newPack,
   packContents,
@@ -22,6 +23,10 @@ const storeIconsInput = pluginInput.extend({
     .record(z.string(), iconDrawing)
     .refine((icons) => Object.keys(icons).length <= iconsPerFile),
 });
+const readIconsInput = pluginInput.extend({
+  file: z.number().int().min(0),
+});
+const startChangeInput = pluginInput.extend({ change: iconChange });
 const changeInput = pluginInput.extend({ changes: pluginChanges });
 const finishPackInput = pluginInput.extend({ contents: packContents });
 
@@ -49,6 +54,22 @@ export const plugins = {
     .input(startPackInput)
     .run(({ projectId, pack }) =>
       WorkspacePlugins.use((service) => service.startPack(projectId, pack)),
+    ),
+  readIcons: define
+    .member('workspace_plugin.read_icons')
+    .input(readIconsInput)
+    .run(({ projectId, pluginId, file }) =>
+      WorkspacePlugins.use((service) =>
+        service.readIcons(projectId, pluginId, file),
+      ),
+    ),
+  startIconChange: define
+    .member('workspace_plugin.start_icon_change')
+    .input(startChangeInput)
+    .run(({ projectId, pluginId, change }) =>
+      WorkspacePlugins.use((service) =>
+        service.startIconChange(projectId, pluginId, change),
+      ),
     ),
   storeIcons: define
     .member('workspace_plugin.store_icons')

@@ -73,6 +73,8 @@ export const operations = [
   ...registerOperations(
     'workspace_plugin',
     'start_pack',
+    'read_icons',
+    'start_icon_change',
     'store_icons',
     'finish_pack',
     'change',
