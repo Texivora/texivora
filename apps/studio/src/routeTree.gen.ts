@@ -46,6 +46,7 @@ import { Route as StudioProjectsProjectIdDataFirstRouteRouteImport } from './rou
 import { Route as StudioProjectsProjectIdDraftsDraftIdRouteImport } from './routes/_studio/projects/$projectId/drafts/$draftId'
 import { Route as StudioProjectsProjectIdPagesPageIdRouteImport } from './routes/_studio/projects/$projectId/pages/$pageId'
 import { Route as StudioProjectsProjectIdPluginsPluginIdRouteImport } from './routes/_studio/projects/$projectId/plugins/$pluginId'
+import { Route as StudioProjectsProjectIdPluginsUploadRouteImport } from './routes/_studio/projects/$projectId/plugins/upload'
 import { Route as ApiProjectsProjectIdAssetsIndexRouteImport } from './routes/api/projects/$projectId/assets/index'
 import { Route as ApiProjectsProjectIdAssetsAssetIdRouteImport } from './routes/api/projects/$projectId/assets/$assetId'
 import { Route as StudioProjectsProjectIdAppsPartIdIndexRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/index'
@@ -258,6 +259,12 @@ const StudioProjectsProjectIdPluginsPluginIdRoute =
     path: '/$pluginId',
     getParentRoute: () => StudioProjectsProjectIdPluginsRouteRoute,
   } as any)
+const StudioProjectsProjectIdPluginsUploadRoute =
+  StudioProjectsProjectIdPluginsUploadRouteImport.update({
+    id: '/upload',
+    path: '/upload',
+    getParentRoute: () => StudioProjectsProjectIdPluginsRouteRoute,
+  } as any)
 const ApiProjectsProjectIdAssetsIndexRoute =
   ApiProjectsProjectIdAssetsIndexRouteImport.update({
     id: '/api/projects/$projectId/assets/',
@@ -372,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/drafts/$draftId': typeof StudioProjectsProjectIdDraftsDraftIdRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
+  '/projects/$projectId/plugins/upload': typeof StudioProjectsProjectIdPluginsUploadRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/api/projects/$projectId/assets/': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/projects/$projectId/apps/$partId/domains': typeof StudioProjectsProjectIdAppsPartIdDomainsRoute
@@ -421,6 +429,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/drafts/$draftId': typeof StudioProjectsProjectIdDraftsDraftIdRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
+  '/projects/$projectId/plugins/upload': typeof StudioProjectsProjectIdPluginsUploadRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/api/projects/$projectId/assets': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/projects/$projectId/apps/$partId/domains': typeof StudioProjectsProjectIdAppsPartIdDomainsRoute
@@ -473,6 +482,7 @@ export interface FileRoutesById {
   '/_studio/projects/$projectId/drafts/$draftId': typeof StudioProjectsProjectIdDraftsDraftIdRoute
   '/_studio/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/_studio/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
+  '/_studio/projects/$projectId/plugins/upload': typeof StudioProjectsProjectIdPluginsUploadRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/api/projects/$projectId/assets/': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/_studio/projects/$projectId/apps/$partId/domains': typeof StudioProjectsProjectIdAppsPartIdDomainsRoute
@@ -524,6 +534,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/drafts/$draftId'
     | '/projects/$projectId/pages/$pageId'
     | '/projects/$projectId/plugins/$pluginId'
+    | '/projects/$projectId/plugins/upload'
     | '/api/projects/$projectId/assets/$assetId'
     | '/api/projects/$projectId/assets/'
     | '/projects/$projectId/apps/$partId/domains'
@@ -573,6 +584,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/drafts/$draftId'
     | '/projects/$projectId/pages/$pageId'
     | '/projects/$projectId/plugins/$pluginId'
+    | '/projects/$projectId/plugins/upload'
     | '/api/projects/$projectId/assets/$assetId'
     | '/api/projects/$projectId/assets'
     | '/projects/$projectId/apps/$partId/domains'
@@ -624,6 +636,7 @@ export interface FileRouteTypes {
     | '/_studio/projects/$projectId/drafts/$draftId'
     | '/_studio/projects/$projectId/pages/$pageId'
     | '/_studio/projects/$projectId/plugins/$pluginId'
+    | '/_studio/projects/$projectId/plugins/upload'
     | '/api/projects/$projectId/assets/$assetId'
     | '/api/projects/$projectId/assets/'
     | '/_studio/projects/$projectId/apps/$partId/domains'
@@ -922,6 +935,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioProjectsProjectIdPluginsPluginIdRouteImport
       parentRoute: typeof StudioProjectsProjectIdPluginsRouteRoute
     }
+    '/_studio/projects/$projectId/plugins/upload': {
+      id: '/_studio/projects/$projectId/plugins/upload'
+      path: '/upload'
+      fullPath: '/projects/$projectId/plugins/upload'
+      preLoaderRoute: typeof StudioProjectsProjectIdPluginsUploadRouteImport
+      parentRoute: typeof StudioProjectsProjectIdPluginsRouteRoute
+    }
     '/api/projects/$projectId/assets/': {
       id: '/api/projects/$projectId/assets/'
       path: '/api/projects/$projectId/assets'
@@ -1079,12 +1099,15 @@ const StudioProjectsProjectIdDataRouteRouteWithChildren =
 
 interface StudioProjectsProjectIdPluginsRouteRouteChildren {
   StudioProjectsProjectIdPluginsPluginIdRoute: typeof StudioProjectsProjectIdPluginsPluginIdRoute
+  StudioProjectsProjectIdPluginsUploadRoute: typeof StudioProjectsProjectIdPluginsUploadRoute
 }
 
 const StudioProjectsProjectIdPluginsRouteRouteChildren: StudioProjectsProjectIdPluginsRouteRouteChildren =
   {
     StudioProjectsProjectIdPluginsPluginIdRoute:
       StudioProjectsProjectIdPluginsPluginIdRoute,
+    StudioProjectsProjectIdPluginsUploadRoute:
+      StudioProjectsProjectIdPluginsUploadRoute,
   }
 
 const StudioProjectsProjectIdPluginsRouteRouteWithChildren =

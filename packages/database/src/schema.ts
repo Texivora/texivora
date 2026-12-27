@@ -962,8 +962,8 @@ export const pluginInstallations = sqliteTable(
 );
 
 /**
- * A plugin being installed in the background, and how the last one ended.
- * A retry replaces it, so a project has one for each plugin.
+ * How installs ended while the server did them. Nothing uses it any more; it
+ * is dropped once no deployed version reads it.
  */
 export const pluginInstalls = sqliteTable(
   'plugin_installs',
@@ -1002,17 +1002,17 @@ export const pluginInstalls = sqliteTable(
   ],
 );
 
-/** A plugin that a workspace has of its own, for all of its projects. */
+/**
+ * A plugin that a workspace has, for all of its projects. One without a
+ * workspace came with Texivora before workspaces added their own, and is only
+ * there for the projects that still have it installed.
+ */
 export const workspacePlugins = sqliteTable(
   'workspace_plugins',
   {
     id: text().primaryKey(),
-    workspaceId: text('workspace_id')
-      .notNull()
-      .references(() => workspaces.id),
-    actorId: text('actor_id')
-      .notNull()
-      .references(() => user.id),
+    workspaceId: text('workspace_id').references(() => workspaces.id),
+    actorId: text('actor_id').references(() => user.id),
     /** Where it was copied from, such as `iconify:ph`, so it is added once. */
     origin: text(),
     version: text().notNull(),

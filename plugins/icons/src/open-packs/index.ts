@@ -1,5 +1,6 @@
+import type { Plugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
-import type { NewIconPack } from '../packs/define';
+import { defineIconPack, type NewIconPack } from '../packs/define';
 import { readUsableIcons } from '../packs/read';
 import { pickSamples } from '../packs/samples';
 
@@ -25,16 +26,32 @@ export type OpenPack = z.infer<typeof listedPack> & {
   prefix: string;
   /** What a workspace that has it calls the place it came from. */
   origin: string;
+  /** The plugin it becomes, to show before anything of it is read. */
+  plugin: Plugin<'assets'>;
 };
 
-async function fetchJson(address: string) {
-  const response = await fetch(address);
+async function fetchJson(address: string, signal?: AbortSignal) {
+  const response = await fetch(address, { signal: signal ?? null });
 
   if (!response.ok) {
     throw new Error('The icon packs could not be reached. Try again.');
   }
 
   return response.json() as Promise<unknown>;
+}
+
+/** What is known of a pack without its icons. */
+function readFacts({ name, author, license }: z.infer<typeof listedPack>) {
+  return {
+    name,
+    author,
+    license: {
+      name: license.spdx.includes('-NC')
+        ? `${license.title}, not for commercial use`
+        : license.title,
+      url: license.url ?? `https://spdx.org/licenses/${license.spdx}.html`,
+    },
+  };
 }
 
 /** The open icon packs there are, by name. */
@@ -48,9 +65,17 @@ export async function listOpenPacks() {
       const { data } = listedPack.safeParse(value);
 
       // One that is described in another way can't be added safely.
-      return data && !data.hidden
-        ? [{ ...data, prefix, origin: `iconify:${prefix}` }]
-        : [];
+      if (!data || data.hidden) {
+        return [];
+      }
+
+      const plugin = defineIconPack({
+        ...readFacts(data),
+        icons: data.total,
+        samples: data.samples,
+      });
+
+      return [{ ...data, prefix, origin: `iconify:${prefix}`, plugin }];
     })
     .sort((first, second) => first.name.localeCompare(second.name));
 }
@@ -65,12 +90,16 @@ export async function readSamples({ prefix, samples }: OpenPack) {
 }
 
 /** The text of a pack's license, which has to come with its icons. */
-async function readLicense({ name, author, license }: OpenPack) {
+async function readLicense(
+  { name, author, license }: OpenPack,
+  signal?: AbortSignal,
+) {
   const { licenseText } = z
     .object({ licenseText: z.string() })
     .parse(
       await fetchJson(
         `${packages}/spdx-license-list@6.10.0/licenses/${license.spdx}.json`,
+        signal,
       ),
     );
 
@@ -87,31 +116,25 @@ async function readLicense({ name, author, license }: OpenPack) {
 }
 
 /** Reads a whole pack: the plugin it becomes, and what is stored with it. */
-export async function readOpenPack(pack: OpenPack) {
+export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
   const source = `@iconify-json/${pack.prefix}`;
   const { version } = z
     .object({ version: z.string() })
     .parse(
       await fetchJson(
         `https://data.jsdelivr.com/v1/packages/npm/${source}/resolved`,
+        signal,
       ),
     );
   const [set, license] = await Promise.all([
-    fetchJson(`${packages}/${source}@${version}/icons.json`),
-    readLicense(pack),
+    fetchJson(`${packages}/${source}@${version}/icons.json`, signal),
+    readLicense(pack, signal),
   ]);
   const { pack: content, refused } = readUsableIcons(set);
   const facts: NewIconPack = {
-    name: pack.name,
+    ...readFacts(pack),
     version,
     origin: pack.origin,
-    author: pack.author,
-    license: {
-      name: pack.license.title,
-      url:
-        pack.license.url ??
-        `https://spdx.org/licenses/${pack.license.spdx}.html`,
-    },
     icons: Object.keys(content.icons).length,
     samples: pickSamples(content.icons, pack.samples),
   };

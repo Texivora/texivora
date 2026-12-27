@@ -23,7 +23,6 @@ import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
-import { PluginFiles } from '../src/services/plugin-files';
 import { Plugins } from '../src/services/plugins';
 import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
@@ -60,7 +59,6 @@ function servicesFor(
   executionId: string,
   sites?: R2Bucket,
   images?: R2Bucket,
-  pluginFiles: Record<string, unknown> = {},
   agent?: Execution['Service']['agent'],
 ) {
   const platform = Layer.mergeAll(
@@ -75,15 +73,6 @@ function servicesFor(
     Database.layer(db.$client),
     Storage.layer(images as R2Bucket),
     SiteStorage.layer(sites),
-    PluginFiles.layer({
-      fetch: async (input) => {
-        const file = pluginFiles[new URL(String(input)).pathname];
-
-        return file
-          ? new Response(typeof file === 'string' ? file : JSON.stringify(file))
-          : new Response(null, { status: 404 });
-      },
-    } as Pick<Fetcher, 'fetch'>),
     Layer.succeed(Execution, {
       id: executionId,
       headers: new Headers(),
@@ -144,7 +133,6 @@ function promised<T extends object>(
   executionId: string,
   sites?: R2Bucket,
   images?: R2Bucket,
-  pluginFiles?: Record<string, unknown>,
   agent?: Execution['Service']['agent'],
 ) {
   return new Proxy({} as Promised<T>, {
@@ -161,9 +149,7 @@ function promised<T extends object>(
               return method(...args);
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
-            Effect.provide(
-              servicesFor(db, executionId, sites, images, pluginFiles, agent),
-            ),
+            Effect.provide(servicesFor(db, executionId, sites, images, agent)),
           ),
         ),
   });
@@ -231,7 +217,6 @@ function forAgent<Service extends object>(
     db,
     actor,
     crypto.randomUUID(),
-    undefined,
     undefined,
     undefined,
     agentId ? { id: agentId, user: actor, permissions: [] } : undefined,
@@ -458,12 +443,10 @@ export function createWorkspacePlugins(
   );
 }
 
-/** `files` stands in for the plugin files Studio serves, by their path. */
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,
   images: R2Bucket,
-  files: Record<string, unknown>,
 ) {
   return promised(
     Plugins.use(Effect.succeed),
@@ -472,6 +455,5 @@ export function createPlugins(
     crypto.randomUUID(),
     undefined,
     images,
-    files,
   );
 }

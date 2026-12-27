@@ -487,6 +487,8 @@ const memberCalls = {
           samples: {},
         },
       }),
+    discardPack: () =>
+      operations.plugins.discardPack({ projectId: id, pluginId: id }),
     readIcons: () =>
       operations.plugins.readIcons({ projectId: id, pluginId: id, file: 0 }),
     startIconChange: () =>
@@ -516,7 +518,6 @@ const memberCalls = {
       }),
     delete: () => operations.plugins.delete({ projectId: id, pluginId: id }),
     install: () => operations.plugins.install({ projectId: id, pluginId: id }),
-    dismiss: () => operations.plugins.dismiss({ installId: id }),
     remove: () =>
       operations.plugins.remove({ projectId: id, installationId: id }),
   },

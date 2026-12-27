@@ -10,7 +10,6 @@ import { Skeleton } from '@texivora/ui/components/skeleton';
 import {
   Braces,
   Download,
-  Plus,
   Redo2,
   Save,
   Shuffle,
@@ -26,6 +25,7 @@ import { useProjectPermission } from '../-hooks/project-access';
 import { useProjectScreen } from '../-hooks/project-bar';
 import { DataEnvironmentMenu } from '../$projectId/data/-components/development-data';
 import { PluginSearch } from '../$projectId/plugins/-components/search';
+import { UploadIconsLink } from '../$projectId/plugins/-components/upload-link';
 import { PluginViewOptions } from '../$projectId/plugins/-components/view-options';
 import { AssetUploadButton } from './assets/library';
 import { CanvasViews } from './editor/canvas-views';
@@ -72,18 +72,11 @@ function PageTitle() {
 }
 
 function PluginsActions() {
-  const canManage = useProjectPermission('manage');
-
   return (
     <>
       <PluginSearch disabled />
       <PluginViewOptions disabled />
-      {canManage && (
-        <DisabledButton variant='outline'>
-          <Plus />
-          Add icon pack
-        </DisabledButton>
-      )}
+      <UploadIconsLink />
     </>
   );
 }

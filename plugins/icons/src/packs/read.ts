@@ -5,7 +5,6 @@ import { drawingMarkup } from './markup';
 const size = z.number().positive().max(10_000);
 /** The largest drawing one icon may have, in characters. */
 const maximumBody = 100_000;
-const maximumIcons = 20_000;
 /** The most icons a pack that a workspace adds itself can have. */
 export const maximumWorkspaceIcons = 40_000;
 
@@ -58,10 +57,10 @@ function readSet(input: unknown) {
   return parsed.data;
 }
 
-function refuseCount(count: number, limit: number) {
-  if (count === 0 || count > limit) {
+function refuseCount(count: number) {
+  if (count === 0 || count > maximumWorkspaceIcons) {
     throw new IconPackError(
-      `A pack has between 1 and ${limit.toLocaleString('en')} icons.`,
+      `A pack has between 1 and ${maximumWorkspaceIcons.toLocaleString('en')} icons.`,
     );
   }
 }
@@ -107,31 +106,17 @@ function readAliases(
 }
 
 /**
- * Reads an Iconify JSON set. One icon that could do more than draw refuses the
- * whole set. Icons the set has retired are left out.
- */
-export function readIconPack(input: unknown): IconPackContent {
-  const { pack, refused } = readUsableIcons(input, maximumIcons);
-
-  if (refused[0]) {
-    throw refused[0];
-  }
-
-  return pack;
-}
-
-/**
  * Reads the icons of an Iconify JSON set that only draw, and says which others
  * it has. Packs that many people work on often have a few that do more.
  */
-export function readUsableIcons(
-  input: unknown,
-  limit = maximumWorkspaceIcons,
-): { pack: IconPackContent; refused: IconPackError[] } {
+export function readUsableIcons(input: unknown): {
+  pack: IconPackContent;
+  refused: IconPackError[];
+} {
   const set = readSet(input);
   const entries = Object.entries(set.icons).filter(([, icon]) => !icon.hidden);
 
-  refuseCount(entries.length, limit);
+  refuseCount(entries.length);
   const icons = new Map<string, IconDrawing>();
   const refused: IconPackError[] = [];
 

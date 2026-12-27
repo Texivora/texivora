@@ -1,17 +1,18 @@
-import { getRouteApi, Outlet, useParams } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { cn } from '@texivora/ui/lib/utils';
 import { Puzzle } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
-import { useState } from 'react';
-import { viewPlugins } from '../../../../../-utils/plugins';
+import { useRef, useState } from 'react';
 import { PaneEmpty, paneState } from '../../../../-layout';
-import { PluginCard } from '../../../-components/card';
-import { AddIconPack } from '../../../-components/icon-packs/add-icon-pack';
-import { PluginSearch, pluginListId } from '../../../-components/search';
+import { PluginList } from '../../../-components/list';
+import { PluginSearch } from '../../../-components/search';
+import { UploadIconsLink } from '../../../-components/upload-link';
 import { PluginViewOptions } from '../../../-components/view-options';
-import { useProjectPlugins } from '../../../-hooks/project-plugins';
-
-const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
+import {
+  useOpenPacks,
+  usePluginPanelOpen,
+  useProjectPlugins,
+} from '../../../-hooks/project-plugins';
 
 /** In the project bar: what finds and adds plugins. */
 function PluginActions() {
@@ -19,7 +20,7 @@ function PluginActions() {
     <>
       <PluginSearch />
       <PluginViewOptions />
-      <AddIconPack />
+      <UploadIconsLink />
     </>
   );
 }
@@ -29,11 +30,10 @@ function PluginActions() {
  * quarters of the pane, while the grid becomes a list in the rest.
  */
 function Plugins() {
-  const view = pluginsRoute.useSearch();
-  const { pluginId } = useParams({ strict: false });
+  const scroller = useRef<HTMLDivElement>(null);
   const plugins = useProjectPlugins();
-  const shown = viewPlugins(plugins, view);
-  const open = pluginId !== undefined;
+  const openPacks = useOpenPacks();
+  const open = usePluginPanelOpen();
   // The list keeps the whole width until the page is in place, so that cards
   // are not cut off on their way.
   const [settled, setSettled] = useState(open);
@@ -42,12 +42,17 @@ function Plugins() {
     setSettled(false);
   }
 
-  if (plugins.length === 0) {
+  if (
+    plugins.length === 0 &&
+    !open &&
+    !openPacks.isLoading &&
+    !openPacks.isError
+  ) {
     return (
       <PaneEmpty
         icon={<Puzzle />}
         title='No plugins'
-        description='The project’s owners have not installed any plugins.'
+        description='Nothing was added to this project or its workspace yet.'
       />
     );
   }
@@ -59,6 +64,7 @@ function Plugins() {
     >
       <div className='@container/plugins relative min-h-0 flex-1 overflow-hidden'>
         <motion.div
+          ref={scroller}
           layoutScroll
           className={cn(
             'h-full overflow-x-hidden overflow-y-auto',
@@ -68,27 +74,7 @@ function Plugins() {
           <div
             className={cn('flex flex-col gap-4 p-4', open && 'w-[25cqw] gap-3')}
           >
-            <ul
-              id={pluginListId}
-              aria-label='Plugins'
-              className={
-                open
-                  ? 'flex flex-col gap-2'
-                  : 'grid content-start gap-4 @3xl/plugins:grid-cols-2 @6xl/plugins:grid-cols-3'
-              }
-            >
-              {shown.map((item) => (
-                <PluginCard key={item.id} plugin={item} />
-              ))}
-            </ul>
-            {shown.length === 0 && (
-              <p
-                role='status'
-                className='py-8 text-center text-sm text-muted-foreground'
-              >
-                No plugins match.
-              </p>
-            )}
+            <PluginList scroller={scroller} />
           </div>
         </motion.div>
         {open && (

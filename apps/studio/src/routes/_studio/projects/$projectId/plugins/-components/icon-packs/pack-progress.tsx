@@ -1,6 +1,6 @@
 import { Progress } from '@texivora/ui/components/progress';
 
-/** How far work on a pack is, which stops when the page is closed. */
+/** How far work on a pack is, which stops when Studio is closed. */
 export function PackProgress({
   label,
   percent,
@@ -14,8 +14,8 @@ export function PackProgress({
       <Progress value={percent} aria-label={label} />
       <p className='text-xs text-muted-foreground tabular-nums'>
         {label}
-        {percent === null ? '…' : ` · ${percent}%`}. Keep this open until it is
-        done.
+        {percent === null ? '…' : ` · ${percent}%`}. Keep Studio open until it
+        is done.
       </p>
     </div>
   );

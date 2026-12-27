@@ -22,14 +22,13 @@ export function notificationsQueryOptions(userId: string) {
 }
 
 export type Notifications = Awaited<ReturnType<typeof listNotifications>>;
-type SampleJob = Extract<Notifications[number], { kind: 'sample' }>;
+type SampleJob = Notifications[number];
 
 const empty: Notifications = [];
 
 /** Whether an item list on the collection's screen follows the job already. */
 function isWatched(job: Notifications[number], pathname: string) {
   return (
-    job.kind === 'sample' &&
     ['queued', 'running'].includes(job.status) &&
     job.command === 'active' &&
     pathname === `/projects/${job.projectId}/data/${job.collectionId}`
@@ -115,7 +114,6 @@ export function useNotifications() {
             if (
               !snapshot.some(
                 (job) =>
-                  job.kind === 'sample' &&
                   ['queued', 'running'].includes(job.status) &&
                   job.command === 'active',
               )
@@ -146,10 +144,6 @@ export function useNotifications() {
 
   useEffect(() => {
     for (const job of rows) {
-      if (job.kind !== 'sample') {
-        continue;
-      }
-
       const version = `${job.completed}:${job.status}:${job.command}:${JSON.stringify(job.states)}`;
 
       if (seen.current.get(job.id) === version) {
@@ -164,17 +158,15 @@ export function useNotifications() {
     }
   }, [rows, location.pathname, client]);
 
-  const installs = usePluginInstalls(rows);
+  const installs = usePluginInstalls();
 
   return useMemo(() => {
-    const jobs = rows
-      .filter((job) => job.kind === 'sample')
-      .map((job) => ({
-        ...job,
-        items: Array.from({ length: job.total }, (_, index) =>
-          itemStatus(job, index),
-        ),
-      }));
+    const jobs = rows.map((job) => ({
+      ...job,
+      items: Array.from({ length: job.total }, (_, index) =>
+        itemStatus(job, index),
+      ),
+    }));
 
     return [...jobs, ...installs].sort(
       (first, second) => second.createdAt - first.createdAt,
@@ -216,7 +208,6 @@ export function refreshSampleQueries(
 
 export type Notification = ReturnType<typeof useNotifications>[number];
 export type SampleNotification = Extract<Notification, { kind: 'sample' }>;
-export type PluginNotification = Extract<Notification, { kind: 'plugin' }>;
 
 /** Whether its work is still to be done, even if it is paused. */
 export function isUnfinished(item: Notification) {

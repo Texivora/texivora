@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   createAccount,
   createApplication,
@@ -7,8 +7,50 @@ import {
   waitForHydration,
 } from './helpers';
 
-test('an owner installs an icon pack and removes it', async ({ page }) => {
+const icon = '<path fill="currentColor" d="M3 3h18v18H3z"/>';
+
+function listedPack(name: string) {
+  return {
+    name,
+    total: 2,
+    author: { name: 'Open drawers', url: 'https://example.com' },
+    license: { title: 'MIT', spdx: 'MIT', url: 'https://example.com/license' },
+    samples: ['boat'],
+  };
+}
+
+/** Stands in for the places that open icon packs are read from. */
+async function serveOpenPacks(page: Page) {
+  const set = {
+    width: 24,
+    height: 24,
+    icons: { boat: { body: icon }, wave: { body: icon } },
+  };
+
+  await page.route('https://api.iconify.design/**', (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith('/collections')
+        ? { harbor: listedPack('Harbor'), river: listedPack('River') }
+        : { prefix: 'harbor', ...set },
+    }),
+  );
+  await page.route('https://data.jsdelivr.com/**', (route) =>
+    route.fulfill({ json: { version: '1.2.3' } }),
+  );
+  await page.route('https://cdn.jsdelivr.net/**', (route) =>
+    route.fulfill({
+      json: route.request().url().includes('spdx-license-list')
+        ? { licenseText: 'Copyright (c) <year> <holders>' }
+        : { prefix: 'harbor', ...set },
+    }),
+  );
+}
+
+test('an owner finds an open icon pack, installs it and removes it', async ({
+  page,
+}) => {
   test.setTimeout(90000);
+  await serveOpenPacks(page);
   await createAccount(
     page,
     `plugins-${crypto.randomUUID()}@example.test`,
@@ -20,46 +62,52 @@ test('an owner installs an icon pack and removes it', async ({ page }) => {
   await page.getByRole('link', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL(/\/plugins$/);
 
-  const lucide = page.getByRole('listitem', { name: 'Lucide', exact: true });
-  const logos = page.getByRole('listitem', {
-    name: 'Simple Icons',
-    exact: true,
-  });
-  await page.getByLabel('Search plugins').fill('logos');
-  await expect(lucide).toBeHidden();
-  await expect(logos).toBeVisible();
-  await page.getByLabel('Search plugins').fill('');
-  await lucide.getByRole('link', { name: 'Lucide' }).click();
-  await expect(page).toHaveURL(/\/plugins\/[0-9a-f-]{36}/);
+  const harbor = page.getByRole('listitem', { name: 'Harbor', exact: true });
+  const river = page.getByRole('listitem', { name: 'River', exact: true });
+  const search = page.getByLabel('Search plugins');
+  await search.fill('river');
+  await expect(harbor).toBeHidden();
+  await expect(river).toBeVisible();
+  await search.fill('');
 
-  const detail = page.getByRole('article', { name: 'Lucide' });
-  // The icons have to come with the text of both their licenses.
-  const license = await detail
-    .getByRole('link', { name: 'ISC and MIT' })
-    .getAttribute('href');
-  const text = await (await page.request.get(license ?? '')).text();
-  expect(text).toContain('Lucide Icons and Contributors');
-  expect(text).toContain('Cole Bemis');
-  await detail.getByRole('button', { name: 'Install Lucide' }).click();
-  await expect(detail.getByText('Installed', { exact: true })).toBeVisible();
+  // One that is canceled can be installed again.
+  let release = () => {};
+
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('https://data.jsdelivr.com/**', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await harbor.getByRole('button', { name: 'Install Harbor' }).click();
+  await harbor
+    .getByRole('button', { name: 'Cancel installing Harbor' })
+    .click();
+  release();
+  await harbor.getByRole('button', { name: 'Install Harbor' }).click();
+  await expect(harbor.getByText('Installed', { exact: true })).toBeVisible();
+
+  await harbor.getByRole('link', { name: 'Harbor' }).click();
+  await expect(page).toHaveURL(/\/plugins\/[0-9a-f-]{36}/);
+  const detail = page.getByRole('article', { name: 'Harbor' });
   // The others stay in reach beside it.
-  await expect(logos).toBeVisible();
+  await expect(river).toBeVisible();
 
   // Going back brings back the search the plugin was opened from.
-  const search = page.getByLabel('Search plugins');
-  await search.fill('logos');
-  await expect(page).toHaveURL(/q=logos/);
+  await search.fill('harbor');
+  await expect(page).toHaveURL(/q=harbor/);
   await page.goBack();
   await expect(search).toHaveValue('');
   await page.goForward();
-  await expect(search).toHaveValue('logos');
+  await expect(search).toHaveValue('harbor');
   await expect(detail).toBeVisible();
 
   // It is the project's, not only this screen's.
   await page.reload();
   await waitForHydration(page);
-  await detail.getByRole('button', { name: 'Remove Lucide' }).click();
+  await detail.getByRole('button', { name: 'Remove Harbor' }).click();
   await expect(
-    detail.getByRole('button', { name: 'Install Lucide' }),
+    detail.getByRole('button', { name: 'Install Harbor' }),
   ).toBeVisible();
 });

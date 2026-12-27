@@ -14,8 +14,6 @@
   // Reading a website by address goes through its public security checks, even
   // in our own zone.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  // Lets the backend read the plugin files that Studio serves.
-  "assets": { "binding": "ASSETS" },
   // Takes the screenshots that agents ask for. Locally that is a Chrome of
   // Wrangler's own, which it downloads the first time.
   "browser": { "binding": "BROWSER" },

@@ -4,7 +4,6 @@ import {
   type WorkflowStep,
 } from 'cloudflare:workers';
 import handler from '@tanstack/react-start/server-entry';
-import { studioEnvironment } from './server/environment';
 
 type SampleSchedule = Awaited<
   ReturnType<typeof import('@texivora/backend/private')['runAdaptiveSampleJob']>
@@ -91,11 +90,6 @@ export default {
 
     context.waitUntil(
       backend.then(({ dispatchSampleJobs }) => dispatchSampleJobs(environment)),
-    );
-    context.waitUntil(
-      backend.then(({ resumePluginInstalls }) =>
-        resumePluginInstalls(studioEnvironment(environment)),
-      ),
     );
     context.waitUntil(
       backend.then(({ tendSiteDomains }) => tendSiteDomains(environment)),

@@ -5,30 +5,23 @@ import brands from '@iconify-json/simple-icons/icons.json' with {
 import { expect, it } from 'vite-plus/test';
 import {
   IconPackError,
-  iconSubset,
-  readIconPack,
+  type PackStore,
   readUsableIcons,
+  sendIcons,
 } from '../src/index';
 
 function pack(body: string) {
   return { icons: { test: { body } }, width: 24, height: 24 };
 }
 
-it('reads the packs Texivora offers', () => {
-  const { icons, aliases } = readIconPack(lucide);
+it('reads open packs as they are published', () => {
+  const { pack: lines, refused } = readUsableIcons(lucide);
 
-  expect(icons.house).toMatchObject({ width: 24, height: 24 });
-  expect(icons.house!.body).toContain('stroke="currentColor"');
-  expect(icons[aliases.home!]).toBe(icons.house);
-  expect(Object.keys(readIconPack(brands).icons)).toContain('github');
-});
-
-it('keeps the named icons of a pack, by any plain name', () => {
-  const { icons } = readIconPack(lucide);
-  const subset = readIconPack(iconSubset(lucide, ['home', 'search']));
-
-  expect(subset.icons).toEqual({ home: icons.house, search: icons.search });
-  expect(() => iconSubset(lucide, ['no-such-icon'])).toThrow('no-such-icon');
+  expect(refused).toEqual([]);
+  expect(lines.icons.house).toMatchObject({ width: 24, height: 24 });
+  expect(lines.icons.house!.body).toContain('stroke="currentColor"');
+  expect(lines.icons[lines.aliases.home!]).toBe(lines.icons.house);
+  expect(Object.keys(readUsableIcons(brands).pack.icons)).toContain('github');
 });
 
 it('leaves out the icons of an open pack that do more than draw', () => {
@@ -52,10 +45,10 @@ it('keeps a drawing', () => {
   const body =
     '<g fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v.5l-1e1 2z"/><circle cx="12" cy="12" r="3"/></g>';
 
-  expect(readIconPack(pack(body)).icons.test!.body).toBe(body);
+  expect(readUsableIcons(pack(body)).pack.icons.test!.body).toBe(body);
 });
 
-it('refuses a pack with an icon that could do more than draw', () => {
+it('leaves out every icon that could do more than draw', () => {
   for (const body of [
     '<script>alert(1)</script>',
     '<path d="M0 0" onload="alert(1)"/>',
@@ -75,12 +68,37 @@ it('refuses a pack with an icon that could do more than draw', () => {
     '',
     '<g>'.repeat(50),
   ]) {
-    expect(() => readIconPack(pack(body)), body).toThrow(IconPackError);
+    expect(readUsableIcons(pack(body)).pack.icons, body).toEqual({});
   }
 });
 
 it('refuses other files', () => {
   for (const input of [null, {}, { icons: {} }, { icons: { a: {} } }]) {
-    expect(() => readIconPack(input)).toThrow(IconPackError);
+    expect(() => readUsableIcons(input)).toThrow(IconPackError);
   }
+});
+
+it('sends nothing more once it is stopped', async () => {
+  const stop = new AbortController();
+  const done: string[] = [];
+  const store: PackStore = {
+    storeFile: async (file) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      stop.abort();
+      done.push(`file ${file}`);
+    },
+    finish: async () => {
+      done.push('finish');
+    },
+  };
+  const icon = { body: '<path d="M0 0"/>', width: 24, height: 24 };
+  const icons = Object.fromEntries(
+    Array.from({ length: 2000 }, (_, index) => [`icon-${index}`, icon]),
+  );
+
+  await expect(
+    sendIcons(store, { icons }, { signal: stop.signal }),
+  ).rejects.toThrow();
+  // Those that were on their way are waited for, so they can be deleted.
+  expect(done).toEqual(['file 0', 'file 1', 'file 2', 'file 3']);
 });

@@ -4,7 +4,6 @@
  * decides what the icons are for. Reading packs from elsewhere has entry points
  * of its own, because it is large: `./open-packs` and `./svg-files`.
  */
-export { findOpenPacks } from './open-packs/search';
 export {
   addIcons,
   applyChange,
@@ -38,13 +37,12 @@ export {
   type IconPackContent,
   IconPackError,
   maximumWorkspaceIcons,
-  readIconPack,
   readUsableIcons,
 } from './packs/read';
 export { pickSamples } from './packs/samples';
 export { findIcons, iconTitle } from './packs/search';
-export { iconSubset } from './packs/subset';
 export {
+  type Following,
   type OnProgress,
   type PackStore,
   receiveIcons,

@@ -9,15 +9,21 @@ import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
+import { PaneError, PaneLoading } from '../../../../../-layout';
 import { PluginDeleteButton } from '../../../../-components/delete-button';
 import { EditPlugin } from '../../../../-components/edit-plugin';
 import { PluginIcon } from '../../../../-components/icon';
 import { ChangeIcons } from '../../../../-components/icon-packs/change-icons';
-import { PluginInstallButton } from '../../../../-components/install-button';
-import { PluginInstallState } from '../../../../-components/install-state';
+import {
+  PluginInstallControl,
+  PluginInstallError,
+} from '../../../../-components/install-control';
 import { PluginRemoveButton } from '../../../../-components/remove-button';
 import { PluginPage, PluginSources } from '../../../../-components/renderer';
-import { useProjectPlugins } from '../../../../-hooks/project-plugins';
+import {
+  useOpenPacks,
+  useProjectPlugin,
+} from '../../../../-hooks/project-plugins';
 import { detailFrame } from './frame';
 
 const pluginRoute = getRouteApi(
@@ -30,10 +36,29 @@ export const detailState = detailFrame.createRenderState({
   render: function PluginDetailPage(props, { composables }) {
     const { projectId, pluginId } = pluginRoute.useParams();
     const canDesign = useProjectPermission('design');
-    const plugin = useProjectPlugins().find(({ id }) => id === pluginId);
+    const plugin = useProjectPlugin(pluginId);
+    const openPacks = useOpenPacks();
     const remove = useMutation(removePluginMutationOptions(projectId));
 
-    // The route's loader found it, so it has been removed since.
+    if (!plugin && openPacks.isLoading) {
+      return (
+        <composables.Ref {...props}>
+          <PaneLoading subject='the plugin' />
+        </composables.Ref>
+      );
+    }
+
+    if (!plugin && openPacks.isError) {
+      return (
+        <composables.Ref {...props}>
+          <PaneError
+            subject='the plugin'
+            onRetry={() => void openPacks.refetch()}
+          />
+        </composables.Ref>
+      );
+    }
+
     if (!plugin) {
       throw notFound({ routeId: pluginRoute.id });
     }
@@ -70,9 +95,7 @@ export const detailState = detailFrame.createRenderState({
           <>
             <EditPlugin plugin={plugin} />
             <ChangeIcons plugin={plugin} />
-            {canDesign && offered && !installation && (
-              <PluginInstallButton plugin={plugin} />
-            )}
+            <PluginInstallControl plugin={plugin} />
             {editable && !installation && (
               <PluginDeleteButton plugin={plugin} />
             )}
@@ -90,7 +113,7 @@ export const detailState = detailFrame.createRenderState({
           </>
         }
       >
-        <PluginInstallState plugin={plugin} />
+        <PluginInstallError plugin={plugin} />
         {remove.isError && (
           <Alert variant='destructive'>
             <TriangleAlert />

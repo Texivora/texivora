@@ -4,7 +4,6 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { SvgPack } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { useState } from 'react';
-import { notify } from '../../../../../-utils/notify';
 import {
   readSvgFilesMutationOptions,
   uploadedPack,
@@ -19,11 +18,7 @@ import { TextColorField } from './text-color-field';
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** Turns someone's SVG files into an icon pack for their workspace. */
-export function UploadPack({
-  onAddingChange,
-}: {
-  onAddingChange: (adding: boolean) => void;
-}) {
+export function UploadPack() {
   const [progress, setProgress] = useState<number | null>(null);
   const read = useMutation({
     ...readSvgFilesMutationOptions(setProgress),
@@ -35,13 +30,7 @@ export function UploadPack({
   }
 
   if (read.data) {
-    return (
-      <PackForm
-        pack={read.data}
-        onAddingChange={onAddingChange}
-        onDiscard={() => read.reset()}
-      />
-    );
+    return <PackForm pack={read.data} onDiscard={() => read.reset()} />;
   }
 
   return (
@@ -59,11 +48,9 @@ export function UploadPack({
 /** Asks what the files do not say, next to how the icons will look. */
 function PackForm({
   pack,
-  onAddingChange,
   onDiscard,
 }: {
   pack: SvgPack;
-  onAddingChange: (adding: boolean) => void;
   onDiscard: () => void;
 }) {
   const { projectId } = projectRoute.useParams();
@@ -71,11 +58,7 @@ function PackForm({
   const [progress, setProgress] = useState<number | null>(null);
   const upload = useMutation({
     ...uploadPackMutationOptions(projectId, pack, setProgress),
-    onMutate: () => {
-      setProgress(null);
-      onAddingChange(true);
-    },
-    onSettled: () => onAddingChange(false),
+    onMutate: () => setProgress(null),
   });
   const form = useForm({
     defaultValues: {
@@ -91,7 +74,6 @@ function PackForm({
 
       upload.mutate(values, {
         onSuccess: (pluginId) => {
-          notify.success(`Added ${values.name}`);
           void navigate({
             to: '/projects/$projectId/plugins/$pluginId',
             params: { projectId, pluginId },
@@ -103,7 +85,7 @@ function PackForm({
 
   return (
     <form
-      className='space-y-5 p-1'
+      className='space-y-5'
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
