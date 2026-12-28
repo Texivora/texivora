@@ -306,6 +306,8 @@ export function fillWindowStyle(
 export function fillWindowChildrenStyle(root: PageNode) {
   return {
     height: undefined,
+    // The window decides how tall the page is, not its frame.
+    minHeight: undefined,
     flex: '1 0 auto',
     ...(root.type === 'rectangle' &&
       root.layout.scroll && {
