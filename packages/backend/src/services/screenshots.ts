@@ -131,7 +131,7 @@ const makeScreenshots = Effect.gen(function* () {
   const shownItem = Effect.fnUntraced(function* (
     projectId: string,
     { itemsOf }: PageDocument,
-    { backendId, draftId, collections }: SiteVariables,
+    { backendId, draftId, converted, collections }: SiteVariables,
     wanted: string | undefined,
   ) {
     const collection = collections.find(({ id }) => id === itemsOf);
@@ -143,7 +143,7 @@ const makeScreenshots = Effect.gen(function* () {
     const published =
       collection && backendId
         ? yield* queries.publishedAddresses(
-            { projectId, backendId, draftId },
+            { projectId, backendId, draftId, converted },
             collection,
           )
         : [];

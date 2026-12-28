@@ -9,9 +9,11 @@ import {
   drafts,
   oauthClient,
   oauthRefreshToken,
+  partTargets,
   projectAssets,
   projectPages,
   projectParts,
+  projectReleases,
   user,
 } from '@texivora/database/schema';
 import {
@@ -2160,6 +2162,33 @@ it('changes items of a project in a draft, and saves those the person accepts', 
   const { value: made } = await add(['Later'], next);
   const [{ itemId: later }] = made.items;
   await change(hello.id, { values: { Title: 'Hi', Next: later } });
+  const { value: copy } = await use('read_collection', {
+    collectionId,
+    itemId: hello.id,
+    environment: 'development',
+    ...next,
+  });
+  expect(copy.values).toEqual({ Title: 'Hello' });
+
+  await use('remove_item', { itemId: goodbye.id, ...next });
+  const removed = await appDrafts.reviewEdits(next);
+  expect(
+    removed.files.find(({ path }) => path === 'index.html')!.body,
+  ).not.toContain('Goodbye');
+  await items.unpublish({ ...place, itemId: goodbye.id });
+  await expect(
+    appDrafts.acceptEdits({
+      ...next,
+      version: removed.version,
+      ids: [goodbye.id],
+    }),
+  ).rejects.toThrow('changed');
+  await items.publish({
+    ...place,
+    itemId: goodbye.id,
+    expectedRevision: goodbye.revision,
+  });
+  await use('undo_change', { id: goodbye.id, ...next });
   await change(goodbye.id, { published: false });
   expect(await read()).toEqual([
     { slug: 'hello', title: 'Hello' },
@@ -2204,14 +2233,36 @@ it('changes items of a project in a draft, and saves those the person accepts', 
     }),
   ).rejects.toThrow();
 
+  // Taking it off the site by hand is seen first too, and has no revision.
+  const { version } = await appDrafts.reviewEdits(next);
+  await items.unpublish({ ...place, itemId: hello.id });
+  await expect(
+    appDrafts.acceptEdits({ ...next, version, ids: [hello.id, later] }),
+  ).rejects.toThrow('changed');
+
   expect(await save([hello.id, later])).toMatchObject({ left: 1 });
   expect(await read()).toEqual([
     { slug: 'hello', title: 'Hi' },
     { slug: 'goodbye', title: 'Goodbye' },
     { slug: 'later', title: 'Later' },
   ]);
+
+  // Hiding an item keeps what someone writes in it meanwhile.
+  const [titleField] = Object.keys(goodbye.draft!) as [string];
+  await items.save({
+    ...place,
+    itemId: goodbye.id,
+    expectedRevision: goodbye.revision,
+    values: { [titleField]: 'Farewell' },
+  });
+  expect((await appDrafts.reviewEdits(next)).items).toMatchObject([
+    { name: 'Farewell', fields: [] },
+  ]);
   expect(await save([goodbye.id])).toMatchObject({ left: 0 });
   expect((await read())[1]).toEqual({ slug: 'goodbye', title: null });
+  expect((await items.list(place)).items[1]!.draft).toEqual({
+    [titleField]: 'Farewell',
+  });
 });
 
 it('changes the fields of a collection in a draft, and saves them once the person accepts', async () => {
@@ -2239,7 +2290,7 @@ it('changes the fields of a collection in a draft, and saves them once the perso
     name: 'Prices',
     source: {
       type: 'query',
-      sql: 'SELECT price FROM posts ORDER BY slug DESC',
+      sql: 'SELECT price FROM posts ORDER BY price DESC',
     },
   });
   await use('edit_page', {
@@ -2325,6 +2376,29 @@ it('changes the fields of a collection in a draft, and saves them once the perso
     { name: 'Price', type: 'number' },
   ]);
   expect(changed.warnings).toEqual([expect.stringContaining('"free"')]);
+
+  // What the changes empty is empty in the preview, and an item saved since
+  // can have more of it.
+  const early = await appDrafts.reviewEdits(next);
+  const shown = early.files.find(({ path }) => path === 'index.html')!.body;
+  expect(shown).toContain('>12<');
+  expect(shown).not.toContain('>free<');
+  const { items: stored } = await items.list({ ...place, collectionId });
+  await items.save({
+    ...place,
+    collectionId,
+    itemId: hello,
+    expectedRevision: stored[0]!.revision,
+    values: stored[0]!.draft!,
+  });
+  await expect(
+    appDrafts.acceptEdits({
+      ...next,
+      version: early.version,
+      ids: [collectionId],
+    }),
+  ).rejects.toThrow('changed');
+
   await use('edit_item', {
     itemId: hello,
     values: { Subtitle: 'New', Price: 13 },
@@ -2350,7 +2424,7 @@ it('changes the fields of a collection in a draft, and saves them once the perso
         { before: { name: 'Note' }, after: undefined },
       ],
       order: undefined,
-      emptied: [{ name: 'Price', lost: 1, filledIn: 0, examples: ['free'] }],
+      emptied: [{ name: 'Price', lost: 1, filledBy: [], examples: ['free'] }],
       missing: [],
       usedOn: ['Home'],
     },
@@ -2426,13 +2500,22 @@ it('takes back the changes to a collection, and keeps its items as they were', a
   });
   const shown = await use('read_collection', { collectionId, itemId, ...next });
   expect(shown.value.values).toEqual({ Title: 'Hi' });
+  await use('edit_item', { itemId, values: { Price: 5 }, ...next });
+  expect((await appDrafts.reviewEdits(next)).collections).toMatchObject([
+    { emptied: [{ name: 'Price', lost: 1, filledBy: [itemId] }] },
+  ]);
 
   const { error } = await use('undo_change', { id: collectionId, ...next });
   expect(error).toBeUndefined();
   const review = await appDrafts.reviewEdits(next);
   expect(review.collections).toEqual([]);
   expect(review.items).toMatchObject([
-    { fields: [{ name: 'Title', before: 'Hello', after: 'Hi' }] },
+    {
+      fields: [
+        { name: 'Title', before: 'Hello', after: 'Hi' },
+        { name: 'Price', before: 'free', after: '5' },
+      ],
+    },
   ]);
 });
 
@@ -2534,9 +2617,29 @@ it('deletes things of a project once the person accepts it, and nothing still us
   await expect(save([collectionId])).rejects.toThrow(
     'Accept the change to Latest too',
   );
-  expect(await save([componentId, variableId, collectionId])).toMatchObject({
-    left: 0,
+
+  // The person has not seen that an item added since goes too.
+  const { version } = await appDrafts.reviewEdits(next);
+  const [backendPart] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  await project.items.create({
+    projectId,
+    partId: backendPart!.id,
+    collectionId,
+    values: {},
   });
+  const rest = [componentId, variableId, collectionId];
+  await expect(
+    appDrafts.acceptEdits({ ...next, version, ids: rest }),
+  ).rejects.toThrow('changed');
+  expect(await save(rest)).toMatchObject({ left: 0 });
   expect(
     (await project.components.get({ projectId })).components.components,
   ).toEqual([]);
@@ -2596,9 +2699,15 @@ it('deletes an item and an image that nothing shows, and never the last page', a
   );
   await remove('remove_item', { itemId });
   expect((await remove('remove_image', { assetId })).error).toBeUndefined();
+  expect((await remove('undo_change', { id: itemId })).error).toContain(
+    'Hello in Posts would use team.png again',
+  );
 
   // Another page can take the address, and then keeps it.
   await remove('remove_page', { pageId: about });
+  expect((await remove('read_page', { pageId: about })).error).toContain(
+    'This draft deletes About',
+  );
   expect((await remove('remove_page', { pageId: home })).error).toContain(
     'needs a page',
   );
@@ -2608,6 +2717,13 @@ it('deletes an item and an image that nothing shows, and never the last page', a
     ...next,
   });
   expect((await use('undo_change', { id: about, ...next })).error).toBeTruthy();
+
+  // It is the only page while the saved ones go.
+  await remove('remove_page', { pageId: home });
+  expect((await remove('undo_change', { id: other.pageId })).error).toContain(
+    'needs a page',
+  );
+  await remove('undo_change', { id: home });
 
   const { version } = await appDrafts.reviewEdits(next);
   expect(
@@ -2657,6 +2773,10 @@ it('changes the redirects and the name of an app once the person accepts them', 
   await use('rename_app', { name: 'Bakery' });
   await use('rename_app', { name });
   expect((await appDrafts.reviewEdits(draft)).rename).toBeUndefined();
+  await use('rename_app', { name: 'Shop' });
+  const { rename: shop } = await appDrafts.reviewEdits(draft);
+  await use('undo_change', { id: shop!.id });
+  expect((await appDrafts.reviewEdits(draft)).rename).toBeUndefined();
   await use('rename_app', { name: 'Bakery' });
 
   const review = await appDrafts.reviewEdits(draft);
@@ -2677,6 +2797,31 @@ it('changes the redirects and the name of an app once the person accepts them', 
   await expect(
     appDrafts.acceptEdits({ ...draft, version, ids: [about, ...chosen] }),
   ).rejects.toThrow('changed');
+
+  // Redirects count at once, but the live site has its new page only once
+  // someone publishes it.
+  const site = and(
+    eq(partTargets.partId, projectId),
+    eq(partTargets.platform, 'site'),
+  );
+  const [target] = await db.select().from(partTargets).where(site);
+  const release = {
+    id: crypto.randomUUID(),
+    applicationId: projectId,
+    targetId: target!.id,
+    number: 1,
+    actorId: owner.id,
+    rendererVersion: 1,
+    pages: JSON.stringify([{ slug: null }, { slug: 'about' }]),
+    size: 1,
+  };
+  await db.insert(projectReleases).values(release);
+  await db.update(partTargets).set({ liveReleaseId: release.id }).where(site);
+  await expect(accept([about, ...chosen])).rejects.toThrow(
+    'Visitors to /moved would find nothing',
+  );
+  await db.update(partTargets).set({ liveReleaseId: null }).where(site);
+
   expect(await accept([about, ...chosen])).toMatchObject({ left: 0 });
   expect(await saved()).toEqual([
     { source: '/about', target: '/about-us' },

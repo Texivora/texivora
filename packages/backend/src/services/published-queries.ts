@@ -11,6 +11,7 @@ import {
 import { type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer, Option } from 'effect';
 import { Database } from './database';
+import { type ConvertedItem, parameterChunks } from './field-conversions';
 
 /** The most rows a published page's query returns. */
 export const maximumPublishedRows = 1000;
@@ -45,12 +46,15 @@ const no = new Set(['false', '0', 'no']);
 
 /**
  * Whose items a query reads: those a project has published. Only to show the
- * draft of an app does `draftId` put its new and changed items in place.
+ * draft of an app does `draftId` put its new and changed items in place, and
+ * leave out those it deletes.
  */
 export type ItemSource = {
   projectId: string;
   backendId: string;
   draftId?: string | undefined;
+  /** What the draft's changes to fields make of the items it leaves alone. */
+  converted?: readonly ConvertedItem[] | undefined;
 };
 
 /**
@@ -66,12 +70,30 @@ function draftedItems(projectId: string, draftId: string) {
  * no development item and no item that was deleted or taken back. A draft
  * saved since does not change when an item says it was updated.
  */
-function publishedItems({ projectId, backendId, draftId }: ItemSource) {
+function publishedItems({
+  projectId,
+  backendId,
+  draftId,
+  converted = [],
+}: ItemSource) {
   const drafted = draftId
-    ? sql` AND item.id NOT IN (SELECT resource_id FROM draft_changes WHERE draft_id = ${draftId} AND kind = 'item') UNION ALL SELECT * FROM (${draftedItems(projectId, draftId)})`
+    ? sql` AND item.id NOT IN (SELECT resource_id FROM draft_changes WHERE draft_id = ${draftId} AND kind IN ('item', 'removal')) UNION ALL SELECT * FROM (${draftedItems(projectId, draftId)})`
     : sql``;
+  const patches = parameterChunks([...converted]).map(
+    (chunk) =>
+      sql`SELECT value ->> '$.i' AS id, value -> '$.p' AS "values" FROM json_each(${JSON.stringify(chunk)})`,
+  );
+  // Read once and looked up by ID, however many items there are.
+  const conversions =
+    patches.length > 0
+      ? {
+          with: sql`WITH patches AS MATERIALIZED (${sql.join(patches, sql` UNION ALL `)}) `,
+          values: sql`coalesce(json_patch(item.published, patches."values"), item.published)`,
+          join: sql` LEFT JOIN patches ON patches.id = item.id`,
+        }
+      : { with: sql``, values: sql`item.published`, join: sql`` };
 
-  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, item.published AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${backendId} AND collection.deleted_at IS NULL)${drafted}`;
+  return sql`${conversions.with}SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, ${conversions.values} AS "values" FROM collection_items AS item${conversions.join} WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${backendId} AND collection.deleted_at IS NULL)${drafted}`;
 }
 
 export function statement(

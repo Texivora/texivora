@@ -889,6 +889,7 @@ const makeAppDrafts = Effect.gen(function* () {
   ) {
     yield* scope(projectId);
     const draft = yield* readDraft(projectId, draftId);
+    yield* requireKept(draft, pageId);
     const [page] = yield* readPages(draftId, pageId);
 
     return {

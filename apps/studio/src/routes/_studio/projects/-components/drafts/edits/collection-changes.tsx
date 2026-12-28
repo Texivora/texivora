@@ -102,7 +102,7 @@ function fieldTypeText(field: CollectionField, names: Record<string, string>) {
   }
 }
 
-/** How many emptied values the items in the same draft have again. */
+/** How many emptied values the chosen items of the draft have again. */
 function filledInText(filledIn: number, lost: number) {
   if (filledIn < lost) {
     return `The items below fill in ${filledIn} of them again.`;
@@ -113,26 +113,41 @@ function filledInText(filledIn: number, lost: number) {
     : 'The items below fill them in again.';
 }
 
-/** What accepting it does to the items that are there. */
+/** What accepting what is chosen does to the items that are there. */
 function CollectionWarnings({
   emptied,
   missing,
 }: Pick<EditedCollection, 'emptied' | 'missing'>) {
-  if (emptied.length === 0 && missing.length === 0) {
+  const { chosen } = useAppEdits();
+
+  /** How many of some items are accepted too. */
+  function countChosen(itemIds: readonly string[]) {
+    return itemIds.filter((id) => chosen.includes(id)).length;
+  }
+
+  const lacking = missing
+    .map(({ items, filledBy, ...field }) => ({
+      ...field,
+      items: items - countChosen(filledBy),
+    }))
+    .filter(({ items }) => items > 0);
+
+  if (emptied.length === 0 && lacking.length === 0) {
     return null;
   }
 
   return (
     <ul className='space-y-1 rounded-md bg-warning-muted p-2 text-xs'>
-      {emptied.map(({ fieldId, name, lost, filledIn, values, examples }) => (
+      {emptied.map(({ fieldId, name, lost, filledBy, values, examples }) => (
         <li key={fieldId}>
           {lost} of {values} {name} values can’t be converted and will be
           emptied, such as{' '}
           {examples.map((example) => `“${example}”`).join(', ')}.
-          {filledIn > 0 && ` ${filledInText(filledIn, lost)}`}
+          {countChosen(filledBy) > 0 &&
+            ` ${filledInText(countChosen(filledBy), lost)}`}
         </li>
       ))}
-      {missing.map(({ fieldId, name, items }) => (
+      {lacking.map(({ fieldId, name, items }) => (
         <li key={fieldId}>
           {items === 1
             ? `1 item has no ${name}, so it can’t be published again until that is filled in.`

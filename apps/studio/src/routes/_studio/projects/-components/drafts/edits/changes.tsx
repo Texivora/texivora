@@ -116,7 +116,10 @@ export function ItemChanges({
           <TextChange before={field.before} after={field.after} />
         </Change>
       ))}
-      {published && <ShownOn usedOn={usedOn} elsewhere={false} />}
+      {published && (
+        // A page can show only some items of a collection.
+        <ShownOn label='Can show on' usedOn={usedOn} elsewhere={false} />
+      )}
     </Changes>
   );
 }
@@ -181,14 +184,15 @@ function ColumnChange({
 }
 
 export function ShownOn({
+  label = 'Shown on',
   usedOn,
   elsewhere,
-}: Pick<EditedVariable, 'usedOn' | 'elsewhere'>) {
+}: Pick<EditedVariable, 'usedOn' | 'elsewhere'> & { label?: string }) {
   const more = usedOn.length - namedItems;
 
   return (
     <Change>
-      <ChangeLabel>Shown on</ChangeLabel>
+      <ChangeLabel>{label}</ChangeLabel>
       <dd className='min-w-0 break-words'>
         {usedOn.slice(0, namedItems).join(', ') || 'No page of this app'}
         {more > 0 && ` and ${more} more`}

@@ -100,7 +100,7 @@ const undoInput = draftInput.extend({
   id: z
     .uuid()
     .describe(
-      'The ID of the page, component, variable, collection, item or image.',
+      'The ID of the page, component, variable, collection, item or image, or of the redirects or new name, from read_project.',
     ),
 });
 const downloadInput = draftInput.extend({

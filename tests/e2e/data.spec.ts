@@ -127,18 +127,27 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(sheet.getByLabel('Summary')).toHaveValue(
     'Typed beside the table',
   );
-  // What was saved can be deleted before the lists have loaded again.
+
+  // What was saved can be deleted before the lists have loaded again. They
+  // wait here until the deletion was sent.
+  let release = () => {};
+
+  const deleting = new Promise<void>((done) => {
+    release = done;
+  });
+  const isWrite = (sent: { url(): string; method(): string }) =>
+    sent.url().includes('/_serverFn/') && sent.method() === 'POST';
+
   await page.route('**/_serverFn/**', async (route) => {
     if (route.request().method() === 'GET') {
-      await new Promise((done) => setTimeout(done, 1000));
+      await deleting;
     }
 
     await route.continue();
   });
+  const saved = page.waitForResponse((response) => isWrite(response.request()));
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(
-    sheet.getByRole('button', { name: 'Save', exact: true }),
-  ).toBeDisabled();
+  await saved;
   await expect(sheet.getByLabel('Summary')).toHaveValue(
     'Typed beside the table',
   );
@@ -148,9 +157,12 @@ test('an owner creates a collection, writes items and publishes one', async ({
 
   await sheet.getByRole('button', { name: 'Item actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const deletion = page.waitForRequest(isWrite);
   await page
     .getByRole('menuitem', { name: 'Delete item', exact: true })
     .click();
+  await deletion;
+  release();
   await expect(sheet).toHaveCount(0);
   await expect(rows).toHaveCount(2);
 });
