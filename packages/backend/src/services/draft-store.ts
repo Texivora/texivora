@@ -21,7 +21,6 @@ import {
   pageDocument,
   pageName,
   pageTitle,
-  type Variable,
   variable,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
@@ -35,6 +34,7 @@ import { Database } from './database';
 import {
   type Drafted,
   type DraftedComponent,
+  type DraftedVariable,
   draftExpiry,
   openAppDrafts,
 } from './draft-records';
@@ -65,13 +65,15 @@ const collectionChange = z.strictObject({
 });
 /**
  * A new one is offered only in the draft's app and a changed one where it is
- * already, so their scope is not kept.
+ * already, so their scope is not kept. The same goes for variables.
  */
 const componentChange = component.omit({ id: true, scope: true }).extend({
   // What the project had when it was changed. A new one has none.
   base: z.string().max(100).optional(),
 });
-const variableChange = variable.omit({ id: true, scope: true });
+const variableChange = variable.omit({ id: true, scope: true }).extend({
+  base: z.string().max(100).optional(),
+});
 
 type Revised = { id: string; revision: number };
 /** What a draft can hold besides the app itself. */
@@ -89,7 +91,7 @@ export type DraftComponent = DraftedComponent & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
   QueryCollection &
   Revised;
-export type DraftVariable = Variable & Revised;
+export type DraftVariable = DraftedVariable & Revised;
 /** What only a draft has for its pages to use, with the revision of each. */
 export type DraftContents = Pick<Drafted, 'draftId'> & {
   components: DraftComponent[];

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   type Component,
   type CopyNode,
@@ -7,59 +6,31 @@ import {
   freeName,
   type PageDocument,
 } from '@texivora/kernel';
+import { contentVersion, withDrafted } from './draft-overlay';
 import type { DraftedComponent } from './draft-records';
 
-/**
- * The project's components with those of a draft: its changes in place of what
- * they change, then its new ones. Changes to a component that was deleted
- * since are left out. The project can also have got one of the same name since
- * the agent chose it, so each keeps a name of its own.
- */
+/** The project's components with the new and changed ones of a draft. */
 export function joinedComponents(
   saved: readonly Component[],
   drafted: readonly DraftedComponent[] = [],
 ): Component[] {
-  const names = saved
-    .filter((item) => !drafted.some(({ id }) => id === item.id))
-    .map(({ name }) => name);
-  const ofDraft = new Map<string, Component>();
-
-  for (const { id, name, scope, props, design, base } of drafted) {
-    const before = saved.find((item) => item.id === id);
-
-    if (base !== undefined && !before) {
-      continue;
-    }
-
-    const taken = names.map(componentKey).includes(componentKey(name));
-    const own = taken ? freeName(names, name) : name;
-
-    names.push(own);
-    ofDraft.set(id, {
+  return withDrafted(
+    saved,
+    drafted,
+    { keyOf: componentKey, free: freeName },
+    ({ id, name, scope, props, design }) => ({
       id,
-      name: own,
-      scope: before?.scope ?? scope,
+      name,
+      scope,
       props,
       design,
-    });
-  }
-
-  return [
-    ...saved.map((item) => ofDraft.get(item.id) ?? item),
-    ...[...ofDraft.values()].filter(
-      ({ id }) => !saved.some((item) => item.id === id),
-    ),
-  ];
+    }),
+  );
 }
 
-/**
- * What an agent can change of a component, in short. The components of a
- * project share one revision, which says nothing about a single one.
- */
+/** What an agent can change of a component, in short. */
 export function componentVersion({ name, props, design }: Component) {
-  return createHash('sha256')
-    .update(JSON.stringify([name, props, design]))
-    .digest('hex');
+  return contentVersion(name, props, design);
 }
 
 /**

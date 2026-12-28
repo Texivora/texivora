@@ -215,7 +215,7 @@ export function registerDataTools(
     {
       title: 'Edit a variable of a draft',
       description:
-        'Changes the name of a variable of a draft, or where its data comes from. Every page that shows it follows.',
+        'Changes the name of a variable, or where its data comes from. Every page that shows it follows. In a draft from edit_app, that is any variable the app has: the draft has it from its first edit on. A column that pages show cannot go, so change those pages first.',
       inputSchema: variableEditInput,
       annotations: writes,
     },
@@ -228,7 +228,7 @@ export function registerDataTools(
     {
       title: 'Remove a variable from a draft',
       description:
-        'Removes a variable from a draft of an app, once no page or component of the draft uses it.',
+        'Removes a variable from a draft of an app, once no page or component of the draft uses it. In a draft from edit_app, it takes back your changes to a variable, and never deletes one that the project has.',
       inputSchema: variableInput,
       annotations: { ...writes, destructiveHint: true },
     },

@@ -1708,6 +1708,7 @@ async function draftOfChanges(names: string[]) {
     use: (tool: string, input: object = {}) =>
       useTool(tokens, tool, { ...draft, ...input }),
     components: operationsOf(designer.cookie).components,
+    variables: operationsOf(designer.cookie).variables,
     accept: async (ids: string[]) => {
       const { version } = await appDrafts.reviewEdits(draft);
 
@@ -1953,6 +1954,101 @@ it('changes components of a project in a draft, and saves those the person accep
   expect(
     (await components.get({ projectId })).components.components[1]!.scope.apps,
   ).toEqual([projectId, mobile.id]);
+});
+
+it('changes variables of a project in a draft, and saves those the person accepts', async () => {
+  const { draft, tokens, ids, use, accept, variables, appDrafts } =
+    await draftOfChanges(['About']);
+  const [home, about] = ids as [string, string];
+  const { projectId } = draft;
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text' },
+      { name: 'Body', type: 'long-text' },
+    ],
+  });
+  await use('create_items', {
+    collectionId: posts.collectionId,
+    items: [{ values: { Title: 'Hello', Body: 'First words' } }],
+  });
+  const query = (sql: string) => ({ source: { type: 'query', sql } });
+  const { value: created } = await use('create_variable', {
+    name: 'Posts',
+    ...query('SELECT title, body FROM posts'),
+  });
+  const { variableId } = created;
+  const show = (pageId: string, column: string, input: object = {}) =>
+    use('edit_page', {
+      pageId,
+      edits: [
+        {
+          do: 'add',
+          elements: [
+            {
+              id: 'shown',
+              parentId: 'root',
+              type: 'text',
+              text: 'Words',
+              links: { text: [{ variable: variableId, column }] },
+            },
+          ],
+        },
+      ],
+      ...input,
+    });
+  await show(home, created.columns[1].key);
+  await accept([home]);
+  const saved = await variables.get({ projectId });
+
+  // The project has all of it now, so the next draft changes it.
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+  const change = (sql: string, input: object = {}) =>
+    use('edit_variable', { variableId, ...query(sql), ...input, ...next });
+
+  const save = async (chosen: string[]) => {
+    const { version } = await appDrafts.reviewEdits(next);
+
+    return appDrafts.acceptEdits({ ...next, version, ids: chosen });
+  };
+
+  expect((await change('SELECT title FROM posts')).error).toContain(
+    'Body on Home',
+  );
+  const { value: changed } = await change(
+    'SELECT title, body, slug AS address FROM posts LIMIT 3',
+    { name: 'Latest posts' },
+  );
+  await show(about, changed.columns[2].key, next);
+  expect(await variables.get({ projectId })).toEqual(saved);
+
+  const review = await appDrafts.reviewEdits(next);
+  expect(review.variables).toMatchObject([
+    {
+      name: 'Latest posts',
+      file: 'index.html',
+      before: { name: 'Posts', changedSince: false },
+      columns: { added: [{ name: 'address' }], removed: [] },
+      usedOn: ['Home', 'About'],
+      elsewhere: false,
+    },
+  ]);
+  expect(review.added.variables).toEqual([]);
+  await expect(save([about])).rejects.toThrow('Accept Latest posts too');
+  expect(
+    (await use('remove_variable', { variableId, ...next })).error,
+  ).toContain('address on About');
+
+  expect(await save([variableId])).toMatchObject({ left: 1 });
+  const [before] = saved.variables.variables;
+  expect((await variables.get({ projectId })).variables.variables).toEqual([
+    { ...before, name: 'Latest posts', source: expect.anything() },
+  ]);
+  expect(await save([about])).toMatchObject({ left: 0 });
 });
 
 it('keeps the addresses of an app apart in a draft of changes', async () => {

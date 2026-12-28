@@ -26,7 +26,13 @@ export function EditsSkeleton() {
   const pages = (listed?.pages ?? []).toSorted(
     (one, other) => Number(one.isNew) - Number(other.isNew),
   );
-  const components = (listed?.components ?? []).filter(({ isNew }) => !isNew);
+  const shared = [
+    { title: 'Components', listed: listed?.components },
+    { title: 'Variables', listed: listed?.variables },
+  ].map(({ title, listed: all = [] }) => ({
+    title,
+    changed: all.filter(({ isNew }) => !isNew),
+  }));
 
   return (
     <DraftArea role='status' aria-label='Loading the changes'>
@@ -39,12 +45,15 @@ export function EditsSkeleton() {
               ))}
             </EditGroup>
           )}
-          {components.length > 0 && (
-            <EditGroup title='Components'>
-              {components.map((component) => (
-                <ListedItem key={component.id} edit={component} />
-              ))}
-            </EditGroup>
+          {shared.map(
+            ({ title, changed }) =>
+              changed.length > 0 && (
+                <EditGroup key={title} title={title}>
+                  {changed.map((edit) => (
+                    <ListedItem key={edit.id} edit={edit} />
+                  ))}
+                </EditGroup>
+              ),
           )}
         </EditsList>
         <EditPreview>

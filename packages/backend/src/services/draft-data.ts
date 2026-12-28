@@ -13,7 +13,6 @@ import {
   collectionName,
   collectionSlug,
   freeSlug,
-  freeVariableName,
   type ItemEnvironment,
   type ItemValues,
   itemReferences,
@@ -24,8 +23,9 @@ import {
   PageEditError,
   referencedCollections,
   slugFromName,
-  type VariablesDocument,
+  type Variable,
   variableInput,
+  variableReaches,
   variableSource,
   variablesDocument,
 } from '@texivora/kernel';
@@ -39,14 +39,26 @@ import { and, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Database } from './database';
+import { joinedComponents } from './draft-components';
 import {
+  type Draft,
   type DraftCollection,
   type DraftContents,
+  type DraftPage,
   DraftStore,
   type DraftVariable,
   roomInDraft,
 } from './draft-store';
+import {
+  joinedVariables,
+  ownColumns,
+  shownColumns,
+  variableColumns,
+  variableVersion,
+} from './draft-variables';
 import { parseInput } from './input';
+import { savedComponents } from './saved-components';
+import { appPages, savedPages } from './saved-pages';
 import { Variables, writeVariables } from './variables';
 
 /** How many collections of its own an app has while it is a draft. */
@@ -189,26 +201,6 @@ function writtenValues(
   return Effect.succeed(parsed.data);
 }
 
-/** The columns pages can show of a variable, by the key links name them by. */
-export function variableColumns(
-  { source }: Pick<DraftVariable, 'source'>,
-  collections: readonly QueryCollection[],
-) {
-  if (source.type !== 'query') {
-    return [{ key: 'value', name: 'value', type: 'text' as const }];
-  }
-
-  const { query } = readStoredQuery(source.query, collections);
-
-  return query
-    ? describeQuery(query, collections).columns.map(({ key, name, type }) => ({
-        key,
-        name,
-        type,
-      }))
-    : [];
-}
-
 /** The IDs among what items point at that neither project nor draft has. */
 function missingReferences(
   projectId: string,
@@ -241,10 +233,6 @@ function storedCollection({ name, slug, fields }: DraftCollection) {
   return { name, slug, fields };
 }
 
-function withoutRevision({ revision: _, ...item }: DraftVariable) {
-  return item;
-}
-
 function storedVariable({
   id: _,
   revision: __,
@@ -259,7 +247,8 @@ function storedVariable({
  * A draft can read those of the project, and changes only its own.
  */
 const makeDraftData = Effect.gen(function* () {
-  const { db, query } = yield* Database;
+  const database = yield* Database;
+  const { db, query } = database;
   const store = yield* DraftStore;
   const variables = yield* Variables;
   const { scope, readDraft, readDrafted, retried } = store;
@@ -638,19 +627,16 @@ const makeDraftData = Effect.gen(function* () {
   const checkedVariable = Effect.fnUntraced(function* (
     projectId: string,
     drafted: DraftContents,
-    changed: DraftVariable,
+    { revision, base, ...item }: DraftVariable,
   ) {
-    const { revision, ...item } = changed;
-    const { variables: joined } = yield* variables.currentVariables(projectId);
+    const { variables: saved } = yield* variables.currentVariables(projectId);
+    const others = joinedVariables(
+      saved.variables,
+      drafted.variables.filter(({ id }) => id !== item.id),
+    ).filter(({ id }) => id !== item.id);
     const parsed = variablesDocument.safeParse({
-      ...joined,
-      variables: [
-        ...joined.variables,
-        ...drafted.variables
-          .filter(({ id }) => id !== item.id)
-          .map((other) => withoutRevision(other)),
-        item,
-      ],
+      ...saved,
+      variables: [...others, item],
     });
 
     if (!parsed.success) {
@@ -662,7 +648,100 @@ const makeDraftData = Effect.gen(function* () {
       );
     }
 
-    return { ...parsed.data.variables.at(-1)!, revision };
+    return { ...parsed.data.variables.at(-1)!, revision, base };
+  });
+
+  /**
+   * What the project's pages, with those of a draft in place, show that only
+   * the first version of a variable has.
+   */
+  const columnsOnlyIn = Effect.fnUntraced(
+    function* (
+      projectId: string,
+      versions: readonly [Variable, Variable],
+      drafted: DraftContents,
+      pages: readonly DraftPage[],
+    ) {
+      const { collections } = yield* variables.backendCollections(
+        projectId,
+        drafted,
+      );
+      const columns = ownColumns(versions, collections);
+
+      if (columns.length === 0) {
+        return [];
+      }
+
+      const { components } = yield* savedComponents(projectId);
+      const saved = yield* savedPages(projectId, sql`TRUE`);
+      const joined = joinedComponents(
+        components.components,
+        drafted.components,
+      );
+
+      return shownColumns(
+        versions[0].id,
+        columns,
+        [
+          ...saved
+            .filter(({ pageId }) => !pages.some(({ id }) => id === pageId))
+            .map(({ page, document }) => ({ name: page, document })),
+          ...pages,
+          ...joined.map(({ name, design }) => ({ name, document: design })),
+        ],
+        joined,
+      );
+    },
+    Effect.provideService(Database, database),
+  );
+
+  /** Refuses to take a column away that pages of the project show. */
+  const requireColumns = Effect.fnUntraced(function* (
+    projectId: string,
+    versions: readonly [Variable, Variable],
+    drafted: DraftContents,
+    pages: readonly DraftPage[],
+  ) {
+    const lost = yield* columnsOnlyIn(projectId, versions, drafted, pages);
+
+    if (lost.length > 0) {
+      return yield* refuse(
+        `${versions[0].name} would no longer have what others show of it: ${lost.map(({ page, column }) => `${column} on ${page}`).join(', ')}. Change those first.`,
+      );
+    }
+  });
+
+  /** Whether an app, or a page of it, is offered a variable. */
+  const reachesApp = Effect.fnUntraced(
+    function* (projectId: string, partId: string, item: Variable) {
+      const pages =
+        item.scope.pages.length > 0 ? yield* appPages(projectId, partId) : [];
+
+      return [{ id: partId }, ...pages].some(({ id }) =>
+        variableReaches(item, { id, partId }),
+      );
+    },
+    Effect.provideService(Database, database),
+  );
+
+  /** A variable the draft does not change yet, as the project has it now. */
+  const savedVariable = Effect.fnUntraced(function* (
+    projectId: string,
+    { app, edits }: Draft,
+    variableId: string,
+  ) {
+    const { variables: saved } = yield* variables.currentVariables(projectId);
+    const item = saved.variables.find(({ id }) => id === variableId);
+
+    if (!edits || !item || !(yield* reachesApp(projectId, app.id, item))) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'variable' }));
+    }
+
+    return {
+      ...item,
+      revision: 0,
+      base: variableVersion(item),
+    } satisfies DraftVariable;
   });
 
   const addVariable = Effect.fnUntraced(function* (
@@ -705,6 +784,10 @@ const makeDraftData = Effect.gen(function* () {
     );
   });
 
+  /**
+   * Changes a variable. The first change to one the project has already takes
+   * it into the draft.
+   */
   const changeVariable = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -716,13 +799,15 @@ const makeDraftData = Effect.gen(function* () {
 
     return yield* retried(
       Effect.gen(function* () {
-        const { drafted, collections } = yield* open(projectId, draftId);
-        const saved = drafted.variables.find(({ id }) => id === variableId);
+        const { draft, drafted, collections } = yield* open(projectId, draftId);
+        const own = drafted.variables.find(({ id }) => id === variableId);
 
-        if (!saved) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'variable' }));
+        if (!own && draft.variables.length >= maximumDraftVariables) {
+          return yield* Effect.fail(new AppDraftError({ reason: 'variables' }));
         }
 
+        const saved =
+          own ?? (yield* savedVariable(projectId, draft, variableId));
         const item = yield* checkedVariable(projectId, drafted, {
           ...saved,
           name: input.name ?? saved.name,
@@ -733,6 +818,29 @@ const makeDraftData = Effect.gen(function* () {
               )) as DraftVariable['source'])
             : saved.source,
         });
+        yield* requireColumns(
+          projectId,
+          [saved, item],
+          drafted,
+          yield* store.readPages(draftId),
+        );
+        const columns = variableColumns(item, collections);
+
+        if (!own) {
+          yield* store.insertChange(
+            projectId,
+            draftId,
+            {
+              kind: 'variable',
+              id: variableId,
+              document: storedVariable(item),
+            },
+            roomInDraft(draftId, 'variable', maximumDraftVariables),
+          );
+
+          return { ...item, revision: 1, columns };
+        }
+
         const revision = yield* store.updateChange(
           projectId,
           draftId,
@@ -744,9 +852,40 @@ const makeDraftData = Effect.gen(function* () {
         return {
           ...item,
           revision,
-          columns: variableColumns(item, collections),
+          columns,
         };
       }),
+    );
+  });
+
+  /**
+   * Takes a variable out of a draft. One that the project has only loses its
+   * changes, once nothing in the draft shows what is new in it.
+   */
+  const removeVariable = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    variableId: string,
+  ) {
+    const { drafted } = yield* open(projectId, draftId);
+    const changed = drafted.variables.find(({ id }) => id === variableId);
+    const { variables: joined } = yield* variables.currentVariables(projectId);
+    const saved = joined.variables.find(({ id }) => id === variableId);
+
+    if (changed && saved) {
+      yield* requireColumns(
+        projectId,
+        [changed, saved],
+        drafted,
+        yield* store.readPages(draftId),
+      );
+    }
+
+    return yield* store.removeChange(
+      projectId,
+      draftId,
+      'variable',
+      variableId,
     );
   });
 
@@ -829,20 +968,6 @@ const makeDraftData = Effect.gen(function* () {
 
     const referencesValid = yield* requireReferences(projectId, draftId, items);
     const current = yield* variables.currentVariables(projectId);
-    const joined = drafted.variables.reduce<VariablesDocument>(
-      (document, item) => ({
-        ...document,
-        variables: [
-          ...document.variables,
-          {
-            ...withoutRevision(item),
-            // The project got one of that name since the agent chose it.
-            name: freeVariableName(document, item.name),
-          },
-        ],
-      }),
-      current.variables,
-    );
     const slugs = JSON.stringify(collections.map(({ slug }) => slug));
     const item = (field: string) =>
       sql<string>`json_extract(${draftChanges.document}, ${`$.${field}`})`;
@@ -922,7 +1047,13 @@ const makeDraftData = Effect.gen(function* () {
           ? writeVariables(db, {
               projectId,
               revision: current.revision + 1,
-              variables: yield* parseInput(variablesDocument, joined),
+              variables: yield* parseInput(variablesDocument, {
+                ...current.variables,
+                variables: joinedVariables(
+                  current.variables.variables,
+                  drafted.variables,
+                ),
+              }),
               actorId,
               updatedAt: now,
             })
@@ -939,6 +1070,8 @@ const makeDraftData = Effect.gen(function* () {
     changeItem,
     addVariable,
     changeVariable,
+    removeVariable,
+    columnsOnlyIn,
     acceptance,
   };
 });

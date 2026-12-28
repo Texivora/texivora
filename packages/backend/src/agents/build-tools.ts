@@ -191,7 +191,7 @@ export function registerBuildTools(
     {
       title: 'Start changing an app',
       description:
-        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, edit_component any component it offers, and create_page adds a page. The app itself stays as it is: the person compares each of them before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
+        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, edit_component any component and edit_variable any variable it offers, and create_page adds a page. The app itself stays as it is: the person compares each of them before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
       inputSchema: changedAppInput,
       annotations: writes,
     },

@@ -1,6 +1,10 @@
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps } from 'react';
-import type { EditedComponent, EditedPage } from '../../../-utils/app-edits';
+import type {
+  EditedComponent,
+  EditedPage,
+  EditedVariable,
+} from '../../../-utils/app-edits';
 
 /** How many elements or pages are named before the rest are only counted. */
 const namedItems = 6;
@@ -42,29 +46,84 @@ export function PageChanges({ page }: { page: EditedPage }) {
 
 /** What differs between a component and how the project has it, and where. */
 export function ComponentChanges({
-  component: { name, before, elements: changes, usedOn, elsewhere },
+  component: { name, before, elements: changes, ...uses },
 }: {
   component: EditedComponent;
 }) {
-  const more = usedOn.length - namedItems;
-
   return (
     <Changes>
       <DetailChange label='Name' before={before.name} after={name} />
       <ElementChanges changes={changes} />
-      <Change>
-        <ChangeLabel>Shown on</ChangeLabel>
-        <dd className='min-w-0 break-words'>
-          {usedOn.slice(0, namedItems).join(', ') || 'No page of this app'}
-          {more > 0 && ` and ${more} more`}
-          {elsewhere && (
-            <p className='text-muted-foreground'>
-              Other apps of the project offer it too, and get the changes.
-            </p>
-          )}
-        </dd>
-      </Change>
+      <ShownOn {...uses} />
     </Changes>
+  );
+}
+
+/** What differs between a variable and how the project has it, and where. */
+export function VariableChanges({
+  variable: { name, source, before, columns, ...uses },
+}: {
+  variable: EditedVariable;
+}) {
+  return (
+    <Changes>
+      <DetailChange label='Name' before={before.name} after={name} />
+      {source !== before.source && (
+        <Change>
+          <ChangeLabel>Reads</ChangeLabel>
+          <dd className='min-w-0 space-y-1 font-mono break-words whitespace-pre-wrap'>
+            <del className='block text-muted-foreground'>{before.source}</del>
+            <p>{source}</p>
+          </dd>
+        </Change>
+      )}
+      <ColumnChange label='New columns' columns={columns.added} />
+      <ColumnChange label='Gone' columns={columns.removed} />
+      <ShownOn {...uses} />
+    </Changes>
+  );
+}
+
+function ColumnChange({
+  label,
+  columns,
+}: {
+  label: string;
+  columns: EditedVariable['columns']['added'];
+}) {
+  if (columns.length === 0) {
+    return null;
+  }
+
+  return (
+    <Change>
+      <ChangeLabel>{label}</ChangeLabel>
+      <dd className='min-w-0 break-words'>
+        {columns.map(({ name }) => name).join(', ')}
+      </dd>
+    </Change>
+  );
+}
+
+function ShownOn({
+  usedOn,
+  elsewhere,
+}: Pick<EditedVariable, 'usedOn' | 'elsewhere'>) {
+  const more = usedOn.length - namedItems;
+
+  return (
+    <Change>
+      <ChangeLabel>Shown on</ChangeLabel>
+      <dd className='min-w-0 break-words'>
+        {usedOn.slice(0, namedItems).join(', ') || 'No page of this app'}
+        {more > 0 && ` and ${more} more`}
+        {elsewhere && (
+          <p className='text-muted-foreground'>
+            Other apps of the project offer it too, and get the changes.
+          </p>
+        )}
+      </dd>
+    </Change>
   );
 }
 

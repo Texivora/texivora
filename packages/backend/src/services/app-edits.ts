@@ -12,10 +12,13 @@ import {
   pageChanges,
   pageRoleOf,
   slugFromName,
+  type Variable,
 } from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
+import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
 import { AppDrafts, asPage } from './app-drafts';
 import { Database } from './database';
@@ -24,6 +27,7 @@ import {
   componentVersion,
   joinedComponents,
 } from './draft-components';
+import { DraftData } from './draft-data';
 import { addPages, addRevisions, changePages } from './draft-pages';
 import { draftExpiry, insertDraft, openAppDrafts } from './draft-records';
 import {
@@ -33,13 +37,20 @@ import {
   type DraftContents,
   type DraftPage,
   DraftStore,
+  type DraftVariable,
   versionOf,
 } from './draft-store';
+import {
+  ownColumns,
+  pagesOfVariable,
+  variableVersion,
+} from './draft-variables';
 import { DrawnSites, type UndrawnPage } from './drawn-sites';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
 import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
+import { Variables } from './variables';
 
 type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
 
@@ -77,7 +88,7 @@ function withChanges(
 }
 
 /** Whether something in a draft changes what the project has already. */
-function isChange({ base }: DraftPage | DraftComponent) {
+function isChange({ base }: DraftPage | DraftComponent | DraftVariable) {
   return base !== undefined;
 }
 
@@ -89,6 +100,7 @@ function editsVersion(
   { changes }: Draft,
   pages: readonly SavedPage[],
   components: readonly Component[],
+  variables: readonly Variable[],
 ) {
   return versionOf([
     ...changes,
@@ -101,6 +113,10 @@ function editsVersion(
       ...components.map((item) => ({
         id: item.id,
         revision: componentVersion(item),
+      })),
+      ...variables.map((item) => ({
+        id: item.id,
+        revision: variableVersion(item),
       })),
     ].filter(({ id }) => changes.some((change) => change.id === id)),
   ]);
@@ -134,6 +150,24 @@ function pagesWith(
   return pages.flatMap(({ name, document }) => (holds(document) ? [name] : []));
 }
 
+/** A variable's data as someone would write it, with its query's inputs. */
+function sourceText(
+  variable: Variable,
+  collections: readonly QueryCollection[],
+) {
+  const { source } = variable;
+  const inputs =
+    source.type === 'query'
+      ? Object.entries(source.inputs).map(([name, input]) =>
+          input.type === 'value'
+            ? `:${name} is ${JSON.stringify(input.value)}`
+            : `:${name} is ${input.name} in the address`,
+        )
+      : [];
+
+  return [variableSource(variable, collections), ...inputs].join('\n');
+}
+
 /** Refuses pages that link to a new one that is left out. */
 function requireLinks(
   accepted: readonly { name: string; document: PageDocument }[],
@@ -162,14 +196,16 @@ function requireLinks(
 
 /**
  * Changes that agents draft to an app that is there. The person they are for
- * looks at each page and component before and after, and accepts all of them or
- * only some.
+ * looks at each page, component and variable before and after, and accepts all
+ * of them or only some.
  */
 const makeAppEdits = Effect.gen(function* () {
   const database = yield* Database;
   const { db, query, commit } = database;
   const store = yield* DraftStore;
   const appDrafts = yield* AppDrafts;
+  const draftData = yield* DraftData;
+  const variablesService = yield* Variables;
   const drawnSites = yield* DrawnSites;
   const sitePages = yield* SitePages;
   const { BETTER_AUTH_URL } = yield* Config;
@@ -218,6 +254,10 @@ const makeAppEdits = Effect.gen(function* () {
     } = yield* savedComponents(projectId).pipe(
       Effect.provideService(Database, database),
     );
+    const {
+      revision: variablesRevision,
+      variables: { variables },
+    } = yield* variablesService.currentVariables(projectId);
     const pages = yield* store.readPages(draftId);
     const drafted = yield* store.readDrafted(draftId, draft.app.id);
 
@@ -227,6 +267,8 @@ const makeAppEdits = Effect.gen(function* () {
       saved,
       components,
       componentsRevision,
+      variables,
+      variablesRevision,
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
@@ -239,13 +281,17 @@ const makeAppEdits = Effect.gen(function* () {
       ],
       drafted: {
         ...drafted,
-        // The same goes for components.
+        // The same goes for components and variables.
         components: drafted.components.filter(
           (item) =>
             !isChange(item) || components.some(({ id }) => id === item.id),
         ),
+        variables: drafted.variables.filter(
+          (item) =>
+            !isChange(item) || variables.some(({ id }) => id === item.id),
+        ),
       },
-      version: editsVersion(draft, saved, components),
+      version: editsVersion(draft, saved, components, variables),
     };
   });
 
@@ -293,6 +339,41 @@ const makeAppEdits = Effect.gen(function* () {
     }
   });
 
+  /**
+   * Refuses to accept some changes when a column that pages show then comes or
+   * goes without them.
+   */
+  const requireVariables = Effect.fnUntraced(function* (
+    projectId: string,
+    saved: readonly Variable[],
+    { variables }: DraftContents,
+    accepted: DraftContents,
+    pages: readonly DraftPage[],
+  ) {
+    for (const item of variables.filter(isChange)) {
+      const before = saved.find(({ id }) => id === item.id)!;
+      const isAccepted = accepted.variables.includes(item);
+      const [missing] = yield* draftData.columnsOnlyIn(
+        projectId,
+        isAccepted ? [before, item] : [item, before],
+        accepted,
+        pages,
+      );
+
+      if (missing) {
+        const { page, column } = missing;
+
+        return yield* Effect.fail(
+          new PageEditError({
+            problem: isAccepted
+              ? `${page} shows ${column}, which ${item.name} would no longer have. Accept the change to ${page} too, or leave ${item.name} out.`
+              : `${page} shows ${column}, which is new in ${item.name} and left out. Accept ${item.name} too.`,
+          }),
+        );
+      }
+    }
+  });
+
   /** Starts a draft of changes to an app. It has none yet. */
   const startEdits = Effect.fnUntraced(function* (
     projectId: string,
@@ -333,10 +414,23 @@ const makeAppEdits = Effect.gen(function* () {
     draftId: string,
   ) {
     const { project } = yield* scope(projectId);
-    const { draft, name, saved, components, pages, drafted, version } =
-      yield* open(projectId, draftId);
+    const {
+      draft,
+      name,
+      saved,
+      components,
+      variables,
+      pages,
+      drafted,
+      version,
+    } = yield* open(projectId, draftId);
     const { app } = draft;
     const after = withChanges(saved, pages);
+    const joined = joinedComponents(components, drafted.components);
+    const { collections } = yield* variablesService.backendCollections(
+      projectId,
+      drafted,
+    );
     const changed = drafted.components.filter(isChange);
     const { files, fileOf } = yield* draw(
       project,
@@ -389,12 +483,35 @@ const makeAppEdits = Effect.gen(function* () {
           },
           elements: componentChanges(before, item),
           /** The pages of the app that show it, also inside others. */
-          usedOn: pagesWith(
-            item.id,
-            after,
-            joinedComponents(components, drafted.components),
-          ),
+          usedOn: pagesWith(item.id, after, joined),
           elsewhere: before.scope.apps.some((id) => id !== app.id),
+        };
+      }),
+      variables: drafted.variables.filter(isChange).map((item) => {
+        const before = variables.find(({ id }) => id === item.id)!;
+        const { apps, pages: offered, project: everywhere } = before.scope;
+        const shownOn = pagesOfVariable(item.id, after, joined);
+
+        return {
+          id: item.id,
+          name: item.name,
+          /** The first page that shows it, since it is nothing by itself. */
+          file: shownOn.map(({ id }) => fileOf(id)).find(Boolean),
+          source: sourceText(item, collections),
+          before: {
+            name: before.name,
+            source: sourceText(before, collections),
+            changedSince: variableVersion(before) !== item.base,
+          },
+          columns: {
+            added: ownColumns([item, before], collections),
+            removed: ownColumns([before, item], collections),
+          },
+          usedOn: shownOn.map((page) => page.name),
+          elsewhere:
+            everywhere ||
+            apps.some((id) => id !== app.id) ||
+            offered.some((id) => !saved.some((page) => page.id === id)),
         };
       }),
       added: {
@@ -402,7 +519,9 @@ const makeAppEdits = Effect.gen(function* () {
           .filter((item) => !isChange(item))
           .map((item) => item.name),
         collections: drafted.collections.map((item) => item.name),
-        variables: drafted.variables.map((item) => item.name),
+        variables: drafted.variables
+          .filter((item) => !isChange(item))
+          .map((item) => item.name),
         images: draft.images.map((item) => item.name),
       },
     };
@@ -414,10 +533,16 @@ const makeAppEdits = Effect.gen(function* () {
     draftId: string,
   ) {
     const { project } = yield* scope(projectId);
-    const { draft, saved, components } = yield* open(projectId, draftId);
-    const changed = components.filter((item) =>
-      draft.components.some(({ id }) => id === item.id),
+    const { draft, saved, components, variables } = yield* open(
+      projectId,
+      draftId,
     );
+
+    function inDraft({ id }: { id: string }) {
+      return draft.changes.some((change) => change.id === id);
+    }
+
+    const changed = components.filter(inDraft);
     const { files, fileOf } = yield* draw(project, draft.app.id, [
       ...saved,
       ...changed.map((item) => componentPage(item, saved)),
@@ -425,12 +550,20 @@ const makeAppEdits = Effect.gen(function* () {
 
     return {
       files,
-      pages: [...saved, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
+      pages: [
+        ...[...saved, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
+        ...variables.filter(inDraft).map(({ id }) => ({
+          id,
+          file: pagesOfVariable(id, saved, components)
+            .map((page) => fileOf(page.id))
+            .find(Boolean),
+        })),
+      ],
     };
   });
 
   /**
-   * Saves the chosen pages and components of a draft, with everything new that
+   * Saves what is chosen of the changes in a draft, with everything new that
    * the draft has for them to use. The others stay in the draft.
    */
   const acceptEdits = Effect.fnUntraced(function* (
@@ -444,13 +577,17 @@ const makeAppEdits = Effect.gen(function* () {
     const {
       draft,
       saved,
+      componentsRevision,
+      variables,
+      variablesRevision,
       pages,
       drafted: contained,
-      componentsRevision,
       version: current,
     } = yield* open(projectId, draftId);
     const partId = draft.app.id;
-    const changed = contained.components.filter(isChange);
+    const changed = [...contained.components, ...contained.variables].filter(
+      isChange,
+    );
 
     function isChosen({ id }: { id: string }) {
       return ids.includes(id);
@@ -468,11 +605,14 @@ const makeAppEdits = Effect.gen(function* () {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
+    function isAccepted(item: DraftComponent | DraftVariable) {
+      return !isChange(item) || isChosen(item);
+    }
+
     const drafted = {
       ...contained,
-      components: contained.components.filter(
-        (item) => !isChange(item) || isChosen(item),
-      ),
+      components: contained.components.filter(isAccepted),
+      variables: contained.variables.filter(isAccepted),
     };
     const leftOut = pages.filter((page) => !isChange(page) && !isChosen(page));
     yield* requireLinks(
@@ -480,6 +620,7 @@ const makeAppEdits = Effect.gen(function* () {
       leftOut,
     );
     yield* requireItemLinks(draftId, leftOut);
+    yield* requireVariables(projectId, variables, contained, drafted, chosen);
     const after = withChanges(saved, chosen);
     const slugs = after.flatMap(({ slug }) => (slug ? [slug] : []));
 
@@ -513,10 +654,11 @@ const makeAppEdits = Effect.gen(function* () {
     const savedUnchanged = sql`(SELECT count(*) FROM project_pages WHERE application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL) = ${saved.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision') AND slug IS json_extract(seen.value, '$.slug') AND deleted_at IS NULL))`;
     // The version covers them as they were read first, and no later save.
     const componentsUnchanged = sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${componentsRevision}`;
+    const variablesUnchanged = sql`coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${variablesRevision}`;
     const kept = JSON.stringify(left.map(({ id }) => id));
 
     yield* commit(
-      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${contents.guard}`,
+      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard}`,
       [
         ...changePages(
           db,

@@ -21,7 +21,7 @@ import type { QueryCollection } from '@texivora/queries';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
 import { joinedComponents } from '../services/draft-components';
-import { variableColumns } from '../services/draft-data';
+import { joinedVariables, variableColumns } from '../services/draft-variables';
 import { agentGuide, buildingGuide } from './guide';
 import { elementsWithin, outlineDocument, variableSource } from './outline';
 import type { AgentPermission } from './permissions';
@@ -537,7 +537,7 @@ export function registerReadTools(
       const collections = [...saved.collections, ...drafted.collections];
       const joined = {
         ...variables,
-        variables: [...variables.variables, ...drafted.variables],
+        variables: joinedVariables(variables.variables, drafted.variables),
       };
       const itemsOf = collections.find((item) => item.id === document.itemsOf);
 
@@ -660,7 +660,7 @@ export function registerReadTools(
         { id, name, revision, apps: scope.apps, props },
         outlineDocument(design, {
           components,
-          variables: [...variables.variables, ...drafted.variables],
+          variables: joinedVariables(variables.variables, drafted.variables),
           collections: [...collections, ...drafted.collections],
           props,
         }),

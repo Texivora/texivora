@@ -51,7 +51,7 @@ export function EditGroup({
   );
 }
 
-/** One changed page or component. The one that shows stands out. */
+/** One change. The one that shows stands out. */
 export function EditItem({ className, ...props }: ComponentProps<'li'>) {
   return (
     <li
