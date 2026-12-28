@@ -277,7 +277,12 @@ type PagePlace = {
 };
 
 /** What a saved page finds in a draft. */
-const noContents = { components: [], collections: [], variables: [] };
+const noContents = {
+  components: [],
+  collections: [],
+  variables: [],
+  removed: [],
+};
 
 async function readPage(
   { appDrafts, pages }: OperationCalls,
@@ -560,10 +565,15 @@ export function registerReadTools(
       const collections = joinedCollections(
         saved.collections,
         drafted.collections,
+        drafted.removed,
       );
       const joined = {
         ...variables,
-        variables: joinedVariables(variables.variables, drafted.variables),
+        variables: joinedVariables(
+          variables.variables,
+          drafted.variables,
+          drafted.removed,
+        ),
       };
       const itemsOf = collections.find((item) => item.id === document.itemsOf);
 
@@ -585,6 +595,7 @@ export function registerReadTools(
           components: joinedComponents(
             components.components,
             drafted.components,
+            drafted.removed,
           ),
           variables: joined.variables,
           collections,
@@ -654,6 +665,7 @@ export function registerReadTools(
       const components = joinedComponents(
         saved.components.components,
         drafted.components,
+        drafted.removed,
       );
       const component = components.find(({ id }) => id === componentId);
 
@@ -686,8 +698,16 @@ export function registerReadTools(
         { id, name, revision, apps: scope.apps, props },
         outlineDocument(design, {
           components,
-          variables: joinedVariables(variables.variables, drafted.variables),
-          collections: joinedCollections(collections, drafted.collections),
+          variables: joinedVariables(
+            variables.variables,
+            drafted.variables,
+            drafted.removed,
+          ),
+          collections: joinedCollections(
+            collections,
+            drafted.collections,
+            drafted.removed,
+          ),
           props,
         }),
       );
@@ -797,7 +817,11 @@ export function registerReadTools(
             : {
                 id: item.id,
                 address: item.slug,
-                status: itemStatus(item),
+                status:
+                  environment === 'live' &&
+                  drafted?.removedIds.includes(item.id)
+                    ? 'deleted by this draft'
+                    : itemStatus(item),
                 values: namedValues(
                   fields,
                   valuesOf(item.draft ?? item.published),

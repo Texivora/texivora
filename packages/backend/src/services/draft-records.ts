@@ -24,12 +24,13 @@ export type DraftedCollection = QueryCollection & {
   base?: number | undefined;
 };
 
-/** What only a draft has, for the pages of its app to use. */
+/** What a draft has for the pages of its app to use, and what it deletes. */
 export type Drafted = {
   draftId: string;
   components: readonly DraftedComponent[];
   collections: readonly DraftedCollection[];
   variables: readonly DraftedVariable[];
+  removed: readonly { id: string }[];
 };
 
 /** When a draft that changes now stops waiting. */

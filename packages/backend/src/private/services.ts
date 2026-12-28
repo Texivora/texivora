@@ -19,6 +19,7 @@ import { DraftData } from '../services/draft-data';
 import { DraftImages } from '../services/draft-images';
 import { DraftItems } from '../services/draft-items';
 import { DraftRedirects } from '../services/draft-redirects';
+import { DraftRemovals } from '../services/draft-removals';
 import { DraftStore } from '../services/draft-store';
 import { Drafts } from '../services/drafts';
 import { DrawnSites } from '../services/drawn-sites';
@@ -91,7 +92,7 @@ export function createServices(
     Plugins.layer,
     IconPacks.layer,
   ).pipe(
-    Layer.provideMerge(AppDrafts.layer),
+    Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
     // Drafts of apps are checked and drawn as saved ones are.

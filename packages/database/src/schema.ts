@@ -1392,6 +1392,7 @@ export const draftChanges = sqliteTable(
         'variable',
         'image',
         'redirects',
+        'removal',
       ],
     }).notNull(),
     /**

@@ -5,7 +5,7 @@ import type { OperationCalls } from '../private/operations/calls';
 import { collectionFieldEdits, newFields } from '../services/draft-collections';
 import { writtenSource } from '../services/draft-data';
 import { namedValues, newItems } from '../services/draft-items';
-import { answer, draftInput, writes } from './tool';
+import { answer, draftInput, removed, writes } from './tool';
 
 const address = collectionSlug.describe(
   'Its address without a slash, such as posts. Left out, it follows the name.',
@@ -149,17 +149,14 @@ export function registerDataTools(
   server.registerTool(
     'remove_collection',
     {
-      title: 'Remove a collection from a draft',
+      title: 'Remove a collection',
       description:
-        'Removes a collection with all of its items from a draft of an app, once nothing else in the draft uses it. In a draft from edit_app, it takes back your changes to a collection, and never deletes one that the project has.',
+        'Removes a collection with all of its items from a draft of an app, once nothing else uses it. In a draft from edit_app, it also deletes a collection that the project has, once the person accepts that. Say how many items go with it.',
       inputSchema: collectionInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removeCollection(input);
-
-      return answer({ removed: input.collectionId });
-    },
+    async (input) =>
+      removed(await operations.appDrafts.removeCollection(input)),
   );
 
   server.registerTool(
@@ -202,17 +199,13 @@ export function registerDataTools(
   server.registerTool(
     'remove_item',
     {
-      title: 'Remove an item from a draft',
+      title: 'Remove an item',
       description:
-        'Removes an item from a draft, once no other item points at it. In a draft from edit_app, it takes back your changes to an item, and never deletes one that the project has.',
+        'Removes an item from a draft, once no other item points at it. In a draft from edit_app, it also deletes a live item that the project has, once the person accepts that. To only take it off sites, use edit_item with published false.',
       inputSchema: itemInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removeItem(input);
-
-      return answer({ removed: input.itemId });
-    },
+    async (input) => removed(await operations.appDrafts.removeItem(input)),
   );
 
   server.registerTool(
@@ -244,16 +237,12 @@ export function registerDataTools(
   server.registerTool(
     'remove_variable',
     {
-      title: 'Remove a variable from a draft',
+      title: 'Remove a variable',
       description:
-        'Removes a variable from a draft of an app, once no page or component of the draft uses it. In a draft from edit_app, it takes back your changes to a variable, and never deletes one that the project has.',
+        'Removes a variable from a draft of an app, once no page or component uses it. In a draft from edit_app, it also deletes a variable that the app has, once the person accepts that.',
       inputSchema: variableInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removeVariable(input);
-
-      return answer({ removed: input.variableId });
-    },
+    async (input) => removed(await operations.appDrafts.removeVariable(input)),
   );
 }

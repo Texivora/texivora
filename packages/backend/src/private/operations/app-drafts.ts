@@ -24,7 +24,7 @@ import { DraftData, writtenSource } from '../../services/draft-data';
 import { DraftImages } from '../../services/draft-images';
 import { DraftItems, namedValues, newItems } from '../../services/draft-items';
 import { DraftRedirects } from '../../services/draft-redirects';
-import { DraftStore } from '../../services/draft-store';
+import { DraftRemovals } from '../../services/draft-removals';
 import { Screenshots } from '../../services/screenshots';
 import { define } from './define';
 import { photographOptions } from './pages';
@@ -104,11 +104,12 @@ const changeRedirectsInput = draftInput.extend({
   remove: z.array(z.string()).max(maximumRedirects).optional(),
 });
 const photographInput = pageInput.extend(photographOptions.shape);
+const changeInput = draftInput.extend({ id: z.uuid() });
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
 const acceptEditsInput = acceptInput.extend({
   /** Everything to accept. */
-  ids: z.array(z.uuid()).max(300),
+  ids: z.array(z.uuid()).max(400),
 });
 
 /**
@@ -152,8 +153,8 @@ export const appDrafts = {
     .member('app_draft.remove_page')
     .input(pageInput)
     .run(({ projectId, draftId, pageId }) =>
-      AppDrafts.use((service) =>
-        service.removePage(projectId, draftId, pageId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'page', pageId),
       ),
     ),
   readPage: define
@@ -182,8 +183,8 @@ export const appDrafts = {
     .member('app_draft.remove_component')
     .input(componentInput)
     .run(({ projectId, draftId, componentId }) =>
-      AppDrafts.use((service) =>
-        service.removeComponent(projectId, draftId, componentId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'component', componentId),
       ),
     ),
   readContents: define
@@ -212,8 +213,8 @@ export const appDrafts = {
     .member('app_draft.remove_collection')
     .input(collectionInput)
     .run(({ projectId, draftId, collectionId }) =>
-      DraftCollections.use((service) =>
-        service.removeCollection(projectId, draftId, collectionId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'collection', collectionId),
       ),
     ),
   readCollection: define
@@ -244,8 +245,8 @@ export const appDrafts = {
     .member('app_draft.remove_item')
     .input(itemInput)
     .run(({ projectId, draftId, itemId }) =>
-      DraftStore.use((service) =>
-        service.removeChange(projectId, draftId, 'item', itemId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'item', itemId),
       ),
     ),
   addVariable: define
@@ -266,8 +267,8 @@ export const appDrafts = {
     .member('app_draft.remove_variable')
     .input(variableInput)
     .run(({ projectId, draftId, variableId }) =>
-      DraftData.use((service) =>
-        service.removeVariable(projectId, draftId, variableId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'variable', variableId),
       ),
     ),
   downloadImage: define
@@ -294,8 +295,16 @@ export const appDrafts = {
     .member('app_draft.remove_image')
     .input(imageInput)
     .run(({ projectId, draftId, assetId }) =>
-      DraftStore.use((service) =>
-        service.removeChange(projectId, draftId, 'image', assetId),
+      DraftRemovals.use((service) =>
+        service.remove(projectId, draftId, 'image', assetId),
+      ),
+    ),
+  undoChange: define
+    .member('app_draft.undo_change')
+    .input(changeInput)
+    .run(({ projectId, draftId, id }) =>
+      DraftRemovals.use((service) =>
+        service.undoChange(projectId, draftId, id),
       ),
     ),
   changeRedirects: define

@@ -15,10 +15,11 @@ import {
 import { contentVersion, withDrafted } from './draft-overlay';
 import type { DraftedVariable } from './draft-records';
 
-/** The project's variables with the new and changed ones of a draft. */
+/** The project's variables as a draft adds, changes and deletes them. */
 export function joinedVariables(
   saved: readonly Variable[],
   drafted: readonly DraftedVariable[] = [],
+  removed: readonly { id: string }[] = [],
 ): Variable[] {
   return withDrafted(
     saved,
@@ -39,6 +40,7 @@ export function joinedVariables(
       loading,
       ...(required && { required }),
     }),
+    removed,
   );
 }
 

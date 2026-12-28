@@ -133,6 +133,7 @@ const makeDrawnSites = Effect.gen(function* () {
     const components = joinedComponents(
       saved.components.components,
       drafted?.components,
+      drafted?.removed,
     );
     const documents = savedDocuments.map((document) =>
       expandCopies(document, components),

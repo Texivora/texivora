@@ -37,6 +37,7 @@ import {
   type DraftContents,
   DraftStore,
   refuse,
+  requireKept,
   roomInDraft,
 } from './draft-store';
 import { parseInput } from './input';
@@ -223,7 +224,8 @@ function placedItems(
 
 /**
  * The IDs among what items point at that neither the project nor the draft
- * has. What is left out of the draft does not count.
+ * has. What the draft deletes is not there, and what is left out of the draft
+ * does not count.
  */
 function missingReferences(
   projectId: string,
@@ -232,10 +234,12 @@ function missingReferences(
   leftOut: readonly string[],
 ) {
   const { assetIds, pageIds, items } = references;
-  const drafted = (kind: 'page' | 'item' | 'image') =>
+  const drafted = (kind: 'page' | 'item' | 'image' | 'removal') =>
     sql`SELECT 1 FROM draft_changes WHERE draft_id = ${draftId} AND kind = ${kind} AND resource_id NOT IN (SELECT value FROM json_each(${JSON.stringify(leftOut)}))`;
 
-  return sql`SELECT target.value AS id FROM json_each(${JSON.stringify(assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('image')} AND resource_id = target.value) UNION ALL SELECT target.value FROM json_each(${JSON.stringify(pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('page')} AND resource_id = target.value) UNION ALL SELECT target.value ->> '$.itemId' FROM json_each(${JSON.stringify(items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = target.value ->> '$.itemId' AND collection_id = target.value ->> '$.collectionId' AND environment = 'live' AND application_id = ${projectId} AND deleted_at IS NULL) AND NOT EXISTS (${drafted('item')} AND resource_id = target.value ->> '$.itemId' AND document ->> '$.collectionId' = target.value ->> '$.collectionId')`;
+  const removed = sql`${drafted('removal')} AND resource_id = target.value`;
+
+  return sql`SELECT target.value AS id FROM json_each(${JSON.stringify(assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL AND NOT EXISTS (${removed})) AND NOT EXISTS (${drafted('image')} AND resource_id = target.value) UNION ALL SELECT target.value FROM json_each(${JSON.stringify(pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL AND NOT EXISTS (${removed})) AND NOT EXISTS (${drafted('page')} AND resource_id = target.value) UNION ALL SELECT target.value ->> '$.itemId' FROM json_each(${JSON.stringify(items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = target.value ->> '$.itemId' AND collection_id = target.value ->> '$.collectionId' AND environment = 'live' AND application_id = ${projectId} AND deleted_at IS NULL AND NOT EXISTS (${drafted('removal')} AND resource_id = target.value ->> '$.itemId')) AND NOT EXISTS (${drafted('item')} AND resource_id = target.value ->> '$.itemId' AND document ->> '$.collectionId' = target.value ->> '$.collectionId')`;
 }
 
 /** What several items point at, together. */
@@ -302,6 +306,7 @@ const makeDraftItems = Effect.gen(function* () {
     collectionId: string,
   ) {
     const { draft, drafted, collections } = yield* open(projectId, draftId);
+    yield* requireKept(draft, collectionId);
     const own = drafted.collections.find(({ id }) => id === collectionId);
     const collection = collections.find(({ id }) => id === collectionId);
 
@@ -576,6 +581,7 @@ const makeDraftItems = Effect.gen(function* () {
         const { draft, drafted, collections } = opened;
         const items = yield* readItems(draftId, collections);
         const own = items.find(({ id }) => id === itemId);
+        yield* requireKept(draft, itemId);
 
         if (!own && draft.items.length >= maximumDraftItems) {
           return yield* Effect.fail(new AppDraftError({ reason: 'items' }));
@@ -659,7 +665,7 @@ const makeDraftItems = Effect.gen(function* () {
     collectionId: string,
   ) {
     yield* scope(projectId);
-    const { collection, own, isNew } = yield* openCollection(
+    const { draft, collection, own, isNew } = yield* openCollection(
       projectId,
       draftId,
       collectionId,
@@ -672,6 +678,8 @@ const makeDraftItems = Effect.gen(function* () {
       /** Whether only the draft has it. */
       isNew,
       items: yield* readItems(draftId, [collection]),
+      /** What the draft deletes, items or not. */
+      removedIds: draft.removed.map(({ id }) => id),
     };
   });
 

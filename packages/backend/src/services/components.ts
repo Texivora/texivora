@@ -215,6 +215,7 @@ const makeComponents = Effect.gen(function* () {
     const components = joinedComponents(
       saved.components.components,
       drafted?.components,
+      drafted?.removed,
     );
     const valid = pages.every(({ document, previous }) => {
       // A copy the page already had, the same element of the same component,

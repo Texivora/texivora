@@ -239,7 +239,7 @@ it('accepts only what the person looked at', async () => {
 });
 
 it('refuses pages that would not work in the project', async () => {
-  const { projectId, agent } = await setUp();
+  const { projectId, agent, store } = await setUp();
   const { draftId, homePageId } = await agent.startDraft(projectId, 'Site');
   const missing = crypto.randomUUID();
 
@@ -278,20 +278,20 @@ it('refuses pages that would not work in the project', async () => {
       text('more', 'More', { action: { type: 'navigate', pageId: about.id } }),
     ],
   });
-  await expect(agent.removePage(projectId, draftId, about.id)).rejects.toThrow(
-    'Home',
-  );
+  await expect(
+    store.removeChange(projectId, draftId, 'page', about.id),
+  ).rejects.toThrow('Home');
   await agent.changePage(projectId, draftId, homePageId, {
     edits: [{ do: 'remove', id: 'more' }],
   });
-  await agent.removePage(projectId, draftId, about.id);
+  await store.removeChange(projectId, draftId, 'page', about.id);
   await expect(
-    agent.removePage(projectId, draftId, homePageId),
+    store.removeChange(projectId, draftId, 'page', homePageId),
   ).rejects.toMatchObject({ details: { reason: 'last' } });
 });
 
 it('builds components with the app, which copies follow', async () => {
-  const { projectId, ownerId, owner, agent } = await setUp();
+  const { projectId, ownerId, owner, agent, store } = await setUp();
   const [existing] = await appsOf(projectId);
   const own = {
     id: crypto.randomUUID(),
@@ -342,11 +342,11 @@ it('builds components with the app, which copies follow', async () => {
 
   // What something else needs stays, wherever that is.
   await expect(
-    agent.removeComponent(projectId, draftId, header.id),
+    store.removeChange(projectId, draftId, 'component', header.id),
   ).rejects.toThrow('Home, About');
-  await expect(agent.removePage(projectId, draftId, about.id)).rejects.toThrow(
-    'Site header',
-  );
+  await expect(
+    store.removeChange(projectId, draftId, 'page', about.id),
+  ).rejects.toThrow('Site header');
 
   // Meanwhile the project gets a component of the same name.
   await createComponents(db, ownerId).saveComponents(projectId, 0, {

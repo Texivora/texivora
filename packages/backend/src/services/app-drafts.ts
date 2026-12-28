@@ -37,6 +37,7 @@ import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
 import { noItemEdits } from './draft-items';
+import { withoutRemoved } from './draft-overlay';
 import { addPages, addRevisions } from './draft-pages';
 import {
   type Drafted,
@@ -53,6 +54,7 @@ import {
   type DraftPage,
   DraftStore,
   draftUnchanged,
+  requireKept,
   roomInDraft,
 } from './draft-store';
 import { DrawnSites } from './drawn-sites';
@@ -286,7 +288,10 @@ const makeAppDrafts = Effect.gen(function* () {
       {
         text: 'Neither the library nor the draft has an image with this ID',
         ids: assets.filter(
-          (id) => !library.some((asset) => asset.id === id && !asset.deletedAt),
+          (id) =>
+            !withoutRemoved(library, drafted.removed).some(
+              (asset) => asset.id === id && !asset.deletedAt,
+            ),
         ),
       },
       {
@@ -312,7 +317,7 @@ const makeAppDrafts = Effect.gen(function* () {
 
   /** Whether no other page has the address, with the draft's changes. */
   function slugFree(draftId: string, pageId: string, slug: string | null) {
-    const changed = sql`SELECT resource_id FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'page'`;
+    const changed = sql`SELECT resource_id FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind IN ('page', 'removal')`;
     const app = sql`SELECT resource_id FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'edits'`;
 
     return slug === null
@@ -350,7 +355,7 @@ const makeAppDrafts = Effect.gen(function* () {
   /** The pages that others can link to, with those the app has already. */
   const linkedPages = Effect.fnUntraced(function* (
     projectId: string,
-    { app, edits, pages }: Draft,
+    { app, edits, pages, removed }: Draft,
   ) {
     if (!edits) {
       return pages;
@@ -364,7 +369,7 @@ const makeAppDrafts = Effect.gen(function* () {
     );
 
     return [
-      ...saved.filter(({ slug }) => !pageRoleOf(slug)),
+      ...withoutRemoved(saved, removed).filter(({ slug }) => !pageRoleOf(slug)),
       ...pages.filter(({ isNew }) => isNew),
     ];
   });
@@ -419,6 +424,8 @@ const makeAppDrafts = Effect.gen(function* () {
             sql<boolean>`json_extract(${draftChanges.document}, '$.base') IS NULL`.mapWith(
               Boolean,
             ),
+          /** What a deletion is of. */
+          of: sql<string | null>`${draftChanges.document} ->> '$.kind'`,
         })
         .from(drafts)
         .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
@@ -450,6 +457,10 @@ const makeAppDrafts = Effect.gen(function* () {
         collections: ofKind(draftId, 'collection'),
         items: ofKind(draftId, 'item'),
         variables: ofKind(draftId, 'variable'),
+        /** What the project has that it deletes. */
+        removed: rows
+          .filter((row) => row.draftId === draftId && row.kind === 'removal')
+          .map((row) => ({ id: row.id, name: row.name, kind: row.of })),
       }));
   });
 
@@ -569,6 +580,7 @@ const makeAppDrafts = Effect.gen(function* () {
         const draft = yield* readDraft(projectId, draftId);
         const { app, pages } = draft;
         const [drafted] = yield* readPages(draftId, pageId);
+        yield* requireKept(draft, pageId);
 
         if (!drafted && pages.length >= maximumPages) {
           return yield* Effect.fail(new AppDraftError({ reason: 'limit' }));
@@ -610,18 +622,6 @@ const makeAppDrafts = Effect.gen(function* () {
     );
   });
 
-  function removePage(projectId: string, draftId: string, pageId: string) {
-    return store.removeChange(projectId, draftId, 'page', pageId);
-  }
-
-  function removeComponent(
-    projectId: string,
-    draftId: string,
-    componentId: string,
-  ) {
-    return store.removeChange(projectId, draftId, 'component', componentId);
-  }
-
   /**
    * Whether what changed also works in the other apps that offer a component,
    * by itself or inside one of theirs. Those have neither this app's pages nor
@@ -633,13 +633,17 @@ const makeAppDrafts = Effect.gen(function* () {
     saved: readonly Component[],
     drafted: DraftContents,
   ) {
-    const components = joinedComponents(saved, drafted.components);
+    const components = joinedComponents(
+      saved,
+      drafted.components,
+      drafted.removed,
+    );
     const { variables } = yield* variablesService.currentVariables(
       projectId,
       drafted,
     );
 
-    for (const before of saved) {
+    for (const before of withoutRemoved(saved, drafted.removed)) {
       const others = before.scope.apps.filter((app) => app !== partId);
       const after = components.find(({ id }) => id === before.id)!;
 
@@ -698,6 +702,7 @@ const makeAppDrafts = Effect.gen(function* () {
       joinedComponents(
         components.components.filter(({ id }) => id !== saved.id),
         others,
+        drafted.removed,
       ),
     );
 
@@ -720,9 +725,11 @@ const makeAppDrafts = Effect.gen(function* () {
   /** A component the draft does not change yet, as the project has it now. */
   const savedComponent = Effect.fnUntraced(function* (
     projectId: string,
-    { app, edits }: Draft,
+    draft: Draft,
     componentId: string,
   ) {
+    yield* requireKept(draft, componentId);
+    const { app, edits } = draft;
     const { components } = yield* projectComponents(projectId);
     const item = components.components.find(({ id }) => id === componentId);
 
@@ -960,13 +967,18 @@ const makeAppDrafts = Effect.gen(function* () {
       statements: [
         ...data.statements,
         ...images.statements,
-        ...(drafted.components.length > 0
+        ...(drafted.components.length > 0 ||
+        drafted.removed.some(({ kind }) => kind === 'component')
           ? writeComponents(db, {
               projectId,
               revision: saved.revision + 1,
               components: yield* parseInput(componentsDocument, {
                 version: componentsDocumentVersion,
-                components: joinedComponents(components, drafted.components),
+                components: joinedComponents(
+                  components,
+                  drafted.components,
+                  drafted.removed,
+                ),
               }),
               actorId,
               updatedAt: now,
@@ -1062,11 +1074,9 @@ const makeAppDrafts = Effect.gen(function* () {
     startDraft,
     addPage,
     changePage,
-    removePage,
     readPage,
     addComponent,
     changeComponent,
-    removeComponent,
     readContents,
     previewDraft,
     acceptance,

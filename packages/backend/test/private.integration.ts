@@ -194,6 +194,8 @@ const memberCalls = {
         draftId: id,
         variableId: id,
       }),
+    undoChange: () =>
+      operations.appDrafts.undoChange({ projectId: id, draftId: id, id }),
     preview: () => operations.appDrafts.preview({ projectId: id, draftId: id }),
     accept: () =>
       operations.appDrafts.accept({ projectId: id, draftId: id, version: '' }),

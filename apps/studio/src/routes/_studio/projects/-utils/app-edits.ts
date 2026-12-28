@@ -17,13 +17,15 @@ export type EditedComponent = AppEdits['components'][number];
 export type EditedVariable = AppEdits['variables'][number];
 export type EditedCollection = AppEdits['collections'][number];
 export type EditedItem = AppEdits['items'][number];
-/** Something that a draft changes. */
+export type RemovedThing = AppEdits['removed'][number];
+/** Something that a draft changes or deletes. */
 export type AppEdit =
   | EditedPage
   | EditedComponent
   | EditedVariable
   | EditedCollection
-  | EditedItem;
+  | EditedItem
+  | RemovedThing;
 
 /** Everything a person decides on by itself. */
 export function editsOf({
@@ -32,8 +34,21 @@ export function editsOf({
   variables,
   collections,
   items,
+  removed,
 }: AppEdits): AppEdit[] {
-  return [...pages, ...components, ...variables, ...collections, ...items];
+  return [
+    ...removed,
+    ...pages,
+    ...components,
+    ...variables,
+    ...collections,
+    ...items,
+  ];
+}
+
+/** Whether a draft deletes it, so that there is nothing to see of it after. */
+export function isRemoved(edit: AppEdit | undefined): edit is RemovedThing {
+  return edit !== undefined && 'kind' in edit;
 }
 
 /** The pages a draft changes in an app, and the app's site with them. */

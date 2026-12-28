@@ -131,7 +131,7 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
-  /** The current revision, with the new and changed variables of a draft. */
+  /** The current revision, with what a draft changes of the variables. */
   const currentVariables = Effect.fnUntraced(function* (
     projectId: string,
     drafted?: Drafted,
@@ -145,6 +145,7 @@ const makeVariables = Effect.gen(function* () {
         variables: joinedVariables(
           saved.variables.variables,
           drafted?.variables,
+          drafted?.removed,
         ),
       },
     };
@@ -185,8 +186,8 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
-  // The collections the project's Backend holds, which queries read, with the
-  // new and changed ones of a draft. `saved` are the project's own as they are.
+  // The collections the project's Backend holds, which queries read, with what
+  // a draft changes of them. `saved` are the project's own as they are.
   const backendCollections = Effect.fnUntraced(function* (
     projectId: string,
     drafted?: Drafted,
@@ -200,7 +201,11 @@ const makeVariables = Effect.gen(function* () {
 
     return {
       backendId,
-      collections: joinedCollections(collections, drafted?.collections),
+      collections: joinedCollections(
+        collections,
+        drafted?.collections,
+        drafted?.removed,
+      ),
       saved: collections,
     };
   });

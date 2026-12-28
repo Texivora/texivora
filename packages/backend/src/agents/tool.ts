@@ -29,6 +29,15 @@ export function answer(value: unknown, ...texts: string[]) {
   };
 }
 
+/** Says whether something only left the draft, or is deleted later. */
+export function removed({ isDeleted }: { isDeleted: boolean }) {
+  return answer({
+    removed: isDeleted
+      ? 'It is deleted once the person accepts that. undo_change takes it back.'
+      : 'It is no longer in the draft.',
+  });
+}
+
 /** A picture as agents see it, after what `answer` says about it. */
 export function picture({ type, data }: { type: string; data: string }) {
   return { type: 'image' as const, data, mimeType: type };

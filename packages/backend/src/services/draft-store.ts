@@ -77,6 +77,23 @@ const variableChange = variable.omit({ id: true, scope: true }).extend({
   base: z.string().max(100).optional(),
 });
 
+/** Something of the project that a draft deletes, with all it takes to say so. */
+const removalChange = z.strictObject({
+  kind: z.enum([
+    'page',
+    'component',
+    'collection',
+    'item',
+    'variable',
+    'image',
+  ]),
+  name: z.string(),
+  // What the project had when it was removed.
+  base: z.string().max(100),
+  // For an item, the one it is in.
+  collectionId: z.uuid().optional(),
+});
+
 type Revised = { id: string; revision: number };
 /** What a draft can hold besides the app itself. */
 export type DraftKind =
@@ -87,18 +104,22 @@ export type DraftKind =
   | 'variable'
   | 'image'
   // All of them at once, since they have no ID of their own.
-  | 'redirects';
+  | 'redirects'
+  // Whatever of the project it deletes, which says what that is.
+  | 'removal';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
 export type DraftComponent = DraftedComponent & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
   QueryCollection &
   Revised;
 export type DraftVariable = DraftedVariable & Revised;
-/** What only a draft has for its pages to use, with the revision of each. */
+export type DraftRemoval = z.infer<typeof removalChange> & Revised;
+/** What a draft has for its pages to use, with the revision of each. */
 export type DraftContents = Pick<Drafted, 'draftId'> & {
   components: DraftComponent[];
   collections: DraftCollection[];
   variables: DraftVariable[];
+  removed: DraftRemoval[];
 };
 
 /**
@@ -166,6 +187,17 @@ export function roomInDraft(
 /** Tells an agent, or the person, what a draft cannot do. */
 export function refuse(problem: string) {
   return Effect.fail(new PageEditError({ problem }));
+}
+
+/** Refuses to change something that the draft deletes. */
+export function requireKept({ removed }: Pick<Draft, 'removed'>, id: string) {
+  const removal = removed.find((item) => item.id === id);
+
+  return removal
+    ? refuse(
+        `This draft deletes ${removal.name}. Take that back with undo_change first.`,
+      )
+    : Effect.void;
 }
 
 /** Why something other parts of a draft use cannot be taken out of it. */
@@ -281,6 +313,7 @@ const makeDraftStore = Effect.gen(function* () {
       variables: ofKind('variable'),
       images: ofKind('image'),
       redirects: ofKind('redirects')[0],
+      removed: ofKind('removal'),
       changes,
       version: versionOf(changes),
     };
@@ -325,7 +358,7 @@ const makeDraftStore = Effect.gen(function* () {
     );
   });
 
-  /** What only this draft has for its pages to use. */
+  /** What this draft has for its pages to use, and what it deletes. */
   const readDrafted = Effect.fnUntraced(function* (
     draftId: string,
     partId: string,
@@ -334,10 +367,12 @@ const makeDraftStore = Effect.gen(function* () {
       'component',
       'collection',
       'variable',
+      'removal',
     ]);
     const components: DraftComponent[] = [];
     const collections: DraftCollection[] = [];
     const variables: DraftVariable[] = [];
+    const removed: DraftRemoval[] = [];
 
     for (const { kind, id, revision, document } of rows) {
       const stored = JSON.parse(document);
@@ -367,6 +402,14 @@ const makeDraftStore = Effect.gen(function* () {
           scope: { project: false, apps: [partId], pages: [] },
         });
       }
+
+      if (kind === 'removal') {
+        removed.push({
+          ...(yield* parseInput(removalChange, stored)),
+          id,
+          revision,
+        });
+      }
     }
 
     return {
@@ -374,6 +417,7 @@ const makeDraftStore = Effect.gen(function* () {
       components,
       collections,
       variables,
+      removed,
     } satisfies DraftContents;
   });
 
@@ -401,7 +445,10 @@ const makeDraftStore = Effect.gen(function* () {
     );
   });
 
-  /** Adds something new to a draft, while the draft has room for it. */
+  /**
+   * Adds something to a draft, while the draft has room for it and does not
+   * delete it.
+   */
   function insertChange(
     projectId: string,
     draftId: string,
@@ -410,7 +457,9 @@ const makeDraftStore = Effect.gen(function* () {
     /** What else changes with it. */
     others: readonly BatchItem<'sqlite'>[] = [],
   ) {
-    return writeDraft(projectId, draftId, guard, [
+    const isKept = sql`NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE ${changeOf(draftId, 'removal', id)})`;
+
+    return writeDraft(projectId, draftId, sql`${guard} AND ${isKept}`, [
       db.insert(draftChanges).values({
         draftId,
         kind,
@@ -472,7 +521,7 @@ const makeDraftStore = Effect.gen(function* () {
   const removeChange = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    kind: Exclude<DraftKind, 'redirects'>,
+    kind: DraftRemoval['kind'],
     resourceId: string,
   ) {
     yield* requireAgent;
