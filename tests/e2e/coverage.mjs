@@ -52,12 +52,9 @@ export const coverage = {
   ],
   'components.spec.ts': componentPropEditor,
   'plugins.spec.ts': [
-    'plugins/lucide/**',
-    'plugins/simple-icons/**',
     'plugins/icons/**',
-    'packages/backend/src/plugins/**',
-    'apps/studio/plugin-files.ts',
     'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',
+    'apps/studio/src/routes/_studio/projects/-utils/plugin-installs.ts',
     'apps/studio/src/routes/_studio/-hooks/plugin-installs.ts',
   ],
   'published-data.spec.ts': [

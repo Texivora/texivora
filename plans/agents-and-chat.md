@@ -80,7 +80,7 @@ Built only as far as a real site needs it, and useful without an agent too:
 
 ## 5. Icon packs and plugins from Studio
 
-Today the plugins are two icon packs that are listed in the code. People should be able to add any pack, and to make a plugin, without a developer. A plugin here is still only data, as [icon packs as plugins](static-site-essentials.md#icon-packs-as-plugins) describes.
+The plugins were two icon packs that are listed in the code. People should be able to add any pack, and to make a plugin, without a developer. A plugin here is still only data, as [icon packs as plugins](static-site-essentials.md#icon-packs-as-plugins) describes.
 
 - **Add any icon pack:** search the open packs that Iconify publishes, or upload SVG files. Both get the checks that packs have today.
 - **Make a plugin in Studio:** its name, its contents and its license. It is private to its workspace, and its maker chooses who in the workspace can use it.
@@ -167,4 +167,5 @@ Agreed on 2026-12-24.
 - **Open icon packs are built:** the owner of a workspace searches the packs that Iconify publishes and adds one, which all projects of the workspace can install.
 - **Uploading SVG files is built:** the owner drops a folder of icons they bought or drew, sees how they will look, says who made them and under which license, and gets a pack like any other.
 - **Editing a plugin is built:** the owner changes its name, description and license, and chooses which projects can use it.
-- **Changing the icons of a pack is built:** the owner adds, replaces and removes icons of a pack they brought, in every project that has it. Several styles in one pack is next.
+- **One list is built:** the Plugins page shows every pack there is, to search, install and cancel in place. The two packs that came with Studio are gone, because the open packs have them too.
+- **Changing the icons of a pack is built:** the owner adds, replaces and removes icons of a pack they brought, in every project that has it. Several styles in one pack comes later.

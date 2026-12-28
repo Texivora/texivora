@@ -16,7 +16,6 @@ import { define } from './define';
 
 const projectInput = z.object({ projectId: z.uuid() }).strict();
 const installInput = projectInput.extend({ pluginId: z.uuid() });
-const dismissInput = z.object({ installId: z.uuid() }).strict();
 const removeInput = projectInput.extend({ installationId: z.uuid() });
 const startPackInput = projectInput.extend({ pack: newIconPack });
 const pluginInput = projectInput.extend({ pluginId: z.uuid() });
@@ -45,12 +44,6 @@ export const plugins = {
     .input(installInput)
     .run(({ projectId, pluginId }) =>
       Plugins.use((service) => service.installPlugin(projectId, pluginId)),
-    ),
-  dismiss: define
-    .member('project_plugin.dismiss')
-    .input(dismissInput)
-    .run(({ installId }) =>
-      Plugins.use((service) => service.dismissInstall(installId)),
     ),
   startPack: define
     .member('workspace_plugin.start_pack')
@@ -87,6 +80,12 @@ export const plugins = {
       IconPacks.use((service) =>
         service.finishPack(projectId, pluginId, contents),
       ),
+    ),
+  discardPack: define
+    .member('workspace_plugin.discard_pack')
+    .input(pluginInput)
+    .run(({ projectId, pluginId }) =>
+      IconPacks.use((service) => service.discardPack(projectId, pluginId)),
     ),
   change: define
     .member('workspace_plugin.change')

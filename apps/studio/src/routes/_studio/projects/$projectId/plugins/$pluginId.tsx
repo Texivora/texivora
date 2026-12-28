@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import {
+  isPluginAt,
   offeredPlugins,
   pluginSearch,
   pluginsQueryOptions,
@@ -24,8 +25,14 @@ export const Route = createFileRoute(
     ]);
     const project = projects.find(({ id }) => id === projectId);
     const canDesign = project ? roleAllows(project.role, 'design') : false;
+    const canManage = project ? roleAllows(project.role, 'manage') : false;
+    const found = offeredPlugins(plugins, canDesign).some((plugin) =>
+      isPluginAt(plugin, pluginId),
+    );
 
-    if (!offeredPlugins(plugins, canDesign).some(({ id }) => id === pluginId)) {
+    // Only the browser reads the open packs, which owners see too. The page
+    // tells them when it is not one of those either.
+    if (!found && !canManage) {
       throw notFound();
     }
   },

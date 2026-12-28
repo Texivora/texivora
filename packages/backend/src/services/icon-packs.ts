@@ -153,7 +153,9 @@ const makeIconPacks = Effect.gen(function* () {
         origin,
         version,
         author: pack.author.name,
-        definition: JSON.stringify(defineIconPack(pack)),
+        definition: JSON.stringify(
+          defineIconPack({ ...pack, samples: Object.keys(pack.samples) }),
+        ),
         drawings: JSON.stringify(pack.samples),
         icons,
       },
@@ -239,6 +241,25 @@ const makeIconPacks = Effect.gen(function* () {
       new TextEncoder().encode(JSON.stringify(yield* checkDrawings(icons))),
       'application/json',
     );
+  });
+
+  /** Forgets a pack or a change whose icons will not all be sent. */
+  const discardPack = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+  ) {
+    const { audit, authorized, workspaceId } = yield* scope(projectId);
+    const plugin = yield* requirePlugin(workspaceId, pluginId, 'adding');
+
+    // Refused when it was finished since, so that one stays whole.
+    yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
+      [
+        db.delete(workspacePlugins).where(eq(workspacePlugins.id, pluginId)),
+        audit('workspace_plugin.discarded'),
+      ],
+    );
+    yield* removeFiles([plugin]);
   });
 
   /** Refuses to take away icons that a project's pages or components show. */
@@ -387,7 +408,14 @@ const makeIconPacks = Effect.gen(function* () {
     );
   });
 
-  return { finishPack, readIcons, startIconChange, startPack, storeIcons };
+  return {
+    discardPack,
+    finishPack,
+    readIcons,
+    startIconChange,
+    startPack,
+    storeIcons,
+  };
 });
 
 export class IconPacks extends Context.Service<IconPacks>()(

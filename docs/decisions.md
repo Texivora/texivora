@@ -16,6 +16,17 @@ December used about 7,170 GitHub minutes, $43 against the $18 a month that the p
 - **One run can check a whole stack,** started by hand on its top branch.
 - **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
 
+## 2026-12-26 — The Plugins page lists every icon pack there is
+
+Studio came with two icon packs, and a workspace's owner found all others in a dialog.
+
+- **There are no included packs any more.** The open packs have the same two and 280 others, so ours only added code, build steps and a second way to install. Projects that have one keep it, with its icons.
+- **Open packs are plugins in the list,** with the same card, search and Install button. Only the owner of the workspace sees those it does not have yet, because only they can add plugins to it.
+- **The browser installs, and can be stopped.** Reading a large pack takes more than a Worker may use, so the page has always done it for open packs. Installing in the background after the response is gone with the packs that used it. An install ends when Studio is closed, so the browser asks first.
+- **A card says under which license a plugin is,** because it can be installed from there.
+- **Its progress is where its Install button was,** with a button that cancels it and deletes what was stored.
+- **Uploading icons opens beside the list,** as a plugin does, instead of over it.
+
 ## 2026-12-26 — One plugin package holds everything about icons
 
 What a pack is, how it is checked and how it is stored was spread over a package, five Studio files and one backend service.

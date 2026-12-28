@@ -69,10 +69,11 @@ export const operations = [
   ),
   ...registerOperations('project_plugins', 'list'),
   ...registerOperations('project_icons', 'list', 'read'),
-  ...registerOperations('project_plugin', 'install', 'remove', 'dismiss'),
+  ...registerOperations('project_plugin', 'install', 'remove'),
   ...registerOperations(
     'workspace_plugin',
     'start_pack',
+    'discard_pack',
     'read_icons',
     'start_icon_change',
     'store_icons',

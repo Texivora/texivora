@@ -189,9 +189,6 @@ export const listPlugins = createServerFn({ method: 'GET' })
 export const installPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('install'))
   .handler(({ data }) => getOperations().plugins.install(data));
-export const dismissPluginInstall = createServerFn({ method: 'POST' })
-  .validator(getPluginInput('dismiss'))
-  .handler(({ data }) => getOperations().plugins.dismiss(data));
 export const removePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('remove'))
   .handler(({ data }) => getOperations().plugins.remove(data));
@@ -210,6 +207,9 @@ export const storeIcons = createServerFn({ method: 'POST' })
 export const finishIconPack = createServerFn({ method: 'POST' })
   .validator(getPluginInput('finishPack'))
   .handler(({ data }) => getOperations().plugins.finishPack(data));
+export const discardIconPack = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('discardPack'))
+  .handler(({ data }) => getOperations().plugins.discardPack(data));
 export const changePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('change'))
   .handler(({ data }) => getOperations().plugins.change(data));

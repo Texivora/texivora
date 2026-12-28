@@ -21,7 +21,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** Deletes a plugin that the workspace added, after asking. */
 export function PluginDeleteButton({
-  plugin: { id, name },
+  plugin: { id, name, origin },
 }: {
   plugin: ProjectPlugin;
 }) {
@@ -60,8 +60,10 @@ export function PluginDeleteButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            No project in this workspace can install it after that. Sites that
-            are already published keep their icons.
+            {origin
+              ? 'You can install it again from the open icon packs.'
+              : 'No project in this workspace can install it after that.'}{' '}
+            Sites that are already published keep their icons.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -2,10 +2,12 @@ import {
   mutationOptions,
   type QueryClient,
   queryOptions,
+  skipToken,
 } from '@tanstack/react-query';
 import { createClientOnlyFn } from '@tanstack/react-start';
 import {
   drawSvgIcons,
+  type Following,
   type NewIconPack,
   type OnProgress,
   type PackStore,
@@ -15,15 +17,22 @@ import {
   sendIcons,
 } from '@texivora/icons-plugin';
 import type { OpenPack } from '@texivora/icons-plugin/open-packs';
+import { describePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import {
+  discardIconPack,
   finishIconPack,
   readPackIcons,
   startIconChange,
   startIconPack,
   storeIcons,
 } from '../../../../server/functions';
-import { type ProjectPlugin, refreshPlugins } from './plugins';
+import { notify } from '../../-utils/notify';
+import {
+  type ListedPlugin,
+  type ProjectPlugin,
+  refreshPlugins,
+} from './plugins';
 
 // Reading packs is work for the browser, and large, so neither the server nor
 // a page that does not add icons loads it.
@@ -61,28 +70,30 @@ function workspaceStore(projectId: string, pluginId: string): PackStore {
   };
 }
 
-/** Adds a pack to the project's workspace and installs it in the project. */
+/**
+ * Adds a pack to the project's workspace and installs it in the project. What
+ * was stored of one that is stopped or fails is deleted.
+ */
 async function addPack(
   projectId: string,
   pack: NewIconPack,
   content: Parameters<typeof sendIcons>[1],
-  onProgress: OnProgress,
+  following: Following,
 ) {
   const { pluginId } = await startIconPack({ data: { projectId, pack } });
 
-  await sendIcons(workspaceStore(projectId, pluginId), content, onProgress);
+  try {
+    await sendIcons(workspaceStore(projectId, pluginId), content, following);
+  } catch (cause) {
+    // What stays behind is cleared the next time a pack is added.
+    await discardIconPack({ data: { projectId, pluginId } }).catch(
+      () => undefined,
+    );
+
+    throw cause;
+  }
 
   return pluginId;
-}
-
-/** Shows a pack that was just added, and its icons, wherever they are listed. */
-function refreshAddedPack(projectId: string) {
-  return (
-    _added: unknown,
-    _pack: unknown,
-    _result: unknown,
-    { client }: { client: QueryClient },
-  ) => refreshPlugins(client, projectId);
 }
 
 /** Shows what changed about a pack in every project that lists it. */
@@ -98,42 +109,63 @@ export function refreshChangedPack(
   ]);
 }
 
-/** The open icon packs there are, by name. */
+/** An open pack as the list of plugins shows it, before it is installed. */
+function listOpenPack(openPack: OpenPack): ListedPlugin {
+  const { origin, plugin } = openPack;
+
+  return {
+    ...describePlugin(plugin),
+    id: origin,
+    version: '',
+    origin,
+    offered: true,
+    editable: undefined,
+    drawings: {},
+    installation: undefined,
+    openPack,
+  };
+}
+
+/** The open icon packs there are, as plugins that can be installed. */
 export function openPacksQueryOptions() {
   return queryOptions({
     queryKey: ['open-packs'],
-    queryFn: async () => (await loadOpenPacks()).listOpenPacks(),
+    queryFn: async () =>
+      (await (await loadOpenPacks()).listOpenPacks()).map(listOpenPack),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
-/** A few icons of a pack, to see what it looks like before adding it. */
-export function packSamplesQueryOptions(pack: OpenPack) {
+/** A few icons of an open pack, to see what it looks like. */
+export function packSamplesQueryOptions(pack: OpenPack | undefined) {
   return queryOptions({
-    queryKey: ['open-pack-samples', pack.prefix],
-    queryFn: async () => (await loadOpenPacks()).readSamples(pack),
+    queryKey: ['open-pack-samples', pack?.prefix],
+    queryFn: pack
+      ? async () => (await loadOpenPacks()).readSamples(pack)
+      : skipToken,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
 }
 
-/** Copies an open pack to the project's workspace and installs it here. */
-export function addOpenPackMutationOptions(
+/**
+ * Copies an open pack to the project's workspace and installs it here. Tells
+ * how many of its icons were left out.
+ */
+export async function addOpenPack(
   projectId: string,
-  onProgress: OnProgress,
+  openPack: OpenPack,
+  following: Following,
 ) {
-  return mutationOptions({
-    mutationFn: async (open: OpenPack) => {
-      const { readOpenPack } = await loadOpenPacks();
-      const { pack, content, leftOut } = await readOpenPack(open);
+  const { readOpenPack } = await loadOpenPacks();
+  const { pack, content, leftOut } = await readOpenPack(
+    openPack,
+    following.signal,
+  );
 
-      return {
-        pluginId: await addPack(projectId, pack, content, onProgress),
-        leftOut,
-      };
-    },
-    onSuccess: refreshAddedPack(projectId),
-  });
+  await addPack(projectId, pack, content, following);
+
+  return leftOut;
 }
 
 export function readSvgFilesMutationOptions(onProgress: OnProgress) {
@@ -170,10 +202,14 @@ export function uploadPackMutationOptions(
           samples: pickSamples(icons),
         },
         { icons, license: files.license ?? '' },
-        onProgress,
+        { onProgress },
       );
     },
-    onSuccess: refreshAddedPack(projectId),
+    // Here, so that whoever left the page meanwhile is told too.
+    onSuccess: async (_pluginId, { name }, _result, { client }) => {
+      await refreshPlugins(client, projectId);
+      notify.success(`Added ${name}`);
+    },
   });
 }
 
@@ -225,7 +261,7 @@ export function changeIconsMutationOptions(
       await sendIcons(
         workspaceStore(projectId, started.pluginId),
         { icons },
-        onProgress,
+        { onProgress },
       );
     },
     onSuccess: refreshChangedPack,

@@ -17,7 +17,7 @@ import {
   WorkspacePluginError,
 } from '@texivora/kernel';
 import { type Plugin, pluginSchema } from '@texivora/plugin-sdk';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
@@ -95,7 +95,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
       actor,
       authorized: ownsWorkspace(actor.id, workspaceId),
       audit: (
-        operation: `workspace_plugin.${'added' | 'changed' | 'deleted'}`,
+        operation: `workspace_plugin.${'added' | 'changed' | 'deleted' | 'discarded'}`,
       ) =>
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
@@ -130,11 +130,31 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     return plugin ?? (yield* Effect.fail(new AccessDeniedError(undefined)));
   });
 
-  /** Files that stay behind cost little, so this never fails what it is for. */
+  /**
+   * Removes the files of plugins that are gone. One that is still there keeps
+   * them, because it can have been finished while others were cleared. Files
+   * that stay behind cost little, so this never fails what it is for.
+   */
   function removeFiles(plugins: readonly { digest: string; icons: number }[]) {
-    return Effect.forEach(plugins, (plugin) =>
-      storage.remove(packKeys(plugin)),
+    return query(() =>
+      db
+        .select({ digest: workspacePlugins.digest })
+        .from(workspacePlugins)
+        .where(
+          inArray(
+            workspacePlugins.digest,
+            plugins.map(({ digest }) => digest),
+          ),
+        ),
     ).pipe(
+      Effect.andThen((kept) =>
+        Effect.forEach(
+          plugins.filter(
+            ({ digest }) => !kept.some((plugin) => plugin.digest === digest),
+          ),
+          (plugin) => storage.remove(packKeys(plugin)),
+        ),
+      ),
       Effect.catch(() =>
         Effect.sync(() =>
           execution.logger.diagnostic('workspace_plugin.cleanup_failed'),
@@ -249,7 +269,10 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     yield* removeFiles([plugin]);
   });
 
-  /** The plugins a workspace has, and which of them a project can install. */
+  /**
+   * The plugins a workspace has, and which of them a project can install. One
+   * that came with Texivora takes the place of the same one in the workspace.
+   */
   const listReady = Effect.fnUntraced(function* (
     workspaceId: string,
     projectId: string,
@@ -264,13 +287,25 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         .from(workspacePlugins)
         .where(
           and(
-            eq(workspacePlugins.workspaceId, workspaceId),
+            or(
+              eq(workspacePlugins.workspaceId, workspaceId),
+              and(
+                isNull(workspacePlugins.workspaceId),
+                sql`EXISTS (SELECT 1 FROM plugin_installations WHERE plugin_id = ${workspacePlugins.id} AND application_id = ${projectId})`,
+              ),
+            ),
             eq(workspacePlugins.status, 'ready'),
           ),
         ),
     );
+    const included = rows
+      .filter(({ row }) => row.workspaceId === null)
+      .map(({ row }) => row.origin);
+    const listed = rows.filter(
+      ({ row }) => row.workspaceId === null || !included.includes(row.origin),
+    );
 
-    return yield* Effect.forEach(rows, ({ row, owned }) =>
+    return yield* Effect.forEach(listed, ({ row, owned }) =>
       parseInput(drawnIcons, JSON.parse(row.drawings)).pipe(
         Effect.map((drawings) => {
           const plugin = readDefinition(row.definition);
@@ -282,18 +317,19 @@ const makeWorkspacePlugins = Effect.gen(function* () {
             plugin,
             offered: allowed === null || allowed.includes(projectId),
             /** What its owner can change, as it is now. */
-            editable: owned
-              ? {
-                  description: ownDescription(plugin, row),
-                  credits: row.origin
-                    ? null
-                    : {
-                        author: row.author ?? '',
-                        license: plugin.icons!.license,
-                      },
-                  projects: allowed,
-                }
-              : undefined,
+            editable:
+              owned && row.workspaceId
+                ? {
+                    description: ownDescription(plugin, row),
+                    credits: row.origin
+                      ? null
+                      : {
+                          author: row.author ?? '',
+                          license: plugin.icons!.license,
+                        },
+                    projects: allowed,
+                  }
+                : undefined,
           };
         }),
       ),

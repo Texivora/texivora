@@ -8,5 +8,3 @@ node_modules/
 .tanstack/
 playwright-report/
 test-results/
-# Copied from the plugins' packages by apps/studio/plugin-files.ts.
-apps/studio/public/plugins/

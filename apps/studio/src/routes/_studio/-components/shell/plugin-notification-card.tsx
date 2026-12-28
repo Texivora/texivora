@@ -1,27 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { Progress } from '@texivora/ui/components/progress';
-import { Puzzle } from 'lucide-react';
-import type { PluginNotification } from '../../-utils/notifications';
-import { installProgress } from '../../projects/-utils/plugins';
+import { Puzzle, X } from 'lucide-react';
+import type { PluginNotification } from '../../-hooks/plugin-installs';
 import { ClearNotification } from './clear-notification';
+import { NotificationAction } from './notification-action';
 import { NotificationPlace } from './notification-place';
 import { NotificationStatus } from './notification-status';
 
-function installTitle({ plugin, status }: PluginNotification) {
-  switch (status) {
-    case 'running':
-      return `Installing ${plugin}`;
-    case 'completed':
-      return `${plugin} installed`;
-    case 'failed':
-      return `${plugin} not installed`;
-  }
-}
-
-/** A plugin being installed, or how that ended. */
+/** A plugin being installed, or why it could not be. */
 export function PluginNotificationCard({ item }: { item: PluginNotification }) {
-  const { plugin, pluginId, projectId, status } = item;
-  const title = installTitle(item);
+  const { plugin, pluginId, projectId, status, percent, message, cancel } =
+    item;
+  const running = status === 'running';
+  const title = running ? `Installing ${plugin}` : `${plugin} not installed`;
 
   return (
     <li aria-label={title} className='grid gap-2 py-3 text-xs'>
@@ -30,7 +21,12 @@ export function PluginNotificationCard({ item }: { item: PluginNotification }) {
         <span className='min-w-0 flex-1 truncate text-sm font-medium'>
           {title}
         </span>
-        {status !== 'running' && <ClearNotification item={item} />}
+        {running && cancel && (
+          <NotificationAction label='Cancel' onClick={cancel}>
+            <X />
+          </NotificationAction>
+        )}
+        {!running && <ClearNotification item={item} />}
       </div>
       <NotificationPlace item={item}>
         <Link
@@ -43,15 +39,11 @@ export function PluginNotificationCard({ item }: { item: PluginNotification }) {
           <span className='sr-only'>Open plugin</span>
         </Link>
       </NotificationPlace>
-      {status === 'running' && (
-        <Progress
-          value={installProgress(item)}
-          aria-label={`Installing ${plugin}`}
-        />
-      )}
-      {status === 'failed' && (
+      {running ? (
+        <Progress value={percent} aria-label={title} />
+      ) : (
         <p className='text-muted-foreground'>
-          Nothing was added to the project. Open the plugin to try again.
+          {message} Open the plugin to try again.
         </p>
       )}
     </li>

@@ -1,12 +1,23 @@
 import { getRouteApi, Link, useParams } from '@tanstack/react-router';
 import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
+import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useProjectPermission } from '../../../-hooks/project-access';
-import type { ProjectPlugin } from '../../../-utils/plugins';
+import {
+  isPluginAt,
+  type ListedPlugin,
+  pluginFacts,
+} from '../../../-utils/plugins';
+import {
+  usePluginPanelOpen,
+  useSampleDrawings,
+} from '../-hooks/project-plugins';
 import { PluginIcon } from './icon';
-import { PluginInstallButton } from './install-button';
-import { PluginInstallState } from './install-state';
+import {
+  PluginInstallControl,
+  PluginInstallError,
+  PluginInstallProgress,
+} from './install-control';
 import { PluginPreview } from './renderer';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -15,12 +26,14 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
  * A plugin that opens in full when clicked: a card in the grid, and a row
  * once the list is beside an open plugin.
  */
-export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
+export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
-  const canDesign = useProjectPermission('design');
+  const row = usePluginPanelOpen();
+  const drawings = useSampleDrawings(plugin);
   const { id, name, description, category, installation, offered } = plugin;
-  const row = pluginId !== undefined;
+  const open = isPluginAt(plugin, pluginId);
+  const facts = pluginFacts(plugin);
 
   return (
     <motion.li
@@ -31,7 +44,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
       className={cn(
         'relative border bg-card text-card-foreground transition-colors hover:bg-accent/50',
         row ? 'p-3' : 'p-5 shadow-sm',
-        pluginId === id && 'border-primary bg-accent',
+        open && 'border-primary bg-accent',
       )}
     >
       <motion.div layout='position' className='flex flex-col gap-3'>
@@ -48,20 +61,42 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
             {name}
           </Link>
           {!row && <Badge variant='outline'>{category}</Badge>}
-          {installation && <Badge variant='secondary'>Installed</Badge>}
+          {installation && !row && <Badge variant='secondary'>Installed</Badge>}
+          {/* A row has little room, which its name needs more. */}
+          {installation && row && (
+            <Check
+              role='img'
+              aria-label='Installed'
+              className='size-4 shrink-0 text-muted-foreground'
+            />
+          )}
           {!offered && !row && (
             <Badge variant='outline'>Other projects only</Badge>
           )}
-          {canDesign && offered && !installation && !row && (
+          {/* An open plugin shows its own. */}
+          {!open && (
             <div className='ml-auto'>
-              <PluginInstallButton plugin={plugin} />
+              {row ? (
+                <PluginInstallProgress plugin={plugin} />
+              ) : (
+                <PluginInstallControl plugin={plugin} />
+              )}
             </div>
           )}
         </div>
-        {!row && <p className='text-sm text-muted-foreground'>{description}</p>}
-        {!row && <PluginPreview plugin={plugin} />}
-        {/* An open plugin shows its own. */}
-        {pluginId !== id && <PluginInstallState plugin={plugin} />}
+        {!row && (
+          <>
+            <p className='text-sm text-muted-foreground'>
+              {/* It can be installed from here, so its license has to show. */}
+              {[
+                description,
+                ...facts.map(({ label, value }) => `${label}: ${value}.`),
+              ].join(' ')}
+            </p>
+            <PluginPreview plugin={{ ...plugin, drawings }} />
+          </>
+        )}
+        {!open && <PluginInstallError plugin={plugin} />}
       </motion.div>
     </motion.li>
   );

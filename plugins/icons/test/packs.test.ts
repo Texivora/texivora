@@ -2,33 +2,29 @@ import lucide from '@iconify-json/lucide/icons.json' with { type: 'json' };
 import brands from '@iconify-json/simple-icons/icons.json' with {
   type: 'json',
 };
-import { expect, it } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
 import {
   IconPackError,
-  iconSubset,
-  readIconPack,
+  type PackStore,
   readUsableIcons,
+  sendIcons,
 } from '../src/index';
+import { listOpenPacks, readOpenPack } from '../src/open-packs';
+
+afterEach(() => vi.unstubAllGlobals());
 
 function pack(body: string) {
   return { icons: { test: { body } }, width: 24, height: 24 };
 }
 
-it('reads the packs Texivora offers', () => {
-  const { icons, aliases } = readIconPack(lucide);
+it('reads open packs as they are published', () => {
+  const { pack: lines, refused } = readUsableIcons(lucide);
 
-  expect(icons.house).toMatchObject({ width: 24, height: 24 });
-  expect(icons.house!.body).toContain('stroke="currentColor"');
-  expect(icons[aliases.home!]).toBe(icons.house);
-  expect(Object.keys(readIconPack(brands).icons)).toContain('github');
-});
-
-it('keeps the named icons of a pack, by any plain name', () => {
-  const { icons } = readIconPack(lucide);
-  const subset = readIconPack(iconSubset(lucide, ['home', 'search']));
-
-  expect(subset.icons).toEqual({ home: icons.house, search: icons.search });
-  expect(() => iconSubset(lucide, ['no-such-icon'])).toThrow('no-such-icon');
+  expect(refused).toEqual([]);
+  expect(lines.icons.house).toMatchObject({ width: 24, height: 24 });
+  expect(lines.icons.house!.body).toContain('stroke="currentColor"');
+  expect(lines.icons[lines.aliases.home!]).toBe(lines.icons.house);
+  expect(Object.keys(readUsableIcons(brands).pack.icons)).toContain('github');
 });
 
 it('leaves out the icons of an open pack that do more than draw', () => {
@@ -52,10 +48,10 @@ it('keeps a drawing', () => {
   const body =
     '<g fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v.5l-1e1 2z"/><circle cx="12" cy="12" r="3"/></g>';
 
-  expect(readIconPack(pack(body)).icons.test!.body).toBe(body);
+  expect(readUsableIcons(pack(body)).pack.icons.test!.body).toBe(body);
 });
 
-it('refuses a pack with an icon that could do more than draw', () => {
+it('leaves out every icon that could do more than draw', () => {
   for (const body of [
     '<script>alert(1)</script>',
     '<path d="M0 0" onload="alert(1)"/>',
@@ -75,12 +71,89 @@ it('refuses a pack with an icon that could do more than draw', () => {
     '',
     '<g>'.repeat(50),
   ]) {
-    expect(() => readIconPack(pack(body)), body).toThrow(IconPackError);
+    expect(readUsableIcons(pack(body)).pack.icons, body).toEqual({});
   }
 });
 
 it('refuses other files', () => {
   for (const input of [null, {}, { icons: {} }, { icons: { a: {} } }]) {
-    expect(() => readIconPack(input)).toThrow(IconPackError);
+    expect(() => readUsableIcons(input)).toThrow(IconPackError);
   }
+});
+
+it('sends nothing more once it is stopped', async () => {
+  const stop = new AbortController();
+  const done: string[] = [];
+  const store: PackStore = {
+    storeFile: async (file) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      stop.abort();
+      done.push(`file ${file}`);
+    },
+    finish: async () => {
+      done.push('finish');
+    },
+  };
+  const icon = { body: '<path d="M0 0"/>', width: 24, height: 24 };
+  const icons = Object.fromEntries(
+    Array.from({ length: 2000 }, (_, index) => [`icon-${index}`, icon]),
+  );
+
+  await expect(
+    sendIcons(store, { icons }, { signal: stop.signal }),
+  ).rejects.toThrow();
+  // Those that were on their way are waited for, so they can be deleted.
+  expect(done).toEqual(['file 0', 'file 1', 'file 2', 'file 3']);
+});
+
+it('keeps the license that the makers of an open pack wrote', async () => {
+  const own = 'ISC License\n\nCopyright (c) Line drawers\n\nThe MIT License';
+  const common =
+    'ISC License:\n\nCopyright (c) 2004-2010 by Internet Systems Consortium, Inc.\nCopyright (c) 1995-2003 by Internet Software Consortium\n\nPermission';
+  let status = 200;
+  vi.stubGlobal('fetch', async (address: string) => {
+    if (address.startsWith('https://raw.githubusercontent.com/')) {
+      expect(address).toBe(
+        'https://raw.githubusercontent.com/lines/lines/main/LICENSE',
+      );
+
+      return new Response(own, { status });
+    }
+
+    if (address.endsWith('/collections')) {
+      return Response.json({
+        lines: {
+          name: 'Lines',
+          total: 1,
+          author: { name: 'Line drawers' },
+          license: {
+            title: 'ISC',
+            spdx: 'ISC',
+            url: 'https://github.com/lines/lines/blob/main/LICENSE',
+          },
+          samples: ['test'],
+        },
+      });
+    }
+
+    return Response.json(
+      address.includes('spdx-license-list')
+        ? { licenseText: common }
+        : { version: '1.0.0', ...pack('<path d="M0 0"/>') },
+    );
+  });
+  const [lines] = await listOpenPacks();
+  const license = async () => (await readOpenPack(lines!)).content.license;
+
+  expect(await license()).toContain(own);
+
+  // Without that file, its author is named and nobody else.
+  status = 404;
+  expect(await license()).toContain(
+    'ISC License:\n\nCopyright (c) Line drawers\n\nPermission',
+  );
+
+  // Not reading it now is no reason to leave out who made the icons.
+  status = 503;
+  await expect(license()).rejects.toThrow('could not be reached');
 });

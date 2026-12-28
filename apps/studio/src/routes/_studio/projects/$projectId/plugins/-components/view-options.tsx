@@ -13,9 +13,9 @@ const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
 const filters = { all: 'All', installed: 'Installed', available: 'Available' };
 const sorts = {
+  installed: 'Installed first',
   name: 'A to Z',
   'name-desc': 'Z to A',
-  installed: 'Installed first',
 };
 
 /** Which plugins are listed, and in what order. */
@@ -69,18 +69,15 @@ export function PluginViewOptions({
       </Select>
       <Select
         disabled={disabled}
-        value={sort ?? 'name'}
+        value={sort ?? 'installed'}
         onValueChange={(value) =>
           change({
-            sort:
-              value === 'name-desc' || value === 'installed'
-                ? value
-                : undefined,
+            sort: value === 'name' || value === 'name-desc' ? value : undefined,
           })
         }
       >
         <SelectTrigger size='sm' aria-label='Sort plugins'>
-          <SelectValue>{sorts[sort ?? 'name']}</SelectValue>
+          <SelectValue>{sorts[sort ?? 'installed']}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {Object.entries(sorts).map(([value, label]) => (

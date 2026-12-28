@@ -8,7 +8,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite-plus';
 import { localMigrations } from './local-migrations';
 import manifest from './package.json' with { type: 'json' };
-import { pluginFiles } from './plugin-files';
 
 // portless serves Studio at a named HTTPS address and says which in
 // PORTLESS_URL, so sign-in trusts that address, in each worktree too.
@@ -78,7 +77,6 @@ export default defineConfig({
   },
   plugins: [
     localMigrations(),
-    pluginFiles(),
     devtools(),
     cloudflare({
       viteEnvironment: { name: 'ssr' },

@@ -15,18 +15,19 @@ export function PluginGallery({
     return drawing ? [{ icon, label, drawing }] : [];
   });
 
-  if (items.length === 0) {
-    return null;
-  }
-
   if (preview) {
     return (
-      <div className='flex flex-wrap gap-4'>
+      // As high without them, because they can come later.
+      <div className='flex min-h-5 flex-wrap gap-4'>
         {items.map(({ icon, drawing }) => (
           <PackIcon key={icon} icon={drawing} />
         ))}
       </div>
     );
+  }
+
+  if (items.length === 0) {
+    return null;
   }
 
   return (

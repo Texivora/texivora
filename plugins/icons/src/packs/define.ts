@@ -95,14 +95,17 @@ function aboutIcons(samples: readonly string[]): AboutSection[] {
   ];
 }
 
-/** Defines the plugin that brings a pack of icons. */
+/** Defines the plugin that brings a pack of icons, whatever they are from. */
 export function defineIconPack({
   name,
   author,
   license,
   icons,
   samples,
-}: NewIconPack): Plugin<'assets'> {
+}: Pick<NewIconPack, 'name' | 'author' | 'license' | 'icons'> & {
+  /** The names of the icons its page shows. */
+  samples: readonly string[];
+}): Plugin<'assets'> {
   return definePlugin({
     type: 'assets',
     name,
@@ -112,7 +115,7 @@ export function defineIconPack({
       ...(author.url && {
         sources: { website: { label: 'Website', url: author.url } },
       }),
-      sections: aboutIcons(Object.keys(samples)),
+      sections: aboutIcons(samples),
     },
     icons: { file: './icons.json', license },
   });

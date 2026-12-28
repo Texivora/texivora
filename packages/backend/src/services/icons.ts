@@ -15,11 +15,10 @@ import {
   iconKey,
   type PackLicense,
 } from '@texivora/kernel';
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { StorageError } from '../errors';
-import { catalog } from '../plugins/catalog';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Storage } from './storage';
@@ -70,48 +69,30 @@ const makeIcons = Effect.gen(function* () {
         .select({
           id: pluginInstallations.pluginId,
           digest: pluginInstallations.artifactDigest,
-          name: sql<
-            string | null
-          >`json_extract(${workspacePlugins.definition}, '$.name')`,
+          name: sql<string>`json_extract(${workspacePlugins.definition}, '$.name')`,
           author: workspacePlugins.author,
           origin: workspacePlugins.origin,
-          license: sql<
-            string | null
-          >`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
+          license: sql<string>`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
         })
         .from(pluginInstallations)
-        .leftJoin(
+        // Others, such as Notes, bring no icons.
+        .innerJoin(
           workspacePlugins,
           eq(workspacePlugins.id, pluginInstallations.pluginId),
         )
-        .where(
-          and(
-            eq(pluginInstallations.applicationId, projectId),
-            or(
-              inArray(
-                pluginInstallations.pluginId,
-                catalog.map((entry) => entry.id),
-              ),
-              isNotNull(workspacePlugins.id),
-            ),
-          ),
-        ),
+        .where(eq(pluginInstallations.applicationId, projectId)),
     );
 
-    return packs.map(({ id, digest, name: own, author, origin, license }) => {
-      const name = own ?? catalog.find((entry) => entry.id === id)!.plugin.name;
-
-      return {
-        id,
-        digest,
-        name,
-        // The text of an open pack names who made it, whatever it is called.
-        credits:
-          author && license && !origin
-            ? writeCredits(name, author, packLicense.parse(JSON.parse(license)))
-            : null,
-      };
-    });
+    return packs.map(({ id, digest, name, author, origin, license }) => ({
+      id,
+      digest,
+      name,
+      // The text of an open pack names who made it, whatever it is called.
+      credits:
+        author && !origin
+          ? writeCredits(name, author, packLicense.parse(JSON.parse(license)))
+          : null,
+    }));
   });
 
   function read<Content>(key: string, content: z.ZodType<Content>) {

@@ -17,6 +17,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMobileBuilder } from '../../-hooks/mobile-builder';
+import { useInstallWarning } from '../../-hooks/plugin-installs';
 import {
   useProjectSidebar,
   useProjectSidebarMotion,
@@ -43,6 +44,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   const projectSidebar = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();
   const mobileBuilder = useMobileBuilder();
+  useInstallWarning();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
 

@@ -26,7 +26,6 @@ import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
-import { PluginFiles } from '../services/plugin-files';
 import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
@@ -51,8 +50,6 @@ export type BackendEnvironment = {
   WORKSPACE_IMAGES: R2Bucket;
   /** Published site files; absent until an operator creates the bucket. */
   SITES?: R2Bucket | undefined;
-  /** The files Studio serves, which include its plugins' icons. */
-  ASSETS?: Pick<Fetcher, 'fetch'> | undefined;
   /** Takes pictures of pages; without it, agents get none. */
   BROWSER?: BrowserBinding | undefined;
   LOG_LEVEL?: 'debug' | 'info' | 'warn' | 'error' | undefined;
@@ -68,7 +65,6 @@ export function createServices(
     Database.layer(environment.DB),
     Storage.layer(environment.WORKSPACE_IMAGES),
     SiteStorage.layer(environment.SITES),
-    PluginFiles.layer(environment.ASSETS),
     PageBrowser.layer(environment.BROWSER),
     Layer.succeed(Execution, execution),
   );

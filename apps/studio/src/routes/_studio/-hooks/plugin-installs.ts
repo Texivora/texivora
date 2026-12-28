@@ -1,56 +1,81 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef } from 'react';
-import { dismissPluginInstall } from '../../../server/functions';
-import type { Notifications } from '../-utils/notifications';
-import { refreshPlugins } from '../projects/-utils/plugins';
+import { useStore } from '@tanstack/react-store';
+import { useEffect, useMemo } from 'react';
+import {
+  type PluginInstall,
+  pluginInstalls,
+} from '../projects/-utils/plugin-installs';
+import { useWorkspace } from './workspace';
+
+/** An install to notify about, and where it happens. */
+export type PluginNotification = PluginInstall & {
+  kind: 'plugin';
+  id: string;
+  createdAt: number;
+  workspaceId: string;
+  workspace: string;
+  project: string;
+};
+
+/** Has the browser ask before leaving ends an install, wherever one is. */
+export function useInstallWarning() {
+  const running = useStore(pluginInstalls, (installs) =>
+    installs.some(({ status }) => status === 'running'),
+  );
+
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+
+    // The browser does the work, so leaving ends it.
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+
+    window.addEventListener('beforeunload', warn);
+
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [running]);
+}
 
 /**
- * The plugin installs to notify about. The Plugins screen shows them itself,
- * so while it is open its project's are left out, and the finished ones have
- * been seen.
+ * The plugin installs to notify about. The Plugins screen shows its project's
+ * itself, so while it is open they are left out.
  */
-export function usePluginInstalls(notifications: Notifications) {
-  const client = useQueryClient();
+export function usePluginInstalls() {
   const { pathname } = useLocation();
-  const { mutate: dismiss } = useMutation({ mutationFn: dismissPluginInstall });
-  const statuses = useRef(new Map<string, string>());
-  const dismissed = useRef(new Set<string>());
-  const installs = useMemo(
-    () => notifications.filter((item) => item.kind === 'plugin'),
-    [notifications],
-  );
+  const { applications, workspaces } = useWorkspace();
+  const installs = useStore(pluginInstalls, (current) => current);
   const shownProject = /^\/projects\/([^/]+)\/plugins(?:\/|$)/.exec(
     pathname,
   )?.[1];
 
-  useEffect(() => {
-    for (const { id, projectId, status } of installs) {
-      const previous = statuses.current.get(id);
-      statuses.current.set(id, status);
-
-      // Its icons can be used now, wherever the person is.
-      if (status !== 'running' && status !== previous) {
-        void refreshPlugins(client, projectId);
-      }
-
-      if (
-        projectId === shownProject &&
-        status !== 'running' &&
-        !dismissed.current.has(id)
-      ) {
-        dismissed.current.add(id);
-        dismiss({ data: { installId: id } });
-      }
-    }
-  }, [installs, shownProject, client, dismiss]);
-
   return useMemo(
     () =>
-      installs.filter(
-        ({ id, projectId }) =>
-          projectId !== shownProject && !dismissed.current.has(id),
-      ),
-    [installs, shownProject],
+      installs.flatMap((install): PluginNotification[] => {
+        const { projectId, pluginId, startedAt } = install;
+        const project = applications.data?.find(({ id }) => id === projectId);
+
+        if (!project || projectId === shownProject) {
+          return [];
+        }
+
+        const { workspaceId } = project;
+
+        return [
+          {
+            ...install,
+            kind: 'plugin',
+            id: `${projectId}:${pluginId}`,
+            createdAt: startedAt,
+            workspaceId,
+            workspace:
+              workspaces.data?.find(({ id }) => id === workspaceId)?.name ?? '',
+            project: project.name,
+          },
+        ];
+      }),
+    [installs, applications.data, workspaces.data, shownProject],
   );
 }

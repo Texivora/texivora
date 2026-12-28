@@ -131,8 +131,8 @@ function LandingPage() {
                   Icon packs
                 </FeatureTitle>
                 <FeatureDescription>
-                  Install Lucide for interface icons or Simple Icons for brand
-                  logos, then search and place them.
+                  Install any of hundreds of open icon packs or upload your own,
+                  then search and place their icons.
                 </FeatureDescription>
               </Feature>
               <Feature>
