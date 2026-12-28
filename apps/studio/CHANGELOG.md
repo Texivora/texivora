@@ -1,5 +1,65 @@
 # @texivora/studio
 
+## 0.89.4
+
+### Patch Changes
+
+- 732b2c6: A plugin says itself what its owner can edit, and every plugin is edited in the same form.
+- Updated dependencies [732b2c6]
+  - @texivora/backend@0.70.1
+  - @texivora/icons-plugin@0.6.1
+
+## 0.89.3
+
+### Patch Changes
+
+- 8a074d6: Smaller parts of Studio keep their shape while they load too: the image and icon pickers, publishing, a collection's item, a variable and its query, sharing, projects and workspaces.
+
+## 0.89.2
+
+### Patch Changes
+
+- 6d2c2e4: Theme, Assets, Releases, Domains, Redirects and drafts keep their shape while they load, instead of showing a spinner. Every image in the library is now shown in a card of the same height.
+
+## 0.89.1
+
+### Patch Changes
+
+- dfcde86: The Plugins page and the page of a plugin keep their shape while they load, instead of showing a spinner. Going to Plugins while another screen is still loading no longer shows an error.
+
+## 0.89.0
+
+### Minor Changes
+
+- 1000494: Right-click a plugin to open, install, remove, edit or delete it. Plugins show the picture of who makes them, or an icon they bring, and each can be open in a tab of its own.
+
+## 0.88.0
+
+### Minor Changes
+
+- d74261f: The **Plugins** page lists every open icon pack there is, to search and install in one place. While one installs, its card shows how far it is and a button to cancel. **Upload icons** opens beside the list. Lucide and Simple Icons are now installed like any other pack, and projects that have them keep them.
+
+### Patch Changes
+
+- Updated dependencies [d74261f]
+  - @texivora/backend@0.70.0
+  - @texivora/icons-plugin@0.6.0
+
+## 0.87.1
+
+### Patch Changes
+
+- 16a3aa4: Everything Studio knows about icon packs now comes from one icons plugin.
+- Updated dependencies [16a3aa4]
+  - @texivora/backend@0.69.1
+  - @texivora/icons-plugin@0.5.0
+
+## 0.87.0
+
+### Minor Changes
+
+- bc7ee94: The bar below the tabs shows what the open screen can do, instead of the canvas's buttons everywhere. On Plugins it has the search, the filters and Add icon pack, and Ctrl or Cmd with F goes to the search there and in a collection. The bar is complete while a screen loads: only what acts on the screen is disabled until then.
+
 ## 0.86.0
 
 ### Minor Changes
