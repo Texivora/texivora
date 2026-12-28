@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   # A PR stacked on another branch starts no run, so pushing to a stack costs
-  # nothing. The commit hook ran the same checks, and main runs them again
-  # before it deploys. Start one earlier with a manual run on its branch.
+  # nothing. The commit and push hooks ran the same checks, and main runs them
+  # again before it deploys, with every browser test of the affected apps. Start one earlier with a manual run on its branch.
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -140,7 +140,11 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - run: pnpm exec playwright install --with-deps chromium
+      # The machine has Chromium's libraries. Installing them again takes 20
+      # seconds, so that happens only when Chromium does not start.
+      - run: |
+          pnpm exec playwright install --only-shell chromium
+          node scripts/check-browser.mjs || pnpm exec playwright install-deps chromium
       # Builds the apps itself: that takes seconds, waiting for Checks minutes.
       - run: pnpm ci:browser
       - uses: actions/upload-artifact@v7

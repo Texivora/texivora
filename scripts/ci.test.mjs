@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
+  alreadyPassed,
   browserCommand,
   checkCommands,
   commitCommands,
@@ -359,6 +360,18 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       'pnpm ci:browser',
     ],
   );
+});
+
+test('a push repeats browser tests unless the same files passed them all', () => {
+  const record = { tree: 'a', specs: ['editor.spec.ts', 'lists.spec.ts'] };
+
+  assert.equal(alreadyPassed(record, 'a', ['editor.spec.ts']), true);
+  assert.equal(alreadyPassed(record, 'b', ['editor.spec.ts']), false);
+  assert.equal(
+    alreadyPassed(record, 'a', ['editor.spec.ts', 'theme.spec.ts']),
+    false,
+  );
+  assert.equal(alreadyPassed(undefined, 'a', ['editor.spec.ts']), false);
 });
 
 test('integration tests run whenever a package that has them is affected', () => {

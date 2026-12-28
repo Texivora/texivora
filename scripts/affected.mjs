@@ -12,7 +12,8 @@
 //   stacked   whether the PR is on top of another one, which runs nothing until
 //             it targets main
 // Browser tests run once per change: a merge to main reuses its PR's browser run
-// when the merged tree is exactly the tested PR head, even after a failed main run.
+// when the merged tree is exactly the tested PR head, even after a failed main
+// run. The PR must have run whole suites, because main never runs less.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
@@ -163,11 +164,19 @@ export function readSuites() {
 
 /**
  * The browser specs a change needs, file by file. A spec file runs when it
- * changes. A source file runs every spec that claims it in coverage.mjs; when
- * no spec of the app it affects claims it, that app's whole suite runs. Unit
- * tests never run browser specs.
+ * changes, and a source file runs every spec that claims it in coverage.mjs.
+ * Unit tests never run browser specs. The scope says when a source file also
+ * runs the whole suite of each app it affects:
+ *   chosen   when no spec of that app claims it, for a PR and before a push
+ *   whole    always, on main, so a wrong claim is found before a deploy
+ *   claimed  never, for a commit, whose push runs the rest
  */
-export function selectSpecs(files, workspace, suites, claims = coverage) {
+export function selectSpecs(
+  files,
+  workspace,
+  suites,
+  { claims = coverage, scope = 'chosen' } = {},
+) {
   const selected = new Set();
   const appOf = (spec) =>
     Object.keys(suites).find((app) => suites[app].includes(spec));
@@ -203,8 +212,15 @@ export function selectSpecs(files, workspace, suites, claims = coverage) {
       }
     }
 
+    if (scope === 'claimed') {
+      continue;
+    }
+
     for (const app of apps) {
-      if (!claimed.some((candidate) => appOf(candidate) === app)) {
+      if (
+        scope === 'whole' ||
+        !claimed.some((candidate) => appOf(candidate) === app)
+      ) {
         for (const candidate of suites[app]) {
           selected.add(candidate);
         }
@@ -225,8 +241,8 @@ export function specApps(specs, suites) {
 }
 
 // Test seconds for one machine. Its two workers share them, so they take about
-// half as long, after a minute or so of setup that every machine repeats.
-const shardSeconds = 250;
+// half as long, after a setup of up to a minute that every machine repeats.
+const shardSeconds = 125;
 const maxShards = 6;
 const unknownSeconds = 20;
 
@@ -241,6 +257,9 @@ export function shardSpecs(specs, suites, seconds = durations) {
     specs.length,
     maxShards,
     Math.max(1, Math.ceil(total / shardSeconds)),
+  );
+  const whole = specApps(specs, suites).every((app) =>
+    suites[app].every((spec) => specs.includes(spec)),
   );
   const shards = Array.from({ length: count }, () => ({
     specs: [],
@@ -259,8 +278,8 @@ export function shardSpecs(specs, suites, seconds = durations) {
 
   return shards.map((shard, index) => ({
     apps: specApps(shard.specs, suites),
-    // Part of the check's name, which testedApps reads.
-    part: `${index + 1} of ${count}`,
+    // Part of the check's name. testedApps reads only the parts of whole suites.
+    part: `${index + 1} of ${count}${whole ? '' : ', selected'}`,
     specs: shard.specs,
   }));
 }
@@ -278,8 +297,8 @@ export function isStackedLayer(baseRef) {
 }
 
 /**
- * The apps whose browser tests passed, which each check names. A machine runs
- * only part of the specs, so its check counts once every other part of the
+ * The apps whose whole browser suites passed, which each check names. A machine
+ * runs only part of the specs, so its check counts once every other part of the
  * same workflow run (GitHub's check suite) passed.
  */
 export function testedApps(checks) {
@@ -499,7 +518,9 @@ function main() {
   const checked = withoutConfigs(files, configs);
   const result = { ...resolveAffected(checked, workspace), configs };
   const suites = readSuites();
-  result.specs = selectSpecs(checked, workspace, suites);
+  result.specs = selectSpecs(checked, workspace, suites, {
+    scope: process.env.BASE_SHA ? 'chosen' : 'whole',
+  });
   result.e2e = specApps(result.specs, suites);
   result.since = runsRelatedTests(checked, workspace)
     ? readMergeBase(base)

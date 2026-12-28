@@ -1,11 +1,18 @@
 #!/bin/sh
-# A changeset covers a whole PR, so it is checked here rather than per commit.
+# What covers a whole PR is checked here rather than per commit: its changeset,
+# and the browser tests of every app it affects.
 set -e
+
+# Git lists what it pushes. Deleting a branch adds nothing to check.
+if ! grep -qv '^(delete) '; then
+  exit 0
+fi
+
 branch=$(git rev-parse --abbrev-ref HEAD)
 
 case "$branch" in
   main | HEAD | changeset-release/main) exit 0 ;;
 esac
 
-# Git already sends its own hook input here; nothing below reads it.
 pnpm changeset:check </dev/null
+pnpm check:push </dev/null

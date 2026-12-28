@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   readGitFile,
@@ -20,8 +21,8 @@ export const policyCommands = [['test:scripts'], ['format:check']];
 
 /**
  * What the commit hook runs: the commands CI runs for what the commit
- * affects, chosen by the same rules. Browser tests run here even for a
- * stacked PR, which CI does not check until it targets main.
+ * affects, chosen by the same rules. Of the browser tests it runs only those
+ * that changed or claim a changed file; the push hook runs the rest.
  */
 export function commitCommands(projects, affected) {
   return [
@@ -69,6 +70,73 @@ function readStagedFiles() {
   )
     .split('\0')
     .filter(Boolean);
+}
+
+function readGit(...args) {
+  return execFileSync('git', args, { encoding: 'utf8' }).trim();
+}
+
+/**
+ * Every path changed by the commits that no remote branch has yet. For a new
+ * branch of a stack these are its own commits, and later only what a push adds.
+ */
+function readUnpushedFiles() {
+  const files = readGit(
+    'log',
+    '-m',
+    '--first-parent',
+    '--no-renames',
+    '--name-only',
+    '--format=',
+    'HEAD',
+    '--not',
+    '--remotes',
+  );
+
+  return [...new Set(files.split('\n').filter(Boolean))];
+}
+
+/** Whether an earlier run passed all these specs on exactly the same files. */
+export function alreadyPassed(record, tree, specs) {
+  return (
+    record?.tree === tree && specs.every((spec) => record.specs.includes(spec))
+  );
+}
+
+/**
+ * The browser tests of what a push adds. A stacked PR is not checked in CI, so
+ * this is where its whole browser suite runs. What passed is remembered, so
+ * a push that GitHub refused does not run it again.
+ */
+function runPushTests(run) {
+  const suites = readSuites();
+  const specs = selectSpecs(readUnpushedFiles(), readWorkspace(), suites);
+  const tree = readGit('rev-parse', 'HEAD^{tree}');
+  const file = readGit('rev-parse', '--git-path', 'browser-tests-passed.json');
+  const record = existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : undefined;
+
+  if (!specs.length || alreadyPassed(record, tree, specs)) {
+    return 0;
+  }
+
+  if (readGit('status', '--porcelain', '--untracked-files=no')) {
+    throw new Error(
+      'Commit or stash your changes first: the browser tests run on the files on disk.',
+    );
+  }
+
+  const status = runCommands(
+    [browserCommand(specApps(specs, suites), specs)],
+    run,
+  );
+
+  if (status === 0) {
+    writeFileSync(file, JSON.stringify({ tree, specs }));
+  }
+
+  return status;
 }
 
 const integrationScripts = ['test:integration'];
@@ -183,7 +251,7 @@ function readCommitAffected() {
   const files = withoutConfigs(staged, configs);
   const workspace = readWorkspace();
   const suites = readSuites();
-  const specs = selectSpecs(files, workspace, suites);
+  const specs = selectSpecs(files, workspace, suites, { scope: 'claimed' });
 
   return {
     ...resolveAffected(files, workspace),
@@ -223,8 +291,20 @@ async function main() {
     commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 
+  if (mode === 'push') {
+    process.exitCode = runPushTests(
+      (command) =>
+        spawnSync(process.execPath, [pnpm, ...command], {
+          stdio: 'inherit',
+          env: { ...process.env, CI: 'true' },
+        }).status,
+    );
+
+    return;
+  }
+
   if (!Object.hasOwn(modes, mode)) {
-    throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}>`);
+    throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}|push>`);
   }
 
   const commands = modes[mode]();
