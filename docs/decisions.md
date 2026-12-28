@@ -1,5 +1,21 @@
 # Decision register
 
+## 2026-12-27 — The whole browser suite runs once per pull request
+
+Almost every commit ran 30 or 31 of the 31 browser spec files, because most source files are claimed by no spec. That made a commit take 8 to 12 minutes.
+
+- **A commit runs only the browser specs that changed or claim a changed file.** The push hook runs the rest, for the commits it adds. The catch is that a fault found only in a browser can show up a few commits later.
+- **`main` ignores the list of claims.** The code that drops things on the canvas was claimed by the images spec and not by the variables spec, which drags a variable there, so neither CI nor `main` would have run it. `main` now runs the whole suite of every app a change affects, and reuses a pull request's run only when that ran whole suites too.
+- **The whole suite takes four machines instead of two.** Each repeats about a minute of setup, so this costs about two more minutes of Blacksmith's and saves one of waiting. Six would save little more. More workers on one machine save nothing: four took as long as two, and six took longer and failed a test.
+
+## 2026-12-27 — Stacked pull requests no longer run checks in CI
+
+December used about 7,170 GitHub minutes, $43 against the $18 a month that the plan includes. Checks on pull requests were 4,000 of them, reviews and what runs after a merge 1,600 each. 232 pull requests ran their checks 570 times.
+
+- **A stacked pull request starts no run.** Each push to a stack ran the checks of several pull requests. The commit and push hooks run the same commands first, a stack is merged in one go, and `main` runs everything again before it deploys. The catch is that a fault which only shows in CI is found later.
+- **One run can check a whole stack,** started by hand on its top branch.
+- **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
+
 ## 2026-12-26 — A pack's new icons reach every project at once
 
 The owner of a workspace can add, replace and remove icons of a pack they brought.

@@ -5,12 +5,18 @@
 //
 // Claim a file only for every spec that exercises it. A claim from a spec of
 // the file's own app replaces that app's whole suite, so a claim that misses a
-// spec skips it. A claim from another app's spec only adds that spec.
+// spec skips it until main, which always runs whole suites. A claim from another
+// app's spec only adds that spec.
 const componentPropEditor = [
   'apps/studio/src/routes/_studio/projects/-components/editor/components/props-editor.tsx',
   'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-details.tsx',
   'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-drag.tsx',
   'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-placement.ts',
+];
+
+// Images and variables are both dropped on the canvas.
+const contentDrop = [
+  'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts',
 ];
 
 export const coverage = {
@@ -38,9 +44,7 @@ export const coverage = {
   'collection-lists.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
   ],
-  'page-images.spec.ts': [
-    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts',
-  ],
+  'page-images.spec.ts': contentDrop,
   'text-links.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-token.tsx',
@@ -74,6 +78,7 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/theme/sortable-row.tsx',
   ],
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
+  'variables.spec.ts': contentDrop,
   // Opens Studio's sign-in from the website and follows its link back.
   'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],
 };

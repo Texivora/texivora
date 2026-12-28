@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   readGitFile,
@@ -20,8 +21,8 @@ export const policyCommands = [['test:scripts'], ['format:check']];
 
 /**
  * What the commit hook runs: the commands CI runs for what the commit
- * affects, chosen by the same rules. Browser tests run here even for a
- * stacked PR, whose CI run skips them until it targets main.
+ * affects, chosen by the same rules. Of the browser tests it runs only those
+ * that changed or claim a changed file; the push hook runs the rest.
  */
 export function commitCommands(projects, affected) {
   return [
@@ -69,6 +70,134 @@ function readStagedFiles() {
   )
     .split('\0')
     .filter(Boolean);
+}
+
+function readGit(...args) {
+  return execFileSync('git', args, { encoding: 'utf8' }).trim();
+}
+
+/** The commits on this branch that no remote branch has yet, newest first. */
+function readUnpushedCommits() {
+  return readGit('rev-list', '--first-parent', 'HEAD', '--not', '--remotes')
+    .split('\n')
+    .filter(Boolean);
+}
+
+/**
+ * Every path changed by the unpushed commits. For a new branch of a stack
+ * these are its own commits, and later only what a push adds.
+ */
+function readUnpushedFiles() {
+  const oldest = readUnpushedCommits().at(-1);
+
+  if (!oldest) {
+    return [];
+  }
+
+  const log = readGit(
+    'log',
+    '-m',
+    '--first-parent',
+    '--no-renames',
+    '--name-only',
+    '--format=',
+    'HEAD',
+    '--not',
+    '--remotes',
+  );
+  const files = [...new Set(log.split('\n').filter(Boolean))];
+
+  // As in a commit, no browser test reads what only production uses.
+  return withoutConfigs(
+    files,
+    productionConfigApps(
+      files,
+      (file) => readGitFile(`${oldest}^`, file),
+      (file) => readGitFile('HEAD', file),
+    ),
+  );
+}
+
+/** The specs that no earlier run passed on exactly the same files. */
+export function remainingSpecs(record, tree, specs) {
+  return record?.tree === tree
+    ? specs.filter((spec) => !record.specs.includes(spec))
+    : specs;
+}
+
+/** What passed on these files, with what earlier runs passed on them. */
+export function addPassed(record, tree, specs) {
+  return {
+    tree,
+    specs: [
+      ...new Set([...(record?.tree === tree ? record.specs : []), ...specs]),
+    ],
+  };
+}
+
+function passedFile() {
+  return readGit('rev-parse', '--git-path', 'browser-tests-passed.json');
+}
+
+function readPassed() {
+  const file = passedFile();
+
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+}
+
+/**
+ * Remembers specs that passed on the files in the index. The tests read the
+ * files on disk, so nothing is remembered when those hold anything else.
+ */
+function rememberPassed(specs) {
+  const others = [
+    readGit('diff', '--name-only'),
+    readGit('ls-files', '--others', '--exclude-standard'),
+  ];
+
+  if (!specs.length || others.some(Boolean)) {
+    return;
+  }
+
+  writeFileSync(
+    passedFile(),
+    JSON.stringify(addPassed(readPassed(), readGit('write-tree'), specs)),
+  );
+}
+
+/**
+ * The browser tests of what a push adds. A stacked PR is not checked in CI, so
+ * this is where its whole browser suite runs. It leaves out what the commit
+ * hook, or a push that GitHub refused, already passed on the same files.
+ */
+function runPushTests(run) {
+  const suites = readSuites();
+  const specs = remainingSpecs(
+    readPassed(),
+    readGit('rev-parse', 'HEAD^{tree}'),
+    selectSpecs(readUnpushedFiles(), readWorkspace(), suites),
+  );
+
+  if (!specs.length) {
+    return 0;
+  }
+
+  if (readGit('status', '--porcelain', '--untracked-files=no')) {
+    throw new Error(
+      'Commit or stash your changes first: the browser tests run on the files on disk.',
+    );
+  }
+
+  const status = runCommands(
+    [browserCommand(specApps(specs, suites), specs)],
+    run,
+  );
+
+  if (status === 0) {
+    rememberPassed(specs);
+  }
+
+  return status;
 }
 
 const integrationScripts = ['test:integration'];
@@ -183,7 +312,7 @@ function readCommitAffected() {
   const files = withoutConfigs(staged, configs);
   const workspace = readWorkspace();
   const suites = readSuites();
-  const specs = selectSpecs(files, workspace, suites);
+  const specs = selectSpecs(files, workspace, suites, { scope: 'claimed' });
 
   return {
     ...resolveAffected(files, workspace),
@@ -202,6 +331,7 @@ async function main() {
   }
 
   const mode = process.argv[2];
+  const affected = mode === 'commit' ? readCommitAffected() : undefined;
   const packageCommands = (scripts) =>
     checkCommands(
       JSON.parse(process.env.PACKAGES ?? '[]'),
@@ -220,24 +350,32 @@ async function main() {
       ),
     ],
     config: () => configCommands(JSON.parse(process.env.CONFIGS ?? '[]')),
-    commit: () => commitCommands(readProjects(), readCommitAffected()),
+    commit: () => commitCommands(readProjects(), affected),
   };
 
+  if (mode === 'push') {
+    process.exitCode = runPushTests(
+      (command) =>
+        spawnSync(process.execPath, [pnpm, ...command], {
+          stdio: 'inherit',
+          env: { ...process.env, CI: 'true' },
+        }).status,
+    );
+
+    return;
+  }
+
   if (!Object.hasOwn(modes, mode)) {
-    throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}>`);
+    throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}|push>`);
   }
 
   const commands = modes[mode]();
-  const env =
-    mode === 'commit'
-      ? {
-          ...process.env,
-          ...commitEnvironment(
-            readCommitAffected(),
-            await findBrowserPort(browserWorkers()),
-          ),
-        }
-      : process.env;
+  const env = affected
+    ? {
+        ...process.env,
+        ...commitEnvironment(affected, await findBrowserPort(browserWorkers())),
+      }
+    : process.env;
 
   process.exitCode = runCommands(
     commands,
@@ -245,6 +383,10 @@ async function main() {
       spawnSync(process.execPath, [pnpm, ...command], { stdio: 'inherit', env })
         .status,
   );
+
+  if (affected && process.exitCode === 0) {
+    rememberPassed(affected.specs);
+  }
 }
 
 if (

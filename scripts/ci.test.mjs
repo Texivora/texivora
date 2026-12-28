@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
+  addPassed,
   browserCommand,
   checkCommands,
   commitCommands,
   commitEnvironment,
   configCommands,
   policyCommands,
+  remainingSpecs,
   runCommands,
 } from './ci.mjs';
 import { readProjects } from './tag-releases.mjs';
@@ -36,6 +38,20 @@ function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
     cancelled: () => cancelled,
   });
 }
+
+test('a stacked PR is neither checked nor reported as passed', () => {
+  for (const job of ['checks', 'passed']) {
+    for (const [stacked, runs] of [
+      ['true', false],
+      ['false', true],
+      // Without an answer, a failed choice of checks is reported.
+      ['', true],
+    ]) {
+      const needs = { affected: { outputs: { stacked } } };
+      assert.equal(jobRuns(job, { needs }), runs, `${job}: ${stacked}`);
+    }
+  }
+});
 
 test('release jobs proceed after passing CI with skipped browser tests', () => {
   for (const [job, event, ref] of [
@@ -345,6 +361,24 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       'pnpm ci:browser',
     ],
   );
+});
+
+test('a push runs only the browser tests that the same files have not passed', () => {
+  const committed = addPassed(undefined, 'a', ['editor.spec.ts']);
+  const specs = ['editor.spec.ts', 'theme.spec.ts'];
+
+  assert.deepEqual(remainingSpecs(undefined, 'a', specs), specs);
+  assert.deepEqual(remainingSpecs(committed, 'a', specs), ['theme.spec.ts']);
+  assert.deepEqual(remainingSpecs(committed, 'b', specs), specs);
+
+  const pushed = addPassed(committed, 'a', ['theme.spec.ts']);
+
+  assert.deepEqual(remainingSpecs(pushed, 'a', specs), []);
+  // Other files start over.
+  assert.deepEqual(addPassed(pushed, 'b', ['lists.spec.ts']), {
+    tree: 'b',
+    specs: ['lists.spec.ts'],
+  });
 });
 
 test('integration tests run whenever a package that has them is affected', () => {

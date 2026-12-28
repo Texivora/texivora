@@ -306,6 +306,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: [],
       e2e: [],
       configs: [],
+      stacked: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
@@ -317,6 +318,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: ['@texivora/studio'],
       e2e: ['studio'],
       configs: [],
+      stacked: false,
       deploy: ['studio'],
       specs: ['editor.spec.ts'],
       shards: [{ apps: ['studio'], part: '1 of 1', specs: ['editor.spec.ts'] }],
@@ -332,6 +334,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), {
       packages: [],
       e2e: [],
+      stacked: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
@@ -349,6 +352,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: [],
       e2e: [],
       configs: ['studio'],
+      stacked: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
@@ -581,6 +585,17 @@ test('only successful browser checks count, for the apps they name', () => {
   assert.deepEqual(testedApps([first, { ...second, suite: 2 }]), []);
   assert.deepEqual(testedApps([first, second]), ['studio']);
 
+  // Main runs whole suites, so a PR that ran some of the specs is not enough.
+  assert.deepEqual(
+    testedApps([
+      {
+        name: 'Browser tests (studio) 1 of 1, selected',
+        conclusion: 'success',
+      },
+    ]),
+    [],
+  );
+
   // A check that does not name its apps proves nothing.
   assert.deepEqual(
     testedApps([
@@ -608,16 +623,16 @@ test('browser specs are shared evenly between as few machines as needed', () => 
   assert.deepEqual(shardSpecs([], suites), []);
   // A few short specs are not worth a second machine's setup.
   assert.deepEqual(shardSpecs(['lists.spec.ts'], suites, {}), [
-    { apps: ['studio'], part: '1 of 1', specs: ['lists.spec.ts'] },
+    { apps: ['studio'], part: '1 of 1, selected', specs: ['lists.spec.ts'] },
   ]);
   assert.deepEqual(shardSpecs(['a', 'b'], suites, { a: 0, b: 0 }).length, 1);
   // Longest first, each to the machine with the least to do.
   assert.deepEqual(
     split({
-      'editor.spec.ts': 200,
-      'lists.spec.ts': 110,
-      'website.spec.ts': 100,
-      'workspace-editor.spec.ts': 10,
+      'editor.spec.ts': 100,
+      'lists.spec.ts': 55,
+      'website.spec.ts': 50,
+      'workspace-editor.spec.ts': 5,
     }),
     [
       {
@@ -654,7 +669,8 @@ test('every browser spec runs on exactly one machine', () => {
 });
 
 test('browser specs are chosen file by file', () => {
-  const pick = (files) => selectSpecs(files, workspace, suites, claims);
+  const pick = (files, scope) =>
+    selectSpecs(files, workspace, suites, { claims, scope });
 
   // A file one spec of its own app claims runs only that spec.
   assert.deepEqual(pick(['apps/studio/src/lists/panel.tsx']), [
@@ -682,6 +698,28 @@ test('browser specs are chosen file by file', () => {
   // Unit tests and docs run no browser specs.
   assert.deepEqual(pick(['apps/studio/test/lists.test.ts', 'README.md']), []);
   assert.deepEqual(specApps(['lists.spec.ts'], suites), ['studio']);
+
+  // On main a claim adds specs, and never replaces a suite.
+  assert.deepEqual(
+    pick(['apps/studio/src/lists/panel.tsx'], 'whole'),
+    suites.studio,
+  );
+  assert.deepEqual(pick(['apps/studio/src/login.tsx'], 'whole'), [
+    ...suites.studio,
+    'website.spec.ts',
+  ]);
+  assert.deepEqual(pick(['README.md'], 'whole'), []);
+  // A commit leaves whole suites to the push.
+  assert.deepEqual(
+    pick(
+      ['apps/studio/src/lists/panel.tsx', 'apps/studio/src/editor.tsx'],
+      'claimed',
+    ),
+    ['lists.spec.ts'],
+  );
+  assert.deepEqual(pick(['tests/e2e/editor.spec.ts'], 'claimed'), [
+    'editor.spec.ts',
+  ]);
 });
 
 test('only a change under env.production of a Worker config skips the tests', () => {

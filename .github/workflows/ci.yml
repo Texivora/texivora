@@ -3,7 +3,13 @@ name: CI
 on:
   push:
     branches: [main]
+  # A PR stacked on another branch starts no run, so pushing to a stack costs
+  # nothing. The commit and push hooks ran the same checks, and main runs them
+  # again before it deploys, with every browser test of the affected apps.
+  # Moving such a PR onto main starts none either, only its next push does.
+  # Start one earlier with a manual run on its branch.
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +34,7 @@ jobs:
       pull-requests: read
     outputs:
       base_ref: ${{ steps.base.outputs.ref }}
+      stacked: ${{ steps.affected.outputs.stacked }}
       packages: ${{ steps.affected.outputs.packages }}
       since: ${{ steps.affected.outputs.since }}
       configs: ${{ steps.affected.outputs.configs }}
@@ -50,7 +57,7 @@ jobs:
           # Main and dispatch runs compare validation with validated/main.
           # Deployments retain their separate deployed/<app> retry baselines.
           BASE_SHA: ${{ steps.base.outputs.sha }}
-          # A PR stacked on another branch runs browser tests once it targets main.
+          # A PR that turns out to be stacked runs nothing until it targets main.
           PR_BASE_REF: ${{ steps.base.outputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -58,7 +65,10 @@ jobs:
   checks:
     name: Checks
     needs: affected
-    runs-on: ubuntu-latest
+    if: needs.affected.outputs.stacked != 'true'
+    # Checks and tests use Blacksmith's free monthly minutes; the short jobs,
+    # deploys and reviews stay within GitHub's included ones.
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -95,7 +105,7 @@ jobs:
     needs: affected
     # The only package that has them.
     if: contains(fromJSON(needs.affected.outputs.packages), '@texivora/backend')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -116,8 +126,6 @@ jobs:
     name: Browser tests (${{ join(matrix.apps, ', ') }}) ${{ matrix.part }}
     needs: affected
     if: needs.affected.outputs.shards != '[]'
-    # Browser tests are about half of CI's minutes, so they use Blacksmith's
-    # free monthly minutes; the rest stays within GitHub's included minutes.
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     strategy:
@@ -134,7 +142,11 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - run: pnpm exec playwright install --with-deps chromium
+      # The machine has Chromium's libraries. Installing them again takes 20
+      # seconds, so that happens only when Chromium does not start.
+      - run: |
+          pnpm exec playwright install --only-shell chromium
+          node scripts/check-browser.mjs || pnpm exec playwright install-deps chromium
       # Builds the apps itself: that takes seconds, waiting for Checks minutes.
       - run: pnpm ci:browser
       - uses: actions/upload-artifact@v7
@@ -151,7 +163,8 @@ jobs:
   passed:
     name: CI passed
     needs: [affected, checks, integration, e2e]
-    if: always()
+    # Says nothing about a stacked PR, which was not checked.
+    if: always() && needs.affected.outputs.stacked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
