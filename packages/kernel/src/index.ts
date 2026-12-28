@@ -216,6 +216,7 @@ export {
   withoutPosition,
 } from './page-edits';
 export {
+  drawnLinkWords,
   isPropLink,
   isValueLink,
   isWordLink,

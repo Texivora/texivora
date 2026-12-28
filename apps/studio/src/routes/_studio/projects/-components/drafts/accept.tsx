@@ -18,7 +18,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { draftLink } from '../../../-utils/agent-drafts';
 import type { DraftNotification } from '../../../-utils/notifications';
 import { useAcceptAppDraft, useAcceptEdits } from '../../-hooks/accept-draft';
-import { useDraftUpdates } from '../../-hooks/app-edits';
+import { useDraftUpdates, useNewDeletions } from '../../-hooks/app-edits';
 import { addLabel, appDraftQueryOptions } from '../../-utils/app-drafts';
 import {
   type AppEdit,
@@ -43,15 +43,16 @@ export function AcceptDraft({
   draft,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: Pick<AcceptProps, 'draft'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}) {
+} & Pick<ComponentProps<typeof AlertDialogContent>, 'onCloseAutoFocus'>) {
   const Accept = draft.change === 'edits' ? AcceptEdits : AcceptApp;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <Accept draft={draft} onClose={() => onOpenChange(false)} />
       </AlertDialogContent>
     </AlertDialog>
@@ -64,6 +65,8 @@ function useChoices() {
 
   return {
     without,
+    leaveOut: (ids: string[]) =>
+      setWithout((previous) => [...new Set([...previous, ...ids])]),
     choose: (id: string, isChosen: boolean) =>
       setWithout((previous) =>
         isChosen ? previous.filter((item) => item !== id) : [...previous, id],
@@ -77,7 +80,7 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
   useDraftUpdates(draftId, app);
   const accept = useAcceptAppDraft({ projectId, draftId });
   const { without, choose } = useChoices();
-  const { version = '', pages = [] } = app.data ?? {};
+  const { version = '', pages = [], added, redirects = 0 } = app.data ?? {};
   const left = pages.map(({ id }) => id).filter((id) => without.includes(id));
 
   return (
@@ -102,9 +105,13 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
           />
         ))}
       </DraftContents>
+      <AddedWithEdits
+        title='Also added to the project'
+        added={added}
+        // They can lead to a page that is left out, so they wait with it.
+        redirects={left.length === 0 ? redirects : 0}
+      />
       <AcceptFooter
-        draft={draft}
-        onClose={onClose}
         accepting={accept.isPending}
         disabled={!app.data || app.isFetching}
         onAccept={() =>
@@ -131,7 +138,8 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
     appId,
     name: name ?? undefined,
   });
-  const { without, choose } = useChoices();
+  const { without, choose, leaveOut } = useChoices();
+  useNewDeletions(draftId, review.data, leaveOut);
   const edits = review.data ? editsOf(review.data) : [];
   const chosen = edits.filter(({ id }) => !without.includes(id));
 
@@ -162,12 +170,13 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
       {review.data && needsLook(review.data, chosen) && (
         <p className='rounded-md bg-warning-muted p-2 text-xs'>
           Some of these replace what was saved since, or leave items without a
-          value. Review them to see which.
+          value.{' '}
+          <Link {...draftLink(draft)} onClick={onClose} className='underline'>
+            See which
+          </Link>
         </p>
       )}
       <AcceptFooter
-        draft={draft}
-        onClose={onClose}
         accepting={accept.isPending}
         disabled={
           !review.data ||
@@ -315,13 +324,11 @@ function DraftPartsSkeleton() {
 }
 
 function AcceptFooter({
-  draft,
-  onClose,
   accepting,
   disabled,
   onAccept,
   children,
-}: AcceptProps & {
+}: {
   accepting: boolean;
   disabled: boolean;
   onAccept: () => void;
@@ -332,11 +339,6 @@ function AcceptFooter({
       <AlertDialogCancel variant='ghost' disabled={accepting}>
         Cancel
       </AlertDialogCancel>
-      <Button variant='outline' asChild>
-        <Link {...draftLink(draft)} onClick={onClose}>
-          Review
-        </Link>
-      </Button>
       <Button disabled={accepting || disabled} onClick={onAccept}>
         {accepting && <Spinner />}
         {children}

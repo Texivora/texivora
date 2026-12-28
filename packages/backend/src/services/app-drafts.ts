@@ -908,7 +908,7 @@ const makeAppDrafts = Effect.gen(function* () {
     draftId: string,
   ) {
     const { project } = yield* scope(projectId);
-    const { app, edits, collections, version } = yield* readDraft(
+    const { app, edits, version, ...draft } = yield* readDraft(
       projectId,
       draftId,
     );
@@ -947,7 +947,14 @@ const makeAppDrafts = Effect.gen(function* () {
         /** The page the app opens with, which it cannot do without. */
         isHome: id === homeId,
       })),
-      collections: collections.map(({ name }) => name),
+      /** What the pages share, which comes with the first of them. */
+      added: {
+        components: draft.components.map(({ name }) => name),
+        collections: draft.collections.map(({ name }) => name),
+        variables: draft.variables.map(({ name }) => name),
+        images: draft.images.map(({ name }) => name),
+      },
+      /** How many it has, which wait until no page is left out. */
       redirects: (yield* draftRedirects.readRedirects(draftId)).redirects
         .length,
       files: siteFiles(site, drawn, images),

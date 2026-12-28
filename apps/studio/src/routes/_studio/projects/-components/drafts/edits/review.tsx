@@ -11,6 +11,7 @@ import {
   useAppEdits,
   useDraftUpdates,
   useLeftOut,
+  useNewDeletions,
 } from '../../../-hooks/app-edits';
 import {
   type AppEdit,
@@ -51,7 +52,9 @@ const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 export function EditsReview() {
   const { draftId } = draftRoute.useParams();
   const { review } = useAppEdits();
+  const { leaveOut } = useLeftOut();
   useDraftUpdates(draftId, review);
+  useNewDeletions(draftId, review.data, leaveOut);
   const { mutationKey } = acceptAppEditsMutationOptions(draftId);
   const notAccepted = useMutationState({
     filters: { mutationKey, exact: true },
@@ -291,8 +294,11 @@ function useShownEdit() {
   const chosen = all.find(({ id }) => id === change) ?? all[0];
   const version = asked ?? (isRemoved(chosen) ? 'before' : 'after');
   const saved = useQuery({
-    ...savedAppQueryOptions(projectId, draftId),
-    enabled: version === 'before',
+    ...savedAppQueryOptions(
+      projectId,
+      draftId,
+      version === 'before' ? review.data?.version : undefined,
+    ),
   });
   const site = version === 'before' ? saved.data : { files, pages: all };
 

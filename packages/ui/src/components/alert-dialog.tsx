@@ -46,10 +46,14 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = 'default',
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: 'default' | 'sm';
 }) {
+  const opener = React.useRef<Element>(null);
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -60,6 +64,24 @@ function AlertDialogContent({
           'group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg',
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          opener.current = document.activeElement;
+          onOpenAutoFocus?.(event);
+        }}
+        // Without a trigger of its own, the focus would be lost.
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+
+          if (
+            !event.defaultPrevented &&
+            opener.current instanceof HTMLElement &&
+            opener.current !== document.body &&
+            opener.current.isConnected
+          ) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
         {...props}
       />
     </AlertDialogPortal>

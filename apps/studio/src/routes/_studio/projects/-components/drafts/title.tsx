@@ -24,8 +24,8 @@ export function AppDraftTitle() {
       {data.name}{' '}
       <span className='font-normal text-muted-foreground'>
         Draft by {data.agent}
-        {data.collections.length > 0 &&
-          `, with new collections: ${data.collections.join(', ')}`}
+        {data.added.collections.length > 0 &&
+          `, with new collections: ${data.added.collections.join(', ')}`}
         {data.redirects > 0 &&
           `, sends ${data.redirects} old ${data.redirects === 1 ? 'address' : 'addresses'} to new ones`}
       </span>

@@ -177,6 +177,17 @@ export function hasPageAt(
   );
 }
 
+/** An address below others that no redirect or page of the site has. */
+function unusedPart(taken: readonly string[]) {
+  let part = 'example';
+
+  while (taken.some((address) => address.includes(part))) {
+    part = `${part}-${part}`;
+  }
+
+  return part;
+}
+
 /** Stands in for the site's own address while redirects are followed. */
 const anySite = 'https://site.invalid';
 
@@ -190,7 +201,11 @@ function followRedirects(
   redirects: ReadonlyMap<string, SiteRedirect>,
   slugs: ReadonlySet<string>,
 ): { ends: 'here'; path: string } | { ends: 'elsewhere' | 'never' } {
-  let url = new URL(`${anySite}${source.replace('*', 'example')}`);
+  // One of the addresses below it that nothing else on the site answers.
+  const visited = source.replace('*', () =>
+    unusedPart([...redirects.keys(), ...slugs]),
+  );
+  let url = new URL(`${anySite}${visited}`);
 
   for (let step = 0; step <= redirects.size; step += 1) {
     const next = redirectSources(url.pathname).find((item) =>

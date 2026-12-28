@@ -112,6 +112,17 @@ export function textPieces(
     : undefined;
 }
 
+/**
+ * Linked words as they are drawn. Their spaces collapse, so that the underline
+ * ends with the last word of a line, and this keeps those that are repeated.
+ */
+export function drawnLinkWords(words: string) {
+  return words.replaceAll(
+    /[ \t]{2,}/g,
+    (spaces) => `${'\u00a0'.repeat(spaces.length - 1)} `,
+  );
+}
+
 /** The variables an element's links name, in order, each once. */
 export function linkedVariables(links: {
   text?: TextTemplate | undefined;

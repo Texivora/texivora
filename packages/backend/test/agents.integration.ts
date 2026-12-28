@@ -2910,6 +2910,44 @@ it('keeps redirects from a page that is not live yet, however they lead there', 
   expect(await accept([contact.pageId])).toMatchObject({ left: 1 });
 });
 
+it('refuses redirects that only work once a page left out, or not live yet, is there', async () => {
+  const { owner, draft, use, accept, appDrafts } = await draftOfChanges(
+    [],
+    'owner',
+  );
+  const { projectId } = draft;
+  const { redirects: saved } = operationsOf(owner.cookie);
+
+  for (const [source, target] of [
+    ['/old', '/'],
+    ['/alias', '/contact'],
+    ['/back', '/old'],
+  ] as const) {
+    await saved.save({ projectId, partId: projectId, source, target });
+  }
+
+  await goLive(projectId, owner.id, [null]);
+  const { value: contact } = await use('create_page', { name: 'Contact' });
+  const { value: back } = await use('create_page', {
+    name: 'Back',
+    address: 'back',
+  });
+  const lead = (to: string) =>
+    use('edit_redirects', { redirects: [{ from: '/old', to }] });
+  await lead('/alias');
+  const { redirects } = await appDrafts.reviewEdits(draft);
+  const id = redirects!.id;
+
+  // The redirect in between was there before.
+  await expect(accept([back.pageId, id])).rejects.toThrow('Accept Contact too');
+
+  // Only the new page ends this circle.
+  await lead('/back');
+  await expect(accept([contact.pageId, back.pageId, id])).rejects.toThrow(
+    'go around in circles until the site is published',
+  );
+});
+
 it('refuses to rename an app for a designer', async () => {
   const { use } = await draftOfChanges([]);
   const { error } = await use('rename_app', { name: 'Theirs' });

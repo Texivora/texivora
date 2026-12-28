@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { DiscardDraftDialog } from '../../../-components/agent-drafts/discard';
 import { AgentIcon } from '../../../-components/agent-icon';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
@@ -70,6 +70,7 @@ function InboxDraft({ draft }: { draft: DraftNotification }) {
   const router = useRouter();
   const navigate = useNavigate();
   const isOpen = useIsDraftOpen(draft.id);
+  const card = useRef<HTMLAnchorElement>(null);
   const [deciding, setDeciding] = useState<'accept' | 'discard'>();
   const title = inboxTitle(draft);
   const link = draftLink(draft);
@@ -87,6 +88,12 @@ function InboxDraft({ draft }: { draft: DraftNotification }) {
     if (!open) {
       setDeciding(undefined);
     }
+  }
+
+  /** The menu that a dialog opened from is gone by the time it closes. */
+  function focusCard(event: Event) {
+    event.preventDefault();
+    card.current?.focus();
   }
 
   function leaveDraft() {
@@ -113,6 +120,7 @@ function InboxDraft({ draft }: { draft: DraftNotification }) {
           >
             <Link
               {...link}
+              ref={card}
               title={`${title} (${statusLabel(working)})`}
               activeProps={{ className: 'border-info/60' }}
             >
@@ -185,11 +193,13 @@ function InboxDraft({ draft }: { draft: DraftNotification }) {
         draft={draft}
         open={deciding === 'accept'}
         onOpenChange={closeDialog}
+        onCloseAutoFocus={focusCard}
       />
       <DiscardDraftDialog
         draft={draft}
         open={deciding === 'discard'}
         onOpenChange={closeDialog}
+        onCloseAutoFocus={focusCard}
         onDiscarded={leaveDraft}
       />
     </li>

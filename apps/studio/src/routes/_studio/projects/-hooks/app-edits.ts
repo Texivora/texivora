@@ -4,10 +4,14 @@ import {
   useNavigate,
   useRouteContext,
 } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { notificationsQueryOptions } from '../../-utils/notifications';
 import { appDraftsQueryOptions } from '../-utils/app-drafts';
-import { appEditsQueryOptions, editsOf } from '../-utils/app-edits';
+import {
+  type AppEdits,
+  appEditsQueryOptions,
+  editsOf,
+} from '../-utils/app-edits';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
@@ -54,6 +58,34 @@ export function useDraftUpdates(
   }, [isOld, isFetching, isError, refetch]);
 }
 
+/**
+ * Leaves out what an agent decides to delete while the person looks at its
+ * changes. They may have chosen another change to the same thing.
+ */
+export function useNewDeletions(
+  draftId: string,
+  review: AppEdits | undefined,
+  leaveOut: (ids: string[]) => void,
+) {
+  const seen = useRef<{ draftId: string; ids: string[] }>(undefined);
+
+  useEffect(() => {
+    if (!review) {
+      return;
+    }
+
+    const ids = review.removed.map(({ id }) => id);
+    const known = seen.current?.draftId === draftId ? seen.current.ids : ids;
+    const added = ids.filter((id) => !known.includes(id));
+
+    seen.current = { draftId, ids };
+
+    if (added.length > 0) {
+      leaveOut(added);
+    }
+  }, [draftId, review, leaveOut]);
+}
+
 /** What the person leaves out of a draft, which its address keeps. */
 export function useLeftOut() {
   const { without = [] } = draftRoute.useSearch();
@@ -61,6 +93,15 @@ export function useLeftOut() {
 
   return {
     without,
+    leaveOut: (ids: string[]) =>
+      void navigate({
+        to: '.',
+        replace: true,
+        search: ({ without: previous = [], ...search }) => ({
+          ...search,
+          without: [...new Set([...previous, ...ids])],
+        }),
+      }),
     choose: (id: string, isChosen: boolean) =>
       void navigate({
         to: '.',

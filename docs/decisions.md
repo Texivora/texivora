@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-28 — What someone accepts stays what they looked at
+
+- **A deletion that an agent adds while someone reviews its changes starts unchecked.** They can have chosen another change to the same thing before, and the button would have deleted it instead.
+- **The dialog that adds a new app lists what comes with its pages,** such as collections and components, because the project gets those too.
+- **Redirects are checked through those that were there before.** A draft is refused when a chain ends at a page that is left out, or goes around in circles until a page is published.
+- **A dialog without a button of its own gives the focus back** to what opened it.
+
 ## 2026-12-28 — The icon picker is one list
 
 Each pack had a section with a button for more icons, so finding one in the last pack took many clicks.

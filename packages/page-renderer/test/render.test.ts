@@ -201,14 +201,14 @@ describe('page renderer', () => {
       parentId: 'root',
       type: 'text',
       variant: 'paragraph',
-      text: 'Read <this> & that',
+      text: 'Read <this  one> & that',
       width: { mode: 'hug' },
       height: { mode: 'hug' },
       links: {
         text: [
           'Read ',
           {
-            words: '<this>',
+            words: '<this  one>',
             action: { type: 'openUrl', url: 'https://example.com/?a=1&b="2"' },
           },
           ' & ',
@@ -224,7 +224,8 @@ describe('page renderer', () => {
     });
 
     expect(renderPage(document).html).toContain(
-      '<p class="text">Read <a class="link" href="https://example.com/?a=1&amp;b=&quot;2&quot;">&lt;this&gt;</a> &amp; that</p>',
+      // Spaces in a link collapse, so repeated ones are kept apart.
+      '<p class="text">Read <a class="link" href="https://example.com/?a=1&amp;b=&quot;2&quot;">&lt;this\u00a0 one&gt;</a> &amp; that</p>',
     );
   });
 
