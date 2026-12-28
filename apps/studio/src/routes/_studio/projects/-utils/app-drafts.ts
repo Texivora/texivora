@@ -52,3 +52,8 @@ export function acceptAppDraftMutationOptions(draftId: string) {
       ]),
   });
 }
+
+/** What adding the chosen pages of a new app is called. */
+export function addLabel(chosen: number, all: number) {
+  return chosen === all ? 'Add to project' : `Add ${chosen} of ${all} pages`;
+}

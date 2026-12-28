@@ -378,32 +378,6 @@ function requireCollections(
     : Effect.void;
 }
 
-/** Refuses pages that link to a new one that is left out. */
-function requireLinks(
-  accepted: readonly { name: string; document: PageDocument }[],
-  leftOut: readonly DraftPage[],
-) {
-  for (const { name, document } of accepted) {
-    const target = document.nodes
-      .flatMap(nodeActions)
-      .flatMap((action) =>
-        action.type === 'navigate'
-          ? leftOut.filter(({ id }) => id === action.pageId)
-          : [],
-      )[0];
-
-    if (target) {
-      return Effect.fail(
-        new PageEditError({
-          problem: `${name} links to ${target.name}, which is new and left out. Accept ${target.name} too.`,
-        }),
-      );
-    }
-  }
-
-  return Effect.void;
-}
-
 /** Refuses redirects to an address that only a page left out would have. */
 function requireTargets(
   redirects: readonly SiteRedirect[],
@@ -661,28 +635,6 @@ const makeAppEdits = Effect.gen(function* () {
       fileOf: (pageId: string, item?: string) =>
         pageFile(site, drawn, pageId, item),
     };
-  });
-
-  /** The same for the items of a draft that are not left out themselves. */
-  const requireItemLinks = Effect.fnUntraced(function* (
-    draftId: string,
-    leftOut: readonly DraftPage[],
-    left: readonly string[],
-  ) {
-    const items = (yield* store.readDocuments(draftId, ['item'])).filter(
-      ({ id }) => !left.includes(id),
-    );
-    const target = leftOut.find(({ id }) =>
-      items.some(({ document }) => document.includes(id)),
-    );
-
-    if (target) {
-      return yield* Effect.fail(
-        new PageEditError({
-          problem: `An item links to ${target.name}, which is new and left out. Accept ${target.name} too.`,
-        }),
-      );
-    }
   });
 
   /**
@@ -1204,11 +1156,12 @@ const makeAppEdits = Effect.gen(function* () {
       left: leftIds,
     };
     const leftOut = pages.filter((page) => !isChange(page) && !isChosen(page));
-    yield* requireLinks(
+    yield* appDrafts.requireLinks(
+      draftId,
       [...chosen, ...drafted.components.map(asPage)],
       leftOut,
+      leftIds,
     );
-    yield* requireItemLinks(draftId, leftOut, leftIds);
     yield* requireItems(items, drafted.items);
     const unused = yield* draftRemovals.requireUnused(projectId, {
       appId: draft.app.id,

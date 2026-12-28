@@ -1,5 +1,9 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { getRouteApi, useRouteContext } from '@tanstack/react-router';
+import {
+  getRouteApi,
+  useNavigate,
+  useRouteContext,
+} from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { notificationsQueryOptions } from '../../-utils/notifications';
 import { appDraftsQueryOptions } from '../-utils/app-drafts';
@@ -50,10 +54,31 @@ export function useDraftUpdates(
   }, [isOld, isFetching, isError, refetch]);
 }
 
+/** What the person leaves out of a draft, which its address keeps. */
+export function useLeftOut() {
+  const { without = [] } = draftRoute.useSearch();
+  const navigate = useNavigate();
+
+  return {
+    without,
+    choose: (id: string, isChosen: boolean) =>
+      void navigate({
+        to: '.',
+        replace: true,
+        search: ({ without: previous = [], ...search }) => ({
+          ...search,
+          without: isChosen
+            ? previous.filter((item) => item !== id)
+            : [...previous, id],
+        }),
+      }),
+  };
+}
+
 /** The changes to an app under review, and which of them are chosen. */
 export function useAppEdits() {
   const { projectId, draftId } = draftRoute.useParams();
-  const { without = [] } = draftRoute.useSearch();
+  const { without } = useLeftOut();
   const review = useQuery(appEditsQueryOptions(projectId, draftId));
   const edits = review.data ? editsOf(review.data) : [];
 

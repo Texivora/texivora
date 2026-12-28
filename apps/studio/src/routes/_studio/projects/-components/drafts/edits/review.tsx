@@ -7,7 +7,11 @@ import {
   SegmentedControlItem,
 } from '@texivora/ui/components/segmented-control';
 import type { ReactNode } from 'react';
-import { useAppEdits, useDraftUpdates } from '../../../-hooks/app-edits';
+import {
+  useAppEdits,
+  useDraftUpdates,
+  useLeftOut,
+} from '../../../-hooks/app-edits';
 import {
   type AppEdit,
   acceptAppEditsMutationOptions,
@@ -319,25 +323,13 @@ function useShownEdit() {
 }
 
 function ChooseEdit({ edit: { id, name } }: { edit: AppEdit }) {
-  const { chosen } = useAppEdits();
-  const navigate = useNavigate();
+  const { without, choose } = useLeftOut();
 
   return (
     <Checkbox
       aria-label={`Accept ${name}`}
-      checked={chosen.includes(id)}
-      onCheckedChange={(checked) =>
-        void navigate({
-          to: '.',
-          replace: true,
-          search: ({ without = [], ...previous }) => ({
-            ...previous,
-            without: checked
-              ? without.filter((item) => item !== id)
-              : [...without, id],
-          }),
-        })
-      }
+      checked={!without.includes(id)}
+      onCheckedChange={(checked) => choose(id, checked === true)}
     />
   );
 }

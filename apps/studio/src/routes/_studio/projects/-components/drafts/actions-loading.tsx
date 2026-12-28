@@ -1,11 +1,9 @@
 import { Button } from '@texivora/ui/components/button';
-import { Skeleton } from '@texivora/ui/components/skeleton';
 
-/** The page picker and the decisions about a draft, while it loads. */
+/** The decisions about a draft, while it loads. */
 export function DraftActionsLoading() {
   return (
     <>
-      <Skeleton aria-hidden='true' className='h-8 w-40' />
       <Button type='button' size='sm' variant='ghost' disabled>
         Discard
       </Button>

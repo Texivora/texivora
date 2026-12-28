@@ -4,16 +4,16 @@ import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { DiscardDraft } from '../../../-components/agent-drafts/discard';
 import { useAcceptAppDraft } from '../../-hooks/accept-draft';
-import { appDraftQueryOptions } from '../../-utils/app-drafts';
-import { SitePagePicker } from '../site-preview';
+import { useLeftOut } from '../../-hooks/app-edits';
+import { addLabel, appDraftQueryOptions } from '../../-utils/app-drafts';
 import { DraftActionsLoading } from './actions-loading';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
-/** Chooses the page to look at, and decides what becomes of the draft. */
+/** Decides what becomes of the draft: all of its pages, or the chosen ones. */
 export function AppDraftActions() {
   const { projectId, draftId } = draftRoute.useParams();
-  const { page } = draftRoute.useSearch();
+  const { without } = useLeftOut();
   const navigate = useNavigate();
   const draft = useQuery(appDraftQueryOptions(projectId, draftId));
   const accept = useAcceptAppDraft({ projectId, draftId });
@@ -26,11 +26,11 @@ export function AppDraftActions() {
     return null;
   }
 
-  const { name, agent, version, files } = draft.data;
+  const { name, agent, version, pages } = draft.data;
+  const left = pages.map(({ id }) => id).filter((id) => without.includes(id));
 
   return (
     <>
-      <SitePagePicker label='Page of the draft' files={files} page={page} />
       <DiscardDraft
         draft={{ id: draftId, projectId, change: 'app', name, agent }}
         onDiscarded={() =>
@@ -45,10 +45,12 @@ export function AppDraftActions() {
         size='sm'
         disabled={accept.isPending || draft.isFetching}
         className='cursor-pointer'
-        onClick={() => accept.mutate({ data: { projectId, draftId, version } })}
+        onClick={() =>
+          accept.mutate({ data: { projectId, draftId, version, left } })
+        }
       >
         {accept.isPending && <Spinner />}
-        Add to project
+        {addLabel(pages.length - left.length, pages.length)}
       </Button>
     </>
   );

@@ -5,6 +5,7 @@ import { Effect, Layer } from 'effect';
 import { Config } from '../src/config/config';
 import { Actor } from '../src/services/actor';
 import { AppDrafts } from '../src/services/app-drafts';
+import { AppEdits } from '../src/services/app-edits';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
 import { Collections } from '../src/services/collections';
@@ -16,7 +17,9 @@ import { DraftCollections } from '../src/services/draft-collections';
 import { DraftData } from '../src/services/draft-data';
 import { DraftImages } from '../src/services/draft-images';
 import { DraftItems } from '../src/services/draft-items';
+import { DraftName } from '../src/services/draft-name';
 import { DraftRedirects } from '../src/services/draft-redirects';
+import { DraftRemovals } from '../src/services/draft-removals';
 import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
@@ -91,7 +94,7 @@ function servicesFor(
     Sharing.layer,
     Notes.layer,
     Projects.layer,
-    AppDrafts.layer,
+    AppEdits.layer,
     Sites.layer,
     Domains.layer,
     Redirects.layer,
@@ -100,6 +103,7 @@ function servicesFor(
     Plugins.layer,
     IconPacks.layer,
   ).pipe(
+    Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
     Layer.provideMerge(Pages.layer),
@@ -115,7 +119,12 @@ function servicesFor(
       DraftData.layer.pipe(Layer.provideMerge(DraftCollections.layer)),
     ),
     Layer.provideMerge(
-      Layer.mergeAll(DraftItems.layer, DraftImages.layer, DraftRedirects.layer),
+      Layer.mergeAll(
+        DraftItems.layer,
+        DraftImages.layer,
+        DraftRedirects.layer,
+        DraftName.layer,
+      ),
     ),
     Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),
@@ -234,6 +243,15 @@ export function createAppDrafts(
   agentId?: string,
 ) {
   return forAgent(AppDrafts.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createAppEdits(db: DatabaseClient, actorId: string) {
+  return promised(
+    AppEdits.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
 }
 
 export function createDraftData(

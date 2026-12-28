@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-28 — A new app can be accepted page by page
+
+A draft of a new app was added whole or not at all.
+
+- **The review lists its pages, and those left out stay in the same draft,** which becomes one of changes to the app that is there then. Its agent goes on with it, and its person decides on the rest as on any other change. A second draft for the rest was rejected: the agent would not know of it.
+- **The home page always comes along,** as an app opens with it. A page that links to one left out is refused with the name of that one, as in changes to an app.
+- **Everything the pages share comes at once:** components, variables, collections and images. Redirects wait with the pages, because they can lead to them.
+
 ## 2026-12-28 — Accepting an agent's changes looks at what visitors get
 
 - **Redirects are followed to their end** when a draft would send visitors to a page that is not live yet. One redirect can lead to another, and looking at each by itself missed that.
