@@ -333,10 +333,14 @@ it('changes what a plugin says and which projects can use it', async () => {
     .insert(applicationGrants)
     .values({ ...grant!, applicationId: second.id });
   const changes = {
-    name: 'Brand',
-    description: '',
-    author: { icons: 'Studio North' },
-    license: { name: 'Bought', url: 'https://example.com/terms' },
+    details: {
+      name: 'Brand',
+      about: { description: '' },
+      author: { plugin: 'Plugins', icons: 'Studio North' },
+      icons: {
+        license: { name: 'Bought', url: 'https://example.com/terms' },
+      },
+    },
     projects: [project.id],
   };
   const change = (more: Partial<typeof changes>, projectId = project.id) =>
@@ -375,6 +379,16 @@ it('changes what a plugin says and which projects can use it', async () => {
       person.installPlugin(second.id, pluginId),
     ).rejects.toMatchObject({ code: 'access_denied' });
   }
+
+  // Only new icons change how many it has, not someone who says so.
+  await expect(
+    change({
+      details: {
+        ...changes.details,
+        icons: { ...changes.details.icons, count: 9 },
+      } as never,
+    }),
+  ).rejects.toMatchObject({ _tag: 'InvalidInputError' });
 
   // A project that has it cannot be left out, nor one of others let in.
   await expect(change({ projects: [second.id] })).rejects.toThrow(
@@ -517,16 +531,16 @@ it('keeps an open pack crediting who made it', async () => {
     aliases: {},
     license: 'Shapes by Someone',
   });
-  const changes = { name: 'Ours', description: 'For buttons', projects: null };
+  const details = { name: 'Ours', about: { description: 'For buttons' } };
   const { license } = newPack(1);
 
-  for (const credits of [{ author: { icons: 'Us' } }, { license }]) {
+  for (const credits of [{ author: { icons: 'Us' } }, { icons: { license } }]) {
     await expect(
       own.changePlugin(project.id, pluginId, {
-        ...changes,
-        ...credits,
+        details: { ...details, ...credits },
+        projects: null,
       }),
-    ).rejects.toMatchObject({ code: 'access_denied' });
+    ).rejects.toMatchObject({ _tag: 'InvalidInputError' });
   }
 
   // Nor can its icons be other ones than were published.
@@ -537,7 +551,7 @@ it('keeps an open pack crediting who made it', async () => {
       samples: {},
     }),
   ).rejects.toMatchObject({ code: 'access_denied' });
-  await own.changePlugin(project.id, pluginId, changes);
+  await own.changePlugin(project.id, pluginId, { details, projects: null });
   expect((await owner.listPlugins(project.id)).at(-1)).toMatchObject({
     name: 'Ours',
     description: 'For buttons',
@@ -980,7 +994,8 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   expect(find(open.pluginId)).toMatchObject({
     description: '1,200 icons by Someone.',
     author: { plugin: 'Texivora', icons: 'Someone' },
-    editable: ['name', 'description'],
+    // The list it was stored with, as the edits that took its place.
+    edits: { name: true, about: { description: true } },
     about: { category: 'Icons' },
     icons: { count: 1200 },
   });
@@ -988,12 +1003,11 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   expect(find(brought.pluginId)).toMatchObject({
     description: 'For buttons',
     author: { plugin: 'Plugins', icons: 'Us' },
-    editable: ['name', 'description', 'author', 'license'],
+    edits: { name: true, author: true, icons: { count: true } },
   });
   expect(find(late.pluginId)).toMatchObject({
     description: '1,200 icons by Late.',
     author: { plugin: 'Plugins', icons: 'Late' },
-    editable: ['name', 'description', 'author', 'license'],
   });
   expect(find(late.pluginId).about.description).toBeUndefined();
 });

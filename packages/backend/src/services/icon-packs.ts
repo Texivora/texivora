@@ -4,6 +4,7 @@ import {
   workspaces,
 } from '@texivora/database/schema';
 import {
+  aboutIcons,
   countFiles,
   defineIconPack,
   type iconChange,
@@ -14,7 +15,6 @@ import {
   packFile,
   packIndex,
   readUsableIcons,
-  replaceIcons,
 } from '@texivora/icons-plugin';
 import {
   AccessDeniedError,
@@ -327,16 +327,9 @@ const makeIconPacks = Effect.gen(function* () {
       );
     }
 
-    const definition = readDefinition(plugin.definition);
-
-    // Only plugins with icons get this far, which their type does not say.
-    if (definition.type !== 'assets') {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
-    }
-
-    const changed = replaceIcons(definition, {
-      icons,
-      samples: Object.keys(JSON.parse(drawings)),
+    const changed = readDefinition(plugin.definition).edit({
+      icons: { count: icons },
+      about: { sections: aboutIcons(Object.keys(JSON.parse(drawings))) },
     });
 
     yield* refuseShown(pluginId, removed);

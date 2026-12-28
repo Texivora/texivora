@@ -541,7 +541,7 @@ const memberCalls = {
       operations.plugins.change({
         projectId: id,
         pluginId: id,
-        changes: { name: 'Shapes', description: '', projects: null },
+        changes: { details: { name: 'Shapes' }, projects: null },
       }),
     delete: () => operations.plugins.delete({ projectId: id, pluginId: id }),
     install: () => operations.plugins.install({ projectId: id, pluginId: id }),

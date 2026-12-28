@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-28 — A plugin says part by part what can change about it
+
+A plugin listed the names of what its owner could change, from a fixed set in the SDK. Icons were not in it, so giving a pack other icons needed a function beside `edit`.
+
+- **`.withEdits()` marks what can change with `true`,** at any depth, in the shape of the plugin. Without it a plugin has no `edit`. Adding `icons` to the list was rejected, because every other field would need the same again. A schema for the changes was rejected too: it is code, so a stored pack would lose it.
+- **What only the owner's own icons allow is a condition in that object,** such as `author: isOwn`. A function that returned the edits was rejected: it hid the plugin's type, so TypeScript could not check a change to it.
+- **An owner can only send what the form asks for.** The number of icons may change as well, but only with the icons, which the server stores.
+- **Packs stored earlier still hold the list.** It is turned into edits when they are read, so no migration has to run while the older version of Studio still reads them.
+
 ## 2026-12-28 — A review says what accepting does
 
 Reviews of the new kinds of agent changes found cases where accepting did more than the page said.

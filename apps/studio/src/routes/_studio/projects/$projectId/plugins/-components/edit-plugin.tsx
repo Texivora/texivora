@@ -103,16 +103,13 @@ function PluginForm({
   const form = useForm({
     defaultValues,
     validators: { onSubmit: schema },
-    onSubmit: ({ value }) => {
-      const values = schema.parse(value);
-
-      save.mutate(values, {
-        onSuccess: () => {
-          notify.success(`Saved ${values.plugin.name ?? plugin.name}`);
+    onSubmit: ({ value }) =>
+      save.mutate(value, {
+        onSuccess: ({ name }) => {
+          notify.success(`Saved ${name}`);
           onDone();
         },
-      });
-    },
+      }),
   });
 
   return (
