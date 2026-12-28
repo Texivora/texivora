@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import type { OpenPack } from '@texivora/icons-plugin/open-packs';
 import type { ReactNode } from 'react';
-import { PackIcon } from '../../../-components/icons/drawing';
-import {
-  type OpenPack,
-  packSamplesQueryOptions,
-} from '../../../-utils/open-packs';
+import { PackIcon } from '../../../../-components/icons/drawing';
+import { packSamplesQueryOptions } from '../../../../-utils/icon-packs';
 
 /** An open icon pack: what it looks like, who made it and how it is licensed. */
 export function OpenPackRow({

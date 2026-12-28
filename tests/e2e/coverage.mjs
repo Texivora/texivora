@@ -54,7 +54,7 @@ export const coverage = {
   'plugins.spec.ts': [
     'plugins/lucide/**',
     'plugins/simple-icons/**',
-    'packages/icons/**',
+    'plugins/icons/**',
     'packages/backend/src/plugins/**',
     'apps/studio/plugin-files.ts',
     'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',

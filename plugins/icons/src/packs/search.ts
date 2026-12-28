@@ -1,14 +1,4 @@
-import type { InstalledPack } from './icons';
-
-/** Which of a pack's files an icon is in, or undefined if it has no such icon. */
-export function iconFile(
-  pack: Pick<InstalledPack, 'names' | 'iconsPerFile'>,
-  name: string,
-) {
-  const at = pack.names.indexOf(name);
-
-  return at < 0 ? undefined : Math.floor(at / pack.iconsPerFile);
-}
+import type { PackIndex } from './files';
 
 /** An icon's name as people read it. */
 export function iconTitle(name: string) {
@@ -20,7 +10,7 @@ export function iconTitle(name: string) {
  * searched for. Those that start with the search come first.
  */
 export function findIcons(
-  { names, aliases }: Pick<InstalledPack, 'names' | 'aliases'>,
+  { names, aliases }: Pick<PackIndex, 'names' | 'aliases'>,
   search: string,
 ) {
   const words = search

@@ -2,19 +2,10 @@ import { parseColors } from '@iconify/tools/lib/colors/parse';
 import { cleanupSVGRoot } from '@iconify/tools/lib/svg/cleanup/root-svg';
 import { SVG } from '@iconify/tools/lib/svg/index';
 import { optimize } from 'svgo/browser';
-import { drawingMarkup } from './markup';
-import { IconPackError } from './pack';
-import { openClips } from './svg-clips';
-
-/** What an SVG file draws, as an icon of a pack. */
-export type SvgIcon = {
-  width: number;
-  height: number;
-  /** In the colors that the file has. */
-  body: string;
-  /** In the color of the text around it, if the file has only one color. */
-  textBody?: string;
-};
+import { drawingMarkup } from '../packs/markup';
+import { IconPackError } from '../packs/read';
+import { openClips } from './clips';
+import type { SvgIcon } from './pack';
 
 /** The largest file that is read, in characters. */
 const maximumFile = 500_000;

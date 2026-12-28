@@ -1,15 +1,15 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import type { SvgPack } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { useState } from 'react';
-import { notify } from '../../../../-utils/notify';
+import { notify } from '../../../../../-utils/notify';
 import {
   readSvgFilesMutationOptions,
-  type SvgPack,
   uploadedPack,
   uploadPackMutationOptions,
-} from '../../../-utils/svg-files';
+} from '../../../../-utils/icon-packs';
 import { creditFields, PackField } from './pack-field';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';

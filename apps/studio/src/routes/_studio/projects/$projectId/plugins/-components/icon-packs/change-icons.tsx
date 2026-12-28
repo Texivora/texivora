@@ -1,5 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import {
+  addIcons,
+  applyChange,
+  noChange,
+  toggleIcon,
+} from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import {
   Dialog,
@@ -11,17 +17,13 @@ import {
 } from '@texivora/ui/components/dialog';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { useMemo, useState } from 'react';
-import { notify } from '../../../../-utils/notify';
+import { notify } from '../../../../../-utils/notify';
 import {
-  addIcons,
-  changedIcons,
   changeIconsMutationOptions,
-  noChange,
   packContentQueryOptions,
-  toggleIcon,
-} from '../../../-utils/change-icons';
-import type { ProjectPlugin } from '../../../-utils/plugins';
-import { readSvgFilesMutationOptions } from '../../../-utils/svg-files';
+  readSvgFilesMutationOptions,
+} from '../../../../-utils/icon-packs';
+import type { ProjectPlugin } from '../../../../-utils/plugins';
 import { IconChoice } from './icon-choice';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
@@ -125,7 +127,7 @@ function PackIconsForm({
   });
   const current = content.data?.icons;
   const changed = useMemo(
-    () => current && changedIcons(current, change),
+    () => current && applyChange(current, change),
     [current, change],
   );
 

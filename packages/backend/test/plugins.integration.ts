@@ -11,7 +11,7 @@ import {
   pluginInstalls,
   user,
 } from '@texivora/database/schema';
-import { iconSubset, readIconPack } from '@texivora/icons';
+import { iconSubset, readIconPack } from '@texivora/icons-plugin';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
 import { describePlugin, type Plugin } from '@texivora/plugin-sdk';
 import { eq } from 'drizzle-orm';
@@ -21,6 +21,7 @@ import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { catalog } from '../src/plugins/catalog';
 import {
   createComponents,
+  createIconPacks,
   createIcons,
   createManagement,
   createPages,
@@ -418,19 +419,20 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   const { ownerId, owner, viewer, project } = await fixture();
   const other = await fixture();
   const own = createWorkspacePlugins(db, ownerId, bucket);
+  const packs = createIconPacks(db, ownerId, bucket);
   const contents = {
     names: Object.keys(drawnIcons(250)),
     aliases: { first: 'icon-0' },
     license: 'Free to use, with this text.',
   };
-  const { pluginId } = await own.startPack(project.id, newPack(250));
+  const { pluginId } = await packs.startPack(project.id, newPack(250));
   const store = (file: number, icons: ReturnType<typeof drawnIcons>) =>
-    own.storeIcons(project.id, pluginId, { file, icons });
+    packs.storeIcons(project.id, pluginId, { file, icons });
 
   await store(0, drawnIcons(200));
   // It is not there for anyone before all of its icons are.
   await expect(
-    own.finishPack(project.id, pluginId, contents),
+    packs.finishPack(project.id, pluginId, contents),
   ).rejects.toMatchObject({ details: { reason: 'incomplete' } });
   await expect(
     store(1, {
@@ -441,7 +443,7 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   expect(await owner.listPlugins(project.id)).toHaveLength(2);
 
   await store(1, drawnIcons(50, 200));
-  await own.finishPack(project.id, pluginId, contents);
+  await packs.finishPack(project.id, pluginId, contents);
   const added = (await viewer.listPlugins(project.id)).at(-1)!;
   expect(added).toMatchObject({
     id: pluginId,
@@ -449,7 +451,7 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
     editable: undefined,
     installation: { version: '1.0.0' },
   });
-  await expect(own.startPack(project.id, newPack(1))).rejects.toMatchObject({
+  await expect(packs.startPack(project.id, newPack(1))).rejects.toMatchObject({
     details: { reason: 'added' },
   });
 
@@ -490,13 +492,14 @@ it('changes what a plugin says and which projects can use it', async () => {
   const { ownerId, owner, viewer, project } = await fixture();
   const other = await fixture();
   const own = createWorkspacePlugins(db, ownerId, bucket);
+  const packs = createIconPacks(db, ownerId, bucket);
   const { origin: _origin, ...pack } = newPack(1);
-  const { pluginId } = await own.startPack(project.id, pack);
-  await own.storeIcons(project.id, pluginId, {
+  const { pluginId } = await packs.startPack(project.id, pack);
+  await packs.storeIcons(project.id, pluginId, {
     file: 0,
     icons: drawnIcons(1),
   });
-  await own.finishPack(project.id, pluginId, {
+  await packs.finishPack(project.id, pluginId, {
     names: ['icon-0'],
     aliases: {},
     license: 'All rights reserved.',
@@ -594,16 +597,16 @@ it('changes what a plugin says and which projects can use it', async () => {
 it('gives a pack other icons, but keeps those that are shown', async () => {
   const { ownerId, owner, viewer, project } = await fixture();
   const other = await fixture();
-  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const packs = createIconPacks(db, ownerId, bucket);
   const { origin: _origin, ...pack } = newPack(2);
   const names = Object.keys(drawnIcons(2));
   const contents = { names, aliases: {}, license: 'All rights reserved.' };
-  const { pluginId } = await own.startPack(project.id, pack);
-  await own.storeIcons(project.id, pluginId, {
+  const { pluginId } = await packs.startPack(project.id, pack);
+  await packs.storeIcons(project.id, pluginId, {
     file: 0,
     icons: drawnIcons(2),
   });
-  await own.finishPack(project.id, pluginId, contents);
+  await packs.finishPack(project.id, pluginId, contents);
   const { installation } = (await owner.listPlugins(project.id)).at(-1)!;
   const [first] = await db
     .select()
@@ -612,15 +615,15 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
 
   /** Sends all icons of the pack again, without the last step. */
   async function send(icons: ReturnType<typeof drawnIcons>, version: string) {
-    const change = await own.startIconChange(project.id, pluginId, {
+    const change = await packs.startIconChange(project.id, pluginId, {
       version,
       icons: Object.keys(icons).length,
       samples: icons,
     });
-    await own.storeIcons(project.id, change.pluginId, { file: 0, icons });
+    await packs.storeIcons(project.id, change.pluginId, { file: 0, icons });
 
     return () =>
-      own.finishPack(project.id, change.pluginId, {
+      packs.finishPack(project.id, change.pluginId, {
         names: Object.keys(icons),
         aliases: {},
         license: '',
@@ -647,7 +650,7 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
   await expect((await send(drawnIcons(1, 1), '1.0.0'))()).rejects.toThrow(
     'Pages or components of Site still show icons you removed: icon-0.',
   );
-  expect((await own.readIcons(project.id, pluginId, 0)).icons).toEqual(
+  expect((await packs.readIcons(project.id, pluginId, 0)).icons).toEqual(
     drawnIcons(2),
   );
 
@@ -678,7 +681,7 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
     details: { reason: 'changed' },
   });
   // Nor does someone else change or read it.
-  const stranger = createWorkspacePlugins(db, other.ownerId, bucket);
+  const stranger = createIconPacks(db, other.ownerId, bucket);
   const change = { version: '1.1.0', icons: 1, samples: {} };
 
   for (const projectId of [project.id, other.project.id]) {
@@ -694,12 +697,13 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
 it('keeps an open pack crediting who made it', async () => {
   const { ownerId, owner, project } = await fixture();
   const own = createWorkspacePlugins(db, ownerId, bucket);
-  const { pluginId } = await own.startPack(project.id, newPack(1));
-  await own.storeIcons(project.id, pluginId, {
+  const packs = createIconPacks(db, ownerId, bucket);
+  const { pluginId } = await packs.startPack(project.id, newPack(1));
+  await packs.storeIcons(project.id, pluginId, {
     file: 0,
     icons: drawnIcons(1),
   });
-  await own.finishPack(project.id, pluginId, {
+  await packs.finishPack(project.id, pluginId, {
     names: ['icon-0'],
     aliases: {},
     license: 'Shapes by Someone',
@@ -715,7 +719,7 @@ it('keeps an open pack crediting who made it', async () => {
   ).rejects.toMatchObject({ code: 'access_denied' });
   // Nor can its icons be other ones than were published.
   await expect(
-    own.startIconChange(project.id, pluginId, {
+    packs.startIconChange(project.id, pluginId, {
       version: '1.0.0',
       icons: 1,
       samples: {},
@@ -738,8 +742,8 @@ it('keeps an open pack crediting who made it', async () => {
 it('lets only the owner of a workspace add and delete its plugins', async () => {
   const { ownerId, project } = await fixture();
   const other = await fixture();
-  const own = createWorkspacePlugins(db, ownerId, bucket);
-  const { pluginId } = await own.startPack(project.id, newPack(1));
+  const packs = createIconPacks(db, ownerId, bucket);
+  const { pluginId } = await packs.startPack(project.id, newPack(1));
   const designerId = crypto.randomUUID();
   await db.insert(user).values({
     id: designerId,
@@ -759,7 +763,7 @@ it('lets only the owner of a workspace add and delete its plugins', async () => 
     // Its own project does not give access to another workspace's plugin.
     [other.ownerId, other.project.id],
   ] as const) {
-    const person = createWorkspacePlugins(db, personId, bucket);
+    const person = createIconPacks(db, personId, bucket);
 
     await expect(
       person.storeIcons(projectId, pluginId, {
@@ -775,15 +779,15 @@ it('lets only the owner of a workspace add and delete its plugins', async () => 
       }),
     ).rejects.toMatchObject(denied);
     await expect(
-      person.deletePlugin(projectId, pluginId),
+      createWorkspacePlugins(db, personId, bucket).deletePlugin(
+        projectId,
+        pluginId,
+      ),
     ).rejects.toMatchObject(denied);
   }
 
   await expect(
-    createWorkspacePlugins(db, designerId, bucket).startPack(
-      project.id,
-      newPack(1),
-    ),
+    createIconPacks(db, designerId, bucket).startPack(project.id, newPack(1)),
   ).rejects.toMatchObject(denied);
 });
 

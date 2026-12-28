@@ -1,0 +1,398 @@
+import {
+  pluginInstallations,
+  workspacePlugins,
+} from '@texivora/database/schema';
+import {
+  countFiles,
+  defineIconPack,
+  type iconChange,
+  type iconPackContents,
+  iconsPerFile,
+  type NewIconPack,
+  nextVersion,
+  packFile,
+  packIndex,
+  readUsableIcons,
+  replaceIcons,
+} from '@texivora/icons-plugin';
+import {
+  AccessDeniedError,
+  type IconDrawing,
+  WorkspacePluginError,
+} from '@texivora/kernel';
+import { and, eq, lt, or, type SQL, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import type { z } from 'zod';
+import { Database } from './database';
+import { packKey, readPackFile } from './icons';
+import { Storage } from './storage';
+import {
+  insertInstallation,
+  isStill,
+  readDefinition,
+  type WorkspacePlugin,
+  WorkspacePlugins,
+} from './workspace-plugins';
+
+/** How many plugins of its own a workspace has. */
+const maximumPlugins = 50;
+/** A plugin that is still being added after this long was given up. */
+const abandonedAfter = 24 * 60 * 60 * 1000;
+
+/** Which of these icons, a JSON list, are shown where the pack is installed. */
+function shownIcons(pluginId: string, icons: string) {
+  const shown = sql`json_extract(node.value, '$.icon.pack') = ${pluginId} AND json_extract(node.value, '$.icon.name') IN (SELECT value FROM json_each(${icons}))`;
+
+  return sql`SELECT applications.name AS project, json_extract(node.value, '$.icon.name') AS icon FROM plugin_installations JOIN applications ON applications.id = plugin_installations.application_id JOIN project_pages ON project_pages.application_id = applications.id JOIN page_revisions ON page_revisions.page_id = project_pages.id AND page_revisions.revision = project_pages.revision, json_each(page_revisions.document, '$.nodes') node WHERE plugin_installations.plugin_id = ${pluginId} AND project_pages.deleted_at IS NULL AND ${shown} UNION SELECT applications.name, json_extract(node.value, '$.icon.name') FROM plugin_installations JOIN applications ON applications.id = plugin_installations.application_id JOIN project_components ON project_components.application_id = applications.id JOIN component_revisions ON component_revisions.application_id = project_components.application_id AND component_revisions.revision = project_components.revision, json_each(component_revisions.document, '$.components') component, json_each(component.value, '$.design.nodes') node WHERE plugin_installations.plugin_id = ${pluginId} AND ${shown}`;
+}
+
+/** Icons that were sent to be stored, once they are known to only draw. */
+function checkDrawings(icons: Record<string, IconDrawing>) {
+  const { pack, refused } = readUsableIcons({ icons });
+
+  return refused.length > 0
+    ? Effect.fail(new WorkspacePluginError({ reason: 'icons' }))
+    : Effect.succeed(pack.icons);
+}
+
+/**
+ * Keeps the packs of icons that a workspace adds. The icons are sent in parts,
+ * so that no request has to check them all.
+ */
+const makeIconPacks = Effect.gen(function* () {
+  const { db, query, commit } = yield* Database;
+  const storage = yield* Storage;
+  const { removeFiles, requirePlugin, scope } = yield* WorkspacePlugins;
+
+  /** A pack that the owner brought; an open one stays as it was published. */
+  const requireOwnPack = Effect.fnUntraced(function* (
+    workspaceId: string,
+    pluginId: string,
+  ) {
+    const plugin = yield* requirePlugin(workspaceId, pluginId, 'ready');
+
+    return plugin.origin
+      ? yield* Effect.fail(new AccessDeniedError(undefined))
+      : plugin;
+  });
+
+  /** Records icons that are about to be sent, in place of an earlier try. */
+  const insertAdding = Effect.fnUntraced(function* (
+    guard: SQL,
+    values: Omit<typeof workspacePlugins.$inferInsert, 'id' | 'digest'> & {
+      workspaceId: string;
+    },
+    earlierTry: SQL | undefined,
+  ) {
+    const given = and(
+      eq(workspacePlugins.workspaceId, values.workspaceId),
+      eq(workspacePlugins.status, 'adding'),
+      or(
+        earlierTry,
+        lt(workspacePlugins.createdAt, new Date(Date.now() - abandonedAfter)),
+      ),
+    );
+    const replaced = yield* query(() =>
+      db
+        .select({
+          digest: workspacePlugins.digest,
+          icons: workspacePlugins.icons,
+        })
+        .from(workspacePlugins)
+        .where(given),
+    );
+    const id = crypto.randomUUID();
+    // Two random IDs name its files, which nothing else ever gets.
+    const digest = `sha256:${id}${crypto.randomUUID()}`.replaceAll('-', '');
+
+    yield* commit(guard, [
+      db.delete(workspacePlugins).where(given),
+      db.insert(workspacePlugins).values({ ...values, id, digest }),
+    ]);
+    yield* removeFiles(replaced);
+
+    return { pluginId: id, iconsPerFile };
+  });
+
+  /** Starts adding a pack of icons, whose files are sent after this. */
+  const startPack = Effect.fnUntraced(function* (
+    projectId: string,
+    input: NewIconPack,
+  ) {
+    const { actor, authorized, workspaceId } = yield* scope(projectId);
+    const pack = {
+      ...input,
+      samples: yield* checkDrawings(input.samples),
+    };
+    const { origin = null, version, icons } = pack;
+    const ready = yield* query(() =>
+      db
+        .select({ origin: workspacePlugins.origin })
+        .from(workspacePlugins)
+        .where(
+          and(
+            eq(workspacePlugins.workspaceId, workspaceId),
+            eq(workspacePlugins.status, 'ready'),
+          ),
+        ),
+    );
+
+    if (origin && ready.some((item) => item.origin === origin)) {
+      return yield* Effect.fail(new WorkspacePluginError({ reason: 'added' }));
+    }
+
+    if (ready.length >= maximumPlugins) {
+      return yield* Effect.fail(new WorkspacePluginError({ reason: 'limit' }));
+    }
+
+    return yield* insertAdding(
+      sql`${authorized} AND (SELECT count(*) FROM workspace_plugins WHERE workspace_id = ${workspaceId} AND status = 'ready') < ${maximumPlugins}`,
+      {
+        workspaceId,
+        actorId: actor.id,
+        origin,
+        version,
+        author: pack.author.name,
+        definition: JSON.stringify(defineIconPack(pack)),
+        drawings: JSON.stringify(pack.samples),
+        icons,
+      },
+      origin ? eq(workspacePlugins.origin, origin) : undefined,
+    );
+  });
+
+  /**
+   * Starts giving a pack that the owner brought other icons, which are all
+   * sent again. The pack keeps the ones it has until they are stored.
+   */
+  const startIconChange = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    input: z.infer<typeof iconChange>,
+  ) {
+    const { actor, authorized, workspaceId } = yield* scope(projectId);
+    const plugin = yield* requireOwnPack(workspaceId, pluginId);
+    const samples = yield* checkDrawings(input.samples);
+
+    if (input.version !== plugin.version) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({ reason: 'changed' }),
+      );
+    }
+
+    return yield* insertAdding(
+      sql`${authorized} AND ${isStill(plugin)}`,
+      {
+        workspaceId,
+        actorId: actor.id,
+        version: nextVersion(plugin.version),
+        definition: plugin.definition,
+        drawings: JSON.stringify(samples),
+        icons: input.icons,
+        replaces: pluginId,
+      },
+      eq(workspacePlugins.replaces, pluginId),
+    );
+  });
+
+  /** One file of the icons of a pack the owner brought, to change them. */
+  const readIcons = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    file: number,
+  ) {
+    const { workspaceId } = yield* scope(projectId);
+    const { digest, icons, version } = yield* requireOwnPack(
+      workspaceId,
+      pluginId,
+    );
+
+    return {
+      version,
+      files: countFiles(icons),
+      icons: yield* readPackFile(
+        storage,
+        packKey(digest, `icons-${file}`),
+        packFile,
+      ),
+    };
+  });
+
+  /** Stores one file of the icons of a pack that is being added. */
+  const storeIcons = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    { file, icons }: { file: number; icons: Record<string, IconDrawing> },
+  ) {
+    const { workspaceId } = yield* scope(projectId);
+    const plugin = yield* requirePlugin(workspaceId, pluginId, 'adding');
+    const expected = Math.min(iconsPerFile, plugin.icons - file * iconsPerFile);
+
+    if (Object.keys(icons).length !== expected) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({ reason: 'incomplete' }),
+      );
+    }
+
+    yield* storage.put(
+      packKey(plugin.digest, `icons-${file}`),
+      new TextEncoder().encode(JSON.stringify(yield* checkDrawings(icons))),
+      'application/json',
+    );
+  });
+
+  /** Refuses to take away icons that a project's pages or components show. */
+  const refuseShown = Effect.fnUntraced(function* (
+    pluginId: string,
+    removed: string,
+  ) {
+    const shown = yield* query(() =>
+      db.all<{ project: string; icon: string }>(shownIcons(pluginId, removed)),
+    );
+
+    if (shown.length > 0) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({
+          reason: 'icons_used',
+          icons: [...new Set(shown.map(({ icon }) => icon))],
+          projects: [...new Set(shown.map(({ project }) => project))],
+        }),
+      );
+    }
+  });
+
+  /** Gives a pack the icons that were stored, in every project that has it. */
+  const storeChange = Effect.fnUntraced(function* (
+    {
+      audit,
+      authorized,
+      workspaceId,
+    }: Effect.Success<ReturnType<typeof scope>>,
+    change: WorkspacePlugin,
+    pluginId: string,
+    names: readonly string[],
+  ) {
+    const plugin = yield* requireOwnPack(workspaceId, pluginId);
+    const { license, names: before } = yield* readPackFile(
+      storage,
+      packKey(plugin.digest, 'index'),
+      packIndex,
+    );
+    const kept = new Set(names);
+    const removed = JSON.stringify(before.filter((name) => !kept.has(name)));
+    const { drawings, icons, version, digest } = change;
+
+    if (version !== nextVersion(plugin.version)) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({ reason: 'changed' }),
+      );
+    }
+
+    yield* refuseShown(pluginId, removed);
+    yield* storage.put(
+      packKey(digest, 'index'),
+      new TextEncoder().encode(
+        JSON.stringify({ iconsPerFile, names, aliases: {}, license }),
+      ),
+      'application/json',
+    );
+    yield* commit(
+      sql`${authorized} AND ${isStill(plugin)} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${change.id} AND status = 'adding') AND NOT EXISTS (${shownIcons(pluginId, removed)})`,
+      [
+        db
+          .update(workspacePlugins)
+          .set({
+            version,
+            digest,
+            icons,
+            drawings,
+            definition: JSON.stringify(
+              replaceIcons(
+                readDefinition(plugin.definition),
+                { icons, samples: Object.keys(JSON.parse(drawings)) },
+                plugin,
+              ),
+            ),
+          })
+          .where(eq(workspacePlugins.id, pluginId)),
+        db
+          .update(pluginInstallations)
+          .set({ releaseVersion: version, artifactDigest: digest })
+          .where(eq(pluginInstallations.pluginId, pluginId)),
+        db.delete(workspacePlugins).where(eq(workspacePlugins.id, change.id)),
+        audit('workspace_plugin.changed'),
+      ],
+    ).pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        // A page can have started to show one of them since the check above.
+        () =>
+          refuseShown(pluginId, removed).pipe(
+            Effect.andThen(
+              Effect.fail(new WorkspacePluginError({ reason: 'changed' })),
+            ),
+          ),
+      ),
+    );
+    yield* removeFiles([plugin]);
+  });
+
+  /**
+   * Makes a pack ready for every project of the workspace, once all of its
+   * files are there, and installs it in the one it was added from. Icons that
+   * were sent for a pack that is there already go to that one.
+   */
+  const finishPack = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    contents: z.infer<typeof iconPackContents>,
+  ) {
+    const scoped = yield* scope(projectId);
+    const { audit, authorized, workspaceId } = scoped;
+    const adding = yield* requirePlugin(workspaceId, pluginId, 'adding');
+    const { digest, icons, replaces, version } = adding;
+    const files = countFiles(icons);
+    const stored = yield* storage.count(packKey(digest, 'icons-').slice(0, -5));
+
+    if (contents.names.length !== icons || stored !== files) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({ reason: 'incomplete' }),
+      );
+    }
+
+    if (replaces) {
+      return yield* storeChange(scoped, adding, replaces, contents.names);
+    }
+
+    yield* storage.put(
+      packKey(digest, 'index'),
+      new TextEncoder().encode(JSON.stringify({ iconsPerFile, ...contents })),
+      'application/json',
+    );
+    yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
+      [
+        db
+          .update(workspacePlugins)
+          .set({ status: 'ready' })
+          .where(eq(workspacePlugins.id, pluginId)),
+        insertInstallation(db, {
+          applicationId: projectId,
+          pluginId,
+          releaseVersion: version,
+          artifactDigest: digest,
+        }),
+        audit('workspace_plugin.added'),
+      ],
+    );
+  });
+
+  return { finishPack, readIcons, startIconChange, startPack, storeIcons };
+});
+
+export class IconPacks extends Context.Service<IconPacks>()(
+  '@texivora/backend/IconPacks',
+  { make: makeIconPacks },
+) {
+  static layer = Layer.effect(IconPacks, IconPacks.make);
+}

@@ -1,6 +1,6 @@
+import { drawSvgIcons, type SvgPack } from '@texivora/icons-plugin';
 import { useMemo } from 'react';
-import { PackIcon } from '../../../-components/icons/drawing';
-import { packDrawings, type SvgPack } from '../../../-utils/svg-files';
+import { PackIcon } from '../../../../-components/icons/drawing';
 
 /** How many icons and files are shown of a pack that can have thousands. */
 const shownIcons = 60;
@@ -16,12 +16,7 @@ export function SvgPackPreview({
 }) {
   const icons = useMemo(
     () =>
-      Object.entries(
-        packDrawings(
-          { ...pack, icons: pack.icons.slice(0, shownIcons) },
-          textColor,
-        ),
-      ),
+      Object.entries(drawSvgIcons(pack.icons.slice(0, shownIcons), textColor)),
     [pack, textColor],
   );
   const { length } = pack.icons;

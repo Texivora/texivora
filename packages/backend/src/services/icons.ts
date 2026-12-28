@@ -3,9 +3,15 @@ import {
   workspacePlugins,
 } from '@texivora/database/schema';
 import {
+  countFiles,
+  findFile,
+  packFile,
+  packIndex,
+  writeCredits,
+} from '@texivora/icons-plugin';
+import {
   type IconDrawing,
   type IconRef,
-  iconDrawing,
   iconKey,
   type PackLicense,
 } from '@texivora/kernel';
@@ -18,30 +24,21 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Storage } from './storage';
 
-/** What an installed pack has in it. Its names are in the order of its files. */
-export const packIndex = z.object({
-  iconsPerFile: z.number().int().positive(),
-  names: z.array(z.string()),
-  aliases: z.record(z.string(), z.string()),
-  /** The license text its icons have to come with wherever they are copied. */
-  license: z.string(),
-});
-export const packFile = z.record(z.string(), iconDrawing);
-
 const packLicense = z.object({ name: z.string(), url: z.string() });
-
-/** Who made a pack that someone brought, as it was last written down. */
-function credits(
-  pack: string,
-  author: string,
-  { name, url }: z.infer<typeof packLicense>,
-) {
-  return `${pack} by ${author}\nLicense: ${name} (${url})`;
-}
 
 /** Where the checked icons of an installed pack are kept. */
 export function packKey(digest: string, name: string) {
   return `plugins/${digest.replace('sha256:', '')}/${name}.json`;
+}
+
+/** The keys of all files that a pack has in storage. */
+export function packKeys({ digest, icons }: { digest: string; icons: number }) {
+  return [
+    packKey(digest, 'index'),
+    ...Array.from({ length: countFiles(icons) }, (_, file) =>
+      packKey(digest, `icons-${file}`),
+    ),
+  ];
 }
 
 /** Reads one of the files of a pack. */
@@ -111,7 +108,7 @@ const makeIcons = Effect.gen(function* () {
         // The text of an open pack names who made it, whatever it is called.
         credits:
           author && license && !origin
-            ? credits(name, author, packLicense.parse(JSON.parse(license)))
+            ? writeCredits(name, author, packLicense.parse(JSON.parse(license)))
             : null,
       };
     });
@@ -183,19 +180,16 @@ const makeIcons = Effect.gen(function* () {
         continue;
       }
 
-      const { names, iconsPerFile, license } = yield* read(
-        packKey(digest, 'index'),
-        packIndex,
-      );
+      const index = yield* read(packKey(digest, 'index'), packIndex);
       licenses.push({
         pack: name,
-        text: [made, license].filter(Boolean).join('\n\n'),
+        text: [made, index.license].filter(Boolean).join('\n\n'),
       });
       const files = new Set(
         wanted.flatMap((icon) => {
-          const at = names.indexOf(icon.name);
+          const file = findFile(index, icon.name);
 
-          return at < 0 ? [] : [Math.floor(at / iconsPerFile)];
+          return file === undefined ? [] : [file];
         }),
       );
       const contents = yield* Effect.forEach(
