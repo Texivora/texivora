@@ -43,6 +43,7 @@ import { PaneBoundary } from '../../$projectId/-layout';
 import { useCanvasTheme } from '../editor/canvas/theme';
 import { CanvasViewport } from '../editor/canvas/viewport';
 import { CompanionBoard } from '../editor/companion';
+import { ReleasesViewSkeleton } from '../releases-skeleton';
 import { ReleasesView } from '../releases-view';
 import { ThemePreview } from '../theme/preview';
 import { paneZoomId, splitSizesId, splitSizesStorage, useSplit } from './state';
@@ -399,7 +400,7 @@ function ResourcePane({
         );
       }}
     >
-      <PaneBoundary subject='releases'>
+      <PaneBoundary subject='releases' loading={<ReleasesViewSkeleton />}>
         <ReleasesView
           partId={resource.part}
           releaseId={resource.kind === 'release' ? resource.release : undefined}

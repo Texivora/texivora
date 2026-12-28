@@ -42,14 +42,16 @@ import {
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { notify } from '../../../-utils/notify';
 import {
-  AssetDropZone,
   AssetGrid,
+  AssetLibraryArea,
   AssetTile,
+  AssetTileDetails,
   AssetTileMedia,
   AssetUploadButton,
   useAssetUpload,
   usePendingUploads,
 } from '../../-components/assets/library';
+import { AssetsSkeleton } from '../../-components/assets/skeleton';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { assetRule, assetUrl, formatBytes } from '../../-utils/asset-files';
 import {
@@ -60,7 +62,7 @@ import {
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   PaneEmpty,
   paneState,
 } from '../-layout';
@@ -346,10 +348,10 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
             </Button>
             {asset.usedOn.length > 0 && <AssetUsageBadge asset={asset} />}
           </AssetTileMedia>
-          <div className='flex items-center gap-1 p-2'>
+          <AssetTileDetails>
             <div className='min-w-0 flex-1'>
               <p className='truncate text-sm font-medium'>{asset.name}</p>
-              <p className='text-xs text-muted-foreground'>
+              <p className='truncate text-xs text-muted-foreground'>
                 {assetDetails(asset)}
               </p>
             </div>
@@ -361,7 +363,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
                 confirm={confirm}
               />
             )}
-          </div>
+          </AssetTileDetails>
         </AssetTile>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -699,13 +701,12 @@ const assetsState = paneState.createRenderState({
           )
         }
       >
-        <AssetDropZone
-          className='flex min-h-0 flex-1 flex-col overflow-auto p-4'
+        <AssetLibraryArea
           disabled={!canDesign}
           onFiles={(files) => void uploadFiles(files)}
         >
           <AssetLibrary />
-        </AssetDropZone>
+        </AssetLibraryArea>
         <AssetPreview />
       </composables.Ref>
     );
@@ -715,7 +716,7 @@ const assetsState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...assetsState,
-    ...loadingState,
+    ...loadingStateOf(AssetsSkeleton),
     ...errorState,
   },
 });

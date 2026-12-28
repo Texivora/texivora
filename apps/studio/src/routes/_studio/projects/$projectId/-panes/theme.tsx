@@ -13,13 +13,19 @@ import {
 } from '../../-components/theme/editor';
 import { ThemeExportButton } from '../../-components/theme/export-button';
 import { ThemeImportButton } from '../../-components/theme/import/button';
+import {
+  ThemeLayout,
+  ThemePreviews,
+  ThemeTokens,
+} from '../../-components/theme/layout';
 import { ThemePreview } from '../../-components/theme/preview';
+import { ThemeSkeleton } from '../../-components/theme/skeleton';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { themeQueryOptions } from '../../-utils/theme';
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   paneState,
 } from '../-layout';
 
@@ -86,39 +92,33 @@ function ThemeFields() {
   const canDesign = useProjectPermission('design');
 
   return (
-    <form
+    <ThemeLayout
       id={themeFormId}
       aria-label='Theme'
-      // Side by side, the tokens and the previews scroll on their own, so the previews stay in view. Stacked, they scroll together.
-      className='grid min-h-0 flex-1 overflow-auto @3xl/pane:grid-cols-[minmax(0,1fr)_21rem] @3xl/pane:grid-rows-[minmax(0,1fr)] @3xl/pane:overflow-hidden'
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <fieldset
+      <ThemeTokens
         // Nothing changes while a save is on its way, so it keeps every edit.
         disabled={!canDesign || saving}
-        className='min-w-0 space-y-6 p-4 @3xl/pane:overflow-auto'
       >
         <SiteScheme form={form} />
         <ColorTokens form={form} />
         <NumberTokens form={form} kind='spacing' />
         <NumberTokens form={form} kind='radii' />
         <TextStyleTokens form={form} />
-      </fieldset>
+      </ThemeTokens>
       <form.Subscribe selector={(state) => state.values}>
         {(theme) => (
-          <aside
-            aria-label='Theme preview'
-            className='space-y-3 p-4 pt-0 @3xl/pane:overflow-auto @3xl/pane:pt-4 @3xl/pane:pl-0'
-          >
+          <ThemePreviews aria-label='Theme preview'>
             <ThemePreview theme={theme} scheme='light' />
             <ThemePreview theme={theme} scheme='dark' />
-          </aside>
+          </ThemePreviews>
         )}
       </form.Subscribe>
-    </form>
+    </ThemeLayout>
   );
 }
 
@@ -145,7 +145,7 @@ const themeState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...themeState,
-    ...loadingState,
+    ...loadingStateOf(ThemeSkeleton),
     ...errorState,
   },
 });

@@ -44,7 +44,7 @@ The bar below the tabs had the canvas's buttons on every screen, and most screen
 - **Colors, sizes and New page show with the canvas,** and Publish where something is made that it publishes. The sidebar toggle and the project actions menu stay on every screen.
 - **Mod+F focuses the screen's own search,** on Plugins and in a collection. A browser's search only finds what is drawn, while ours also finds the rest. On other screens the browser keeps the key.
 - **Controls are there while a screen loads.** They never change, so a skeleton would only make them flicker. Those that act on what is loading are disabled until it is there, and the others work.
-- **A page loads as itself.** Skeletons have the size and place of what they stand for, instead of a spinner in an empty pane, so nothing moves when it arrives. Plugins works this way: the page and its skeleton are made from the same frames, cards still being read take their places in the grid, and a card's icons and picture fill squares that are already there.
+- **A page loads as itself.** Skeletons have the size and place of what they stand for, instead of a spinner in an empty pane, so nothing moves when it arrives. Every screen of a project works this way: the page and its skeleton are made from the same frames, and a screen's module names its skeleton, because it has to show before the module is there. On Plugins, cards still being read take their places in the grid, and a card's icons and picture fill squares that are already there.
 
 ## 2026-12-26 — A pack's new icons reach every project at once
 

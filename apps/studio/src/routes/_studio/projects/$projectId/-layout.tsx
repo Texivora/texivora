@@ -12,11 +12,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@texivora/ui/components/empty';
-import { Spinner } from '@texivora/ui/components/spinner';
-import { type ReactNode, Suspense } from 'react';
+import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
-import { ScreenHeaderLoading } from '../-components/header-loading';
+import { AssetsSkeleton } from '../-components/assets/skeleton';
+import { DomainsSkeleton } from '../-components/domains/skeleton';
+import { DraftSkeleton } from '../-components/drafts/skeleton';
 import {
   ProjectPane,
   ProjectPaneActions,
@@ -24,6 +25,9 @@ import {
   ProjectPaneTitle,
   ProjectPaneToolbar,
 } from '../-components/pane';
+import { RedirectsSkeleton } from '../-components/redirects/skeleton';
+import { ReleasesSkeleton } from '../-components/releases-skeleton';
+import { ThemeSkeleton } from '../-components/theme/skeleton';
 import { DataPaneSkeleton } from './data/-components/skeletons';
 import { PluginsPaneSkeleton } from './plugins/-components/skeletons';
 
@@ -137,35 +141,14 @@ const defaultState = paneState.createRenderState({
   },
 });
 
-export const loadingState = paneState.createRenderState({
-  state: 'Loading',
-  render: function LoadingRender({ subject }) {
-    return <PaneSkeleton subject={subject} />;
-  },
-});
-
-/** A screen that loads, and what it has in the project bar meanwhile. */
-function PaneSkeleton({ subject }: { subject?: string | undefined }) {
-  return (
-    <ProjectPane>
-      <ScreenHeaderLoading />
-      <ProjectPaneContent>
-        <PaneLoading subject={subject} />
-      </ProjectPaneContent>
-    </ProjectPane>
-  );
-}
-
-/** What a screen, or a pane beside it, shows while its data loads. */
-export function PaneLoading({ subject }: { subject: string | undefined }) {
-  return (
-    <p
-      role='status'
-      className='flex items-center gap-2 p-4 text-sm text-muted-foreground'
-    >
-      <Spinner /> Loading {subject}
-    </p>
-  );
+/** The state of a screen that loads, which is the shape of its own content. */
+export function loadingStateOf(Skeleton: ComponentType) {
+  return createRenderState({
+    state: 'Loading',
+    render: function PaneLoadingRender() {
+      return <Skeleton />;
+    },
+  });
 }
 
 /**
@@ -220,9 +203,12 @@ export function PaneError({
  */
 export function PaneBoundary({
   subject,
+  loading,
   children,
 }: {
   subject: string;
+  /** The shape of what loads. */
+  loading: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -233,9 +219,7 @@ export function PaneBoundary({
           <PaneError subject={subject} onRetry={reset} />
         )}
       >
-        <Suspense fallback={<PaneLoading subject={subject} />}>
-          {children}
-        </Suspense>
+        <Suspense fallback={loading}>{children}</Suspense>
       </CatchBoundary>
     </QueryErrorResetBoundary>
   );
@@ -256,9 +240,6 @@ export const errorState = paneState.createRenderState({
 });
 
 defineLazyDefaults({
-  Loading: function PaneModuleLoading() {
-    return <PaneSkeleton />;
-  },
   Error: function PaneModuleError() {
     return (
       <p role='alert' className='p-4 text-sm'>
@@ -271,21 +252,21 @@ defineLazyDefaults({
 const { createResourceConfig } = defineResourceLayout({
   render: {
     ...defaultState,
-    ...loadingState,
     ...errorState,
   },
 });
 
-// Each pane's page loads with its module, as a route's component would.
+// Each pane's page loads with its module, as a route's component would. Its own
+// shape shows meanwhile, so it is not part of that module.
 const AssetsPane = defineResourceLayout.lazy({
   resource: 'assets',
   load: () => import('./-panes/assets'),
+  states: { Loading: AssetsSkeleton },
 });
 
 const DataPane = defineResourceLayout.lazy({
   resource: 'data',
   load: () => import('./data/-utils/routing/layout'),
-  // The screen's own shape, not a line of text, while its code loads.
   states: { Loading: DataPaneSkeleton },
 });
 
@@ -298,26 +279,31 @@ const PluginsPane = defineResourceLayout.lazy({
 const ThemePane = defineResourceLayout.lazy({
   resource: 'theme',
   load: () => import('./-panes/theme'),
+  states: { Loading: ThemeSkeleton },
 });
 
 const ReleasesPane = defineResourceLayout.lazy({
   resource: 'releases',
   load: () => import('./-panes/releases'),
+  states: { Loading: ReleasesSkeleton },
 });
 
 const DomainsPane = defineResourceLayout.lazy({
   resource: 'domains',
   load: () => import('./-panes/domains'),
+  states: { Loading: DomainsSkeleton },
 });
 
 const RedirectsPane = defineResourceLayout.lazy({
   resource: 'redirects',
   load: () => import('./-panes/redirects'),
+  states: { Loading: RedirectsSkeleton },
 });
 
 const DraftsPane = defineResourceLayout.lazy({
   resource: 'drafts',
   load: () => import('./-panes/drafts'),
+  states: { Loading: DraftSkeleton },
 });
 
 // A pane's own states are unknown until its module loads, so they are named.

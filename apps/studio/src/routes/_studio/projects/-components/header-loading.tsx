@@ -28,6 +28,7 @@ import { PluginSearch } from '../$projectId/plugins/-components/search';
 import { UploadIconsLink } from '../$projectId/plugins/-components/upload-link';
 import { PluginViewOptions } from '../$projectId/plugins/-components/view-options';
 import { AssetUploadButton } from './assets/library';
+import { DraftActionsLoading } from './drafts/actions-loading';
 import { CanvasViews } from './editor/canvas-views';
 import { ProjectPaneActions, ProjectPaneBar, ProjectPaneTitle } from './pane';
 import { SiteTabs } from './publish/site-tabs';
@@ -125,12 +126,7 @@ function PageActions() {
         <AssetUploadButton disabled pending={false} onFiles={() => undefined} />
       );
     case 'drafts':
-      return (
-        <>
-          <DisabledButton variant='outline'>Discard</DisabledButton>
-          <DisabledButton>Add to project</DisabledButton>
-        </>
-      );
+      return <DraftActionsLoading />;
     default:
       return null;
   }

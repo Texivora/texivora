@@ -5,8 +5,10 @@ import { Globe } from 'lucide-react';
 import { domainsQueryOptions } from '../../-utils/domains';
 import { releasesQueryOptions } from '../../-utils/releases';
 import { PaneEmpty } from '../../$projectId/-layout';
+import { SiteSection, SiteSectionList } from '../site-section';
 import { AddDomain } from './add-domain';
 import { DomainRow } from './domain-row';
+import { DomainsIntro } from './domains-intro';
 
 const domainsRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/domains',
@@ -42,25 +44,18 @@ export function DomainsView() {
   }
 
   return (
-    <div className='min-h-0 flex-1 overflow-y-auto p-6'>
-      <section
-        aria-label='Domains'
-        className='mx-auto max-w-2xl space-y-4 text-sm'
-      >
-        <p className='text-muted-foreground'>
-          Open your site at a domain you own.
-        </p>
-        <AddDomain />
-        {domains.length > 0 && (
-          <ul className='divide-y rounded-md border px-3'>
-            {domains.map((domain) => (
-              <li key={domain.id}>
-                <DomainRow domain={domain} published={!!liveReleaseId} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    <SiteSection aria-label='Domains'>
+      <DomainsIntro />
+      <AddDomain />
+      {domains.length > 0 && (
+        <SiteSectionList>
+          {domains.map((domain) => (
+            <li key={domain.id}>
+              <DomainRow domain={domain} published={!!liveReleaseId} />
+            </li>
+          ))}
+        </SiteSectionList>
+      )}
+    </SiteSection>
   );
 }

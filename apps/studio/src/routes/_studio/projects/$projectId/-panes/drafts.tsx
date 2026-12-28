@@ -1,10 +1,11 @@
 import { DraftActions } from '../../-components/drafts/actions';
 import { DraftPreview } from '../../-components/drafts/preview';
+import { DraftSkeleton } from '../../-components/drafts/skeleton';
 import { DraftTitle } from '../../-components/drafts/title';
 import {
   defineResourceLayout,
   errorState,
-  loadingState,
+  loadingStateOf,
   paneState,
 } from '../-layout';
 
@@ -23,7 +24,7 @@ const draftState = paneState.createRenderState({
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...draftState,
-    ...loadingState,
+    ...loadingStateOf(DraftSkeleton),
     ...errorState,
   },
 });
