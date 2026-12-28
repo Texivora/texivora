@@ -12,7 +12,7 @@ import {
   ThemeProposalError,
 } from '@texivora/kernel';
 import { checkProposal } from '@texivora/theme-import/proposal';
-import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -251,10 +251,10 @@ const makeDrafts = Effect.gen(function* () {
           draftChanges,
           and(
             eq(draftChanges.draftId, drafts.id),
-            // Both kinds first, so the index skips an app's pages and items.
-            inArray(draftChanges.kind, ['app', 'theme']),
+            // All of them first, so the index skips an app's pages and items.
+            inArray(draftChanges.kind, ['app', 'edits', 'theme']),
             or(
-              eq(draftChanges.kind, 'app'),
+              ne(draftChanges.kind, 'theme'),
               sql`EXISTS (SELECT 1 FROM ${projectThemes} WHERE ${projectThemes.applicationId} = ${drafts.applicationId} AND ${projectThemes.revision} = ${draftChanges.revision})`,
             ),
           ),
@@ -274,12 +274,12 @@ const makeDrafts = Effect.gen(function* () {
 
       return {
         ...row,
-        change: change === 'theme' ? ('theme' as const) : ('app' as const),
+        change: change as 'app' | 'edits' | 'theme',
         agent: findApprovedAgent(agentId)?.name ?? agentId,
         createdAt: createdAt.getTime(),
         updatedAt,
-        // A theme is proposed in one go, and an app is built bit by bit.
-        working: change === 'app' && now - updatedAt < workingFor,
+        // A theme is proposed in one go, and the rest is built bit by bit.
+        working: change !== 'theme' && now - updatedAt < workingFor,
       };
     });
   });

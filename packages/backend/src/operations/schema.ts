@@ -39,6 +39,10 @@ export const operations = [
   ...registerOperations(
     'app_draft',
     'start',
+    'start_edits',
+    'review_edits',
+    'preview_saved',
+    'accept_edits',
     'add_page',
     'change_page',
     'remove_page',

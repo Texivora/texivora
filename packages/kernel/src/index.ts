@@ -201,6 +201,11 @@ export {
   positionedPageAppearance,
 } from './page-appearance';
 export {
+  type ChangedElement,
+  type PageChanges,
+  pageChanges,
+} from './page-changes';
+export {
   editPage,
   type NewElement,
   type PageEdit,

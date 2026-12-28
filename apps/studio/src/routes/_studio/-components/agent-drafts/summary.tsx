@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Badge } from '@texivora/ui/components/badge';
 import { themeChangesQueryOptions } from '../../-utils/agent-drafts';
 import type { DraftNotification } from '../../-utils/notifications';
 import { appDraftsQueryOptions } from '../../projects/-utils/app-drafts';
@@ -51,13 +52,36 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     return null;
   }
 
+  const pages = apps.pages.filter(({ isNew }) => isNew);
   const parts = [
-    counted(apps.pages.length, 'page'),
+    counted(pages.length, 'page'),
     counted(apps.components.length, 'component'),
     counted(apps.collections.length, 'collection'),
   ].filter((part) => part !== undefined);
 
-  return <p className='text-muted-foreground'>{parts.join(' · ')}</p>;
+  const changed = apps.pages.filter(({ isNew }) => !isNew);
+
+  return (
+    <div className='grid gap-1.5'>
+      {changed.length > 0 && (
+        <ul aria-label='Changed pages' className='flex flex-wrap gap-1.5'>
+          {changed.slice(0, shownChanges).map(({ id, name }) => (
+            <li key={id}>
+              <Badge variant='info'>{name}</Badge>
+            </li>
+          ))}
+          {changed.length > shownChanges && (
+            <li className='py-0.5 text-muted-foreground'>
+              and {changed.length - shownChanges} more
+            </li>
+          )}
+        </ul>
+      )}
+      {parts.length > 0 && (
+        <p className='text-muted-foreground'>{parts.join(' · ')}</p>
+      )}
+    </div>
+  );
 }
 
 function counted(count: number, name: string) {

@@ -1384,6 +1384,7 @@ export const draftChanges = sqliteTable(
       enum: [
         'theme',
         'app',
+        'edits',
         'page',
         'component',
         'collection',

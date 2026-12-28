@@ -14,6 +14,7 @@ import {
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { AppDrafts } from '../../services/app-drafts';
+import { AppEdits } from '../../services/app-edits';
 import {
   DraftData,
   namedValues,
@@ -25,11 +26,13 @@ import { DraftImages } from '../../services/draft-images';
 import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
+import { Sites } from '../../services/sites';
 import { define } from './define';
 import { photographOptions } from './pages';
 
 const projectInput = z.strictObject({ projectId: z.uuid() });
 const startInput = projectInput.extend({ name: partName });
+const editInput = projectInput.extend({ partId: z.uuid() });
 const draftInput = projectInput.extend({ draftId: z.uuid() });
 const pageInput = draftInput.extend({ pageId: z.uuid() });
 const pageDetails = z.strictObject({
@@ -103,7 +106,14 @@ const changeRedirectsInput = draftInput.extend({
 const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
-/** New apps an agent drafts, for the person it works for to accept. */
+const acceptEditsInput = acceptInput.extend({
+  pageIds: z.array(z.uuid()).max(20),
+});
+
+/**
+ * What an agent drafts for the person it works for to accept: new apps, and
+ * changes to those that are there.
+ */
 export const appDrafts = {
   list: define
     .member('app_drafts.list')
@@ -116,6 +126,12 @@ export const appDrafts = {
     .input(startInput)
     .run(({ projectId, name }) =>
       AppDrafts.use((service) => service.startDraft(projectId, name)),
+    ),
+  startEdits: define
+    .member('app_draft.start_edits')
+    .input(editInput)
+    .run(({ projectId, partId }) =>
+      AppEdits.use((service) => service.startEdits(projectId, partId)),
     ),
   addPage: define
     .member('app_draft.add_page')
@@ -316,6 +332,34 @@ export const appDrafts = {
       AppDrafts.use((service) =>
         service.acceptDraft(projectId, draftId, version),
       ),
+    ),
+  reviewEdits: define
+    .member('app_draft.review_edits')
+    .input(draftInput)
+    .run(({ projectId, draftId }) =>
+      AppEdits.use((service) => service.reviewEdits(projectId, draftId)),
+    ),
+  previewSaved: define
+    .member('app_draft.preview_saved')
+    .input(draftInput)
+    .run(({ projectId, draftId }) =>
+      AppEdits.use((service) => service.previewSaved(projectId, draftId)),
+    ),
+  acceptEdits: define
+    .member('app_draft.accept_edits')
+    .input(acceptEditsInput)
+    .run(({ projectId, draftId, version, pageIds }) =>
+      Effect.gen(function* () {
+        const accepted = yield* AppEdits.use((service) =>
+          service.acceptEdits(projectId, draftId, version, pageIds),
+        );
+        // After the save commits, so a failed publish never loses the save.
+        const autoPublish = yield* Sites.use((service) =>
+          service.publishAfterSave(projectId, accepted.appId),
+        );
+
+        return { ...accepted, autoPublish };
+      }),
     ),
   discard: define
     .member('app_draft.discard')

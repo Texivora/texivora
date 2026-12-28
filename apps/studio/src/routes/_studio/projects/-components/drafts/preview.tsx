@@ -13,7 +13,7 @@ import { DraftPreviewSkeleton } from './skeleton';
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
 /** The app as its site would be, with links that work. */
-export function DraftPreview() {
+export function AppDraftPreview() {
   const { projectId, draftId } = draftRoute.useParams();
   const { page } = draftRoute.useSearch();
   const draft = useQuery(appDraftQueryOptions(projectId, draftId));

@@ -4,6 +4,7 @@ import {
   siteRedirects,
 } from '@texivora/database/schema';
 import {
+  AppDraftError,
   loopingRedirect,
   maximumRedirects,
   PageEditError,
@@ -88,7 +89,12 @@ const makeDraftRedirects = Effect.gen(function* () {
 
     return yield* store.retried(
       Effect.gen(function* () {
-        yield* store.readDraft(projectId, draftId);
+        const { edits } = yield* store.readDraft(projectId, draftId);
+
+        if (edits) {
+          return yield* Effect.fail(new AppDraftError({ reason: 'redirects' }));
+        }
+
         const { saved, redirects: before } = yield* readRedirects(draftId);
 
         if (added.length === 0 && removed.length === 0) {

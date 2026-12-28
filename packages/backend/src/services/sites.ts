@@ -1,6 +1,5 @@
 import {
   auditEvents,
-  pageRevisions,
   partTargets,
   projectAssets,
   projectPages,
@@ -15,7 +14,6 @@ import {
   PlatformError,
   PublishConflictError,
   pageAssetIds,
-  pageDocument,
   pageDocumentVersion,
   releaseKey,
   SiteSlugTakenError,
@@ -41,6 +39,7 @@ import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { appPages } from './saved-pages';
 import { SiteData, variableHashes } from './site-data';
 import {
   dataKey,
@@ -206,34 +205,8 @@ const makeSites = Effect.gen(function* () {
     yield* refuseAutosaves;
 
     // Saved revisions only: drafts never reach a release.
-    const rows = yield* database.query(() =>
-      db
-        .select({
-          id: projectPages.id,
-          name: pageRevisions.name,
-          slug: projectPages.slug,
-          revision: projectPages.revision,
-          document: pageRevisions.document,
-          title: pageRevisions.title,
-          description: pageRevisions.description,
-        })
-        .from(projectPages)
-        .innerJoin(
-          pageRevisions,
-          and(
-            eq(pageRevisions.pageId, projectPages.id),
-            eq(pageRevisions.applicationId, projectPages.applicationId),
-            eq(pageRevisions.revision, projectPages.revision),
-          ),
-        )
-        .where(
-          and(
-            eq(projectPages.applicationId, projectId),
-            eq(projectPages.partId, target.partId),
-            isNull(projectPages.deletedAt),
-          ),
-        )
-        .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
+    const rows = yield* appPages(projectId, target.partId).pipe(
+      Effect.provideService(Database, database),
     );
     const {
       site,
@@ -245,15 +218,7 @@ const makeSites = Effect.gen(function* () {
       content,
       components,
       themeRevision,
-    } = yield* drawnSites.drawSite(
-      project,
-      target.partId,
-      yield* Effect.forEach(rows, (row) =>
-        parseInput(pageDocument, JSON.parse(row.document)).pipe(
-          Effect.map((document) => ({ ...row, document })),
-        ),
-      ),
-    );
+    } = yield* drawnSites.drawSite(project, target.partId, rows);
 
     // The library images the pages show. A page can still show one deleted
     // while it was open, and publishing names it instead of dropping it.

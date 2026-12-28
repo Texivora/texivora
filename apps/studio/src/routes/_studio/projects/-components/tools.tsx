@@ -79,7 +79,7 @@ export function ProjectTools({
                 <AppResources project={project} app={part} preview={preview} />
               )}
             </PartTree>
-            {canManage && !preview && <DraftLinks projectId={project.id} />}
+            {canDesign && !preview && <DraftLinks projectId={project.id} />}
           </div>
           {canManage && !preview && (
             <Button

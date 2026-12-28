@@ -40,7 +40,7 @@ export function useDraftAlerts(drafts: DraftNotification[]) {
     for (const draft of drafts) {
       const { id, projectId, change, updatedAt } = draft;
 
-      if (change === 'app' && before.get(id) !== updatedAt) {
+      if (change !== 'theme' && before.get(id) !== updatedAt) {
         void client.invalidateQueries({
           ...appDraftsQueryOptions(projectId),
           exact: true,

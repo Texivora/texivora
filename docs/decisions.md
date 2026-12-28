@@ -1,5 +1,19 @@
 # Decision register
 
+## 2026-12-27 — An agent changes the pages of an app in a draft
+
+An agent could only build new apps. Now it can also change the pages of a Web app the project has, and add some.
+
+- **It is the same kind of draft, with the same tools.** `edit_app` starts it in place of `create_app`, and an agent then edits, looks and adds as it does in a new app.
+- **A page joins the draft with its first change.** The draft holds only what differs, so whatever a person does to other pages goes on as usual.
+- **The person sees each page before and after,** with a list of what is new, different and gone. Elements keep their IDs, which is how the list knows, so the guide tells agents to change an element and not replace it.
+- **They accept all pages or some.** The rest stays in the draft for the agent to change. A page that links to a new one cannot be accepted without it.
+- **Nothing someone saved is replaced unseen.** Accepting holds for the draft and the saved pages as they were shown. If someone saved a page after the agent started on it, the review says that accepting replaces that. Refusing such a page was rejected: one small edit would throw away the agent's work.
+- **Designers can do this,** as they can save pages. Adding a new app stays with the owner.
+- **Accepting is a save,** so auto publish follows if the app has it on. The audit log says that the pages came from a draft.
+- **New components, collections, variables and images come with the first pages accepted,** since any of the pages can need them. Changing the ones the project has comes next. Redirects of an app stay as they are for now.
+- **An agent cannot delete a saved page.** Removing one from the draft only takes back its changes.
+
 ## 2026-12-27 — An agent's theme opens in a review of its own
 
 A proposed theme opened in the steps that import a theme. They match tokens of an unknown file, so every token of the theme was listed with a menu, and nothing showed what the agent changed.

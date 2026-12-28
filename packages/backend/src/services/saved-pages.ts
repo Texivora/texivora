@@ -4,7 +4,7 @@ import {
   projectParts,
 } from '@texivora/database/schema';
 import { pageDocument } from '@texivora/kernel';
-import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { Database } from './database';
 import { parseInput } from './input';
@@ -66,6 +66,52 @@ export const savedPages = Effect.fnUntraced(function* (
         partId: partId ?? projectId,
         document: parsed,
       })),
+    ),
+  );
+});
+
+/**
+ * An app's saved pages in the order they were made, without checking who asks.
+ * Edits that were not saved yet are not in them.
+ */
+export const appPages = Effect.fnUntraced(function* (
+  projectId: string,
+  partId: string,
+) {
+  const { db, query } = yield* Database;
+  const rows = yield* query(() =>
+    db
+      .select({
+        id: projectPages.id,
+        name: pageRevisions.name,
+        slug: projectPages.slug,
+        revision: projectPages.revision,
+        document: pageRevisions.document,
+        title: pageRevisions.title,
+        description: pageRevisions.description,
+      })
+      .from(projectPages)
+      .innerJoin(
+        pageRevisions,
+        and(
+          eq(pageRevisions.pageId, projectPages.id),
+          eq(pageRevisions.applicationId, projectPages.applicationId),
+          eq(pageRevisions.revision, projectPages.revision),
+        ),
+      )
+      .where(
+        and(
+          eq(projectPages.applicationId, projectId),
+          eq(projectPages.partId, partId),
+          isNull(projectPages.deletedAt),
+        ),
+      )
+      .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
+  );
+
+  return yield* Effect.forEach(rows, (row) =>
+    parseInput(pageDocument, JSON.parse(row.document)).pipe(
+      Effect.map((document) => ({ ...row, document })),
     ),
   );
 });

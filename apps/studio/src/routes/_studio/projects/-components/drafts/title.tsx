@@ -9,7 +9,7 @@ const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
  * What the app is called, which agent built it, and what it comes with that its
  * pages might not show.
  */
-export function DraftTitle() {
+export function AppDraftTitle() {
   const { projectId, draftId } = draftRoute.useParams();
   const { data, isPending } = useQuery(
     appDraftQueryOptions(projectId, draftId),
