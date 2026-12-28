@@ -313,7 +313,6 @@ function ItemForm({
   const backend = useBackendPart();
   const partId = backend?.id ?? '';
   const navigate = useNavigate();
-  const client = useQueryClient();
   const environment = useItemEnvironment();
   const canEdit = useCanEditItems(environment);
   // Development items are never published.
@@ -387,17 +386,6 @@ function ItemForm({
           ...slug,
         },
       });
-      // The panel opens the new item without loading it again.
-      client.setQueryData(
-        itemQueryOptions(
-          projectId,
-          partId,
-          collection.id,
-          environment,
-          created.id,
-        ).queryKey,
-        created,
-      );
       await navigate({
         to: '.',
         resetScroll: false,

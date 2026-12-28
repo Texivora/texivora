@@ -127,6 +127,14 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(sheet.getByLabel('Summary')).toHaveValue(
     'Typed beside the table',
   );
+  // What was saved can be deleted before the lists have loaded again.
+  await page.route('**/_serverFn/**', async (route) => {
+    if (route.request().method() === 'GET') {
+      await new Promise((done) => setTimeout(done, 1000));
+    }
+
+    await route.continue();
+  });
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     sheet.getByRole('button', { name: 'Save', exact: true }),
