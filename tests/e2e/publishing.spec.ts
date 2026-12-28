@@ -259,6 +259,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
 
   // The app's own Not found page starts from the default and is edited like
   // any other, until deleting it brings the default back.
+  await page.getByRole('button', { name: 'System pages', exact: true }).click();
   await page.getByRole('button', { name: 'Not found', exact: true }).click();
   await page
     .getByRole('region', { name: 'Layers' })

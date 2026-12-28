@@ -8,6 +8,7 @@ import {
   dismissPublishOffer,
   placeElement,
   showProjectTools,
+  startCollection,
   waitForHydration,
   writeSql,
 } from './helpers';
@@ -26,13 +27,7 @@ test('a published site shows published items, never samples, and follows them', 
   const pageUrl = await createApplication(page, workspace, 'Blog');
 
   // A collection, which starts with development samples.
-  await showProjectTools(page);
-  const tools = page.getByRole('complementary', {
-    name: 'Project tools',
-    exact: true,
-  });
-  await tools.getByRole('link', { name: 'Data', exact: true }).click();
-  await page.getByRole('link', { name: 'New collection', exact: true }).click();
+  await startCollection(page);
   await page
     .getByRole('dialog', { name: 'New collection', exact: true })
     .getByRole('button', { name: 'Create collection', exact: true })

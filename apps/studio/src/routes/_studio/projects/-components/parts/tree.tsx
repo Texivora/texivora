@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useMatch, useParams } from '@tanstack/react-router';
 import { isAppPart, partNames } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import {
@@ -8,11 +8,17 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
+import { updateProjectSession } from '../../../-utils/studio-session';
 import { pagesQueryOptions } from '../../-utils/pages';
-import { openParts, partDetails, sortParts } from '../../-utils/parts';
+import {
+  backendPart,
+  openParts,
+  partDetails,
+  sortParts,
+} from '../../-utils/parts';
 import { appHref } from '../../-utils/project-href';
 import {
   ExplorerGroup,
@@ -31,8 +37,8 @@ import {
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
 /**
- * Every open part owns an independent resource group; navigation never
- * changes another group's expansion state.
+ * The part that someone works in is expanded, and the others are not. Opening
+ * or closing one by hand holds until they go to another part.
  */
 export function PartTree({
   project,
@@ -48,6 +54,8 @@ export function PartTree({
   children?: (part: Project['parts'][number]) => ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
+  const current = useCurrentPart(project.id, parts);
+  useForgetToggles(project.id, parts, current?.id);
 
   return (
     <nav aria-label='Parts' className='mb-5'>
@@ -57,7 +65,10 @@ export function PartTree({
 
           return (
             <PartRow key={part.id}>
-              <ExplorerGroup groupId={part.id}>
+              <ExplorerGroup
+                groupId={part.id}
+                defaultOpen={part.id === current?.id}
+              >
                 <PartRowHeader>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -135,6 +146,57 @@ export function PartTree({
       </ul>
     </nav>
   );
+}
+
+/**
+ * The part whose page or data is open. Screens of the whole project, such as
+ * Theme, keep the last one, or else the first.
+ */
+function useCurrentPart(projectId: string, parts: Project['parts']) {
+  const { partId } = useParams({ strict: false });
+  const data = useMatch({
+    from: '/_studio/projects/$projectId/data',
+    shouldThrow: false,
+  });
+  const openId =
+    data?.params.projectId === projectId ? backendPart(parts)?.id : partId;
+  const open = parts.find((part) => part.id === openId);
+  const [last, setLast] = useState(open);
+
+  if (open && open.id !== last?.id) {
+    setLast(open);
+  }
+
+  return open ?? parts.find((part) => part.id === last?.id) ?? parts[0];
+}
+
+/** Forgets which parts were opened or closed once another part is current. */
+function useForgetToggles(
+  projectId: string,
+  parts: Project['parts'],
+  currentId: string | undefined,
+) {
+  const previous = useRef({ projectId, currentId });
+
+  useEffect(() => {
+    const { current: before } = previous;
+    previous.current = { projectId, currentId };
+
+    if (before.projectId !== projectId || before.currentId === currentId) {
+      return;
+    }
+
+    const partIds = new Set<string>(parts.map(({ id }) => id));
+
+    updateProjectSession(projectId, (session) => ({
+      ...session,
+      explorer: Object.fromEntries(
+        Object.entries(session.explorer ?? {}).filter(
+          ([groupId]) => !partIds.has(groupId),
+        ),
+      ),
+    }));
+  }, [projectId, parts, currentId]);
 }
 
 /** Opens an app's first page in split view. */
