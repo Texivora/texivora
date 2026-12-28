@@ -740,7 +740,11 @@ export function registerReadTools(
             collectionId,
           })
         : undefined;
-      const draftedItem = drafted?.items.find(({ id }) => id === itemId);
+      // A draft changes live items. Those for designing can have the same IDs.
+      const draftedItem =
+        drafted?.isNew || environment === 'live'
+          ? drafted?.items.find(({ id }) => id === itemId)
+          : undefined;
 
       if (drafted && draftedItem) {
         return answer(fullDraftedItem(drafted.fields, draftedItem));

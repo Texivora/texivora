@@ -1,6 +1,7 @@
 import {
   draftChanges,
   partTargets,
+  projectReleases,
   siteRedirects,
 } from '@texivora/database/schema';
 import {
@@ -134,6 +135,30 @@ const makeDraftRedirects = Effect.gen(function* () {
         .orderBy(asc(siteRedirects.source)),
     );
   }
+
+  /**
+   * The page addresses of an app's live site that only changes when someone
+   * publishes it, or nothing for any other.
+   */
+  const readLive = Effect.fnUntraced(function* (partId: string) {
+    const [live] = yield* query(() =>
+      db
+        .select({ pages: projectReleases.pages })
+        .from(partTargets)
+        .innerJoin(
+          projectReleases,
+          eq(projectReleases.id, partTargets.liveReleaseId),
+        )
+        .where(and(siteOf(partId), eq(partTargets.autoPublish, false))),
+    );
+
+    return (
+      live &&
+      (JSON.parse(live.pages) as { slug: string | null }[]).map(
+        ({ slug }) => slug,
+      )
+    );
+  });
 
   /** The addresses of the app's pages as the draft has them. */
   const readSlugs = Effect.fnUntraced(function* (
@@ -284,6 +309,7 @@ const makeDraftRedirects = Effect.gen(function* () {
   return {
     acceptance,
     changeRedirects,
+    readLive,
     readRedirects,
     readSaved,
     siteUnchanged,

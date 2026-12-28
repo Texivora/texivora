@@ -130,15 +130,13 @@ export function isReordered(
   return shared(before, after) !== shared(after, before);
 }
 
-/** The items among `itemIds` that a draft does not fill a field in for. */
-export function withoutValue(
+/** The IDs of a draft's items among `itemIds` that fill a field in. */
+export function fillingIn(
   itemIds: readonly string[],
   fieldId: string,
   items: readonly { id: string; values: ItemValues }[],
 ) {
-  return itemIds.filter((id) => {
-    const value = items.find((item) => item.id === id)?.values[fieldId];
-
-    return value === undefined || value === '';
-  });
+  return items.flatMap(({ id, values }) =>
+    itemIds.includes(id) && (values[fieldId] ?? '') !== '' ? [id] : [],
+  );
 }

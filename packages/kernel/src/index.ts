@@ -355,6 +355,7 @@ export type {
 } from './positioned-pages';
 export { positionedPageDocument } from './positioned-pages';
 export {
+  hasPageAt,
   loopingRedirect,
   maximumRedirects,
   redirectLocation,

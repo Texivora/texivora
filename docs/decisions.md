@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-28 — A review says what accepting does
+
+Reviews of the new kinds of agent changes found cases where accepting did more than the page said.
+
+- **The review is out of date once an item it counted differs.** That goes for an item that the draft changes or deletes, and for any item of a collection that would be deleted or whose changed fields empty values. Publishing an item, or taking it off the site, counts too.
+- **Warnings follow the choice.** A value that would be emptied counts as filled in again only while the item that fills it in is chosen too.
+- **The preview shows the whole draft,** as accepting all of it would save it. Items the draft deletes are gone from it, and values that cannot be converted are empty.
+- **Hiding an item only hides it.** What someone wrote in it meanwhile stays.
+- **A redirect that works is not pointed at a page that is not live yet.** Redirects count at once, and new pages only when the site is published. So on a site without auto publish, such a change is refused: the person accepts the page, publishes, and then accepts the redirects.
+- **Taking something back leaves a draft that can be reviewed.** It is refused while that would use something else the draft deletes, or leave the app with nothing but error pages.
+- **Items for designing do not keep an image or a page.** Everything an agent adds is copied there, and agents cannot change the copies. If those counted, an agent could never delete an image that it had added with an item. Live items do count. Studio's own deletion does not look at development items either.
+
 ## 2026-12-28 — An agent changes the redirects and the name of an app
 
 An agent could move a page to another address, but not keep the old one working, and could name only the apps it made.

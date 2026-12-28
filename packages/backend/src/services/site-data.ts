@@ -27,6 +27,7 @@ import { Context, Effect, Layer } from 'effect';
 import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
+import { convertedItems } from './field-conversions';
 import {
   type DataPage,
   type DrawnPage,
@@ -137,7 +138,7 @@ const makeSiteData = Effect.gen(function* () {
       projectId,
       drafted,
     );
-    const { backendId, collections } =
+    const { backendId, collections, saved } =
       yield* variablesService.backendCollections(projectId, drafted);
     const broken = pages.filter((page) => {
       const columns = new Map(
@@ -167,9 +168,19 @@ const makeSiteData = Effect.gen(function* () {
       );
     }
 
+    const converted = yield* Effect.forEach(
+      (drafted?.collections ?? []).flatMap(({ id, fields }) => {
+        const before = saved.find((item) => item.id === id);
+
+        return before ? [{ before, fields: [...fields] }] : [];
+      }),
+      ({ before, fields }) => run(() => convertedItems(db, before, fields)),
+    );
+
     return {
       backendId,
       draftId: drafted?.draftId,
+      converted: converted.flat(),
       variables: document.variables.filter((item) => used.has(item.id)),
       collections,
     } satisfies SiteVariables;

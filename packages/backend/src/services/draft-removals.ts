@@ -74,6 +74,8 @@ export type Removal = DraftRemoval & {
   changedSince: boolean;
   /** Its saved revision, where it has one of its own. */
   saved: number | undefined;
+  /** For an item, the revision that sites show, if they do. */
+  published: number | null | undefined;
   /** For an image, where its file is. */
   file: string | undefined;
 };
@@ -89,6 +91,24 @@ function labels(list: readonly { name: string; type?: string | undefined }[]) {
       list.map(({ name, type }) => (type ? `${name} (${type})` : name)),
     ),
   ].join(', ');
+}
+
+/**
+ * A text that is another one once a page, a collection or an item of the
+ * project was added, saved or deleted. Components and variables have a
+ * revision for the whole project.
+ */
+function projectState(projectId: string) {
+  const states = [
+    'project_pages',
+    'project_collections',
+    'collection_items',
+  ].map(
+    (table) =>
+      sql`(SELECT count(*) || '/' || coalesce(sum(revision), 0) || '/' || count(deleted_at) FROM ${sql.identifier(table)} WHERE application_id = ${projectId})`,
+  );
+
+  return sql.join(states, sql` || ' ' || `);
 }
 
 /** Whether a text has one of some IDs in it, which nothing else looks like. */
@@ -133,26 +153,6 @@ const makeDraftRemovals = Effect.gen(function* () {
     );
   }
 
-  /** How many live items each of some collections has. */
-  function countItems(collectionIds: readonly string[]) {
-    return query(() =>
-      db
-        .select({
-          id: collectionItems.collectionId,
-          items: sql<number>`count(*)`,
-        })
-        .from(collectionItems)
-        .where(
-          and(
-            inArray(collectionItems.collectionId, [...collectionIds]),
-            eq(collectionItems.environment, 'live'),
-            isNull(collectionItems.deletedAt),
-          ),
-        )
-        .groupBy(collectionItems.collectionId),
-    );
-  }
-
   /**
    * What a draft deletes, as it is saved now. Something that was deleted since
    * is gone already.
@@ -161,22 +161,18 @@ const makeDraftRemovals = Effect.gen(function* () {
     projectId: string,
     removed: readonly DraftRemoval[],
     project: SavedProject,
+    /** How many live items the collections among them have. */
+    counts: readonly { id: string; items: number }[],
   ) {
     function idsOf(kind: DraftRemoval['kind']) {
       return removed.filter((item) => item.kind === kind).map(({ id }) => id);
     }
 
-    const [imageIds, itemIds, collectionIds] = [
-      idsOf('image'),
-      idsOf('item'),
-      idsOf('collection'),
-    ];
+    const [imageIds, itemIds] = [idsOf('image'), idsOf('item')];
     const images =
       imageIds.length > 0 ? yield* readImages(projectId, imageIds) : [];
     const items =
       itemIds.length > 0 ? yield* draftItems.readSaved(projectId, itemIds) : [];
-    const counts =
-      collectionIds.length > 0 ? yield* countItems(collectionIds) : [];
 
     /** Its version now, with what tells people which one it is. */
     function current({ kind, id }: DraftRemoval) {
@@ -184,6 +180,7 @@ const makeDraftRemovals = Effect.gen(function* () {
         address: undefined,
         items: undefined,
         saved: undefined,
+        published: undefined,
         file: undefined,
       };
 
@@ -256,6 +253,7 @@ const makeDraftRemovals = Effect.gen(function* () {
               version: String(item.revision),
               address: item.slug,
               saved: item.revision,
+              published: item.publishedRevision,
             }
           );
         }
@@ -337,6 +335,8 @@ const makeDraftRemovals = Effect.gen(function* () {
           .where(
             and(
               eq(collectionItems.applicationId, projectId),
+              // Those for designing only copy live ones or are samples. Agents
+              // cannot change them, so they do not keep an image or a page.
               eq(collectionItems.environment, 'live'),
               isNull(collectionItems.deletedAt),
               or(
@@ -525,21 +525,32 @@ const makeDraftRemovals = Effect.gen(function* () {
   );
 
   /** Takes a change back, or something that only the draft has out of it. */
-  function takeOut(
+  const takeOut = Effect.fnUntraced(function* (
     projectId: string,
-    draftId: string,
+    { id: draftId, app, edits, removed }: Draft,
     kind: DraftRemoval['kind'],
     id: string,
   ) {
+    if (kind === 'page' && edits) {
+      const pages = yield* store.readPages(draftId);
+
+      yield* requirePage(
+        projectId,
+        app.id,
+        pages.filter((page) => page.id !== id),
+        removed,
+      );
+    }
+
     switch (kind) {
       case 'collection':
-        return draftCollections.removeCollection(projectId, draftId, id);
+        return yield* draftCollections.removeCollection(projectId, draftId, id);
       case 'variable':
-        return draftData.removeVariable(projectId, draftId, id);
+        return yield* draftData.removeVariable(projectId, draftId, id);
       default:
-        return store.removeChange(projectId, draftId, kind, id);
+        return yield* store.removeChange(projectId, draftId, kind, id);
     }
-  }
+  });
 
   /**
    * Has a draft delete something. What only the draft has just leaves it. What
@@ -554,11 +565,13 @@ const makeDraftRemovals = Effect.gen(function* () {
   ) {
     yield* store.requireAgent;
     yield* scope(projectId);
-    const { edits, changes } = yield* store.readDraft(projectId, draftId);
-    const own = changes.find((item) => item.kind === kind && item.id === id);
+    const current = yield* store.readDraft(projectId, draftId);
+    const own = current.changes.find(
+      (item) => item.kind === kind && item.id === id,
+    );
 
-    if (!edits || own?.isNew) {
-      yield* takeOut(projectId, draftId, kind, id);
+    if (!current.edits || own?.isNew) {
+      yield* takeOut(projectId, current, kind, id);
 
       return { isDeleted: false };
     }
@@ -656,7 +669,7 @@ const makeDraftRemovals = Effect.gen(function* () {
       projectId: string,
       partId: string,
       pages: readonly DraftPage[],
-      removed: readonly DraftRemoval[],
+      removed: readonly { id: string }[],
     ) {
       const saved = yield* appPages(projectId, partId);
       const rest = [
@@ -687,14 +700,21 @@ const makeDraftRemovals = Effect.gen(function* () {
     const { draft, drafted } = yield* draftItems.open(projectId, draftId);
     // The first page of a project has the ID of its app.
     const change = draft.changes.find(
-      (item) =>
-        item.id === id &&
-        !['app', 'edits', 'redirects', 'name'].includes(item.kind),
+      (item) => item.id === id && !['app', 'edits'].includes(item.kind),
     );
 
     if (!change) {
       return yield* refuse(
         'The draft does nothing to this ID. read_project lists what it changes.',
+      );
+    }
+
+    // Nothing in the draft depends on the redirects or the name of its app.
+    if (change.kind === 'redirects' || change.kind === 'name') {
+      return yield* retried(
+        store.writeDraft(projectId, draftId, draftUnchanged(draft), [
+          db.delete(draftChanges).where(changeOf(draftId, change.kind, id)),
+        ]),
       );
     }
 
@@ -723,7 +743,7 @@ const makeDraftRemovals = Effect.gen(function* () {
 
       return yield* takeOut(
         projectId,
-        draftId,
+        draft,
         change.kind as DraftRemoval['kind'],
         id,
       );
@@ -747,6 +767,20 @@ const makeDraftRemovals = Effect.gen(function* () {
       return yield* Effect.fail(new PageSlugTakenError(undefined));
     }
 
+    const removed = drafted.removed.filter((item) => item.id !== id);
+    const [used] = yield* usersOf(projectId, removed, {
+      appId: draft.app.id,
+      pages: yield* store.readPages(draftId),
+      drafted: { ...drafted, removed },
+      left: [],
+    });
+
+    if (used) {
+      return yield* refuse(
+        `${labels(used.users)} would use ${used.target.name} again, which the draft deletes too. Take that back first.`,
+      );
+    }
+
     yield* retried(
       store.writeDraft(projectId, draftId, draftUnchanged(draft), [
         db.delete(draftChanges).where(changeOf(draftId, 'removal', id)),
@@ -756,16 +790,25 @@ const makeDraftRemovals = Effect.gen(function* () {
 
   /**
    * Refuses to delete what something else would still use, because a change
-   * is left out or because it was saved since.
+   * is left out or because it was saved since. It returns whether nothing was
+   * saved anywhere in the project after it looked.
    */
   const requireUnused = Effect.fnUntraced(function* (
     projectId: string,
     counted: CountedChanges,
   ) {
+    if (counted.drafted.removed.length === 0) {
+      return sql`TRUE`;
+    }
+
+    const state = projectState(projectId);
+    const [before] = yield* query(() =>
+      db.all<{ state: string }>(sql`SELECT ${state} AS state`),
+    );
     const [used] = yield* usersOf(projectId, counted.drafted.removed, counted);
 
     if (!used) {
-      return;
+      return sql`${state} = ${before!.state}`;
     }
 
     const { target, users } = used;
@@ -794,7 +837,7 @@ const makeDraftRemovals = Effect.gen(function* () {
       return JSON.stringify(
         removals
           .filter((item) => item.kind === kind)
-          .map(({ id, saved }) => ({ id, saved })),
+          .map(({ id, saved, published }) => ({ id, saved, published })),
       );
     }
 
@@ -867,7 +910,7 @@ const makeDraftRemovals = Effect.gen(function* () {
     }
 
     return {
-      guard: sql`NOT EXISTS (SELECT 1 FROM json_each(${chosen.collection}) seen WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = seen.value ->> '$.id' AND revision = seen.value ->> '$.saved' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${chosen.item}) seen WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = seen.value ->> '$.id' AND environment = 'live' AND revision = seen.value ->> '$.saved' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${chosen.image}) seen WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = seen.value ->> '$.id' AND deleted_at IS NULL))`,
+      guard: sql`NOT EXISTS (SELECT 1 FROM json_each(${chosen.collection}) seen WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = seen.value ->> '$.id' AND revision = seen.value ->> '$.saved' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${chosen.item}) seen WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = seen.value ->> '$.id' AND environment = 'live' AND revision = seen.value ->> '$.saved' AND published_revision IS seen.value ->> '$.published' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${chosen.image}) seen WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = seen.value ->> '$.id' AND deleted_at IS NULL))`,
       statements,
     };
   }

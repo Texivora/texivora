@@ -25,9 +25,9 @@ import { Collections, type SavedCollection } from './collections';
 import { Database } from './database';
 import {
   convertedValues,
+  fillingIn,
   joinedCollections,
   valuesWithoutChanges,
-  withoutValue,
 } from './draft-collection-changes';
 import { type DraftItem, DraftItems, itemName } from './draft-items';
 import {
@@ -195,20 +195,20 @@ function effectTexts(
 ) {
   return [
     ...changes.flatMap(({ fieldId, name, values, lostIds, examples }) => {
-      const empty = withoutValue(lostIds, fieldId, items);
+      const empty = lostIds.length - fillingIn(lostIds, fieldId, items).length;
 
-      return empty.length > 0
+      return empty > 0
         ? [
-            `${empty.length} of ${values} live values of ${name} cannot be converted and would be emptied, such as ${examples.map((example) => `"${example}"`).join(', ')}. Fill them in with edit_item.`,
+            `${empty} of ${values} live values of ${name} cannot be converted and would be emptied, such as ${examples.map((example) => `"${example}"`).join(', ')}. Fill them in with edit_item.`,
           ]
         : [];
     }),
     ...required.flatMap(({ fieldId, name, itemIds }) => {
-      const empty = withoutValue(itemIds, fieldId, items);
+      const empty = itemIds.length - fillingIn(itemIds, fieldId, items).length;
 
-      return empty.length > 0
+      return empty > 0
         ? [
-            `Live items without ${name}, which is required now: ${empty.length}. Fill it in with edit_item.`,
+            `Live items without ${name}, which is required now: ${empty}. Fill it in with edit_item.`,
           ]
         : [];
     }),

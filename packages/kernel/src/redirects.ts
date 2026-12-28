@@ -164,6 +164,22 @@ function pageAnswers(path: string, slugs: ReadonlySet<string>) {
   );
 }
 
+/** Whether a site with these page slugs has a page at an address of its own. */
+export function hasPageAt(
+  pageSlugs: readonly (string | null)[],
+  address: string,
+) {
+  const path = address.replace(/[?#].*$/, '');
+
+  return (
+    path.startsWith('/') &&
+    pageAnswers(
+      comparable(decoded(path) ?? path),
+      new Set(pageSlugs.filter((slug) => slug !== null)),
+    )
+  );
+}
+
 /**
  * The first of `checked` that would send visitors around in circles through a
  * site's redirects, if there is one. A circle ends where a page answers, so it

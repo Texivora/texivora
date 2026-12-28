@@ -21,11 +21,7 @@ import type { QueryCollection } from '@texivora/queries';
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
-import {
-  knownFields,
-  parameterChunks,
-  type SavedCollection,
-} from './collections';
+import type { SavedCollection } from './collections';
 import { Database } from './database';
 import {
   convertedValues,
@@ -40,6 +36,7 @@ import {
   requireKept,
   roomInDraft,
 } from './draft-store';
+import { knownFields, parameterChunks } from './field-conversions';
 import { parseInput } from './input';
 import { Variables } from './variables';
 
@@ -69,6 +66,8 @@ const storedItem = z.strictObject({
   published: z.boolean().default(true),
   // The saved revision it started from, for an item the project has already.
   base: z.int().positive().optional(),
+  // Whether it is only taken off sites, and otherwise stays as people have it.
+  hidesOnly: z.boolean().optional(),
 });
 
 type NewItem = z.infer<typeof newItems>[number];
@@ -84,7 +83,13 @@ export type DraftItem = Omit<z.infer<typeof storedItem>, 'values'> & {
 };
 type SavedItem = Pick<
   typeof collectionItems.$inferSelect,
-  'id' | 'collectionId' | 'slug' | 'revision' | 'draft' | 'published'
+  | 'id'
+  | 'collectionId'
+  | 'slug'
+  | 'revision'
+  | 'draft'
+  | 'published'
+  | 'publishedRevision'
 >;
 /** A collection of the project with the fields a draft gives it. */
 type ItemCollection = {
@@ -220,6 +225,16 @@ function placedItems(
     ),
     items: placed,
   } satisfies ItemEdits);
+}
+
+/** The live items of a collection, as they were read. */
+type ItemsState = { id: string; state: string; items: number };
+
+const itemsState = sql`(SELECT count(*) || '/' || coalesce(sum(revision), 0) || '/' || count(published) || '/' || coalesce(sum(published_revision * rowid), 0) || '/' || count(deleted_at) FROM collection_items WHERE collection_id = seen.value AND environment = 'live')`;
+
+/** Whether the live items of some collections are still as they were read. */
+export function itemsUnchanged(states: readonly ItemsState[]) {
+  return sql`NOT EXISTS (SELECT 1 FROM (SELECT value ->> '$.id' AS value, value ->> '$.state' AS state FROM json_each(${JSON.stringify(states)})) AS seen WHERE seen.state <> ${itemsState})`;
 }
 
 /**
@@ -360,6 +375,7 @@ const makeDraftItems = Effect.gen(function* () {
           revision: collectionItems.revision,
           draft: collectionItems.draft,
           published: collectionItems.published,
+          publishedRevision: collectionItems.publishedRevision,
         })
         .from(collectionItems)
         .where(
@@ -370,6 +386,19 @@ const makeDraftItems = Effect.gen(function* () {
             sql`${collectionItems.id} IN (SELECT value FROM json_each(${JSON.stringify(itemIds)}))`,
           ),
         ),
+    );
+  }
+
+  /**
+   * How many live items each of some collections has, with a text that is
+   * another one once any of them was added, saved, published, taken back or
+   * deleted.
+   */
+  function readStates(collectionIds: readonly string[]) {
+    return query(() =>
+      db.all<ItemsState>(
+        sql`SELECT seen.value AS id, ${itemsState} AS state, (SELECT count(*) FROM collection_items WHERE collection_id = seen.value AND environment = 'live' AND deleted_at IS NULL) AS items FROM json_each(${JSON.stringify(collectionIds)}) AS seen`,
+      ),
     );
   }
 
@@ -559,6 +588,7 @@ const makeDraftItems = Effect.gen(function* () {
       ),
       published: saved.published !== null,
       base: saved.revision,
+      hidesOnly: true,
     } satisfies DraftItem;
   });
 
@@ -630,7 +660,18 @@ const makeDraftItems = Effect.gen(function* () {
         const referencesValid = yield* requireReferences(projectId, draftId, [
           { fields, values },
         ]);
-        const document = { collectionId, slug, values, published, base };
+        const document = {
+          collectionId,
+          slug,
+          values,
+          published,
+          base,
+          hidesOnly:
+            saved.hidesOnly &&
+            !published &&
+            input.values === undefined &&
+            input.slug === undefined,
+        };
         const guard = sql`${referencesValid} AND ${free}`;
 
         if (!own) {
@@ -714,10 +755,30 @@ const makeDraftItems = Effect.gen(function* () {
 
     return {
       collections: edited,
-      items: items.flatMap((item) => {
+      items: items.flatMap((item): ItemEdits['items'] => {
         const before = savedItems.find(({ id }) => id === item.id);
 
-        return item.base && !before ? [] : [{ ...item, before }];
+        if (!before) {
+          return item.base ? [] : [{ ...item, before }];
+        }
+
+        const collection = edited.find(({ id }) => id === item.collectionId)!;
+
+        return [
+          {
+            ...item,
+            before,
+            // Someone can have saved it while it waits to be hidden.
+            ...(item.hidesOnly && {
+              slug: before.slug,
+              values: convertedValues(
+                collection.fields,
+                knownFields(collection.before),
+                JSON.parse(before.draft),
+              ),
+            }),
+          },
+        ];
       }),
     } satisfies ItemEdits;
   });
@@ -928,7 +989,15 @@ const makeDraftItems = Effect.gen(function* () {
     );
     const savedItemsSeen = JSON.stringify(
       edits.items.flatMap(({ before }) =>
-        before ? [{ id: before.id, revision: before.revision }] : [],
+        before
+          ? [
+              {
+                id: before.id,
+                revision: before.revision,
+                publishedRevision: before.publishedRevision,
+              },
+            ]
+          : [],
       ),
     );
     const placed = JSON.stringify(
@@ -938,7 +1007,7 @@ const makeDraftItems = Effect.gen(function* () {
         slug,
       })),
     );
-    const editsValid = sql`NOT EXISTS (SELECT 1 FROM json_each(${savedCollectionsSeen}) seen WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = seen.value ->> '$.id' AND revision = seen.value ->> '$.revision' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${savedItemsSeen}) seen WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = seen.value ->> '$.id' AND environment = 'live' AND revision = seen.value ->> '$.revision' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${placed}) placed JOIN collection_items other ON other.collection_id = placed.value ->> '$.collectionId' AND other.environment = 'live' AND other.slug = placed.value ->> '$.slug' WHERE other.id <> placed.value ->> '$.id' AND other.deleted_at IS NULL)`;
+    const editsValid = sql`NOT EXISTS (SELECT 1 FROM json_each(${savedCollectionsSeen}) seen WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = seen.value ->> '$.id' AND revision = seen.value ->> '$.revision' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${savedItemsSeen}) seen WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = seen.value ->> '$.id' AND environment = 'live' AND revision = seen.value ->> '$.revision' AND published_revision IS seen.value ->> '$.publishedRevision' AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${placed}) placed JOIN collection_items other ON other.collection_id = placed.value ->> '$.collectionId' AND other.environment = 'live' AND other.slug = placed.value ->> '$.slug' WHERE other.id <> placed.value ->> '$.id' AND other.deleted_at IS NULL)`;
 
     return {
       guard: sql`${referencesValid} AND ${editsValid}`,
@@ -961,6 +1030,7 @@ const makeDraftItems = Effect.gen(function* () {
     open,
     readItems,
     readSaved,
+    readStates,
     addItems,
     changeItem,
     readCollection,

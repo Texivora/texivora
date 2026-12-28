@@ -2,9 +2,13 @@ import { draftChanges, drafts, projectParts } from '@texivora/database/schema';
 import {
   AccessDeniedError,
   AppDraftError,
+  type CollectionFields,
   type Component,
+  changedFields,
   componentChanges,
+  hasPageAt,
   itemReferences,
+  newlyRequiredFields,
   nodeActions,
   type PageDocument,
   PageEditError,
@@ -12,6 +16,7 @@ import {
   pageAddressSlug,
   pageChanges,
   pageRoleOf,
+  redirectSources,
   type SiteRedirect,
   slugFromName,
   type Variable,
@@ -23,14 +28,14 @@ import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
-import { Collections, knownFields, type SavedCollection } from './collections';
+import { Collections, type SavedCollection } from './collections';
 import { Database } from './database';
 import {
   convertedValues,
   fieldEdits,
+  fillingIn,
   isReordered,
   joinedCollections,
-  withoutValue,
 } from './draft-collection-changes';
 import {
   componentPage,
@@ -43,7 +48,12 @@ import {
   pagesOfCollection,
   readNames,
 } from './draft-item-changes';
-import { DraftItems, type ItemEdits, itemName } from './draft-items';
+import {
+  DraftItems,
+  type ItemEdits,
+  itemName,
+  itemsUnchanged,
+} from './draft-items';
 import { DraftName } from './draft-name';
 import { withoutRemoved } from './draft-overlay';
 import {
@@ -79,6 +89,7 @@ import {
   variableVersion,
 } from './draft-variables';
 import { DrawnSites, type UndrawnPage } from './drawn-sites';
+import { knownFields } from './field-conversions';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
@@ -135,6 +146,14 @@ function redirectEdits({
   ];
 }
 
+/** Whether items lose values, or lack some, once a collection has these fields. */
+function changesItems(before: SavedCollection, fields: CollectionFields) {
+  return (
+    changedFields(knownFields(before), fields).length > 0 ||
+    newlyRequiredFields(before.fields, fields).length > 0
+  );
+}
+
 /** Whether something in a draft changes what the project has already. */
 function isChange({ base }: { base?: string | number | undefined }) {
   return base !== undefined;
@@ -153,9 +172,11 @@ function editsVersion(
   { collections: filled, items }: ItemEdits,
   removals: readonly Removal[],
   settings: Settings,
+  states: readonly { id: string; state: string }[],
 ) {
   return versionOf([
     ...changes,
+    ...states.map(({ id, state }) => ({ id, revision: state })),
     ...[settings.name, settings.redirects].flatMap((item) =>
       item ? [{ id: item.id, revision: JSON.stringify(item.before) }] : [],
     ),
@@ -163,9 +184,19 @@ function editsVersion(
     ...collections.filter(({ id }) =>
       [...changes, ...filled].some((item) => item.id === id),
     ),
-    ...items.flatMap(({ before }) => (before ? [before] : [])),
-    ...removals.flatMap(({ id, saved }) =>
-      saved ? [{ id, revision: saved }] : [],
+    ...items.flatMap(({ before }) =>
+      before
+        ? [
+            {
+              id: before.id,
+              // Publishing an item, or taking it back, keeps its revision.
+              revision: `${before.revision}/${before.publishedRevision ?? ''}`,
+            },
+          ]
+        : [],
+    ),
+    ...removals.flatMap(({ id, saved, published }) =>
+      saved ? [{ id, revision: `${saved}/${published ?? ''}` }] : [],
     ),
     ...[
       ...pages.map(({ id, revision, slug }) => ({
@@ -213,18 +244,23 @@ function pagesWith(
   return pages.flatMap(({ name, document }) => (holds(document) ? [name] : []));
 }
 
-/** The first page that shows an item, which is one of its own if it has that. */
+/**
+ * A page to look at an item on: its own if it has one, since a list can leave
+ * it out, or else the first that shows items of its collection.
+ */
 function itemFile(
   pages: readonly UndrawnPage[],
   collectionId: string,
   slug: string,
   fileOf: (pageId: string, item?: string) => string | undefined,
 ) {
-  return pages
-    .map(({ id, document }) =>
-      fileOf(id, document.itemsOf === collectionId ? slug : undefined),
-    )
-    .find(Boolean);
+  const isOwn = ({ document }: UndrawnPage) =>
+    document.itemsOf === collectionId;
+
+  return [
+    ...pages.filter(isOwn).map(({ id }) => fileOf(id, slug)),
+    ...pages.filter((page) => !isOwn(page)).map(({ id }) => fileOf(id)),
+  ].find(Boolean);
 }
 
 /** Refuses items that point at a new one that is left out. */
@@ -369,10 +405,9 @@ function requireTargets(
   slugs: readonly string[],
 ) {
   for (const { source, target } of redirects) {
-    const address = target.replace(/[?#].*$/, '').replace(/\/+$/, '');
-    const page = leftOut.find(
-      ({ slug }) => slug && !slugs.includes(slug) && address === `/${slug}`,
-    );
+    const page = hasPageAt(slugs, target)
+      ? undefined
+      : leftOut.find(({ slug }) => slug && hasPageAt([slug], target));
 
     if (page) {
       return refuse(
@@ -382,6 +417,35 @@ function requireTargets(
   }
 
   return Effect.void;
+}
+
+/**
+ * Refuses to change a redirect that works for a page that is not live yet.
+ * Redirects count at once, so visitors would find nothing there until someone
+ * publishes.
+ */
+function requireLive(
+  change: NonNullable<Settings['redirects']>,
+  slugs: readonly (string | null)[],
+  live: readonly (string | null)[],
+) {
+  const waiting = redirectEdits(change).find(({ source, target = source }) => {
+    const applied = redirectSources(source);
+
+    return (
+      hasPageAt(slugs, target) &&
+      !hasPageAt(live, target) &&
+      // Until its page goes, a redirect from a live address does nothing.
+      !hasPageAt(live, source) &&
+      change.before.some((item) => applied.includes(item.source))
+    );
+  });
+
+  return waiting
+    ? refuse(
+        `Visitors to ${waiting.source} would find nothing until the site is published, because the page that they get then is not live yet. Leave the redirects out, publish the site, and then accept them.`,
+      )
+    : Effect.void;
 }
 
 /**
@@ -479,10 +543,23 @@ const makeAppEdits = Effect.gen(function* () {
       collections,
       saved: savedCollections,
     });
+    // What saving their fields, or deleting them, does to their items is up to
+    // the items there are.
+    const states = yield* draftItems.readStates([
+      ...drafted.removed.flatMap(({ kind, id }) =>
+        kind === 'collection' ? [id] : [],
+      ),
+      ...drafted.collections.flatMap(({ id, fields }) => {
+        const before = savedCollections.find((item) => item.id === id);
+
+        return before && changesItems(before, [...fields]) ? [id] : [];
+      }),
+    ]);
     const removals = yield* draftRemovals.readRemovals(
       projectId,
       drafted.removed,
       { pages: saved, components, variables, collections: savedCollections },
+      states,
     );
     const settings: Settings = {
       name: draft.renamed && {
@@ -506,6 +583,7 @@ const makeAppEdits = Effect.gen(function* () {
       items,
       removals,
       settings,
+      states,
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
@@ -543,6 +621,7 @@ const makeAppEdits = Effect.gen(function* () {
         items,
         removals,
         settings,
+        states,
       ),
     };
   });
@@ -714,12 +793,15 @@ const makeAppEdits = Effect.gen(function* () {
       return {
         fields,
         values: item.values,
-        // What sites show of it now, if they do.
+        // What sites show of it now, if they do. One that is only taken off
+        // them keeps what people wrote since.
         saved: before
           ? convertedValues(
               fields,
               knownFields(collection),
-              JSON.parse(before.published ?? before.draft),
+              JSON.parse(
+                (item.hidesOnly ? null : before.published) ?? before.draft,
+              ),
             )
           : {},
       };
@@ -845,24 +927,33 @@ const makeAppEdits = Effect.gen(function* () {
             ? item.fields.map(({ name: field }) => field)
             : undefined,
           /**
-           * The live values that no longer fit, which become empty, and how
-           * many of them the draft's items fill in again.
+           * The live values that no longer fit, which become empty, and the
+           * draft's items that fill them in again once they are accepted too.
            */
-          emptied: effects.changes.flatMap(({ lostIds, ...change }) => {
-            const lost = lostIds.length;
-            const empty = withoutValue(lostIds, change.fieldId, items.items);
-
-            return lost > 0
-              ? [{ ...change, lost, filledIn: lost - empty.length }]
-              : [];
-          }),
-          /** How many live items lack what they need now. */
+          emptied: effects.changes.flatMap(({ lostIds, ...change }) =>
+            lostIds.length > 0
+              ? [
+                  {
+                    ...change,
+                    lost: lostIds.length,
+                    filledBy: fillingIn(lostIds, change.fieldId, items.items),
+                  },
+                ]
+              : [],
+          ),
+          /** How many live items lack what they need now, in the same way. */
           missing: effects.required.flatMap(
-            ({ fieldId, name: field, itemIds }) => {
-              const count = withoutValue(itemIds, fieldId, items.items).length;
-
-              return count > 0 ? [{ fieldId, name: field, items: count }] : [];
-            },
+            ({ fieldId, name: field, itemIds }) =>
+              itemIds.length > 0
+                ? [
+                    {
+                      fieldId,
+                      name: field,
+                      items: itemIds.length,
+                      filledBy: fillingIn(itemIds, fieldId, items.items),
+                    },
+                  ]
+                : [],
           ),
           usedOn: shownOn.map(({ name: page }) => page),
         };
@@ -1027,6 +1118,7 @@ const makeAppEdits = Effect.gen(function* () {
       items,
       removals,
       settings,
+      states,
       pages,
       drafted: contained,
       version: current,
@@ -1084,7 +1176,7 @@ const makeAppEdits = Effect.gen(function* () {
     );
     yield* requireItemLinks(draftId, leftOut, leftIds);
     yield* requireItems(items, drafted.items);
-    yield* draftRemovals.requireUnused(projectId, {
+    const unused = yield* draftRemovals.requireUnused(projectId, {
       appId: draft.app.id,
       pages: chosen,
       drafted,
@@ -1117,6 +1209,12 @@ const makeAppEdits = Effect.gen(function* () {
 
     if (redirecting) {
       yield* requireTargets(redirecting.redirects, leftPages, slugs);
+      const live = yield* draftRedirects.readLive(partId);
+
+      if (live) {
+        yield* requireLive(redirecting, slugs, live);
+      }
+
       yield* requireRedirects(
         joinedRedirects(redirecting.before, redirecting),
         after.map(({ slug }) => slug),
@@ -1153,7 +1251,7 @@ const makeAppEdits = Effect.gen(function* () {
     const kept = JSON.stringify(leftIds);
 
     yield* commit(
-      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
+      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.
