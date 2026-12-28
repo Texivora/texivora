@@ -28,7 +28,7 @@
     "@texivora/kernel": "workspace:*",
     "@texivora/notes-plugin": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
-    "@texivora/plugin-sdk": "0.8.0",
+    "@texivora/plugin-sdk": "0.9.0",
     "@texivora/queries": "workspace:*",
     "@texivora/theme-import": "workspace:*",
     "better-auth": "^1.7.32",

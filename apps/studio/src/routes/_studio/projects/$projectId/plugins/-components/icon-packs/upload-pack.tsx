@@ -19,7 +19,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** What a form asks about who made a pack, by the name of its field. */
 const creditFields = [
-  { name: 'author', label: 'Made by', placeholder: '', hint: undefined },
+  { name: 'author', label: 'Icons by', placeholder: '', hint: undefined },
   {
     name: 'license',
     label: 'License',

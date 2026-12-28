@@ -21,8 +21,8 @@ export const bundledNotesRelease = {
   pluginId: '903b99db-b22a-4a11-8d77-c0859f1e853c',
   version: '0.0.0',
   artifactDigest:
-    'sha256:190b8f8f81c9c99ba5f81505a553ccd004d001a7814dd63494d4748d4afc86a3',
-  sdkVersion: '0.1.0',
+    'sha256:1459e9ce9c8397ba6ed1e48e30edae2e6f5c111423510a58e19b2f8ad77fa3ee',
+  sdkVersion: '0.9.0',
 };
 
 const cursorSchema = z

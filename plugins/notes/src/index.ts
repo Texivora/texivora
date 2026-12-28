@@ -34,7 +34,9 @@ export const notePage = z.object({
 });
 
 export const notes = definePlugin({
+  type: 'feature',
   name: 'Notes',
+  author: 'Texivora',
   permissions: {
     read: { description: 'Read notes' },
     write: { description: 'Create and update notes' },

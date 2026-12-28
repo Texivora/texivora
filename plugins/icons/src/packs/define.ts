@@ -76,18 +76,21 @@ function aboutIcons(samples: readonly string[]): AboutSection[] {
 export function defineIconPack({
   name,
   origin,
+  madeBy,
   author,
   license,
   icons,
   samples,
 }: Pick<NewIconPack, 'name' | 'origin' | 'author' | 'license' | 'icons'> & {
+  /** Who made the plugin, which others can have drawn the icons for. */
+  madeBy: string;
   /** The names of the icons its page shows. */
   samples: readonly string[];
 }) {
   return definePlugin({
     type: 'assets',
     name,
-    author: { name: author.name },
+    author: { plugin: madeBy, icons: author.name },
     // Whoever made an open pack has to stay named the way they ask.
     editable: origin
       ? ['name', 'description']

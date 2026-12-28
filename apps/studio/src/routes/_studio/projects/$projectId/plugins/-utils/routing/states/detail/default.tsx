@@ -85,6 +85,7 @@ export const detailState = detailFrame.createRenderState({
       description,
       category,
       version,
+      authors,
       sources,
       installation,
       offered,
@@ -107,6 +108,14 @@ export const detailState = detailFrame.createRenderState({
         }
         description={description}
         version={installation?.version ?? version}
+        authors={
+          authors.length > 0 &&
+          authors.map(({ id, label, name }) => (
+            <span key={id}>
+              {label} {name}
+            </span>
+          ))
+        }
         sources={sources.length > 0 && <PluginSources plugin={plugin} />}
         buttons={
           <>

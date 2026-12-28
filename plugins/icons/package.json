@@ -17,7 +17,7 @@
   "dependencies": {
     "@iconify/tools": "^5.0.14",
     "@texivora/kernel": "workspace:*",
-    "@texivora/plugin-sdk": "0.8.0",
+    "@texivora/plugin-sdk": "0.9.0",
     "domhandler": "^6.0.1",
     "htmlparser2": "^12.0.0",
     "svgo": "^4.1.0",

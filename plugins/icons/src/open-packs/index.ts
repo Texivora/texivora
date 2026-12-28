@@ -76,6 +76,7 @@ export async function listOpenPacks() {
       const plugin = defineIconPack({
         ...readFacts(data),
         origin,
+        madeBy: 'Texivora',
         icons: data.total,
         samples: data.samples,
       });

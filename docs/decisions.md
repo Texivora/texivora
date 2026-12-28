@@ -8,6 +8,7 @@ Studio and the backend each had their own list of what can change about an icon 
 - **Editing is part of the plugin SDK.** `definePlugin` and `loadPlugin` return the plugin with `edit`, `editForm` and `describe`, so Studio has one form for every plugin, and the backend checks a change with the same rules.
 - **Who may edit stays with Texivora,** because a plugin knows nothing of workspaces and people. The same goes for which projects can use it.
 - **The author and the number of icons are in the definition too,** so a description that nobody wrote is always made from what is true now.
+- **Who made a plugin is not who made its icons.** `author` names both: Texivora made the plugins of open packs, and the pack's makers the icons. For icons that someone brought, their workspace made the plugin. Our other plugins, such as Notes, name Texivora.
 
 ## 2026-12-27 — The whole browser suite runs once per pull request
 

@@ -1,6 +1,7 @@
 import {
   pluginInstallations,
   workspacePlugins,
+  workspaces,
 } from '@texivora/database/schema';
 import {
   countFiles,
@@ -145,6 +146,20 @@ const makeIconPacks = Effect.gen(function* () {
       return yield* Effect.fail(new WorkspacePluginError({ reason: 'limit' }));
     }
 
+    const [workspace] = yield* query(() =>
+      db
+        .select({ name: workspaces.name })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId)),
+    );
+
+    if (!workspace) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    // Open packs only need a plugin around them, which is ours.
+    const madeBy = origin ? 'Texivora' : workspace.name;
+
     return yield* insertAdding(
       sql`${authorized} AND (SELECT count(*) FROM workspace_plugins WHERE workspace_id = ${workspaceId} AND status = 'ready') < ${maximumPlugins}`,
       {
@@ -153,7 +168,11 @@ const makeIconPacks = Effect.gen(function* () {
         origin,
         version,
         definition: JSON.stringify(
-          defineIconPack({ ...pack, samples: Object.keys(pack.samples) }),
+          defineIconPack({
+            ...pack,
+            madeBy,
+            samples: Object.keys(pack.samples),
+          }),
         ),
         drawings: JSON.stringify(pack.samples),
         icons,
