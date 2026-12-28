@@ -78,6 +78,20 @@ describe('Studio tab locations', () => {
       kind: 'plugins',
       projectId: id,
     });
+
+    // An open pack is the same plugin however its address is written.
+    for (const plugin of ['iconify:tabler', 'iconify%3Atabler']) {
+      expect(tabResource(`/projects/${id}/plugins/${plugin}?q=tab`)).toEqual({
+        kind: 'plugins',
+        projectId: id,
+        pluginId: 'iconify:tabler',
+      });
+    }
+
+    expect(tabResource(`/projects/${id}/plugins/upload`)).toEqual({
+      kind: 'plugins',
+      projectId: id,
+    });
     expect(tabResource(`/workspaces/${id}`)).toEqual({
       kind: 'workspace',
       workspaceId: id,

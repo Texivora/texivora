@@ -32,8 +32,14 @@ import {
   collectionsQueryOptions,
   type ProjectCollection,
 } from '../../projects/-utils/collections';
+import { openPacksQueryOptions } from '../../projects/-utils/icon-packs';
 import { pagesQueryOptions } from '../../projects/-utils/pages';
 import { backendPart, partDetails } from '../../projects/-utils/parts';
+import {
+  isPluginAt,
+  type ListedPlugin,
+  pluginsQueryOptions,
+} from '../../projects/-utils/plugins';
 import {
   allReleases,
   releasesQueryOptions,
@@ -115,6 +121,7 @@ function getMetaData(options: {
   drafts: Awaited<ReturnType<typeof listAppDrafts>> | undefined;
   collections: ProjectCollection[] | undefined;
   variables: SavedVariables | undefined;
+  plugins: ListedPlugin[];
   part: Project['parts'][number] | undefined;
   project: Project | undefined;
   workspace: Workspace | undefined;
@@ -126,6 +133,7 @@ function getMetaData(options: {
     drafts,
     collections,
     variables,
+    plugins,
     part,
     project,
     workspace,
@@ -199,9 +207,12 @@ function getMetaData(options: {
     }
 
     case 'plugins': {
+      const { pluginId } = resource;
+      const plugin = plugins.find((item) => isPluginAt(item, pluginId));
+
       return {
-        title: 'Plugins',
-        description: 'Project plugins',
+        title: plugin?.name ?? 'Plugins',
+        description: plugin ? 'Plugin' : 'Project plugins',
         icon: <Puzzle className='size-3.5 shrink-0' />,
       };
     }
@@ -336,6 +347,36 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const variables = useQueries({
     queries: variableProjects.map(variablesQueryOptions),
   });
+  // Projects with a tab on one plugin, which is named after it.
+  const pluginProjects = [
+    ...new Set(
+      resources.flatMap((resource) =>
+        resource.kind === 'plugins' && resource.pluginId
+          ? [resource.projectId]
+          : [],
+      ),
+    ),
+  ];
+  const plugins = useQueries({
+    queries: pluginProjects.map(pluginsQueryOptions),
+  });
+  // The open packs are many, so they are read only to name a tab of one.
+  const openPacks = useQuery({
+    ...openPacksQueryOptions(),
+    enabled: resources.some((resource) => {
+      if (resource.kind !== 'plugins' || !resource.pluginId) {
+        return false;
+      }
+
+      const { projectId, pluginId } = resource;
+      const listed = plugins[pluginProjects.indexOf(projectId)]?.data;
+
+      return (
+        listed !== undefined &&
+        !listed.some((plugin) => isPluginAt(plugin, pluginId))
+      );
+    }),
+  });
   // Projects with a tab on a draft, which is named after its app.
   const draftProjects = [
     ...new Set(
@@ -385,6 +426,10 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       collections:
         collections[collectionProjects.indexOf(projectId ?? '')]?.data,
       variables: variables[variableProjects.indexOf(projectId ?? '')]?.data,
+      plugins: [
+        ...(plugins[pluginProjects.indexOf(projectId ?? '')]?.data ?? []),
+        ...(openPacks.data ?? []),
+      ],
       part,
       project,
       workspace,

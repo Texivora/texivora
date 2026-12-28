@@ -1,5 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,35 +11,13 @@ import {
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { deletePlugin } from '../../../../../../server/functions';
-import { notify } from '../../../../-utils/notify';
-import { type ProjectPlugin, refreshPlugins } from '../../../-utils/plugins';
-
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+import type { ProjectPlugin } from '../../../-utils/plugins';
+import { useDeletePlugin } from '../-hooks/plugin-changes';
 
 /** Deletes a plugin that the workspace added, after asking. */
-export function PluginDeleteButton({
-  plugin: { id, name, origin },
-}: {
-  plugin: ProjectPlugin;
-}) {
-  const { projectId } = projectRoute.useParams();
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => deletePlugin({ data: { projectId, pluginId: id } }),
-    onSuccess: async () => {
-      // Its page is left before the list no longer has it.
-      await navigate({
-        to: '/projects/$projectId/plugins',
-        params: { projectId },
-        replace: true,
-      });
-      notify.success(`Deleted ${name}`);
-      await refreshPlugins(client, projectId);
-    },
-    onError: (cause) => notify.error(`${name} was not deleted`, cause.message),
-  });
+export function PluginDeleteButton({ plugin }: { plugin: ProjectPlugin }) {
+  const remove = useDeletePlugin(plugin);
+  const { name, origin } = plugin;
 
   return (
     <AlertDialog>
@@ -72,7 +48,7 @@ export function PluginDeleteButton({
           </AlertDialogCancel>
           <AlertDialogAction
             className='cursor-pointer'
-            onClick={() => remove.mutate()}
+            onClick={() => remove.mutate(plugin.id)}
           >
             Delete plugin
           </AlertDialogAction>

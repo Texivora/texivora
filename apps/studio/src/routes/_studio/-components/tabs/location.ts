@@ -14,7 +14,12 @@ export type TabResource =
   | { kind: 'draft'; projectId: string; draftId: string }
   | { kind: 'theme'; projectId: string }
   | { kind: 'assets'; projectId: string }
-  | { kind: 'plugins'; projectId: string }
+  | {
+      kind: 'plugins';
+      projectId: string;
+      /** The plugin shown beside the others, if one was chosen. */
+      pluginId?: string | undefined;
+    }
   | {
       kind: 'data';
       projectId: string;
@@ -55,14 +60,24 @@ export function tabResource(href: string): TabResource {
   const project = projectPath.exec(href);
 
   if (project) {
-    const [, projectId = '', partId, pageId, site, screen, collectionId] =
-      project;
+    const [, projectId = '', partId, pageId, site, screen, itemId] = project;
 
     if (screen === 'data') {
-      return { kind: 'data', projectId, collectionId };
+      return { kind: 'data', projectId, collectionId: itemId };
     }
 
-    if (screen === 'theme' || screen === 'assets' || screen === 'plugins') {
+    if (screen === 'plugins') {
+      return {
+        kind: 'plugins',
+        projectId,
+        // Uploading icons is part of the list. An open pack's name has a colon,
+        // which an address may write in another way.
+        pluginId:
+          itemId === 'upload' ? undefined : itemId?.replace(/%3a/i, ':'),
+      };
+    }
+
+    if (screen === 'theme' || screen === 'assets') {
       return { kind: screen, projectId };
     }
 
@@ -101,7 +116,7 @@ export function tabResource(href: string): TabResource {
 /**
  * Identifies a resource, so two links to it count once. The Releases list
  * and each release are separate resources, as are the Data screen and each
- * collection; filters and an open item are not part of it.
+ * collection, and the Plugins screen and each plugin; filters and an open item are not part of it.
  */
 export function resourceKey(href: string) {
   return JSON.stringify(tabResource(href));

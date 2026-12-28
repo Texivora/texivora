@@ -5,35 +5,48 @@ import {
 } from '@texivora/ui/components/avatar';
 import { cn } from '@texivora/ui/lib/utils';
 import { monogram } from '../../../../-utils/monogram';
-import type { ProjectPlugin } from '../../../-utils/plugins';
+import { PackIcon } from '../../../-components/icons/drawing';
+import { makerPicture, type ProjectPlugin } from '../../../-utils/plugins';
 
-/** The plugin's own icon, or its initials when it has none or none loads. */
+/**
+ * The plugin's own icon, or the picture of who makes it. Without either, the
+ * first icon it brings, and else its initials.
+ */
 export function PluginIcon({
-  plugin: { name, iconUrl },
+  plugin,
   className,
 }: {
   plugin: ProjectPlugin;
   className?: string;
 }) {
+  const { name, iconUrl, drawings } = plugin;
+  const picture = iconUrl ?? makerPicture(plugin);
+  const [drawing] = Object.values(drawings);
+
   return (
     <Avatar
       aria-hidden='true'
       className={cn('rounded-md border text-xs', className)}
     >
-      {iconUrl && (
+      {picture && (
         // On white, because its colors are made for that.
         <AvatarImage
-          src={iconUrl}
+          src={picture}
           alt=''
-          className='bg-white object-contain p-[18%]'
+          referrerPolicy='no-referrer'
+          className={cn('bg-white object-contain', iconUrl && 'p-[18%]')}
         />
       )}
       <AvatarFallback
-        // Time for the icon to load, so the initials do not flash before it.
-        delayMs={iconUrl ? 500 : undefined}
+        // Time for the picture to load, so this does not flash before it.
+        delayMs={picture ? 500 : undefined}
         className='rounded-[inherit] bg-accent text-[length:inherit] font-semibold text-accent-foreground'
       >
-        {monogram(name)}
+        {drawing ? (
+          <PackIcon icon={drawing} className='size-3/5' />
+        ) : (
+          monogram(name)
+        )}
       </AvatarFallback>
     </Avatar>
   );

@@ -5,7 +5,11 @@ import {
 } from '@tanstack/react-query';
 import type { OpenPack } from '@texivora/icons-plugin/open-packs';
 import { z } from 'zod';
-import { listPlugins, removePlugin } from '../../../../server/functions';
+import {
+  deletePlugin,
+  listPlugins,
+  removePlugin,
+} from '../../../../server/functions';
 import { iconsQueryOptions } from './icons';
 
 export type ProjectPlugin = Awaited<ReturnType<typeof listPlugins>>[number];
@@ -33,6 +37,8 @@ export const pluginSearch = z.object({
 
 export type PluginView = z.infer<typeof pluginsSearch>;
 
+export type PluginEdit = z.infer<typeof pluginSearch>['edit'];
+
 /** The plugins the project's workspace has, and those the project does. */
 export function pluginsQueryOptions(projectId: string) {
   return queryOptions({
@@ -41,12 +47,29 @@ export function pluginsQueryOptions(projectId: string) {
   });
 }
 
+/** What names a plugin in the address of its page. */
+export function pluginAddress({
+  id,
+  origin,
+}: Pick<ProjectPlugin, 'id' | 'origin'>) {
+  return origin ?? id;
+}
+
 /** The page of an open pack stays at its origin once it is installed. */
 export function isPluginAt(
   { id, origin }: Pick<ProjectPlugin, 'id' | 'origin'>,
   pluginId: string | undefined,
 ) {
   return pluginId !== undefined && [id, origin].includes(pluginId);
+}
+
+/** The picture of the GitHub account that a plugin comes from, if it does. */
+export function makerPicture({ sources }: Pick<ProjectPlugin, 'sources'>) {
+  const [account] = sources.flatMap(
+    ({ url }) => /^https:\/\/github\.com\/([\w-]+)/.exec(url)?.[1] ?? [],
+  );
+
+  return account && `https://github.com/${account}.png?size=112`;
 }
 
 /** All of them for designers; others see only what the project has. */
@@ -120,5 +143,12 @@ export function removePluginMutationOptions(projectId: string) {
     mutationFn: removePlugin,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       refreshPlugins(client, projectId),
+  });
+}
+
+export function deletePluginMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: (pluginId: string) =>
+      deletePlugin({ data: { projectId, pluginId } }),
   });
 }
