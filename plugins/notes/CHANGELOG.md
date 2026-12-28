@@ -1,5 +1,11 @@
 # @texivora/notes-plugin
 
+## 0.1.1
+
+### Patch Changes
+
+- be69612: A plugin's page says who made the plugin and who made its icons. Texivora made the plugins of open icon packs.
+
 ## 0.1.0
 
 ### Minor Changes

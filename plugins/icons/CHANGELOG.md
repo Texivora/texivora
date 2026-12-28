@@ -1,5 +1,11 @@
 # @texivora/icons-plugin
 
+## 0.6.2
+
+### Patch Changes
+
+- be69612: A plugin's page says who made the plugin and who made its icons. Texivora made the plugins of open icon packs.
+
 ## 0.6.1
 
 ### Patch Changes

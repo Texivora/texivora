@@ -1,7 +1,7 @@
 {
   "name": "@texivora/database",
   "private": true,
-  "version": "0.34.1",
+  "version": "0.34.3",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
