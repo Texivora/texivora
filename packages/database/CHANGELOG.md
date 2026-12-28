@@ -1,5 +1,17 @@
 # @texivora/database
 
+## 0.34.3
+
+### Patch Changes
+
+- be69612: A plugin's page says who made the plugin and who made its icons. Texivora made the plugins of open icon packs.
+
+## 0.34.2
+
+### Patch Changes
+
+- b34f6f0: Remove two stored things about plugins that nothing reads any more.
+
 ## 0.34.1
 
 ### Patch Changes

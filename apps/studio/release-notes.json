@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.90.0",
+    "changes": [
+      "Plugin pages now display the plugin author and the icon creator.",
+      "Texivora is listed as the icon creator for open icon pack plugins."
+    ]
+  },
+  {
+    "version": "0.89.5",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.89.4",
     "changes": [
       "A plugin can now state what its owner can edit, and every plugin is edited in the same form."

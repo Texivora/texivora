@@ -1,5 +1,22 @@
 # @texivora/backend
 
+## 0.70.3
+
+### Patch Changes
+
+- be69612: A plugin's page says who made the plugin and who made its icons. Texivora made the plugins of open icon packs.
+- Updated dependencies [be69612]
+  - @texivora/database@0.34.3
+  - @texivora/icons-plugin@0.6.2
+  - @texivora/notes-plugin@0.1.1
+
+## 0.70.2
+
+### Patch Changes
+
+- Updated dependencies [b34f6f0]
+  - @texivora/database@0.34.2
+
 ## 0.70.1
 
 ### Patch Changes
