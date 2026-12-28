@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-28 — Agents' drafts are an inbox at the top of the sidebar
+
+Drafts were rows below the apps of a project, and looked like those.
+
+- **They come first, right under the search of the sidebar,** and look different from what the project has. Each says what it is, which agent works on it, and whether it still does or waits for a review. Theme changes are there too.
+- **The status is an icon without words,** so the list can be scanned. The buttons to accept and discard take its place when someone points at a draft.
+- **Accepting is possible without opening a draft.** The button lists everything that would be accepted first, where changes can be left out, and accepts exactly that. It points to the review when something would be lost, such as what someone saved meanwhile.
+- **Accepting a theme opens its review.** Only the Theme page knows whether the theme has unsaved edits, and those must not be lost.
+- **A draft has a context menu,** like everything else in the sidebar.
+
 ## 2026-12-28 — An open draft follows its agent
 
 - **A draft that is open is read again when its agent changed it.** Studio asks for the notifications every two seconds already, and those say when each draft last changed, so nothing new has to be polled. A change made while the draft is being read is read right after, instead of starting over, so a fast agent does not keep the page from showing anything.

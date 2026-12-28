@@ -25,18 +25,21 @@ function draftsIn(notifications: Notifications) {
   return notifications.filter((item) => item.kind === 'draft');
 }
 
-/** What agents proposed for this project's theme, the newest first. */
-export function useThemeProposals(projectId: string) {
+/** What agents made in this project, the newest first. */
+export function useProjectDrafts(projectId: string) {
   const { user } = useRouteContext({ from: '/_studio' });
   const { data = [] } = useQuery({
     ...notificationsQueryOptions(user.id),
     select: (notifications) =>
-      draftsIn(notifications).filter(
-        (draft) => draft.change === 'theme' && draft.projectId === projectId,
-      ),
+      draftsIn(notifications).filter((draft) => draft.projectId === projectId),
   });
 
   return data;
+}
+
+/** What agents proposed for this project's theme, the newest first. */
+export function useThemeProposals(projectId: string) {
+  return useProjectDrafts(projectId).filter(({ change }) => change === 'theme');
 }
 
 /** What an agent did, such as “Codex proposed a theme”. */

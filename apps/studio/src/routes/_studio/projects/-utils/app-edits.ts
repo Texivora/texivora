@@ -149,3 +149,8 @@ export function acceptAppEditsMutationOptions(draftId: string) {
     },
   });
 }
+
+/** What accepting the chosen ones of all changes is called. */
+export function acceptLabel(chosen: number, all: number) {
+  return chosen === all ? 'Accept all' : `Accept ${chosen} of ${all}`;
+}

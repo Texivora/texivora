@@ -5,7 +5,7 @@ import { Input } from '@texivora/ui/components/input';
 import { Plus } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
-import { DraftLinks } from './drafts/links';
+import { DraftInbox } from './drafts/inbox';
 import { ExplorerProjectContext, ExplorerSearchContext } from './explorer';
 import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
@@ -69,6 +69,7 @@ export function ProjectTools({
             }}
             className='mb-3 h-8 shrink-0'
           />
+          {canDesign && !preview && <DraftInbox projectId={project.id} />}
           <div className='min-h-0 flex-1 overflow-y-auto'>
             <PartTree
               project={project}
@@ -79,7 +80,6 @@ export function ProjectTools({
                 <AppResources project={project} app={part} preview={preview} />
               )}
             </PartTree>
-            {canDesign && !preview && <DraftLinks projectId={project.id} />}
           </div>
           {canManage && !preview && (
             <Button

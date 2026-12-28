@@ -10,6 +10,7 @@ import {
   SettingsTitle,
 } from '@texivora/ui/components/settings';
 import { disconnectAgent } from '../../../server/functions';
+import { AgentIcon } from '../-components/agent-icon';
 import { AgentPrompt, AgentSetup } from '../-components/agent-setup';
 import { AgentsSettingsLayout } from './layout';
 import { agentsQueryOptions } from './queries';
@@ -41,7 +42,10 @@ export function AgentsSettings() {
               className='flex items-center justify-between gap-4 p-4 text-sm'
             >
               <div className='min-w-0'>
-                <p className='truncate font-medium'>{agent.name}</p>
+                <p className='flex items-center gap-2 font-medium'>
+                  <AgentIcon agent={agent.name} />
+                  <span className='truncate'>{agent.name}</span>
+                </p>
                 <p className='text-muted-foreground' suppressHydrationWarning>
                   Connected {dateFormat.format(agent.connectedAt)}
                 </p>

@@ -1,17 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { useState } from 'react';
 import {
   type DiscardedDraft,
   discardDraft,
@@ -19,13 +18,36 @@ import {
 } from '../../-utils/agent-drafts';
 import { notify } from '../../-utils/notify';
 
+type DiscardProps = { draft: DiscardedDraft; onDiscarded?: () => void };
+
 /** Deletes a draft, once the person confirms it. */
-export function DiscardDraft({
+export function DiscardDraft(props: DiscardProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button
+        type='button'
+        size='sm'
+        variant='ghost'
+        onClick={() => setOpen(true)}
+      >
+        Discard
+      </Button>
+      <DiscardDraftDialog {...props} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/** Asks whether to delete a draft, for a menu or a button elsewhere. */
+export function DiscardDraftDialog({
   draft,
   onDiscarded,
-}: {
-  draft: DiscardedDraft;
-  onDiscarded?: () => void;
+  open,
+  onOpenChange,
+}: DiscardProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { agent } = draft;
   const client = useQueryClient();
@@ -33,6 +55,7 @@ export function DiscardDraft({
   const discard = useMutation({
     mutationFn: () => discardDraft(draft, client),
     onSuccess: () => {
+      onOpenChange(false);
       notify.success(`Discarded ${what}`);
       onDiscarded?.();
     },
@@ -40,18 +63,7 @@ export function DiscardDraft({
   });
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type='button'
-          size='sm'
-          variant='ghost'
-          disabled={discard.isPending}
-        >
-          {discard.isPending && <Spinner />}
-          Discard
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Discard {what}?</AlertDialogTitle>
@@ -61,9 +73,10 @@ export function DiscardDraft({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => discard.mutate()}>
+          <Button disabled={discard.isPending} onClick={() => discard.mutate()}>
+            {discard.isPending && <Spinner />}
             Discard
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

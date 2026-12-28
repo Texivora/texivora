@@ -17,7 +17,9 @@ import {
 } from '../../../-utils/app-edits';
 import { assetUrl } from '../../../-utils/asset-files';
 import { SitePreview, SitePreviewSkeleton } from '../../site-preview';
+import { DraftError } from '../error';
 import { DraftArea, DraftSite } from '../layout';
+import { AddedWithEdits } from './added';
 import {
   ComponentChanges,
   ItemChanges,
@@ -57,14 +59,7 @@ export function EditsReview() {
   }
 
   if (review.isError) {
-    return (
-      <div role='alert' className='space-y-2 p-4 text-sm'>
-        <p>{review.error.message}</p>
-        <Button size='sm' onClick={() => void review.refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <DraftError draft={review} />;
   }
 
   return (
@@ -90,6 +85,7 @@ function Edits() {
     items,
     rename,
     redirects,
+    added,
     current,
   } = useShownEdit();
   const filled = [...new Set(items.map(({ collection }) => collection))];
@@ -252,7 +248,7 @@ function Edits() {
             )}
           </EditGroup>
         )}
-        <AddedWithEdits />
+        <AddedWithEdits added={added} />
       </EditsList>
       <EditComparison />
     </EditsLayout>
@@ -284,6 +280,7 @@ function useShownEdit() {
     removed = [],
     rename,
     redirects,
+    added,
   } = review.data ?? {};
   const { page: linked, change, version: asked } = draftRoute.useSearch();
   const all = review.data ? editsOf(review.data) : [];
@@ -310,6 +307,7 @@ function useShownEdit() {
     items,
     rename,
     redirects,
+    added,
     current,
     /** Whether the changes leave nothing of it to see. */
     isGone: isRemoved(current ?? chosen),
@@ -367,40 +365,6 @@ function OpenEdit({ edit: { id, name } }: { edit: AppEdit }) {
     >
       <span className='truncate'>{name}</span>
     </Button>
-  );
-}
-
-const addedKinds = [
-  { key: 'components', label: 'Components' },
-  { key: 'collections', label: 'Collections' },
-  { key: 'variables', label: 'Variables' },
-  { key: 'images', label: 'Images' },
-] as const;
-
-/** What else the draft has, which comes with whatever is accepted first. */
-function AddedWithEdits() {
-  const { review } = useAppEdits();
-  const added = review.data?.added;
-  const kinds = addedKinds.filter(({ key }) => added?.[key].length);
-
-  if (!added || kinds.length === 0) {
-    return null;
-  }
-
-  return (
-    <section aria-labelledby='added-heading' className='space-y-1.5 text-xs'>
-      <h2 id='added-heading' className='font-medium'>
-        New in the project with any of them
-      </h2>
-      <dl className='space-y-1'>
-        {kinds.map(({ key, label }) => (
-          <div key={key}>
-            <dt className='inline text-muted-foreground'>{label}: </dt>
-            <dd className='inline break-words'>{added[key].join(', ')}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
 
