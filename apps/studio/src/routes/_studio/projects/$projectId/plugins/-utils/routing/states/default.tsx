@@ -1,9 +1,14 @@
 import { Outlet } from '@tanstack/react-router';
-import { cn } from '@texivora/ui/lib/utils';
 import { Puzzle } from 'lucide-react';
-import { MotionConfig, motion } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { useRef, useState } from 'react';
 import { PaneEmpty, paneState } from '../../../../-layout';
+import {
+  PluginPanel,
+  PluginsArea,
+  PluginsColumn,
+  PluginsScroller,
+} from '../../../-components/layout';
 import { PluginList } from '../../../-components/list';
 import { PluginSearch } from '../../../-components/search';
 import { UploadIconsLink } from '../../../-components/upload-link';
@@ -62,32 +67,22 @@ function Plugins() {
       reducedMotion='user'
       transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
     >
-      <div className='@container/plugins relative min-h-0 flex-1 overflow-hidden'>
-        <motion.div
-          ref={scroller}
-          layoutScroll
-          className={cn(
-            'h-full overflow-x-hidden overflow-y-auto',
-            open && settled && 'w-1/4 @max-3xl/plugins:invisible',
-          )}
-        >
-          <div
-            className={cn('flex flex-col gap-4 p-4', open && 'w-[25cqw] gap-3')}
-          >
+      <PluginsArea>
+        <PluginsScroller ref={scroller} layoutScroll beside={open && settled}>
+          <PluginsColumn>
             <PluginList scroller={scroller} />
-          </div>
-        </motion.div>
+          </PluginsColumn>
+        </PluginsScroller>
         {open && (
-          <motion.div
+          <PluginPanel
             initial={settled ? false : { x: '100%' }}
             animate={{ x: 0 }}
             onAnimationComplete={() => setSettled(true)}
-            className='absolute inset-y-0 right-0 w-full overflow-y-auto border-l bg-background @3xl/plugins:w-3/4'
           >
             <Outlet />
-          </motion.div>
+          </PluginPanel>
         )}
-      </div>
+      </PluginsArea>
     </MotionConfig>
   );
 }

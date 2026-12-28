@@ -1,13 +1,12 @@
 import { useDebouncer } from '@tanstack/react-pacer';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Input } from '@texivora/ui/components/input';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchKey } from '../../../../-hooks/search-key';
 import { studioKeys } from '../../../../-utils/keybindings';
 import { Shortcut } from '../../../-components/editor/shortcut';
-
-const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
+import { usePluginSearch } from '../-hooks/plugin-search';
 
 /** The list that the search is for. */
 export const pluginListId = 'plugin-list';
@@ -21,7 +20,7 @@ function isListCovered() {
 
 /** A search through the plugins, sent to the URL once typing pauses. */
 export function PluginSearch({ disabled = false }: { disabled?: boolean }) {
-  const { q } = pluginsRoute.useSearch();
+  const { q } = usePluginSearch();
   const navigate = useNavigate();
   const input = useSearchKey();
   const [draft, setDraft] = useState({ source: q, value: q ?? '' });

@@ -25,6 +25,7 @@ import {
   ProjectPaneToolbar,
 } from '../-components/pane';
 import { DataPaneSkeleton } from './data/-components/skeletons';
+import { PluginsPaneSkeleton } from './plugins/-components/skeletons';
 
 export const {
   defineResourceLayout,
@@ -291,6 +292,7 @@ const DataPane = defineResourceLayout.lazy({
 const PluginsPane = defineResourceLayout.lazy({
   resource: 'plugins',
   load: () => import('./plugins/-utils/routing/layout'),
+  states: { Loading: PluginsPaneSkeleton },
 });
 
 const ThemePane = defineResourceLayout.lazy({

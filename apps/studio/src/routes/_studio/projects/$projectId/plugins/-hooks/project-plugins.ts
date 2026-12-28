@@ -42,16 +42,19 @@ export function useProjectPlugins(): ListedPlugin[] {
 /** The plugin whose page has `pluginId` in its address. */
 export function useProjectPlugin(pluginId: string) {
   const plugin = useProjectPlugins().find((item) => isPluginAt(item, pluginId));
-  const drawings = useSampleDrawings(plugin);
+  const samples = useSampleDrawings(plugin);
 
-  return plugin && { ...plugin, drawings };
+  return plugin && { ...plugin, ...samples };
 }
 
 /** The drawings a plugin shows, read from elsewhere for an open pack. */
 export function useSampleDrawings(plugin: ListedPlugin | undefined) {
   const samples = useQuery(packSamplesQueryOptions(plugin?.openPack));
 
-  return samples.data ?? plugin?.drawings ?? {};
+  return {
+    drawings: samples.data ?? plugin?.drawings ?? {},
+    drawingsLoading: samples.isLoading,
+  };
 }
 
 /** Whether something is open beside the list, which is narrow then. */

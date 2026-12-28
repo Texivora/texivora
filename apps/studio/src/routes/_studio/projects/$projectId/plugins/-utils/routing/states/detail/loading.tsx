@@ -1,13 +1,9 @@
-import { PaneLoading } from '../../../../../-layout';
-import { detailFrame } from './frame';
+import { createRenderState } from '../../../../../-layout';
+import { PluginDetailSkeleton } from '../../../../-components/skeletons';
 
-export const detailLoadingState = detailFrame.createRenderState({
+export const detailLoadingState = createRenderState({
   state: 'DetailLoading',
-  render: function DetailLoadingRender(props, { composables }) {
-    return (
-      <composables.Ref {...props}>
-        <PaneLoading subject='the plugin' />
-      </composables.Ref>
-    );
+  render: function DetailLoadingRender() {
+    return <PluginDetailSkeleton />;
   },
 });

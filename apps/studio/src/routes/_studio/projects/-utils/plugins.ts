@@ -18,6 +18,8 @@ export type ProjectPlugin = Awaited<ReturnType<typeof listPlugins>>[number];
 export type ListedPlugin = ProjectPlugin & {
   /** The open pack it is read from when it is installed. */
   openPack?: OpenPack;
+  /** Whether its drawings are still being read. */
+  drawingsLoading?: boolean;
 };
 
 /** How the plugins are listed; the one shown in full is named by the path. */
