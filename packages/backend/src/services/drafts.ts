@@ -27,6 +27,7 @@ import { Database } from './database';
 import {
   draftChangedAt,
   draftExpiry,
+  draftedAppName,
   insertDraft,
   openDrafts,
 } from './draft-records';
@@ -233,9 +234,7 @@ const makeDrafts = Effect.gen(function* () {
         .select({
           id: drafts.id,
           change: draftChanges.kind,
-          name: sql<
-            string | null
-          >`json_extract(${draftChanges.document}, '$.name')`,
+          name: draftedAppName,
           agentId: drafts.agentId,
           projectId: applications.id,
           project: applications.name,

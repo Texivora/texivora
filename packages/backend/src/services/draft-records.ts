@@ -33,6 +33,14 @@ export type Drafted = {
   removed: readonly { id: string }[];
 };
 
+/**
+ * What the app of a draft is called: a new one as the draft says, and one the
+ * project has as it is called now.
+ */
+export const draftedAppName = sql<
+  string | null
+>`coalesce((SELECT name FROM project_parts WHERE id = ${draftChanges.resourceId} AND ${draftChanges.kind} = 'edits'), ${draftChanges.document} ->> '$.name')`;
+
 /** When a draft that changes now stops waiting. */
 export function draftExpiry(now: Date) {
   return new Date(now.getTime() + lifetime);

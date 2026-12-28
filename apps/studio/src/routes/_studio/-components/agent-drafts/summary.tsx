@@ -52,7 +52,15 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     return null;
   }
 
-  const { pages, components, variables, collections, items, removed } = apps;
+  const {
+    pages,
+    components,
+    variables,
+    collections,
+    items,
+    settings,
+    removed,
+  } = apps;
   const parts = [
     counted(pages.filter(({ isNew }) => isNew).length, 'page'),
     counted(components.filter(({ isNew }) => isNew).length, 'component'),
@@ -61,12 +69,11 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
   ].filter((part) => part !== undefined);
 
   const changed = [
-    ...pages,
-    ...components,
-    ...variables,
-    ...collections,
-    ...items,
-  ].filter(({ isNew }) => !isNew);
+    ...[...pages, ...components, ...variables, ...collections, ...items].filter(
+      ({ isNew }) => !isNew,
+    ),
+    ...settings,
+  ];
   const chips = [
     ...removed.map(({ id, name }) => ({
       id,

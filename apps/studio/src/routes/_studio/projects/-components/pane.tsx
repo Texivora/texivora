@@ -51,7 +51,7 @@ export const ProjectPaneActions = withRenderIf(function ProjectPaneActions({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
+        'flex min-w-min flex-1 flex-wrap items-center justify-end gap-2',
         className,
       )}
       {...props}

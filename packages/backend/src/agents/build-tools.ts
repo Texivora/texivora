@@ -118,6 +118,9 @@ const downloadInput = draftInput.extend({
     .optional()
     .describe('What to call it. Left out, it is the name of the file.'),
 });
+const renameInput = draftInput.extend({
+  name: partName.describe('The new name, such as “Website”.'),
+});
 const redirectsInput = draftInput.extend({
   redirects: z
     .array(
@@ -294,11 +297,23 @@ export function registerBuildTools(
   );
 
   server.registerTool(
+    'rename_app',
+    {
+      title: 'Rename an app',
+      description:
+        'Changes what an app is called in Texivora. In a draft from edit_app, the app gets the name once the person accepts it, and its present name takes that back. Visitors do not see it: the texts and titles of pages are changed with edit_page. Only the owner of the workspace can rename apps.',
+      inputSchema: renameInput,
+      annotations: writes,
+    },
+    async (input) => answer(await operations.appDrafts.rename(input)),
+  );
+
+  server.registerTool(
     'edit_redirects',
     {
       title: 'Edit the redirects of a draft',
       description:
-        'Sends old addresses of a website to new ones, in a draft of a new app, so links that people have keep working once the app takes its place. A page always comes before a redirect, so only addresses that change need one. It answers with all redirects of the draft, also when you change none.',
+        'Sends old addresses of a website to new ones, so links that people have keep working. Use it when a page gets another address or goes, and when a new app takes the place of a website. A page always comes before a redirect, so only addresses that no page has any more need one. In a draft from edit_app, it changes the redirects the site has, which work as soon as the person accepts them. It answers with all of them, also when you change none.',
       inputSchema: redirectsInput,
       annotations: writes,
     },

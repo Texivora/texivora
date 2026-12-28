@@ -21,6 +21,7 @@ import { DraftArea, DraftSite } from '../layout';
 import {
   ComponentChanges,
   ItemChanges,
+  NameChanges,
   PageChanges,
   VariableChanges,
 } from './changes';
@@ -34,6 +35,7 @@ import {
   EditsLayout,
   EditsList,
 } from './layout';
+import { RedirectCounts, RedirectsComparison } from './redirect-changes';
 import { RemovalDetails } from './removal-details';
 import { EditsSkeleton } from './skeleton';
 
@@ -78,8 +80,17 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { removed, pages, components, variables, collections, items, current } =
-    useShownEdit();
+  const {
+    removed,
+    pages,
+    components,
+    variables,
+    collections,
+    items,
+    rename,
+    redirects,
+    current,
+  } = useShownEdit();
   const filled = [...new Set(items.map(({ collection }) => collection))];
 
   return (
@@ -209,6 +220,37 @@ function Edits() {
               ))}
           </EditGroup>
         ))}
+        {(rename || redirects) && (
+          <EditGroup
+            title='App'
+            description={
+              redirects && 'Redirects work as soon as you accept them.'
+            }
+          >
+            {rename && (
+              <EditItem aria-current={rename === current ? 'page' : undefined}>
+                <EditBar>
+                  <ChooseEdit edit={rename} />
+                  <OpenEdit edit={rename} />
+                  <EditBadge change='changed' />
+                </EditBar>
+                <NameChanges rename={rename} />
+              </EditItem>
+            )}
+            {redirects && (
+              <EditItem
+                aria-current={redirects === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={redirects} />
+                  <OpenEdit edit={redirects} />
+                  <EditBadge change='changed' />
+                </EditBar>
+                <RedirectCounts redirects={redirects} />
+              </EditItem>
+            )}
+          </EditGroup>
+        )}
         <AddedWithEdits />
       </EditsList>
       <EditComparison />
@@ -239,6 +281,8 @@ function useShownEdit() {
     collections = [],
     items = [],
     removed = [],
+    rename,
+    redirects,
   } = review.data ?? {};
   const { page: linked, change, version: asked } = draftRoute.useSearch();
   const all = review.data ? editsOf(review.data) : [];
@@ -263,6 +307,8 @@ function useShownEdit() {
     variables,
     collections,
     items,
+    rename,
+    redirects,
     current,
     /** Whether the changes leave nothing of it to see. */
     isGone: isRemoved(current ?? chosen),
@@ -377,6 +423,22 @@ function EditComparison() {
   const { projectId } = draftRoute.useParams();
   const navigate = useNavigate();
   const { current, isGone, version, saved, files, file } = useShownEdit();
+
+  if (current && 'changes' in current) {
+    return <RedirectsComparison redirects={current} />;
+  }
+
+  if (current && 'after' in current) {
+    return (
+      <EditPreview>
+        <p className='text-sm font-medium'>{current.after}</p>
+        <p className='text-sm text-muted-foreground'>
+          Only Studio shows this name. Visitors do not see it.
+        </p>
+      </EditPreview>
+    );
+  }
+
   const image =
     isRemoved(current) && current.kind === 'image' ? current : undefined;
 

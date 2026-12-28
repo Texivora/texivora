@@ -6,8 +6,10 @@ import {
   reviewAppEdits,
   updateSites,
 } from '../../../../server/functions';
+import { applicationQueryOptions } from '../../-utils/queries';
 import { reloadCollections } from './collections';
 import { componentsQueryOptions } from './components';
+import { redirectsKey } from './redirects';
 import { variablesQueryOptions } from './saved-variables';
 import { withSiteNotice } from './site-notice';
 
@@ -18,6 +20,8 @@ export type EditedVariable = AppEdits['variables'][number];
 export type EditedCollection = AppEdits['collections'][number];
 export type EditedItem = AppEdits['items'][number];
 export type RemovedThing = AppEdits['removed'][number];
+export type EditedName = NonNullable<AppEdits['rename']>;
+export type EditedRedirects = NonNullable<AppEdits['redirects']>;
 /** Something that a draft changes or deletes. */
 export type AppEdit =
   | EditedPage
@@ -25,6 +29,8 @@ export type AppEdit =
   | EditedVariable
   | EditedCollection
   | EditedItem
+  | EditedName
+  | EditedRedirects
   | RemovedThing;
 
 /** Everything a person decides on by itself. */
@@ -35,6 +41,8 @@ export function editsOf({
   collections,
   items,
   removed,
+  rename,
+  redirects,
 }: AppEdits): AppEdit[] {
   return [
     ...removed,
@@ -43,6 +51,7 @@ export function editsOf({
     ...variables,
     ...collections,
     ...items,
+    ...[rename, redirects].filter((edit) => edit !== undefined),
   ];
 }
 
@@ -77,15 +86,17 @@ export function savedAppQueryOptions(projectId: string, draftId: string) {
  */
 async function acceptAndPublish(input: Parameters<typeof acceptAppEdits>[0]) {
   const accepted = await acceptAppEdits(input);
-  const { appId, collectionIds } = accepted;
+  const { appId, collectionIds, isDrawn } = accepted;
   const { projectId } = input.data;
   // The changes are saved by now, whatever becomes of the site.
-  const autoPublish = await publishSavedSite({
-    data: { projectId, partId: appId },
-  }).catch(() => ({
-    published: false as const,
-    message: 'The site could not be published.',
-  }));
+  const autoPublish = isDrawn
+    ? await publishSavedSite({
+        data: { projectId, partId: appId },
+      }).catch(() => ({
+        published: false as const,
+        message: 'The site could not be published.',
+      }))
+    : null;
 
   const siteUpdate =
     collectionIds.length > 0
@@ -117,6 +128,11 @@ export function acceptAppEditsMutationOptions(draftId: string) {
       return Promise.all([
         client.invalidateQueries({ queryKey: ['pages', projectId, appId] }),
         client.invalidateQueries({ queryKey: ['assets', projectId] }),
+        client.invalidateQueries({ queryKey: redirectsKey(projectId, appId) }),
+        // It has the names of the apps.
+        client.invalidateQueries({
+          queryKey: applicationQueryOptions().queryKey,
+        }),
         client.invalidateQueries({
           queryKey: componentsQueryOptions(projectId).queryKey,
         }),

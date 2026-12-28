@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-28 — An agent changes the redirects and the name of an app
+
+An agent could move a page to another address, but not keep the old one working, and could name only the apps it made.
+
+- **All redirects of a draft are one change,** and so is the name. A person accepts each with the pages or without them.
+- **The draft holds only the redirects that differ.** Keeping the whole list was simpler, but would undo what people changed themselves meanwhile.
+- **Redirects work as soon as they are accepted,** as in Studio, and need no release. So one that leads to an address of a page that is left out is refused.
+- **Only the owner's agent renames an app,** since only the owner can do that in Studio.
+
 ## 2026-12-28 — An agent deletes things once a person accepts it
 
 An agent could change everything in a project and delete nothing, so what it replaced stayed behind.
@@ -41,7 +50,7 @@ An agent could only build new apps. Now it can also change the pages of a Web ap
 - **Nothing someone saved is replaced unseen.** Accepting holds for the draft and the saved pages as they were shown. If someone saved a page after the agent started on it, the review says that accepting replaces that. Refusing such a page was rejected: one small edit would throw away the agent's work.
 - **Designers can do this,** as they can save pages. Adding a new app stays with the owner.
 - **Accepting is a save,** so auto publish follows if the app has it on. The audit log says that the pages came from a draft.
-- **New components, collections, variables and images come with the first pages accepted,** since any of the pages can need them. Changing the ones the project has comes next. Redirects of an app stay as they are for now.
+- **New components, collections, variables and images come with the first pages accepted,** since any of the pages can need them. Changing the ones the project has comes next.
 
 ## 2026-12-27 — An agent's theme opens in a review of its own
 
@@ -186,7 +195,7 @@ A site that moves to Texivora has old links in search results and on other sites
 - **One kind of pattern:** `/*` at the end, for everything below an address. That covers a blog that moved, and people can still see which redirect applies.
 - **They are permanent (301),** so search engines pass on what an old address had. Browsers are told to ask again each time, so a mistake can still be corrected.
 - **Anyone who can design the project can change them.** They decide what visitors see, like publishing does, while a domain also decides who owns an address.
-- **An agent's redirects wait in its draft.** They start working with the app they belong to, once a person accepts and publishes it. An agent cannot change those of a site that is already there.
+- **An agent's redirects wait in its draft.** They start working with the app they belong to, once a person accepts and publishes it.
 
 ## 2026-12-25 — Articles are Markdown in a collection field
 

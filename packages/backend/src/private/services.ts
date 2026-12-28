@@ -18,6 +18,7 @@ import { DraftCollections } from '../services/draft-collections';
 import { DraftData } from '../services/draft-data';
 import { DraftImages } from '../services/draft-images';
 import { DraftItems } from '../services/draft-items';
+import { DraftName } from '../services/draft-name';
 import { DraftRedirects } from '../services/draft-redirects';
 import { DraftRemovals } from '../services/draft-removals';
 import { DraftStore } from '../services/draft-store';
@@ -110,7 +111,12 @@ export function createServices(
       DraftData.layer.pipe(Layer.provideMerge(DraftCollections.layer)),
     ),
     Layer.provideMerge(
-      Layer.mergeAll(DraftItems.layer, DraftImages.layer, DraftRedirects.layer),
+      Layer.mergeAll(
+        DraftItems.layer,
+        DraftImages.layer,
+        DraftRedirects.layer,
+        DraftName.layer,
+      ),
     ),
     Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),

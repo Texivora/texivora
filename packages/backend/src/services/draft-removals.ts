@@ -688,7 +688,8 @@ const makeDraftRemovals = Effect.gen(function* () {
     // The first page of a project has the ID of its app.
     const change = draft.changes.find(
       (item) =>
-        item.id === id && !['app', 'edits', 'redirects'].includes(item.kind),
+        item.id === id &&
+        !['app', 'edits', 'redirects', 'name'].includes(item.kind),
     );
 
     if (!change) {

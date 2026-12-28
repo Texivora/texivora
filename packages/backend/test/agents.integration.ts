@@ -1666,8 +1666,11 @@ it('gives an app in a draft content of its own', async () => {
   expect(shown.value).toMatchObject({ item: 'hello' });
 });
 
-/** An agent of a designer, and the app they work on: Home and these pages. */
-async function draftOfChanges(names: string[]) {
+/**
+ * An agent of a designer, or of the owner, and the app they work on: Home and
+ * these pages.
+ */
+async function draftOfChanges(names: string[], role = 'designer') {
   const owner = await signUp();
   const designer = await signUp();
   const { id: projectId } = await project(owner.id, 'Shared');
@@ -1676,8 +1679,9 @@ async function draftOfChanges(names: string[]) {
     userId: designer.id,
     role: 'designer',
   });
-  const tokens = await connect(designer.cookie);
-  const { appDrafts, pages } = operationsOf(designer.cookie);
+  const { cookie } = role === 'owner' ? owner : designer;
+  const tokens = await connect(cookie);
+  const { appDrafts, pages } = operationsOf(cookie);
   const app = { projectId, partId: projectId };
   const ids = (await pages.list(app)).map(({ id }) => id);
 
@@ -1709,10 +1713,10 @@ async function draftOfChanges(names: string[]) {
     read: (pageId: string) => pages.get({ ...app, pageId }),
     use: (tool: string, input: object = {}) =>
       useTool(tokens, tool, { ...draft, ...input }),
-    components: operationsOf(designer.cookie).components,
-    variables: operationsOf(designer.cookie).variables,
-    items: operationsOf(designer.cookie).items,
-    collections: operationsOf(designer.cookie).collections,
+    components: operationsOf(cookie).components,
+    variables: operationsOf(cookie).variables,
+    items: operationsOf(cookie).items,
+    collections: operationsOf(cookie).collections,
     accept: async (ids: string[]) => {
       const { version } = await appDrafts.reviewEdits(draft);
 
@@ -2618,6 +2622,78 @@ it('deletes an item and an image that nothing shows, and never the last page', a
     { id: home },
     { id: other.pageId, slug: 'about' },
   ]);
+});
+
+it('changes the redirects and the name of an app once the person accepts them', async () => {
+  const { owner, draft, tokens, ids, use, accept, appDrafts } =
+    await draftOfChanges(['About'], 'owner');
+  const [, about] = ids as [string, string];
+  const { projectId } = draft;
+  const app = { projectId, partId: projectId };
+  const operations = operationsOf(owner.cookie);
+  const saveRedirect = (source: string, target: string) =>
+    operations.redirects.save({ ...app, source, target });
+  const saved = () => operations.redirects.list(app);
+  await saveRedirect('/kept', '/about');
+  await saveRedirect('/gone', '/about');
+  await saveRedirect('/moved', '/about');
+
+  const redirect = (from: string, to: string) => ({ from, to });
+  await use('edit_page', { pageId: about, address: 'about-us' });
+  const { value: all } = await use('edit_redirects', {
+    redirects: [
+      redirect('/about', '/about-us'),
+      redirect('/moved', '/about-us'),
+    ],
+    remove: ['/gone'],
+  });
+  expect(all.redirects).toEqual([
+    redirect('/kept', '/about'),
+    redirect('/moved', '/about-us'),
+    redirect('/about', '/about-us'),
+  ]);
+  // Its own name is no change.
+  const { name } = await appDrafts.reviewEdits(draft);
+  await use('rename_app', { name: 'Bakery' });
+  await use('rename_app', { name });
+  expect((await appDrafts.reviewEdits(draft)).rename).toBeUndefined();
+  await use('rename_app', { name: 'Bakery' });
+
+  const review = await appDrafts.reviewEdits(draft);
+  const { version, rename, redirects } = review;
+  expect(rename).toMatchObject({ before: { name }, after: 'Bakery' });
+  expect(redirects?.changes).toEqual([
+    { source: '/moved', target: '/about-us', before: '/about' },
+    { source: '/about', target: '/about-us', before: undefined },
+    { source: '/gone', target: undefined, before: '/about' },
+  ]);
+  const chosen = [rename!.id, redirects!.id];
+  await expect(
+    appDrafts.acceptEdits({ ...draft, version, ids: chosen }),
+  ).rejects.toThrow('Accept About too');
+
+  // What the person adds meanwhile is seen first, and stays.
+  await saveRedirect('/own', '/about');
+  await expect(
+    appDrafts.acceptEdits({ ...draft, version, ids: [about, ...chosen] }),
+  ).rejects.toThrow('changed');
+  expect(await accept([about, ...chosen])).toMatchObject({ left: 0 });
+  expect(await saved()).toEqual([
+    { source: '/about', target: '/about-us' },
+    { source: '/kept', target: '/about' },
+    { source: '/moved', target: '/about-us' },
+    { source: '/own', target: '/about' },
+  ]);
+  const { value: outline } = await useTool(tokens, 'read_project', {
+    projectId,
+  });
+  expect(outline.apps).toMatchObject([{ name: 'Bakery' }]);
+});
+
+it('refuses to rename an app for a designer', async () => {
+  const { use } = await draftOfChanges([]);
+  const { error } = await use('rename_app', { name: 'Theirs' });
+  expect(error).toContain('Only the owner');
 });
 
 it('keeps the addresses of an app apart in a draft of changes', async () => {

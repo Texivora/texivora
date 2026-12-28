@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import type {
   EditedComponent,
   EditedItem,
+  EditedName,
   EditedPage,
   EditedVariable,
 } from '../../../-utils/app-edits';
@@ -116,6 +117,19 @@ export function ItemChanges({
         </Change>
       ))}
       {published && <ShownOn usedOn={usedOn} elsewhere={false} />}
+    </Changes>
+  );
+}
+
+/** What the app is called now, and from then on. */
+export function NameChanges({
+  rename: { before, after },
+}: {
+  rename: EditedName;
+}) {
+  return (
+    <Changes>
+      <DetailChange label='Name' before={before.name} after={after} />
     </Changes>
   );
 }

@@ -4,7 +4,15 @@ import {
   pageRevisions,
   projectPages,
 } from '@texivora/database/schema';
+import { pageRoleOf } from '@texivora/kernel';
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import type { Effect } from 'effect';
+import { withoutRemoved } from './draft-overlay';
+import type { DraftPage } from './draft-store';
+import type { UndrawnPage } from './drawn-sites';
+import type { appPages } from './saved-pages';
+
+type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
 
 type AcceptedPages = {
   draftId: string;
@@ -25,6 +33,28 @@ function accepted({ draftId, pageIds }: AcceptedPages) {
     eq(draftChanges.kind, 'page'),
     sql`${draftChanges.resourceId} IN (SELECT value FROM json_each(${JSON.stringify(pageIds)}))`,
   );
+}
+
+/** The app's pages as a draft adds, changes and deletes them. */
+export function withChanges(
+  saved: readonly SavedPage[],
+  changes: readonly DraftPage[],
+  removed: readonly { id: string }[],
+): UndrawnPage[] {
+  return [
+    ...withoutRemoved(saved, removed).map((page) => {
+      const change = changes.find(({ id }) => id === page.id);
+
+      return change
+        ? {
+            ...change,
+            // A page for errors keeps the slug that says what it is for.
+            slug: pageRoleOf(page.slug) ? page.slug : change.slug,
+          }
+        : page;
+    }),
+    ...changes.filter(({ base }) => base === undefined),
+  ];
 }
 
 /*

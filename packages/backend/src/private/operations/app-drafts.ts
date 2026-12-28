@@ -23,6 +23,7 @@ import {
 import { DraftData, writtenSource } from '../../services/draft-data';
 import { DraftImages } from '../../services/draft-images';
 import { DraftItems, namedValues, newItems } from '../../services/draft-items';
+import { DraftName } from '../../services/draft-name';
 import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftRemovals } from '../../services/draft-removals';
 import { Screenshots } from '../../services/screenshots';
@@ -103,6 +104,7 @@ const changeRedirectsInput = draftInput.extend({
     .optional(),
   remove: z.array(z.string()).max(maximumRedirects).optional(),
 });
+const renameInput = draftInput.extend({ name: partName });
 const photographInput = pageInput.extend(photographOptions.shape);
 const changeInput = draftInput.extend({ id: z.uuid() });
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
@@ -306,6 +308,12 @@ export const appDrafts = {
       DraftRemovals.use((service) =>
         service.undoChange(projectId, draftId, id),
       ),
+    ),
+  rename: define
+    .member('app_draft.rename')
+    .input(renameInput)
+    .run(({ projectId, draftId, name }) =>
+      DraftName.use((service) => service.rename(projectId, draftId, name)),
     ),
   changeRedirects: define
     .member('app_draft.change_redirects')

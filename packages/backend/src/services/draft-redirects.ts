@@ -4,7 +4,6 @@ import {
   siteRedirects,
 } from '@texivora/database/schema';
 import {
-  AppDraftError,
   loopingRedirect,
   maximumRedirects,
   PageEditError,
@@ -12,16 +11,33 @@ import {
   type SiteRedirect,
   siteRedirect,
 } from '@texivora/kernel';
-import { sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Database } from './database';
-import { changeOf, DraftStore, roomInDraft } from './draft-store';
+import { withChanges } from './draft-pages';
+import {
+  changeOf,
+  changeUnchanged,
+  type Draft,
+  DraftStore,
+  refuse,
+  roomInDraft,
+} from './draft-store';
 import { parseInput } from './input';
+import { appPages } from './saved-pages';
 
+/** Only what differs, so redirects that people change meanwhile stay. */
 const redirectsChange = z.strictObject({
   redirects: z.array(siteRedirect).max(maximumRedirects),
+  /** The old addresses of those that the site loses. */
+  removed: z.array(z.string()).max(maximumRedirects).optional(),
 });
+
+/** The site of an app. */
+function siteOf(partId: string) {
+  return and(eq(partTargets.partId, partId), eq(partTargets.platform, 'site'));
+}
 
 /** Reads what an agent wrote, and says for which entry something is wrong. */
 function readEach<Written, Value>(
@@ -44,22 +60,94 @@ function readEach<Written, Value>(
     : Effect.succeed(results.map(({ result }) => result.data!));
 }
 
-/** The redirects of an app that is still a draft, for its site to start with. */
+/** A site's redirects as a draft changes them. */
+export function joinedRedirects(
+  saved: readonly SiteRedirect[],
+  {
+    redirects,
+    removed = [],
+  }: {
+    redirects: readonly SiteRedirect[];
+    removed?: readonly string[] | undefined;
+  },
+) {
+  const all = new Map(saved.map((item) => [item.source, item]));
+
+  for (const source of removed) {
+    all.delete(source);
+  }
+
+  for (const redirect of redirects) {
+    all.set(redirect.source, redirect);
+  }
+
+  return [...all.values()];
+}
+
+/** Refuses redirects that send visitors around in circles, or are too many. */
+export function requireRedirects(
+  redirects: readonly SiteRedirect[],
+  slugs: readonly (string | null)[],
+) {
+  if (redirects.length > maximumRedirects) {
+    return refuse(
+      `A site has up to ${maximumRedirects} redirects. Use /* to move everything below an address with one.`,
+    );
+  }
+
+  const loop = loopingRedirect(redirects, slugs);
+
+  return loop
+    ? refuse(
+        `${loop.source} to ${loop.target}: this would send visitors around in circles.`,
+      )
+    : Effect.void;
+}
+
+/** The redirects a draft gives a new app, or changes for one that is there. */
 const makeDraftRedirects = Effect.gen(function* () {
-  const { db } = yield* Database;
+  const database = yield* Database;
+  const { db, query } = database;
   const store = yield* DraftStore;
 
   const readRedirects = Effect.fnUntraced(function* (draftId: string) {
     const [saved] = yield* store.readDocuments(draftId, ['redirects']);
 
     if (!saved) {
-      return { saved, redirects: [] };
+      return { saved, redirects: [], removed: [] };
     }
 
     return {
       saved,
       ...(yield* parseInput(redirectsChange, JSON.parse(saved.document))),
     };
+  });
+
+  /** What the site of an app has now. */
+  function readSaved(partId: string) {
+    return query(() =>
+      db
+        .select({ source: siteRedirects.source, target: siteRedirects.target })
+        .from(siteRedirects)
+        .innerJoin(partTargets, eq(partTargets.id, siteRedirects.targetId))
+        .where(siteOf(partId))
+        .orderBy(asc(siteRedirects.source)),
+    );
+  }
+
+  /** The addresses of the app's pages as the draft has them. */
+  const readSlugs = Effect.fnUntraced(function* (
+    projectId: string,
+    { id, app, edits, removed }: Draft,
+  ) {
+    const pages = yield* store.readPages(id);
+    const saved = edits
+      ? yield* appPages(projectId, app.id).pipe(
+          Effect.provideService(Database, database),
+        )
+      : [];
+
+    return withChanges(saved, pages, removed).map(({ slug }) => slug);
   });
 
   /**
@@ -89,64 +177,62 @@ const makeDraftRedirects = Effect.gen(function* () {
 
     return yield* store.retried(
       Effect.gen(function* () {
-        const { edits } = yield* store.readDraft(projectId, draftId);
-
-        if (edits) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'redirects' }));
-        }
-
-        const { saved, redirects: before } = yield* readRedirects(draftId);
+        const draft = yield* store.readDraft(projectId, draftId);
+        const { saved, ...change } = yield* readRedirects(draftId);
+        const site = draft.edits ? yield* readSaved(draft.app.id) : [];
+        const before = joinedRedirects(site, change);
 
         if (added.length === 0 && removed.length === 0) {
           return before;
         }
 
-        const all = new Map(before.map((item) => [item.source, item]));
+        const redirects = joinedRedirects(before, {
+          redirects: added,
+          removed,
+        });
+        yield* requireRedirects(redirects, yield* readSlugs(projectId, draft));
 
-        for (const source of removed) {
-          all.delete(source);
-        }
+        const document = {
+          redirects: redirects.filter(
+            ({ source, target }) =>
+              !site.some(
+                (item) => item.source === source && item.target === target,
+              ),
+          ),
+          removed: site.flatMap(({ source }) =>
+            redirects.some((item) => item.source === source) ? [] : [source],
+          ),
+        };
+        const isEmpty =
+          document.redirects.length === 0 && document.removed.length === 0;
 
-        for (const redirect of added) {
-          all.set(redirect.source, redirect);
-        }
-
-        const redirects = [...all.values()];
-
-        if (redirects.length > maximumRedirects) {
-          return yield* Effect.fail(
-            new PageEditError({
-              problem: `A site has up to ${maximumRedirects} redirects. Use /* to move everything below an address with one.`,
-            }),
+        if (saved && isEmpty) {
+          yield* store.writeDraft(
+            projectId,
+            draftId,
+            changeUnchanged(draftId, 'redirects', saved),
+            [
+              db
+                .delete(draftChanges)
+                .where(changeOf(draftId, 'redirects', saved.id)),
+            ],
           );
-        }
-
-        const pages = yield* store.readPages(draftId);
-        const loop = loopingRedirect(
-          redirects,
-          pages.map(({ slug }) => slug),
-        );
-
-        if (loop) {
-          return yield* Effect.fail(
-            new PageEditError({
-              problem: `${loop.source} to ${loop.target}: this would send visitors around in circles.`,
-            }),
+        } else if (saved) {
+          yield* store.updateChange(
+            projectId,
+            draftId,
+            'redirects',
+            saved,
+            document,
           );
-        }
-
-        if (saved) {
-          yield* store.updateChange(projectId, draftId, 'redirects', saved, {
-            redirects,
-          });
-        } else {
+        } else if (!isEmpty) {
           yield* store.insertChange(
             projectId,
             draftId,
             {
               kind: 'redirects',
               id: crypto.randomUUID(),
-              document: { redirects },
+              document,
             },
             roomInDraft(draftId, 'redirects', 1),
           );
@@ -157,9 +243,17 @@ const makeDraftRedirects = Effect.gen(function* () {
     );
   });
 
+  /** Whether the site still has the redirects that were read. */
+  function siteUnchanged(partId: string, saved: readonly SiteRedirect[]) {
+    const seen = JSON.stringify(saved);
+    const itsRedirects = sql`${siteRedirects} INNER JOIN ${partTargets} ON ${partTargets.id} = ${siteRedirects.targetId} WHERE ${siteOf(partId)}`;
+
+    return sql`(SELECT count(*) FROM ${itsRedirects}) = ${saved.length} AND NOT EXISTS (SELECT 1 FROM json_each(${seen}) seen WHERE NOT EXISTS (SELECT 1 FROM ${itsRedirects} AND ${siteRedirects.source} = seen.value ->> '$.source' AND ${siteRedirects.target} = seen.value ->> '$.target'))`;
+  }
+
   /**
    * What gives a site the draft's redirects, in the batch that accepts it:
-   * the statements to run after the app was added, while the draft is there.
+   * the statements to run once the app is there, while the draft still is.
    */
   function acceptance(
     draftId: string,
@@ -170,15 +264,30 @@ const makeDraftRedirects = Effect.gen(function* () {
     return change
       ? [
           db
+            .delete(siteRedirects)
+            .where(
+              sql`${siteRedirects.targetId} IN (SELECT ${partTargets.id} FROM ${partTargets} WHERE ${siteOf(partId)}) AND ${siteRedirects.source} IN (SELECT gone.value FROM ${draftChanges}, json_each(${draftChanges.document}, '$.removed') gone WHERE ${changeOf(draftId, 'redirects', change.id)})`,
+            ),
+          db
             .insert(siteRedirects)
             .select(
-              sql`SELECT ${partTargets.id}, redirect.value ->> '$.source', redirect.value ->> '$.target', ${now.getTime()} FROM ${draftChanges}, json_each(${draftChanges.document}, '$.redirects') redirect INNER JOIN ${partTargets} ON ${partTargets.partId} = ${partId} AND ${partTargets.platform} = 'site' WHERE ${changeOf(draftId, 'redirects', change.id)}`,
-            ),
+              sql`SELECT ${partTargets.id}, redirect.value ->> '$.source', redirect.value ->> '$.target', ${now.getTime()} FROM ${draftChanges}, json_each(${draftChanges.document}, '$.redirects') redirect INNER JOIN ${partTargets} ON ${siteOf(partId)} WHERE ${changeOf(draftId, 'redirects', change.id)}`,
+            )
+            .onConflictDoUpdate({
+              target: [siteRedirects.targetId, siteRedirects.source],
+              set: { target: sql`excluded.target` },
+            }),
         ]
       : [];
   }
 
-  return { acceptance, changeRedirects, readRedirects };
+  return {
+    acceptance,
+    changeRedirects,
+    readRedirects,
+    readSaved,
+    siteUnchanged,
+  };
 });
 
 export class DraftRedirects extends Context.Service<DraftRedirects>()(
