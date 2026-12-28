@@ -97,7 +97,7 @@ Almost every commit ran 30 or 31 of the 31 browser spec files, because most sour
 
 December used about 7,170 GitHub minutes, $43 against the $18 a month that the plan includes. Checks on pull requests were 4,000 of them, reviews and what runs after a merge 1,600 each. 232 pull requests ran their checks 570 times.
 
-- **A stacked pull request starts no run.** Each push to a stack ran the checks of several pull requests. The commit and push hooks run the same commands first, a stack is merged in one go, and `main` runs everything again before it deploys. The catch is that a fault which only shows in CI is found later.
+- **A stacked pull request runs nothing.** GitHub starts a run for every one, as if it targeted `main`, so each job is skipped by the branch the pull request really targets. Each push to a stack ran the checks of several pull requests. The commit and push hooks run the same commands first, a stack is merged in one go, and `main` runs everything again before it deploys. The catch is that a fault which only shows in CI is found later.
 - **One run can check a whole stack,** started by hand on its top branch.
 - **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
 
