@@ -22,6 +22,7 @@ import {
   PageChanges,
   VariableChanges,
 } from './changes';
+import { CollectionChanges } from './collection-changes';
 import {
   EditBadge,
   EditBar,
@@ -74,8 +75,9 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { pages, components, variables, items, current } = useShownEdit();
-  const collections = [...new Set(items.map(({ collection }) => collection))];
+  const { pages, components, variables, collections, items, current } =
+    useShownEdit();
+  const filled = [...new Set(items.map(({ collection }) => collection))];
 
   return (
     <EditsLayout>
@@ -134,7 +136,28 @@ function Edits() {
             ))}
           </EditGroup>
         )}
-        {collections.map((collection) => (
+        {collections.length > 0 && (
+          <EditGroup
+            title='Collections'
+            description='Every item gets these, and published sites show them as soon as you accept them.'
+          >
+            {collections.map((collection) => (
+              <EditItem
+                key={collection.id}
+                aria-current={collection === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={collection} />
+                  <OpenEdit edit={collection} />
+                  <EditBadge isNew={false} />
+                </EditBar>
+                <CollectionChanges collection={collection} />
+                {collection.before.changedSince && <ChangedSince />}
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
+        {filled.map((collection) => (
           <EditGroup
             key={collection}
             title={`Items of ${collection}`}
@@ -186,6 +209,7 @@ function useShownEdit() {
     pages = [],
     components = [],
     variables = [],
+    collections = [],
     items = [],
   } = review.data ?? {};
   const { page: linked, change, version = 'after' } = draftRoute.useSearch();
@@ -208,6 +232,7 @@ function useShownEdit() {
     pages,
     components,
     variables,
+    collections,
     items,
     current,
     version,

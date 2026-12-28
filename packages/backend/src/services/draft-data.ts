@@ -1,28 +1,5 @@
 import {
-  collectionItems,
-  draftChanges,
-  projectCollections,
-} from '@texivora/database/schema';
-import {
   AppDraftError,
-  autofilledValues,
-  type CollectionField,
-  type CollectionFields,
-  CollectionSlugTakenError,
-  collectionFields,
-  collectionName,
-  collectionSlug,
-  freeSlug,
-  type ItemEnvironment,
-  type ItemValues,
-  itemReferences,
-  itemSlugBase,
-  itemValues,
-  maximumCollections,
-  maximumItemValuesSize,
-  PageEditError,
-  referencedCollections,
-  slugFromName,
   type Variable,
   variableInput,
   variableReaches,
@@ -33,17 +10,17 @@ import {
   describeQuery,
   parseQuery,
   type QueryCollection,
-  readStoredQuery,
 } from '@texivora/queries';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Database } from './database';
+import { joinedCollections } from './draft-collection-changes';
+import { DraftCollections } from './draft-collections';
 import { joinedComponents } from './draft-components';
 import { DraftItems, type ItemEdits } from './draft-items';
 import {
   type Draft,
-  type DraftCollection,
   type DraftContents,
   type DraftPage,
   DraftStore,
@@ -55,6 +32,8 @@ import {
   joinedVariables,
   ownColumns,
   shownColumns,
+  unreadableVariables,
+  type VariableVersion,
   variableColumns,
   variableVersion,
 } from './draft-variables';
@@ -63,16 +42,11 @@ import { savedComponents } from './saved-components';
 import { appPages, savedPages } from './saved-pages';
 import { Variables, writeVariables } from './variables';
 
-/** How many collections of its own an app has while it is a draft. */
-const maximumDraftCollections = 10;
 /**
  * How many variables of its own an app has while it is a draft. Its preview runs
  * a query for each, and Cloudflare allows about 50 in one request.
  */
 const maximumDraftVariables = 20;
-/** A new field, as someone writes it. It gets its ID when it is added. */
-export const newField = z.looseObject({ name: z.string(), type: z.string() });
-export const newFields = z.array(newField).min(1).max(30);
 const [, fixedSource, parameterSource] = variableSource.options;
 /** Where a variable's data comes from, with a query as text. */
 export const writtenSource = z.discriminatedUnion('type', [
@@ -85,49 +59,10 @@ export const writtenSource = z.discriminatedUnion('type', [
   parameterSource,
 ]);
 
-type NewField = z.infer<typeof newField>;
 type VariableInput = {
   name?: string | undefined;
   source?: z.infer<typeof writtenSource> | undefined;
 };
-type CollectionInput = {
-  name?: string | undefined;
-  slug?: string | undefined;
-  /** Fields to add after the ones it has. */
-  fields?: readonly NewField[] | undefined;
-};
-
-/** What is wrong with a list of fields, by their names. */
-function fieldProblem(error: z.ZodError, fields: readonly NewField[]) {
-  return error.issues
-    .slice(0, 5)
-    .map(({ path: [index, ...rest], message }) =>
-      [fields[Number(index)]?.name, rest.join('.'), message]
-        .filter(Boolean)
-        .join(': '),
-    )
-    .join('\n');
-}
-
-/** The fields a collection has with new ones after them. */
-function withFields(
-  saved: readonly CollectionField[],
-  added: readonly NewField[],
-) {
-  const fields = [
-    ...saved,
-    ...added.map((field) => ({ ...field, id: crypto.randomUUID() })),
-  ];
-  const parsed = collectionFields.safeParse(fields);
-
-  return parsed.success
-    ? Effect.succeed(parsed.data)
-    : refuse(fieldProblem(parsed.error, fields));
-}
-
-function storedCollection({ name, slug, fields }: DraftCollection) {
-  return { name, slug, fields };
-}
 
 function storedVariable({
   id: _,
@@ -145,148 +80,18 @@ export type AcceptedContents = DraftContents & {
 };
 
 /**
- * The collections and variables that agents add to a draft of an app.
- * A draft can read those of the project, and changes only its own.
+ * The variables that agents add to a draft of an app or change in it, and what
+ * saves them with the collections and items they read.
  */
 const makeDraftData = Effect.gen(function* () {
   const database = yield* Database;
-  const { db, query } = database;
+  const { db } = database;
   const store = yield* DraftStore;
   const variables = yield* Variables;
   const draftItems = yield* DraftItems;
+  const draftCollections = yield* DraftCollections;
   const { scope, retried } = store;
-  const { open, readItems } = draftItems;
-
-  /** Refuses fields that point at a collection there is not. */
-  const requireTargets = Effect.fnUntraced(function* (
-    collectionId: string,
-    fields: CollectionFields,
-    collections: readonly QueryCollection[],
-  ) {
-    const missing = referencedCollections(collectionId, fields).filter(
-      (id) => !collections.some((item) => item.id === id),
-    );
-
-    if (missing.length > 0) {
-      return yield* refuse(
-        `There is no collection with this ID to refer to: ${missing.join(', ')}.`,
-      );
-    }
-  });
-
-  /** Whether no other collection of the draft has the address. */
-  function collectionSlugFree(draftId: string, id: string, slug: string) {
-    return sql`NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'collection' AND resource_id <> ${id} AND document ->> '$.slug' = ${slug})`;
-  }
-
-  const addCollection = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    input: { name: string; slug?: string | undefined; fields: NewField[] },
-  ) {
-    yield* store.requireAgent;
-    yield* scope(projectId);
-    const id = crypto.randomUUID();
-
-    return yield* retried(
-      Effect.gen(function* () {
-        const { draft, backendId, collections } = yield* open(
-          projectId,
-          draftId,
-        );
-
-        if (!backendId) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'backend' }));
-        }
-
-        if (draft.collections.length >= maximumDraftCollections) {
-          return yield* Effect.fail(
-            new AppDraftError({ reason: 'collections' }),
-          );
-        }
-
-        const name = yield* parseInput(collectionName, input.name);
-        const fields = yield* withFields([], input.fields);
-        yield* requireTargets(id, fields, collections);
-        const taken = new Set(collections.map((item) => item.slug));
-
-        if (input.slug && taken.has(input.slug)) {
-          return yield* Effect.fail(new CollectionSlugTakenError(undefined));
-        }
-
-        const slug = input.slug ?? freeSlug(slugFromName(name), taken);
-        yield* store.insertChange(
-          projectId,
-          draftId,
-          { kind: 'collection', id, document: { name, slug, fields } },
-          sql`${roomInDraft(draftId, 'collection', maximumDraftCollections)} AND ${collectionSlugFree(draftId, id, slug)}`,
-        );
-
-        return { id, revision: 1, name, slug, fields };
-      }),
-    );
-  });
-
-  /** Changes a collection's name or address, or adds fields to it. */
-  const changeCollection = Effect.fnUntraced(function* (
-    projectId: string,
-    draftId: string,
-    collectionId: string,
-    input: CollectionInput,
-  ) {
-    yield* store.requireAgent;
-    yield* scope(projectId);
-
-    return yield* retried(
-      Effect.gen(function* () {
-        const { drafted, collections } = yield* open(projectId, draftId);
-        const saved = drafted.collections.find(({ id }) => id === collectionId);
-
-        if (!saved) {
-          return yield* Effect.fail(
-            new AppDraftError({ reason: 'collection' }),
-          );
-        }
-
-        const { name = saved.name, slug = saved.slug } = input;
-        const fields = yield* withFields(saved.fields, input.fields ?? []);
-        yield* requireTargets(collectionId, fields, collections);
-
-        if (
-          collections.some(
-            (item) => item.slug === slug && item.id !== collectionId,
-          )
-        ) {
-          return yield* Effect.fail(new CollectionSlugTakenError(undefined));
-        }
-
-        const required = fields
-          .slice(saved.fields.length)
-          .filter((field) => field.required);
-
-        if (
-          required.length > 0 &&
-          (yield* readItems(draftId, [saved])).length > 0
-        ) {
-          return yield* refuse(
-            `The collection has items already, which would miss a required field: ${required.map((field) => field.name).join(', ')}. Add it without required.`,
-          );
-        }
-
-        const changed = { ...saved, name, slug, fields };
-        const revision = yield* store.updateChange(
-          projectId,
-          draftId,
-          'collection',
-          saved,
-          storedCollection(changed),
-          collectionSlugFree(draftId, collectionId, slug),
-        );
-
-        return { ...changed, revision };
-      }),
-    );
-  });
+  const { open } = draftItems;
 
   /** What a variable reads, checked against what the draft can read. */
   const checkedSource = Effect.fnUntraced(function* (
@@ -355,7 +160,7 @@ const makeDraftData = Effect.gen(function* () {
   const columnsOnlyIn = Effect.fnUntraced(
     function* (
       projectId: string,
-      changes: readonly (readonly [Variable, Variable])[],
+      changes: readonly (readonly [VariableVersion, VariableVersion])[],
       drafted: DraftContents,
       pages: readonly DraftPage[],
     ) {
@@ -363,13 +168,7 @@ const makeDraftData = Effect.gen(function* () {
         return [];
       }
 
-      const { collections } = yield* variables.backendCollections(
-        projectId,
-        drafted,
-      );
-      const columns = changes.map((versions) =>
-        ownColumns(versions, collections),
-      );
+      const columns = changes.map(ownColumns);
 
       if (columns.every((own) => own.length === 0)) {
         return changes.map(() => []);
@@ -390,8 +189,8 @@ const makeDraftData = Effect.gen(function* () {
         ...joined.map(({ name, design }) => ({ name, document: design })),
       ];
 
-      return changes.map(([{ id }], index) =>
-        shownColumns(id, columns[index]!, shown, joined),
+      return changes.map(([{ variable }], index) =>
+        shownColumns(variable.id, columns[index]!, shown, joined),
       );
     },
     Effect.provideService(Database, database),
@@ -400,7 +199,7 @@ const makeDraftData = Effect.gen(function* () {
   /** Refuses to take a column away that pages of the project show. */
   const requireColumns = Effect.fnUntraced(function* (
     projectId: string,
-    versions: readonly [Variable, Variable],
+    versions: readonly [VariableVersion, VariableVersion],
     drafted: DraftContents,
     pages: readonly DraftPage[],
   ) {
@@ -413,7 +212,7 @@ const makeDraftData = Effect.gen(function* () {
 
     if (lost.length > 0) {
       return yield* refuse(
-        `${versions[0].name} would no longer have what others show of it: ${lost.map(({ page, column }) => `${column} on ${page}`).join(', ')}. Change those first.`,
+        `${versions[0].variable.name} would no longer have what others show of it: ${lost.map(({ page, column }) => `${column} on ${page}`).join(', ')}. Change those first.`,
       );
     }
   });
@@ -527,7 +326,10 @@ const makeDraftData = Effect.gen(function* () {
         });
         yield* requireColumns(
           projectId,
-          [saved, item],
+          [
+            { variable: saved, collections },
+            { variable: item, collections },
+          ],
           drafted,
           yield* store.readPages(draftId),
         );
@@ -574,7 +376,7 @@ const makeDraftData = Effect.gen(function* () {
     draftId: string,
     variableId: string,
   ) {
-    const { drafted } = yield* open(projectId, draftId);
+    const { drafted, collections } = yield* open(projectId, draftId);
     const changed = drafted.variables.find(({ id }) => id === variableId);
     const { variables: joined } = yield* variables.currentVariables(projectId);
     const saved = joined.variables.find(({ id }) => id === variableId);
@@ -582,7 +384,10 @@ const makeDraftData = Effect.gen(function* () {
     if (changed && saved) {
       yield* requireColumns(
         projectId,
-        [changed, saved],
+        [
+          { variable: changed, collections },
+          { variable: saved, collections },
+        ],
         drafted,
         yield* store.readPages(draftId),
       );
@@ -607,39 +412,18 @@ const makeDraftData = Effect.gen(function* () {
     now: Date,
     actorId: string,
   ) {
-    const { backendId, collections: saved } =
-      yield* variables.backendCollections(projectId);
+    const project = yield* variables.backendCollections(projectId);
     const { collections } = drafted;
-    const all = [...saved, ...collections];
-
-    if (collections.length > 0 && !backendId) {
-      return yield* Effect.fail(new AppDraftError({ reason: 'backend' }));
-    }
-
-    if (collections.length > 0 && all.length > maximumCollections) {
-      return yield* refuse(
-        `A project has up to ${maximumCollections} collections, and this app would add ${collections.length}.`,
-      );
-    }
-
-    const taken = collections.filter(({ slug }) =>
-      saved.some((item) => item.slug === slug),
+    const content = yield* draftCollections.acceptance(
+      projectId,
+      collections,
+      project,
+      now,
     );
+    const current = yield* variables.currentVariables(projectId);
+    const all = joinedCollections(project.saved, collections);
 
-    if (taken.length > 0) {
-      return yield* refuse(
-        `The project has a collection at the same address since: ${taken.map(({ slug }) => slug).join(', ')}. Ask your agent to give the one in the draft another address.`,
-      );
-    }
-
-    for (const collection of collections) {
-      yield* requireTargets(collection.id, collection.fields, all);
-    }
-
-    const broken = drafted.variables.filter(
-      ({ source }) =>
-        source.type === 'query' && !readStoredQuery(source.query, all).query,
-    );
+    const broken = unreadableVariables(drafted.variables, all);
 
     if (broken.length > 0) {
       return yield* refuse(
@@ -650,37 +434,17 @@ const makeDraftData = Effect.gen(function* () {
     const items = yield* draftItems.acceptance(
       projectId,
       draftId,
-      collections,
+      collections.filter(({ base }) => base === undefined),
       itemEdits,
       left,
       now,
     );
-    const current = yield* variables.currentVariables(projectId);
-    const slugs = JSON.stringify(collections.map(({ slug }) => slug));
     const variablesUnchanged = sql`coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${current.revision}`;
 
     return {
-      guard:
-        collections.length > 0
-          ? sql`${variablesUnchanged} AND ${items.guard} AND EXISTS (SELECT 1 FROM project_parts WHERE id = ${backendId} AND application_id = ${projectId} AND kind = 'backend' AND archived_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL AND slug IN (SELECT value FROM json_each(${slugs}))) AND (SELECT count(*) FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL) <= ${maximumCollections - collections.length}`
-          : sql`${variablesUnchanged} AND ${items.guard}`,
+      guard: sql`${variablesUnchanged} AND ${content.guard} AND ${items.guard}`,
       statements: [
-        ...(collections.length > 0
-          ? [
-              db.insert(projectCollections).values(
-                collections.map(({ id, name, slug, fields }, index) => ({
-                  id,
-                  applicationId: projectId,
-                  partId: backendId!,
-                  name,
-                  slug,
-                  fields: JSON.stringify(fields),
-                  // Collections list in the order they were made.
-                  createdAt: new Date(now.getTime() + index),
-                })),
-              ),
-            ]
-          : []),
+        ...content.statements,
         ...items.statements,
         ...(drafted.variables.length > 0
           ? writeVariables(db, {
@@ -702,8 +466,6 @@ const makeDraftData = Effect.gen(function* () {
   });
 
   return {
-    addCollection,
-    changeCollection,
     addVariable,
     changeVariable,
     removeVariable,

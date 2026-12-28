@@ -80,14 +80,32 @@ export function pagesOfVariable<Page extends Shown>(
   );
 }
 
-/** The columns that only the first of two versions of a variable has. */
-export function ownColumns(
-  [having, lacking]: readonly [Variable, Variable],
+/** The variables whose query these collections do not have everything for. */
+export function unreadableVariables<Item extends Pick<Variable, 'source'>>(
+  variables: readonly Item[],
   collections: readonly QueryCollection[],
 ) {
-  const others = variableColumns(lacking, collections);
+  return variables.filter(
+    ({ source }) =>
+      source.type === 'query' &&
+      !readStoredQuery(source.query, collections).query,
+  );
+}
 
-  return variableColumns(having, collections).filter(
+/** A variable with the collections it reads, which a draft can change too. */
+export type VariableVersion = {
+  variable: Variable;
+  collections: readonly QueryCollection[];
+};
+
+/** The columns that only the first of two versions of a variable has. */
+export function ownColumns([having, lacking]: readonly [
+  VariableVersion,
+  VariableVersion,
+]) {
+  const others = variableColumns(lacking.variable, lacking.collections);
+
+  return variableColumns(having.variable, having.collections).filter(
     ({ key }) => !others.some((column) => column.key === key),
   );
 }

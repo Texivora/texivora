@@ -12,6 +12,7 @@ import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
+import { DraftCollections } from '../src/services/draft-collections';
 import { DraftData } from '../src/services/draft-data';
 import { DraftImages } from '../src/services/draft-images';
 import { DraftItems } from '../src/services/draft-items';
@@ -110,7 +111,9 @@ function servicesFor(
     Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
-    Layer.provideMerge(DraftData.layer),
+    Layer.provideMerge(
+      DraftData.layer.pipe(Layer.provideMerge(DraftCollections.layer)),
+    ),
     Layer.provideMerge(
       Layer.mergeAll(DraftItems.layer, DraftImages.layer, DraftRedirects.layer),
     ),
@@ -239,6 +242,14 @@ export function createDraftData(
   agentId?: string,
 ) {
   return forAgent(DraftData.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftCollections(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftCollections.use(Effect.succeed), db, actorId, agentId);
 }
 
 export function createDraftItems(

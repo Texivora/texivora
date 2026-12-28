@@ -1813,7 +1813,7 @@ describe('changing fields', () => {
       { values: { [titleField]: 'Sample', [bodyField]: '3' } },
     );
 
-    // Only live values count, the draft and the published copy each.
+    // Only live items count, once each.
     expect(
       await designer.previewFields(project.id, partId, posts.id, {
         fields: asNumber,
@@ -1823,7 +1823,7 @@ describe('changing fields', () => {
         {
           fieldId: bodyField,
           name: 'Body',
-          values: 3,
+          values: 2,
           lost: 1,
           examples: ['about 5'],
         },

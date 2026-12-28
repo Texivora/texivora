@@ -70,13 +70,13 @@ it('opens a pinned wildcard with its filters, inputs and order after a field is 
       (parameter) => parameter.name,
     ),
   ).toEqual(['name']);
-  // The display path does not relax server validation of submitted trees.
+  // The server reads the same query as the one Studio shows.
   expect(
     readStoredQuery(
       variable.source.type === 'query' ? variable.source.query : null,
       grown,
     ).query,
-  ).toBeNull();
+  ).toEqual(reopened.query);
 
   const broken = variableSql(variable, [{ ...posts, fields: [] }]);
   expect(broken).toContain(posts.fields[0]!.id);

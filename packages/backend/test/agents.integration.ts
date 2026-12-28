@@ -1711,6 +1711,7 @@ async function draftOfChanges(names: string[]) {
     components: operationsOf(designer.cookie).components,
     variables: operationsOf(designer.cookie).variables,
     items: operationsOf(designer.cookie).items,
+    collections: operationsOf(designer.cookie).collections,
     accept: async (ids: string[]) => {
       const { version } = await appDrafts.reviewEdits(draft);
 
@@ -2206,6 +2207,228 @@ it('changes items of a project in a draft, and saves those the person accepts', 
   ]);
   expect(await save([goodbye.id])).toMatchObject({ left: 0 });
   expect((await read())[1]).toEqual({ slug: 'goodbye', title: null });
+});
+
+it('changes the fields of a collection in a draft, and saves them once the person accepts', async () => {
+  const { draft, tokens, ids, use, accept, appDrafts, items, collections } =
+    await draftOfChanges([]);
+  const [home] = ids as [string];
+  const { projectId } = draft;
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text', required: true },
+      { name: 'Price', type: 'text' },
+      { name: 'Note', type: 'text' },
+    ],
+  });
+  const { collectionId } = posts;
+  await use('create_items', {
+    collectionId,
+    items: [
+      { values: { Title: 'Hello', Price: '12', Note: 'One' } },
+      { values: { Title: 'Goodbye', Price: 'free', Note: 'Two' } },
+    ],
+  });
+  const { value: variable } = await use('create_variable', {
+    name: 'Prices',
+    source: {
+      type: 'query',
+      sql: 'SELECT price FROM posts ORDER BY slug DESC',
+    },
+  });
+  await use('edit_page', {
+    pageId: home,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'price',
+            parentId: 'root',
+            type: 'text',
+            text: 'Price',
+            links: {
+              text: [
+                {
+                  variable: variable.variableId,
+                  column: variable.columns[0].key,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  await accept([home]);
+
+  // The project has all of it now, so the next draft changes it.
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+  const [backendPart] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const place = { projectId, partId: backendPart!.id };
+
+  const read = async () => {
+    const [collection] = await collections.list(place);
+    const { items: listed } = await items.list({ ...place, collectionId });
+
+    return listed.map(({ published }) =>
+      Object.fromEntries(
+        collection!.fields.map(({ id, name }) => [name, published?.[id]]),
+      ),
+    );
+  };
+
+  const save = async (chosen: string[]) => {
+    const { version } = await appDrafts.reviewEdits(next);
+
+    return appDrafts.acceptEdits({ ...next, version, ids: chosen });
+  };
+
+  const edit = (input: object) =>
+    use('edit_collection', { collectionId, ...input, ...next });
+  const [hello, goodbye] = (
+    await items.list({ ...place, collectionId })
+  ).items.map(({ id }) => id) as [string, string];
+  const saved = await read();
+
+  expect((await edit({ removeFields: ['Price'] })).error).toContain('Prices');
+  const { value: changed } = await edit({
+    changeFields: [
+      { field: 'Title', name: 'Headline' },
+      { field: 'price', type: 'number' },
+    ],
+    removeFields: ['Note'],
+    addFields: [{ name: 'Subtitle', type: 'text' }],
+    fieldOrder: ['Headline', 'Subtitle'],
+  });
+  expect(changed.fields).toMatchObject([
+    { name: 'Headline', required: true },
+    { name: 'Subtitle' },
+    { name: 'Price', type: 'number' },
+  ]);
+  expect(changed.warnings).toEqual([expect.stringContaining('"free"')]);
+  await use('edit_item', {
+    itemId: hello,
+    values: { Subtitle: 'New', Price: 13 },
+    ...next,
+  });
+  await use('edit_item', {
+    itemId: goodbye,
+    values: { Headline: 'Bye' },
+    ...next,
+  });
+  expect(await read()).toEqual(saved);
+
+  const review = await appDrafts.reviewEdits(next);
+  expect(review.collections).toMatchObject([
+    {
+      id: collectionId,
+      file: 'index.html',
+      before: { name: 'Posts', changedSince: false },
+      fields: [
+        { before: { name: 'Title' }, after: { name: 'Headline' } },
+        { before: undefined, after: { name: 'Subtitle' } },
+        { before: { type: 'text' }, after: { type: 'number' } },
+        { before: { name: 'Note' }, after: undefined },
+      ],
+      order: undefined,
+      emptied: [{ name: 'Price', lost: 1, filledIn: 0, examples: ['free'] }],
+      missing: [],
+      usedOn: ['Home'],
+    },
+  ]);
+  expect(review.added.collections).toEqual([]);
+  expect(
+    review.files.find(({ path }) => path === 'index.html')!.body,
+  ).toContain('13');
+
+  // An item needs the collection's changes only for what is new in them.
+  await expect(save([hello])).rejects.toThrow('Accept the change to Posts too');
+  expect(
+    (await use('remove_collection', { collectionId, ...next })).error,
+  ).toContain('Hello fills in Subtitle');
+  expect(await save([goodbye])).toMatchObject({ left: 2 });
+  expect(await read()).toEqual([
+    saved[0],
+    { Title: 'Bye', Price: 'free', Note: 'Two' },
+  ]);
+
+  expect(await save([collectionId])).toMatchObject({
+    left: 1,
+    collectionIds: [collectionId],
+  });
+  expect(await read()).toEqual([
+    { Headline: 'Hello', Subtitle: undefined, Price: 12 },
+    { Headline: 'Bye', Subtitle: undefined, Price: undefined },
+  ]);
+  expect((await collections.list(place))[0]!.retiredFields).toMatchObject([
+    { field: { name: 'Note' }, erasedAt: null },
+  ]);
+  expect(await save([hello])).toMatchObject({ left: 0 });
+  expect((await read())[0]).toEqual({
+    Headline: 'Hello',
+    Subtitle: 'New',
+    Price: 13,
+  });
+});
+
+it('takes back the changes to a collection, and keeps its items as they were', async () => {
+  const { draft, tokens, ids, use, accept, appDrafts } = await draftOfChanges(
+    [],
+  );
+  const { projectId } = draft;
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text' },
+      { name: 'Price', type: 'text' },
+      { name: 'Note', type: 'text' },
+    ],
+  });
+  const { collectionId } = posts;
+  const { value: made } = await use('create_items', {
+    collectionId,
+    items: [{ values: { Title: 'Hello', Price: 'free', Note: 'One' } }],
+  });
+  const [{ itemId }] = made.items;
+  await use('edit_page', { pageId: ids[0], name: 'Start' });
+  await accept([ids[0]!]);
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+
+  await use('edit_item', { itemId, values: { Title: 'Hi' }, ...next });
+  await use('edit_collection', {
+    collectionId,
+    changeFields: [{ field: 'Price', type: 'number' }],
+    removeFields: ['Note'],
+    ...next,
+  });
+  const shown = await use('read_collection', { collectionId, itemId, ...next });
+  expect(shown.value.values).toEqual({ Title: 'Hi' });
+
+  const { error } = await use('remove_collection', { collectionId, ...next });
+  expect(error).toBeUndefined();
+  const review = await appDrafts.reviewEdits(next);
+  expect(review.collections).toEqual([]);
+  expect(review.items).toMatchObject([
+    { fields: [{ name: 'Title', before: 'Hello', after: 'Hi' }] },
+  ]);
 });
 
 it('keeps the addresses of an app apart in a draft of changes', async () => {

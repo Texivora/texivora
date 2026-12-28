@@ -16,14 +16,21 @@ import {
   missingRequiredFields,
   PageEditError,
   readItemValues,
-  retiredValues,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
-import { parameterChunks, savedCollections } from './collections';
+import {
+  knownFields,
+  parameterChunks,
+  type SavedCollection,
+} from './collections';
 import { Database } from './database';
+import {
+  convertedValues,
+  valuesWithoutChanges,
+} from './draft-collection-changes';
 import {
   type Draft,
   type DraftCollection,
@@ -78,9 +85,16 @@ type SavedItem = Pick<
   typeof collectionItems.$inferSelect,
   'id' | 'collectionId' | 'slug' | 'revision' | 'draft' | 'published'
 >;
+/** A collection of the project with the fields a draft gives it. */
+type ItemCollection = {
+  id: string;
+  name: string;
+  fields: CollectionFields;
+  before: SavedCollection;
+};
 /** New and changed items of collections that the project has already. */
 export type ItemEdits = {
-  collections: Effect.Success<ReturnType<typeof savedCollections>>;
+  collections: ItemCollection[];
   items: (DraftItem & { before: SavedItem | undefined })[];
 };
 
@@ -90,6 +104,8 @@ type OpenDraft = {
   drafted: DraftContents;
   backendId: string | null;
   collections: readonly QueryCollection[];
+  /** The project's own, as they are without the draft. */
+  saved: readonly SavedCollection[];
 };
 
 export const noItemEdits: ItemEdits = { collections: [], items: [] };
@@ -146,6 +162,63 @@ function writtenValues(
   }
 
   return Effect.succeed(parsed.data);
+}
+
+/**
+ * Items as they are saved. Those of a collection whose changes stay in the
+ * draft go back to the fields it has, unless they need the changed ones.
+ */
+function placedItems(
+  { collections, items }: ItemEdits,
+  left: readonly string[],
+) {
+  const placed: ItemEdits['items'] = [];
+
+  for (const item of items) {
+    const { id, name, fields, before } = collections.find(
+      (one) => one.id === item.collectionId,
+    )!;
+
+    if (!left.includes(id)) {
+      placed.push(item);
+      continue;
+    }
+
+    const { values, lost } = valuesWithoutChanges(
+      item.values,
+      JSON.parse(item.before?.draft ?? '{}'),
+      fields,
+      before.fields,
+    );
+    // A new one is copied from the draft as it is there.
+    const [needed] = item.before
+      ? lost
+      : [
+          ...lost,
+          ...before.fields.filter(
+            (field) =>
+              JSON.stringify(values[field.id]) !==
+              JSON.stringify(item.values[field.id]),
+          ),
+        ];
+
+    if (needed) {
+      return refuse(
+        `${itemName(fields, item)} fills in ${needed.name}, which the draft changes in ${name}, and that is left out. Accept the change to ${name} too.`,
+      );
+    }
+
+    placed.push({ ...item, values });
+  }
+
+  return Effect.succeed({
+    collections: collections.map((collection) =>
+      left.includes(collection.id)
+        ? { ...collection, fields: collection.before.fields }
+        : collection,
+    ),
+    items: placed,
+  } satisfies ItemEdits);
 }
 
 /**
@@ -210,20 +283,19 @@ const makeDraftItems = Effect.gen(function* () {
   ) {
     const draft = yield* readDraft(projectId, draftId);
     const drafted = yield* readDrafted(draftId, draft.app.id);
-    const { backendId, collections } = yield* variables.backendCollections(
-      projectId,
-      drafted,
-    );
+    const { backendId, collections, saved } =
+      yield* variables.backendCollections(projectId, drafted);
 
     return {
       draft,
       drafted,
       backendId,
       collections,
+      saved,
     } satisfies OpenDraft;
   });
 
-  /** A collection whose items the draft can change, and whether it is new. */
+  /** A collection whose items the draft can change. `own` is its change. */
   const openCollection = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -237,7 +309,12 @@ const makeDraftItems = Effect.gen(function* () {
       return yield* Effect.fail(new AppDraftError({ reason: 'collection' }));
     }
 
-    return { draft, collection, own };
+    return {
+      draft,
+      collection,
+      own,
+      isNew: own !== undefined && own.base === undefined,
+    };
   });
 
   /** The draft's items of some collections in the order they were added. */
@@ -349,7 +426,7 @@ const makeDraftItems = Effect.gen(function* () {
 
     return yield* retried(
       Effect.gen(function* () {
-        const { draft, collection, own } = yield* openCollection(
+        const { draft, collection, own, isNew } = yield* openCollection(
           projectId,
           draftId,
           collectionId,
@@ -362,7 +439,7 @@ const makeDraftItems = Effect.gen(function* () {
         const fields = [...collection.fields];
         const today = new Date().toISOString().slice(0, 10);
         const others = yield* readItems(draftId, [collection]);
-        const saved = own ? [] : yield* readAddresses([collectionId]);
+        const saved = isNew ? [] : yield* readAddresses([collectionId]);
         const added = others.filter(({ base }) => base === undefined);
 
         if (
@@ -420,9 +497,12 @@ const makeDraftItems = Effect.gen(function* () {
           items.map(({ values }) => ({ fields, values })),
         );
         const slugs = sql`(SELECT value ->> '$.document.slug' FROM json_each(${rows}))`;
-        const collectionUnchanged = own
+        const changeUnchanged = own
           ? sql`EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'collection' AND resource_id = ${collectionId} AND revision = ${own.revision})`
-          : sql`EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM collection_items WHERE collection_id = ${collectionId} AND environment = 'live' AND deleted_at IS NULL AND slug IN ${slugs})`;
+          : sql`NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'collection' AND resource_id = ${collectionId})`;
+        const collectionUnchanged = isNew
+          ? changeUnchanged
+          : sql`${changeUnchanged} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM collection_items WHERE collection_id = ${collectionId} AND environment = 'live' AND deleted_at IS NULL AND slug IN ${slugs})`;
         yield* store.writeDraft(
           projectId,
           draftId,
@@ -444,15 +524,21 @@ const makeDraftItems = Effect.gen(function* () {
   /** An item the draft does not change yet, as people edit it now. */
   const savedItem = Effect.fnUntraced(function* (
     projectId: string,
-    collections: readonly QueryCollection[],
+    {
+      collections,
+      saved: savedCollections,
+    }: Pick<OpenDraft, 'collections' | 'saved'>,
     itemId: string,
   ) {
     const [saved] = yield* readSaved(projectId, [itemId]);
     const fields = collections.find(
       ({ id }) => id === saved?.collectionId,
     )?.fields;
+    const collection = savedCollections.find(
+      ({ id }) => id === saved?.collectionId,
+    );
 
-    if (!saved || !fields) {
+    if (!saved || !fields || !collection) {
       return yield* Effect.fail(new AppDraftError({ reason: 'item' }));
     }
 
@@ -461,7 +547,11 @@ const makeDraftItems = Effect.gen(function* () {
       revision: 0,
       collectionId: saved.collectionId,
       slug: saved.slug,
-      values: readItemValues([...fields], JSON.parse(saved.draft)),
+      values: convertedValues(
+        fields,
+        knownFields(collection),
+        JSON.parse(saved.draft),
+      ),
       published: saved.published !== null,
       base: saved.revision,
     } satisfies DraftItem;
@@ -482,7 +572,8 @@ const makeDraftItems = Effect.gen(function* () {
 
     return yield* retried(
       Effect.gen(function* () {
-        const { draft, drafted, collections } = yield* open(projectId, draftId);
+        const opened = yield* open(projectId, draftId);
+        const { draft, drafted, collections } = opened;
         const items = yield* readItems(draftId, collections);
         const own = items.find(({ id }) => id === itemId);
 
@@ -494,7 +585,9 @@ const makeDraftItems = Effect.gen(function* () {
           own ??
           (yield* savedItem(
             projectId,
-            draft.edits ? collections : drafted.collections,
+            draft.edits
+              ? opened
+              : { ...opened, collections: drafted.collections },
             itemId,
           ));
         const { collectionId, base } = saved;
@@ -566,7 +659,7 @@ const makeDraftItems = Effect.gen(function* () {
     collectionId: string,
   ) {
     yield* scope(projectId);
-    const { collection, own } = yield* openCollection(
+    const { collection, own, isNew } = yield* openCollection(
       projectId,
       draftId,
       collectionId,
@@ -574,8 +667,10 @@ const makeDraftItems = Effect.gen(function* () {
 
     return {
       ...collection,
-      /** Only one that the draft adds has a revision of its own. */
+      /** That of its change, if the draft adds or changes it. */
       revision: own?.revision,
+      /** Whether only the draft has it. */
+      isNew,
       items: yield* readItems(draftId, [collection]),
     };
   });
@@ -584,38 +679,40 @@ const makeDraftItems = Effect.gen(function* () {
    * The items a draft adds to the project's collections or changes there,
    * with the saved ones. One that was deleted since stays deleted.
    */
-  const readEdits = Effect.fnUntraced(
-    function* (
-      projectId: string,
-      { draft, drafted, collections }: Omit<OpenDraft, 'backendId'>,
-    ) {
-      if (draft.items.length === 0) {
-        return noItemEdits;
-      }
+  const readEdits = Effect.fnUntraced(function* (
+    projectId: string,
+    { draft, collections, saved }: Omit<OpenDraft, 'backendId' | 'drafted'>,
+  ) {
+    if (draft.items.length === 0) {
+      return noItemEdits;
+    }
 
-      const items = (yield* readItems(draft.id, collections)).filter(
-        ({ collectionId }) =>
-          !drafted.collections.some(({ id }) => id === collectionId),
-      );
+    const all = yield* readItems(draft.id, collections);
+    const edited = saved.flatMap((before) => {
+      const fields = collections.find(({ id }) => id === before.id)?.fields;
 
-      const saved = yield* readSaved(
-        projectId,
-        items.flatMap(({ id, base }) => (base ? [id] : [])),
-      );
+      return fields &&
+        all.some(({ collectionId }) => collectionId === before.id)
+        ? [{ id: before.id, name: before.name, fields: [...fields], before }]
+        : [];
+    });
+    const items = all.filter(({ collectionId }) =>
+      edited.some(({ id }) => id === collectionId),
+    );
+    const savedItems = yield* readSaved(
+      projectId,
+      items.flatMap(({ id, base }) => (base ? [id] : [])),
+    );
 
-      return {
-        collections: yield* savedCollections(projectId, [
-          ...new Set(items.map(({ collectionId }) => collectionId)),
-        ]),
-        items: items.flatMap((item) => {
-          const before = saved.find(({ id }) => id === item.id);
+    return {
+      collections: edited,
+      items: items.flatMap((item) => {
+        const before = savedItems.find(({ id }) => id === item.id);
 
-          return item.base && !before ? [] : [{ ...item, before }];
-        }),
-      } satisfies ItemEdits;
-    },
-    Effect.provideService(Database, database),
-  );
+        return item.base && !before ? [] : [{ ...item, before }];
+      }),
+    } satisfies ItemEdits;
+  });
 
   /** Refuses items that the project's collections no longer take. */
   const requirePlaces = Effect.fnUntraced(function* ({
@@ -675,9 +772,11 @@ const makeDraftItems = Effect.gen(function* () {
 
       // Removed fields keep their values, so older releases still read them.
       const kept = (stored: string | null) => ({
-        ...retiredValues(
-          collection.retiredFields,
-          JSON.parse(stored ?? 'null'),
+        ...Object.fromEntries(
+          Object.entries(JSON.parse(stored ?? '{}')).filter(
+            ([fieldId]) =>
+              !collection.fields.some((field) => field.id === fieldId),
+          ),
         ),
         ...values,
       });
@@ -729,12 +828,14 @@ const makeDraftItems = Effect.gen(function* () {
   const acceptance = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
+    /** The new ones. */
     collections: readonly DraftCollection[],
-    edits: ItemEdits,
+    chosen: ItemEdits,
     /** The IDs of everything that stays in the draft. */
     left: readonly string[],
     now: Date,
   ) {
+    const edits = yield* placedItems(chosen, left);
     const added = yield* readItems(draftId, collections);
     const referencesValid = yield* requireReferences(
       projectId,
@@ -755,7 +856,7 @@ const makeDraftItems = Effect.gen(function* () {
     const newCollections = sql`(SELECT value FROM json_each(${JSON.stringify(collections.map(({ id }) => id))}))`;
 
     // Copied inside the database, however many items there are.
-    function insertItems(environment: ItemEnvironment, chosen: SQL) {
+    function insertItems(environment: ItemEnvironment, which: SQL) {
       const place = sql`(SELECT coalesce(max(position), -1) FROM collection_items AS other WHERE other.collection_id = ${item('collectionId')} AND other.environment = ${environment})`;
       const published = sql`${environment} = 'live' AND coalesce(${item('published')}, 1)`;
 
@@ -801,7 +902,7 @@ const makeDraftItems = Effect.gen(function* () {
               eq(draftChanges.draftId, draftId),
               eq(draftChanges.kind, 'item'),
               sql`${item('base')} IS NULL`,
-              chosen,
+              which,
             ),
           ),
       );
@@ -812,7 +913,10 @@ const makeDraftItems = Effect.gen(function* () {
     );
     const inNew = sql`${item('collectionId')} IN ${newCollections}`;
     const savedCollectionsSeen = JSON.stringify(
-      edits.collections.map(({ id, revision }) => ({ id, revision })),
+      edits.collections.map(({ id, before }) => ({
+        id,
+        revision: before.revision,
+      })),
     );
     const savedItemsSeen = JSON.stringify(
       edits.items.flatMap(({ before }) =>
@@ -848,6 +952,7 @@ const makeDraftItems = Effect.gen(function* () {
   return {
     open,
     readItems,
+    readSaved,
     addItems,
     changeItem,
     readCollection,

@@ -62,6 +62,8 @@ const collectionChange = z.strictObject({
   name: collectionName,
   slug: collectionSlug,
   fields: collectionFields,
+  // The saved revision it started from, for one the project has already.
+  base: z.int().positive().optional(),
 });
 /**
  * A new one is offered only in the draft's app and a changed one where it is
@@ -405,6 +407,8 @@ const makeDraftStore = Effect.gen(function* () {
     draftId: string,
     { kind, id, document }: { kind: DraftKind; id: string; document: object },
     guard: SQL,
+    /** What else changes with it. */
+    others: readonly BatchItem<'sqlite'>[] = [],
   ) {
     return writeDraft(projectId, draftId, guard, [
       db.insert(draftChanges).values({
@@ -414,6 +418,7 @@ const makeDraftStore = Effect.gen(function* () {
         revision: 1,
         document: JSON.stringify(document),
       }),
+      ...others,
     ]);
   }
 
@@ -425,6 +430,7 @@ const makeDraftStore = Effect.gen(function* () {
     saved: Revised,
     document: object,
     guard: SQL = sql`TRUE`,
+    others: readonly BatchItem<'sqlite'>[] = [],
   ) {
     const revision = saved.revision + 1;
 
@@ -437,6 +443,7 @@ const makeDraftStore = Effect.gen(function* () {
           .update(draftChanges)
           .set({ revision, document: JSON.stringify(document) })
           .where(changeOf(draftId, kind, saved.id)),
+        ...others,
       ],
     );
 

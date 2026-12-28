@@ -15,7 +15,12 @@ import { Effect } from 'effect';
 import { z } from 'zod';
 import { AppDrafts } from '../../services/app-drafts';
 import { AppEdits } from '../../services/app-edits';
-import { DraftData, newFields, writtenSource } from '../../services/draft-data';
+import {
+  collectionFieldEdits,
+  DraftCollections,
+  newFields,
+} from '../../services/draft-collections';
+import { DraftData, writtenSource } from '../../services/draft-data';
 import { DraftImages } from '../../services/draft-images';
 import { DraftItems, namedValues, newItems } from '../../services/draft-items';
 import { DraftRedirects } from '../../services/draft-redirects';
@@ -67,7 +72,7 @@ const collectionInput = draftInput.extend({ collectionId: z.uuid() });
 const changeCollectionInput = collectionInput.extend({
   name: collectionName.optional(),
   slug: collectionSlug.optional(),
-  fields: newFields.optional(),
+  ...collectionFieldEdits.shape,
 });
 const addItemsInput = collectionInput.extend({ items: newItems });
 const itemInput = draftInput.extend({ itemId: z.uuid() });
@@ -191,7 +196,7 @@ export const appDrafts = {
     .member('app_draft.add_collection')
     .input(addCollectionInput)
     .run(({ projectId, draftId, ...collection }) =>
-      DraftData.use((service) =>
+      DraftCollections.use((service) =>
         service.addCollection(projectId, draftId, collection),
       ),
     ),
@@ -199,7 +204,7 @@ export const appDrafts = {
     .member('app_draft.change_collection')
     .input(changeCollectionInput)
     .run(({ projectId, draftId, collectionId, ...changes }) =>
-      DraftData.use((service) =>
+      DraftCollections.use((service) =>
         service.changeCollection(projectId, draftId, collectionId, changes),
       ),
     ),
@@ -207,8 +212,8 @@ export const appDrafts = {
     .member('app_draft.remove_collection')
     .input(collectionInput)
     .run(({ projectId, draftId, collectionId }) =>
-      DraftStore.use((service) =>
-        service.removeChange(projectId, draftId, 'collection', collectionId),
+      DraftCollections.use((service) =>
+        service.removeCollection(projectId, draftId, collectionId),
       ),
     ),
   readCollection: define

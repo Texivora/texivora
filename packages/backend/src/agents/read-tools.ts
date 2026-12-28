@@ -20,6 +20,10 @@ import {
 import type { QueryCollection } from '@texivora/queries';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
+import {
+  convertedValues,
+  joinedCollections,
+} from '../services/draft-collection-changes';
 import { joinedComponents } from '../services/draft-components';
 import { joinedVariables, variableColumns } from '../services/draft-variables';
 import { agentGuide, buildingGuide } from './guide';
@@ -100,7 +104,7 @@ const collectionInput = projectInput.extend({
     .uuid()
     .optional()
     .describe(
-      'The ID of a draft, for a collection that it adds or to see its items as it changes them.',
+      'The ID of a draft, for a collection that it adds or to see one with its items as the draft changes them.',
     ),
   environment: itemEnvironment
     .default('live')
@@ -553,7 +557,10 @@ export function registerReadTools(
         operations.components.get({ projectId }),
         operations.variables.get({ projectId }),
       ]);
-      const collections = [...saved.collections, ...drafted.collections];
+      const collections = joinedCollections(
+        saved.collections,
+        drafted.collections,
+      );
       const joined = {
         ...variables,
         variables: joinedVariables(variables.variables, drafted.variables),
@@ -680,7 +687,7 @@ export function registerReadTools(
         outlineDocument(design, {
           components,
           variables: joinedVariables(variables.variables, drafted.variables),
-          collections: [...collections, ...drafted.collections],
+          collections: joinedCollections(collections, drafted.collections),
           props,
         }),
       );
@@ -719,8 +726,7 @@ export function registerReadTools(
         return answer(fullDraftedItem(drafted.fields, draftedItem));
       }
 
-      // The project does not have one with a revision in the draft yet.
-      if (drafted?.revision) {
+      if (drafted?.isNew) {
         return itemId
           ? refuse('This collection has no item with this ID.')
           : draftedCollection(drafted, input);
@@ -738,7 +744,11 @@ export function registerReadTools(
         );
       }
 
-      const { id, name, slug, revision, fields } = collection;
+      const { id, name, slug, fields } = drafted ?? collection;
+      const revision = drafted?.revision ?? collection.revision;
+      // A draft can change the fields, and saved items have the old ones.
+      const valuesOf = (values: ItemValues | null) =>
+        values && convertedValues(fields, collection.fields, values);
       const place = {
         projectId,
         partId: backend.id,
@@ -754,9 +764,9 @@ export function registerReadTools(
           address: item.slug,
           revision: item.revision,
           status: itemStatus(item),
-          values: namedValues(fields, item.draft ?? item.published),
+          values: namedValues(fields, valuesOf(item.draft ?? item.published)),
           publishedValues: hasOtherValues(item)
-            ? namedValues(fields, item.published)
+            ? namedValues(fields, valuesOf(item.published))
             : undefined,
         });
       }
@@ -790,7 +800,7 @@ export function registerReadTools(
                 status: itemStatus(item),
                 values: namedValues(
                   fields,
-                  item.draft ?? item.published,
+                  valuesOf(item.draft ?? item.published),
                   (value, field) => shownValue(value, field, listed.referenced),
                 ),
               };

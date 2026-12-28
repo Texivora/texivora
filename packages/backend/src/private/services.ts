@@ -14,6 +14,7 @@ import { Components } from '../services/components';
 import { Database } from '../services/database';
 import { DomainUpkeep } from '../services/domain-upkeep';
 import { Domains } from '../services/domains';
+import { DraftCollections } from '../services/draft-collections';
 import { DraftData } from '../services/draft-data';
 import { DraftImages } from '../services/draft-images';
 import { DraftItems } from '../services/draft-items';
@@ -104,7 +105,9 @@ export function createServices(
     Layer.provideMerge(Queries.layer),
     // Pages and publishing read the components their copies name.
     Layer.provideMerge(Components.layer),
-    Layer.provideMerge(DraftData.layer),
+    Layer.provideMerge(
+      DraftData.layer.pipe(Layer.provideMerge(DraftCollections.layer)),
+    ),
     Layer.provideMerge(
       Layer.mergeAll(DraftItems.layer, DraftImages.layer, DraftRedirects.layer),
     ),
