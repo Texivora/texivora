@@ -76,12 +76,25 @@ function readGit(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
+/** The commits on this branch that no remote branch has yet, newest first. */
+function readUnpushedCommits() {
+  return readGit('rev-list', '--first-parent', 'HEAD', '--not', '--remotes')
+    .split('\n')
+    .filter(Boolean);
+}
+
 /**
- * Every path changed by the commits that no remote branch has yet. For a new
- * branch of a stack these are its own commits, and later only what a push adds.
+ * Every path changed by the unpushed commits. For a new branch of a stack
+ * these are its own commits, and later only what a push adds.
  */
 function readUnpushedFiles() {
-  const files = readGit(
+  const oldest = readUnpushedCommits().at(-1);
+
+  if (!oldest) {
+    return [];
+  }
+
+  const log = readGit(
     'log',
     '-m',
     '--first-parent',
@@ -92,32 +105,80 @@ function readUnpushedFiles() {
     '--not',
     '--remotes',
   );
+  const files = [...new Set(log.split('\n').filter(Boolean))];
 
-  return [...new Set(files.split('\n').filter(Boolean))];
+  // As in a commit, no browser test reads what only production uses.
+  return withoutConfigs(
+    files,
+    productionConfigApps(
+      files,
+      (file) => readGitFile(`${oldest}^`, file),
+      (file) => readGitFile('HEAD', file),
+    ),
+  );
 }
 
-/** Whether an earlier run passed all these specs on exactly the same files. */
-export function alreadyPassed(record, tree, specs) {
-  return (
-    record?.tree === tree && specs.every((spec) => record.specs.includes(spec))
+/** The specs that no earlier run passed on exactly the same files. */
+export function remainingSpecs(record, tree, specs) {
+  return record?.tree === tree
+    ? specs.filter((spec) => !record.specs.includes(spec))
+    : specs;
+}
+
+/** What passed on these files, with what earlier runs passed on them. */
+export function addPassed(record, tree, specs) {
+  return {
+    tree,
+    specs: [
+      ...new Set([...(record?.tree === tree ? record.specs : []), ...specs]),
+    ],
+  };
+}
+
+function passedFile() {
+  return readGit('rev-parse', '--git-path', 'browser-tests-passed.json');
+}
+
+function readPassed() {
+  const file = passedFile();
+
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+}
+
+/**
+ * Remembers specs that passed on the files in the index. The tests read the
+ * files on disk, so nothing is remembered when those hold anything else.
+ */
+function rememberPassed(specs) {
+  const others = [
+    readGit('diff', '--name-only'),
+    readGit('ls-files', '--others', '--exclude-standard'),
+  ];
+
+  if (!specs.length || others.some(Boolean)) {
+    return;
+  }
+
+  writeFileSync(
+    passedFile(),
+    JSON.stringify(addPassed(readPassed(), readGit('write-tree'), specs)),
   );
 }
 
 /**
  * The browser tests of what a push adds. A stacked PR is not checked in CI, so
- * this is where its whole browser suite runs. What passed is remembered, so
- * a push that GitHub refused does not run it again.
+ * this is where its whole browser suite runs. It leaves out what the commit
+ * hook, or a push that GitHub refused, already passed on the same files.
  */
 function runPushTests(run) {
   const suites = readSuites();
-  const specs = selectSpecs(readUnpushedFiles(), readWorkspace(), suites);
-  const tree = readGit('rev-parse', 'HEAD^{tree}');
-  const file = readGit('rev-parse', '--git-path', 'browser-tests-passed.json');
-  const record = existsSync(file)
-    ? JSON.parse(readFileSync(file, 'utf8'))
-    : undefined;
+  const specs = remainingSpecs(
+    readPassed(),
+    readGit('rev-parse', 'HEAD^{tree}'),
+    selectSpecs(readUnpushedFiles(), readWorkspace(), suites),
+  );
 
-  if (!specs.length || alreadyPassed(record, tree, specs)) {
+  if (!specs.length) {
     return 0;
   }
 
@@ -133,7 +194,7 @@ function runPushTests(run) {
   );
 
   if (status === 0) {
-    writeFileSync(file, JSON.stringify({ tree, specs }));
+    rememberPassed(specs);
   }
 
   return status;
@@ -270,6 +331,7 @@ async function main() {
   }
 
   const mode = process.argv[2];
+  const affected = mode === 'commit' ? readCommitAffected() : undefined;
   const packageCommands = (scripts) =>
     checkCommands(
       JSON.parse(process.env.PACKAGES ?? '[]'),
@@ -288,7 +350,7 @@ async function main() {
       ),
     ],
     config: () => configCommands(JSON.parse(process.env.CONFIGS ?? '[]')),
-    commit: () => commitCommands(readProjects(), readCommitAffected()),
+    commit: () => commitCommands(readProjects(), affected),
   };
 
   if (mode === 'push') {
@@ -308,16 +370,12 @@ async function main() {
   }
 
   const commands = modes[mode]();
-  const env =
-    mode === 'commit'
-      ? {
-          ...process.env,
-          ...commitEnvironment(
-            readCommitAffected(),
-            await findBrowserPort(browserWorkers()),
-          ),
-        }
-      : process.env;
+  const env = affected
+    ? {
+        ...process.env,
+        ...commitEnvironment(affected, await findBrowserPort(browserWorkers())),
+      }
+    : process.env;
 
   process.exitCode = runCommands(
     commands,
@@ -325,6 +383,10 @@ async function main() {
       spawnSync(process.execPath, [pnpm, ...command], { stdio: 'inherit', env })
         .status,
   );
+
+  if (affected && process.exitCode === 0) {
+    rememberPassed(affected.specs);
+  }
 }
 
 if (

@@ -5,7 +5,9 @@ on:
     branches: [main]
   # A PR stacked on another branch starts no run, so pushing to a stack costs
   # nothing. The commit and push hooks ran the same checks, and main runs them
-  # again before it deploys, with every browser test of the affected apps. Start one earlier with a manual run on its branch.
+  # again before it deploys, with every browser test of the affected apps.
+  # Moving such a PR onto main starts none either, only its next push does.
+  # Start one earlier with a manual run on its branch.
   pull_request:
     branches: [main]
   workflow_dispatch:

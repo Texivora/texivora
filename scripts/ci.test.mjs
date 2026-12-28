@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
-  alreadyPassed,
+  addPassed,
   browserCommand,
   checkCommands,
   commitCommands,
   commitEnvironment,
   configCommands,
   policyCommands,
+  remainingSpecs,
   runCommands,
 } from './ci.mjs';
 import { readProjects } from './tag-releases.mjs';
@@ -362,16 +363,22 @@ test('the commit hook runs the commands CI does for what it affects', () => {
   );
 });
 
-test('a push repeats browser tests unless the same files passed them all', () => {
-  const record = { tree: 'a', specs: ['editor.spec.ts', 'lists.spec.ts'] };
+test('a push runs only the browser tests that the same files have not passed', () => {
+  const committed = addPassed(undefined, 'a', ['editor.spec.ts']);
+  const specs = ['editor.spec.ts', 'theme.spec.ts'];
 
-  assert.equal(alreadyPassed(record, 'a', ['editor.spec.ts']), true);
-  assert.equal(alreadyPassed(record, 'b', ['editor.spec.ts']), false);
-  assert.equal(
-    alreadyPassed(record, 'a', ['editor.spec.ts', 'theme.spec.ts']),
-    false,
-  );
-  assert.equal(alreadyPassed(undefined, 'a', ['editor.spec.ts']), false);
+  assert.deepEqual(remainingSpecs(undefined, 'a', specs), specs);
+  assert.deepEqual(remainingSpecs(committed, 'a', specs), ['theme.spec.ts']);
+  assert.deepEqual(remainingSpecs(committed, 'b', specs), specs);
+
+  const pushed = addPassed(committed, 'a', ['theme.spec.ts']);
+
+  assert.deepEqual(remainingSpecs(pushed, 'a', specs), []);
+  // Other files start over.
+  assert.deepEqual(addPassed(pushed, 'b', ['lists.spec.ts']), {
+    tree: 'b',
+    specs: ['lists.spec.ts'],
+  });
 });
 
 test('integration tests run whenever a package that has them is affected', () => {
