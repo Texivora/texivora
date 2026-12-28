@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { controlSampleJob } from '../../../server/functions';
-import type { Notification } from '../-utils/notifications';
+import type { DraftNotification, Notification } from '../-utils/notifications';
 import { notify } from '../-utils/notify';
 import { clearInstall } from '../projects/-utils/plugin-installs';
 
-async function clearNotification(item: Notification) {
+async function clearNotification(
+  item: Exclude<Notification, DraftNotification>,
+) {
   if (item.kind === 'plugin') {
     clearInstall(item);
 

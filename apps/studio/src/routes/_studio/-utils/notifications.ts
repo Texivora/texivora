@@ -22,13 +22,19 @@ export function notificationsQueryOptions(userId: string) {
 }
 
 export type Notifications = Awaited<ReturnType<typeof listNotifications>>;
-type SampleJob = Notifications[number];
+type SampleJob = Extract<Notifications[number], { kind: 'sample' }>;
+/** What an agent made, for the person to accept or discard. */
+export type DraftNotification = Extract<
+  Notifications[number],
+  { kind: 'draft' }
+>;
 
 const empty: Notifications = [];
 
 /** Whether an item list on the collection's screen follows the job already. */
 function isWatched(job: Notifications[number], pathname: string) {
   return (
+    job.kind === 'sample' &&
     ['queued', 'running'].includes(job.status) &&
     job.command === 'active' &&
     pathname === `/projects/${job.projectId}/data/${job.collectionId}`
@@ -114,6 +120,7 @@ export function useNotifications() {
             if (
               !snapshot.some(
                 (job) =>
+                  job.kind === 'sample' &&
                   ['queued', 'running'].includes(job.status) &&
                   job.command === 'active',
               )
@@ -144,6 +151,10 @@ export function useNotifications() {
 
   useEffect(() => {
     for (const job of rows) {
+      if (job.kind !== 'sample') {
+        continue;
+      }
+
       const version = `${job.completed}:${job.status}:${job.command}:${JSON.stringify(job.states)}`;
 
       if (seen.current.get(job.id) === version) {
@@ -161,14 +172,18 @@ export function useNotifications() {
   const installs = usePluginInstalls();
 
   return useMemo(() => {
-    const jobs = rows.map((job) => ({
-      ...job,
-      items: Array.from({ length: job.total }, (_, index) =>
-        itemStatus(job, index),
-      ),
-    }));
+    const notifications = rows.map((row) =>
+      row.kind === 'draft'
+        ? row
+        : {
+            ...row,
+            items: Array.from({ length: row.total }, (_, index) =>
+              itemStatus(row, index),
+            ),
+          },
+    );
 
-    return [...jobs, ...installs].sort(
+    return [...notifications, ...installs].sort(
       (first, second) => second.createdAt - first.createdAt,
     );
   }, [rows, installs]);
@@ -212,6 +227,7 @@ export type SampleNotification = Extract<Notification, { kind: 'sample' }>;
 /** Whether its work is still to be done, even if it is paused. */
 export function isUnfinished(item: Notification) {
   return (
+    item.kind !== 'draft' &&
     ['queued', 'running'].includes(item.status) &&
     (item.kind === 'plugin' || item.command !== 'stopped')
   );
@@ -219,6 +235,10 @@ export function isUnfinished(item: Notification) {
 
 /** Whether its work is being done now. */
 export function isRunning(item: Notification) {
+  if (item.kind === 'draft') {
+    return item.working;
+  }
+
   return (
     isUnfinished(item) && (item.kind === 'plugin' || item.command === 'active')
   );

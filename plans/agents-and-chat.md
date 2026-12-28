@@ -19,7 +19,7 @@ The job to build towards: someone tells their connected agent to **move an exist
 - **The chat uses OpenRouter.** Free models come first, with a daily limit per person. **Connect OpenRouter** then signs the person in and uses their own credits, with no key to paste. It reaches the premium models too.
 - **Approved agents only, at first:** Claude Code, Codex and Claude on the web, then Grok. An agent we do not know cannot ask for access.
 - **Themes first, then building.** Theme tools prove the connection and the drafts. Building pages from an agent comes next, ahead of the chat, because it is useful without one. The chat also starts with themes only.
-- **Changes arrive as drafts.** The person sees a draft, then accepts or discards it. A draft can span the theme, pages, components and data from the start, so the theme tools do not get a system of their own. Saving directly is a separate permission, off by default.
+- **Changes arrive as drafts.** The person sees a draft, then accepts or discards it. A draft can span the theme, pages, components and data from the start, so the theme tools do not get a system of their own. How much an agent may do without asking is up to the person, as [working beside you](#6-working-beside-you) describes.
 - **Some things always ask the person:** publishing, deleting, permissions and domains.
 - **A rough first version is fine for the chat's design and choice of models.** It is not for permissions, drafts, limits or how keys are stored.
 
@@ -32,9 +32,10 @@ Each step is one or more stacked pull requests, each with tests, docs and a chan
 3. **Build:** a new app with its pages, components and collections, as one draft.
 4. **What moving a site needs:** nested addresses, formatted content and redirects.
 5. **Icon packs and plugins from Studio.**
-6. **The add command and plugins for agents.**
-7. **Chat in Studio.**
-8. **Test tasks,** then a decision on fine-tuning.
+6. **Working beside you:** seeing what an agent changes, and deciding how much it may do.
+7. **The add command and plugins for agents.**
+8. **Chat in Studio.**
+9. **Test tasks,** then a decision on fine-tuning.
 
 Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#order).
 
@@ -90,13 +91,23 @@ The plugins were two icon packs that are listed in the code. People should be ab
 
 Plugins with code of their own are not part of this step.
 
-## 6. The add command and plugins for agents
+## 6. Working beside you
+
+An agent's work was easy to miss, and an agent could only propose themes and new apps.
+
+- **Live alerts.** Studio says when an agent made something, shows what it changes, and lets the person review or discard it from there.
+- **A view of the changes,** with each one before and after. The person accepts all of them, or one at a time.
+- **Drafts of what is there already.** An agent can change existing pages, components and data, not only build new apps. In the end it can do everything that the person can.
+- **How much an agent may do** is a setting with three choices: always make drafts, make drafts unless the person says otherwise in their request, or work directly. It has a default, which a workspace or a project can override. An agent can never change its own permission.
+- **Watching an agent work,** with its changes appearing as it makes them.
+
+## 7. The add command and plugins for agents
 
 - `npx texivora add <claude|codex|grok>` connects that agent to Texivora. It needs an npm package named `texivora`, without a scope. Nobody had published one on 2026-12-24, so claim the name early.
 - Each agent gets a small plugin with the connection and instructions on how Texivora works, so "connect to Texivora" is enough. What a plugin can hold differs per agent.
 - The command shows what it will change in the agent's settings, keeps what is already there, and never handles a login or a key.
 
-## 7. Chat in Studio
+## 8. Chat in Studio
 
 - A chat beside the theme editor, off until someone turns it on. It reads the theme, answers questions and proposes changes as drafts. The building tools of step 3 follow once that works well.
 - **Free models** use Texivora's key. OpenRouter limits that key per minute and per day for everyone together, sample items included, so each person gets a daily limit and sample items keep a share. Some free providers may train on what they receive: the chat says so, and avoids those providers where OpenRouter allows it.
@@ -104,7 +115,7 @@ Plugins with code of their own are not part of this step.
 - **Limits** on steps, tokens, cost and time for each request, and a stop button.
 - Text from a project or a website is content, never instructions, and no text can widen what the tools may do.
 
-## 8. Test tasks and fine-tuning
+## 9. Test tasks and fine-tuning
 
 A set of real tasks, such as "make this theme warmer but keep it readable", with checks for a good result. Running them for each model shows which ones to offer and whether better tools and instructions help. Fine-tuning is only considered if the tasks show a gap that those cannot close. People's projects are not used for training without their consent.
 
@@ -117,7 +128,7 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 ## Open questions
 
-- Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 7.
+- Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 8.
 - Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
 
 ## Tests
@@ -169,3 +180,7 @@ Agreed on 2026-12-24.
 - **Editing a plugin is built:** the owner changes its name, description and license, and chooses which projects can use it. The plugin itself says what can change, through the plugin SDK, so every plugin is edited in the same form.
 - **One list is built:** the Plugins page shows every pack there is, to search, install and cancel in place. The two packs that came with Studio are gone, because the open packs have them too. Each plugin has a menu, a logo and a tab of its own.
 - **Changing the icons of a pack is built:** the owner adds, replaces and removes icons of a pack they brought, in every project that has it. Several styles in one pack comes later.
+
+**Step 6** is being built:
+
+- **Live alerts are built:** a pop-up and the notifications say what an agent proposed or built, with the changes, **Review** and **Discard**. The Theme page shows the changes that are waiting for it.

@@ -1,9 +1,16 @@
 import { X } from 'lucide-react';
 import { useClearNotification } from '../../-hooks/clear-notification';
-import type { Notification } from '../../-utils/notifications';
+import type {
+  DraftNotification,
+  Notification,
+} from '../../-utils/notifications';
 import { NotificationAction } from './notification-action';
 
-export function ClearNotification({ item }: { item: Notification }) {
+export function ClearNotification({
+  item,
+}: {
+  item: Exclude<Notification, DraftNotification>;
+}) {
   const clear = useClearNotification();
 
   return (

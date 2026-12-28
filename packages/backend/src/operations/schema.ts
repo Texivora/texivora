@@ -33,6 +33,7 @@ export const operations = [
     'prompt',
     'latest',
     'read',
+    'discard',
   ),
   ...registerOperations('app_drafts', 'list', 'clear'),
   ...registerOperations(

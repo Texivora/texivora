@@ -29,6 +29,7 @@ import {
 import { type ComponentProps, useState } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
+import { useThemeProposals } from '../../-utils/agent-drafts';
 import { openWebApps } from '../-utils/parts';
 import type { PaneResource } from '../-utils/split';
 import { SplitLink } from './split/split-link';
@@ -42,6 +43,7 @@ export function ResourcesMenu({ project }: { project: Project }) {
     ? openWebApps(project.parts)
     : [];
   const { partId } = useParams({ strict: false });
+  const proposals = useThemeProposals(project.id);
   const [open, setOpen] = useState(false);
 
   // An item's own menu is a menu apart, so choosing there leaves this one open.
@@ -57,9 +59,12 @@ export function ResourcesMenu({ project }: { project: Project }) {
           variant='ghost'
           size='icon-xs'
           aria-label='Project resources'
-          className='ml-auto shrink-0 text-muted-foreground'
+          className='relative ml-auto shrink-0 text-muted-foreground'
         >
           <MoreHorizontal />
+          {proposals.length > 0 && (
+            <span className='absolute top-0 right-0 size-2 rounded-full bg-info' />
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-48'>
@@ -75,6 +80,11 @@ export function ResourcesMenu({ project }: { project: Project }) {
                 >
                   <Palette />
                   Theme
+                  {proposals.length > 0 && (
+                    <Badge variant='info' className='ml-auto'>
+                      To review
+                    </Badge>
+                  )}
                 </Link>
               </DropdownMenuItem>
             </ContextMenuTrigger>

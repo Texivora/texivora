@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Save, Shuffle } from 'lucide-react';
+import { ThemeProposalNotices } from '../../../-components/agent-drafts/theme-notice';
 import {
   ColorTokens,
   NumberTokens,
@@ -88,6 +89,7 @@ function ThemeActions() {
 
 /** The tokens beside light and dark previews of them. */
 function ThemeFields() {
+  const { projectId } = projectRoute.useParams();
   const { form, saving } = useThemeFormContext();
   const canDesign = useProjectPermission('design');
 
@@ -104,6 +106,7 @@ function ThemeFields() {
         // Nothing changes while a save is on its way, so it keeps every edit.
         disabled={!canDesign || saving}
       >
+        {canDesign && <ThemeProposalNotices projectId={projectId} />}
         <SiteScheme form={form} />
         <ColorTokens form={form} />
         <NumberTokens form={form} kind='spacing' />

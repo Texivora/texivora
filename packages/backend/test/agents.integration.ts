@@ -1382,11 +1382,15 @@ it('keeps an outdated proposal from replacing newer work', async () => {
   const proposal = { projectId, revision: 1, theme: withPrimary('#0f766e') };
   const id = proposalIn(await useTool(tokens, 'propose_theme', proposal));
 
+  expect(await operations.jobs.list()).toMatchObject([
+    { kind: 'draft', change: 'theme', id, projectId, working: false },
+  ]);
   await operations.themes.save({
     projectId,
     expectedRevision: 1,
     theme: withPrimary('#b91c1c'),
   });
+  expect(await operations.jobs.list()).toEqual([]);
   await expect(operations.drafts.readTheme({ projectId, id })).rejects.toThrow(
     'The theme changed after this was proposed.',
   );
@@ -1432,7 +1436,7 @@ it('opens a proposal only for its person, while they can design', async () => {
   const id = proposalIn(
     await useTool(tokens, 'propose_theme', { projectId, revision: 1, theme }),
   );
-  const { drafts: own } = operationsOf(guest.cookie);
+  const { drafts: own, jobs } = operationsOf(guest.cookie);
   expect(await own.readTheme({ projectId, id })).toMatchObject({
     agent: 'Claude Code',
   });
@@ -1441,9 +1445,14 @@ it('opens a proposal only for its person, while they can design', async () => {
   await expect(
     operationsOf(owner.cookie).drafts.readTheme({ projectId, id }),
   ).rejects.toThrow(gone);
+  await expect(
+    operationsOf(owner.cookie).drafts.discardTheme({ projectId, id }),
+  ).rejects.toThrow(gone);
   await expect(own.readTheme({ projectId: elsewhere, id })).rejects.toThrow(
     gone,
   );
+  expect(await operationsOf(owner.cookie).jobs.list()).toEqual([]);
+  expect(await jobs.list()).toMatchObject([{ id, agent: 'Claude Code' }]);
 
   // A person proposes nothing. They change the theme itself.
   await expect(
@@ -1454,6 +1463,8 @@ it('opens a proposal only for its person, while they can design', async () => {
   await db.update(applicationGrants).set({ role: 'viewer' }).where(grant);
   const refused = 'You do not have access to this resource.';
   await expect(own.readTheme({ projectId, id })).rejects.toThrow(refused);
+  await expect(own.discardTheme({ projectId, id })).rejects.toThrow(refused);
+  expect(await jobs.list()).toEqual([]);
   expect(await useTool(tokens, 'check_theme', { projectId, theme })).toEqual({
     error: refused,
   });
