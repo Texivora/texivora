@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { Skeleton } from '@texivora/ui/components/skeleton';
+import { cn } from '@texivora/ui/lib/utils';
 import { useState } from 'react';
 import { z } from 'zod';
 import {
@@ -28,6 +30,32 @@ import {
   revokeApplicationAccess,
 } from '../../../../server/functions';
 import { projectRoles } from './roles';
+
+/** The people with access, while they load. */
+function AccessSkeleton() {
+  return (
+    <div role='status' aria-label='Loading access' className='divide-y'>
+      {['w-44', 'w-36'].map((width) => (
+        <SettingsRow key={width}>
+          <div className='min-w-0'>
+            <div className='flex h-5 items-center'>
+              <Skeleton className={cn('h-3.5', width)} />
+            </div>
+            <div className='flex h-4 items-center'>
+              <Skeleton className='h-3 w-56 max-w-full' />
+            </div>
+          </div>
+          <div className='flex flex-wrap gap-2 sm:justify-end'>
+            <Skeleton className='h-9 w-32' />
+            <Button variant='outline' size='sm' disabled>
+              Revoke access
+            </Button>
+          </div>
+        </SettingsRow>
+      ))}
+    </div>
+  );
+}
 
 /** Chooses a project role, describing what each one allows. */
 function RoleSelect({
@@ -218,9 +246,7 @@ export function SharingPanel({
           </form.Field>
         </form>
         {access.isPending ? (
-          <p role='status' className='p-4'>
-            Loading access…
-          </p>
+          <AccessSkeleton />
         ) : access.isError ? (
           <Alert variant='destructive'>
             <AlertDescription>Unable to load access.</AlertDescription>

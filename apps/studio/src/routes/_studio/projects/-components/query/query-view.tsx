@@ -1,10 +1,5 @@
 import { Button } from '@texivora/ui/components/button';
 import { Label } from '@texivora/ui/components/label';
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@texivora/ui/components/resizable';
 import { Switch } from '@texivora/ui/components/switch';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Eraser } from 'lucide-react';
@@ -20,6 +15,7 @@ import {
 import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider, useQueryEditor } from './editor';
 import { QueryResults } from './query-results';
+import { QuerySplit } from './query-split';
 import { SqlEditor } from './sql-editor';
 import { VisualEditor } from './visual-editor';
 
@@ -110,15 +106,10 @@ export function QueryEditorBody() {
   const { tab } = useQueryView();
 
   return (
-    <ResizablePanelGroup orientation='horizontal' className='min-h-0 flex-1'>
-      <ResizablePanel id='query-editor' defaultSize='60' minSize='20'>
-        {tab === 'sql' ? <SqlEditor /> : <VisualEditor />}
-      </ResizablePanel>
-      <ResizableHandle withHandle />
-      <ResizablePanel id='query-results' defaultSize='40' minSize='15'>
-        <QueryResults />
-      </ResizablePanel>
-    </ResizablePanelGroup>
+    <QuerySplit
+      editor={tab === 'sql' ? <SqlEditor /> : <VisualEditor />}
+      results={<QueryResults />}
+    />
   );
 }
 

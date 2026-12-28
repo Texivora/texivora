@@ -7,9 +7,9 @@ import {
   ResponsiveDialogBody,
   ResponsiveDialogFooter,
 } from '@texivora/ui/components/responsive-dialog';
-import { Spinner } from '@texivora/ui/components/spinner';
 import { useEffect, useEffectEvent } from 'react';
 import { readThemeProposal } from '../../../../../../server/functions';
+import { ThemeMatchSkeleton } from './match-skeleton';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -42,21 +42,16 @@ export function ThemeProposal({
     }
   }, [data]);
 
+  if (!error) {
+    return <ThemeMatchSkeleton onBack={onBack} />;
+  }
+
   return (
     <>
       <ResponsiveDialogBody className='pb-1'>
-        {error ? (
-          <FieldError errors={[error]} />
-        ) : (
-          <p
-            role='status'
-            className='flex items-center gap-2 text-sm text-muted-foreground'
-          >
-            <Spinner /> Loading the proposal
-          </p>
-        )}
+        <FieldError errors={[error]} />
       </ResponsiveDialogBody>
-      {error && onBack && (
+      {onBack && (
         <ResponsiveDialogFooter>
           <Button
             type='button'

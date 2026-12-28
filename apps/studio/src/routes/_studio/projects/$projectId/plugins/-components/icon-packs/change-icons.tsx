@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@texivora/ui/components/dialog';
-import { Spinner } from '@texivora/ui/components/spinner';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { useMemo, useState } from 'react';
 import { notify } from '../../../../../-utils/notify';
 import {
@@ -24,7 +24,7 @@ import {
   readSvgFilesMutationOptions,
 } from '../../../../-utils/icon-packs';
 import type { ProjectPlugin } from '../../../../-utils/plugins';
-import { IconChoice } from './icon-choice';
+import { IconChoice, IconChoiceSkeleton } from './icon-choice';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
 import { LeftOutFiles } from './svg-pack-preview';
@@ -96,6 +96,31 @@ function counted(count: number, what: string) {
   return count > 0 ? [`${count.toLocaleString()} ${what}`] : [];
 }
 
+/** The icons of the pack while they load. They can't be changed yet. */
+function PackIconsFormSkeleton({ onCancel }: { onCancel: () => void }) {
+  return (
+    <>
+      <div
+        role='status'
+        aria-label='Loading the icons'
+        className='flex min-h-0 flex-1 flex-col gap-4'
+      >
+        <div inert className='inert:opacity-60'>
+          <SvgDrop className='py-3' onFiles={() => undefined} />
+        </div>
+        <IconChoiceSkeleton />
+      </div>
+      <DialogFooter className='items-center'>
+        <Skeleton className='mr-auto h-3.5 w-20' />
+        <Button variant='ghost' className='cursor-pointer' onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button disabled>Save</Button>
+      </DialogFooter>
+    </>
+  );
+}
+
 function PackIconsForm({
   plugin,
   onSavingChange,
@@ -143,11 +168,7 @@ function PackIconsForm({
   }
 
   if (!content.data || !changed) {
-    return (
-      <div className='flex flex-1 items-center justify-center'>
-        <Spinner />
-      </div>
-    );
+    return <PackIconsFormSkeleton onCancel={onDone} />;
   }
 
   const { version } = content.data;

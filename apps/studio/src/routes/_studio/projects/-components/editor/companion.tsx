@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { adapts, pageDocument } from '@texivora/kernel';
+import { adapts, pageDocument, pageFrames } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { usePageSession } from '../../../-utils/studio-session';
@@ -100,11 +101,31 @@ export function CompanionBoard({
           </Button>
         </div>
       ) : (
-        <p role='status' className='p-6 text-sm'>
-          Loading page…
-        </p>
+        <BoardSkeleton partId={partId} />
       )}
     </section>
+  );
+}
+
+// The frames that new pages start with, which most keep.
+const boardFrames = {
+  compact: pageFrames.phone,
+  medium: pageFrames.tablet,
+  expanded: pageFrames.desktop,
+};
+
+/** A page that is not here yet, as large as it most likely is. */
+function BoardSkeleton({ partId }: { partId: string }) {
+  const { projectId } = projectRoute.useParams();
+  const { size } = useSizePreview(projectId, partId);
+
+  return (
+    <Skeleton
+      role='status'
+      aria-label='Loading page'
+      className='rounded-none'
+      style={boardFrames[size]}
+    />
   );
 }
 

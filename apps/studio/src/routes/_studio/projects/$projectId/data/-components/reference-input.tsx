@@ -15,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { ChevronsUpDown, X } from 'lucide-react';
 import { useState } from 'react';
 import { useBackendPart } from '../../../-hooks/backend-part';
@@ -48,7 +49,7 @@ function chosenLabel(
   }
 
   if (!chosen.data || !fields) {
-    return 'Loading…';
+    return <Skeleton className='h-4 w-32' />;
   }
 
   return itemLabel(fields, chosen.data);

@@ -2,12 +2,78 @@ import type { IconPackContent } from '@texivora/icons-plugin';
 import { findIcons, iconTitle } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { PackIcon } from '../../../../-components/icons/drawing';
 
 /** How many icons are shown at first, and added by Show more. */
 const pageSize = 120;
+
+const placeholders = Array.from({ length: pageSize }, (_, icon) => `${icon}`);
+
+function IconChoiceArea(props: Omit<ComponentProps<'div'>, 'className'>) {
+  return <div className='flex min-h-0 flex-1 flex-col gap-3' {...props} />;
+}
+
+function IconChoiceSearch(props: ComponentProps<typeof Input>) {
+  return (
+    <Input
+      type='search'
+      aria-label='Search the icons of this pack'
+      placeholder='Search'
+      {...props}
+    />
+  );
+}
+
+function IconChoiceHint() {
+  return (
+    <p className='text-xs text-muted-foreground'>
+      Click an icon to remove it, and again to keep it.
+    </p>
+  );
+}
+
+function IconChoiceScroller({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'min-h-0 flex-1 overflow-y-auto rounded-lg border p-2 [scrollbar-gutter:stable]',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function IconChoiceGrid(props: Omit<ComponentProps<'ul'>, 'className'>) {
+  return (
+    <ul
+      className='grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1'
+      {...props}
+    />
+  );
+}
+
+/** The icons of a pack while they load. */
+export function IconChoiceSkeleton() {
+  return (
+    <IconChoiceArea>
+      <IconChoiceSearch disabled />
+      <IconChoiceHint />
+      <IconChoiceScroller aria-hidden='true' className='overflow-y-hidden'>
+        <IconChoiceGrid>
+          {placeholders.map((icon) => (
+            <li key={icon} className='flex h-9 items-center justify-center'>
+              <Skeleton className='size-5' />
+            </li>
+          ))}
+        </IconChoiceGrid>
+      </IconChoiceScroller>
+    </IconChoiceArea>
+  );
+}
 
 /** The icons of a pack, to click the ones that have to go. */
 export function IconChoice({
@@ -28,22 +94,17 @@ export function IconChoice({
   const news = new Set(added);
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-3'>
-      <Input
-        type='search'
-        aria-label='Search the icons of this pack'
-        placeholder='Search'
+    <IconChoiceArea>
+      <IconChoiceSearch
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
           setLimit(pageSize);
         }}
       />
-      <p className='text-xs text-muted-foreground'>
-        Click an icon to remove it, and again to keep it.
-      </p>
-      <div className='min-h-0 flex-1 overflow-y-auto rounded-lg border p-2'>
-        <ul className='grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1'>
+      <IconChoiceHint />
+      <IconChoiceScroller>
+        <IconChoiceGrid>
           {found.slice(0, limit).map((name) => (
             <li key={name}>
               <Button
@@ -64,7 +125,7 @@ export function IconChoice({
               </Button>
             </li>
           ))}
-        </ul>
+        </IconChoiceGrid>
         {found.length === 0 && (
           <p
             role='status'
@@ -83,7 +144,7 @@ export function IconChoice({
             Show more
           </Button>
         )}
-      </div>
-    </div>
+      </IconChoiceScroller>
+    </IconChoiceArea>
   );
 }

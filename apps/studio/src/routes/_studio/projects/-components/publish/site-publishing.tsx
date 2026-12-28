@@ -1,0 +1,62 @@
+import { usePublishSite } from '../../-hooks/publish-site';
+import {
+  hasUnpublishedChanges,
+  type SiteReleases,
+  siteUrl,
+} from '../../-utils/releases';
+import { PublishChanges } from './publish-changes';
+import { PublishForm } from './publish-form';
+import { SiteAddress } from './site-address';
+
+/** The site's address, and publishing it for the first time or again. */
+export function SitePublishing({
+  projectName,
+  partId,
+  site,
+  saved,
+  domain,
+}: {
+  projectName: string;
+  partId: string;
+  site: SiteReleases;
+  /** The pages and theme as they are now, which publishing would show. */
+  saved: Parameters<typeof hasUnpublishedChanges>[0];
+  /** The site's own domain, where it has one. */
+  domain: string | undefined;
+}) {
+  const publish = usePublishSite(partId);
+  const { live, siteSlug: address, sitesUrl } = site;
+
+  if (!sitesUrl) {
+    return null;
+  }
+
+  const changed =
+    !live || site.variablesChanged || hasUnpublishedChanges(saved, live);
+
+  return (
+    <>
+      {address && (
+        <SiteAddress
+          url={domain ? `https://${domain}` : siteUrl(sitesUrl, address)}
+          live={!!site.liveReleaseId}
+        />
+      )}
+      {site.liveReleaseId ? (
+        <PublishChanges
+          partId={partId}
+          changed={changed}
+          autoPublish={site.autoPublish}
+        />
+      ) : (
+        <PublishForm
+          projectName={projectName}
+          address={address}
+          sitesUrl={sitesUrl}
+          pending={publish.isPending}
+          onPublish={publish.mutateAsync}
+        />
+      )}
+    </>
+  );
+}

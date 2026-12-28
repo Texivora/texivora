@@ -1,4 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { ChevronRight } from 'lucide-react';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -13,7 +14,8 @@ export function SiteLinks({
   domains,
 }: {
   partId: string;
-  releases: number;
+  /** How many there are, once that is known. */
+  releases: number | undefined;
   /** How many domains are connected; nothing where there can be none. */
   domains: number | undefined;
 }) {
@@ -50,7 +52,11 @@ export function SiteLinks({
         className={linkClass}
       >
         <span className='flex-1'>Releases</span>
-        <span className='text-muted-foreground'>{releases}</span>
+        {releases === undefined ? (
+          <Skeleton className='h-3 w-4' />
+        ) : (
+          <span className='text-muted-foreground'>{releases}</span>
+        )}
         <ChevronRight className='size-4 text-muted-foreground' />
       </Link>
     </nav>

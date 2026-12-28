@@ -1,8 +1,56 @@
 import { Button } from '@texivora/ui/components/button';
+import { Skeleton } from '@texivora/ui/components/skeleton';
+import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useWorkspace } from '../../../-hooks/workspace';
 import { WorkspaceAvatar } from '../../navigation/workspace-avatar';
+
+const cardClass =
+  'h-auto items-start justify-start whitespace-normal p-4 text-left';
+
+/** The workspaces that are not known yet, among the cards. */
+function WorkspaceCardSkeletons() {
+  return ['w-24', 'w-32'].map((width) => (
+    <Button
+      key={width}
+      type='button'
+      variant='outline'
+      aria-hidden='true'
+      disabled
+      className={cardClass}
+    >
+      <Skeleton className='size-8 shrink-0 rounded-lg' />
+      <span className='min-w-0'>
+        <span className='flex h-5 items-center'>
+          <Skeleton className={cn('h-3.5', width)} />
+        </span>
+        <span className='mt-1 flex h-4 items-center'>
+          <Skeleton className='h-3 w-16' />
+        </span>
+      </span>
+    </Button>
+  ));
+}
+
+/** How many projects a workspace has, once they are known. */
+function ProjectCount({
+  count,
+  failed,
+}: {
+  count: number | undefined;
+  failed: boolean;
+}) {
+  if (count !== undefined) {
+    return `${count} ${count === 1 ? 'project' : 'projects'}`;
+  }
+
+  return failed ? (
+    'Projects unavailable'
+  ) : (
+    <Skeleton className='my-0.5 h-3 w-16' />
+  );
+}
 
 export function CreationWorkspaces({
   disabled,
@@ -19,7 +67,6 @@ export function CreationWorkspaces({
 
   return (
     <div className='space-y-4'>
-      {workspaces.isPending && <p role='status'>Loading workspaces…</p>}
       {workspaces.isError && (
         <p role='alert'>
           Could not load workspaces.{' '}
@@ -28,7 +75,11 @@ export function CreationWorkspaces({
           </Button>
         </p>
       )}
-      <div className='grid gap-3 sm:grid-cols-2'>
+      <div
+        aria-busy={workspaces.isPending}
+        className='grid gap-3 sm:grid-cols-2'
+      >
+        {workspaces.isPending && <WorkspaceCardSkeletons />}
         {workspaces.data?.map((workspace) => {
           const projectCount = applications.data?.filter(
             (project) => project.workspaceId === workspace.id,
@@ -43,7 +94,7 @@ export function CreationWorkspaces({
               data-workspace-id={workspace.id}
               aria-label={workspace.name}
               disabled={disabled}
-              className='h-auto items-start justify-start whitespace-normal p-4 text-left'
+              className={cardClass}
               onClick={() => onSelect(workspace.id)}
             >
               <WorkspaceAvatar
@@ -56,11 +107,10 @@ export function CreationWorkspaces({
                   {workspace.name}
                 </span>
                 <span className='mt-1 block text-xs font-normal text-muted-foreground'>
-                  {projectCount === undefined
-                    ? applications.isError
-                      ? 'Projects unavailable'
-                      : 'Loading projects…'
-                    : `${projectCount} ${projectCount === 1 ? 'project' : 'projects'}`}
+                  <ProjectCount
+                    count={projectCount}
+                    failed={applications.isError}
+                  />
                 </span>
               </span>
             </Button>
@@ -71,7 +121,7 @@ export function CreationWorkspaces({
             type='button'
             aria-label='New workspace'
             variant='outline'
-            className='h-auto items-start justify-start whitespace-normal p-4 text-left'
+            className={cardClass}
             disabled={disabled}
             onClick={onCreate}
           >
