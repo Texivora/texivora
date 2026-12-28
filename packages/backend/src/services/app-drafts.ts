@@ -41,6 +41,7 @@ import { withoutRemoved } from './draft-overlay';
 import { addPages, addRevisions } from './draft-pages';
 import {
   type Drafted,
+  draftChangedAt,
   draftExpiry,
   draftedAppName,
   insertDraft,
@@ -931,6 +932,7 @@ const makeAppDrafts = Effect.gen(function* () {
       name: app.name,
       agent: findApprovedAgent(app.agentId)?.name ?? app.agentId,
       expiresAt: app.expiresAt.toISOString(),
+      updatedAt: draftChangedAt(app.expiresAt).getTime(),
       version,
       pages: site.pages.map(({ id, name, slug }) => ({ id, name, slug })),
       collections: collections.map(({ name }) => name),

@@ -68,7 +68,8 @@ const baseCss = [
   '.text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}',
   '.label{white-space:pre-wrap}',
   // Above the action of the element the words are in, which takes the rest.
-  '.link{position:relative;pointer-events:auto;color:inherit;text-decoration:underline}',
+  // A space where its words break would be underlined past the end of the line.
+  '.link{position:relative;pointer-events:auto;color:inherit;text-decoration:underline;white-space:pre-line}',
   '.action{position:absolute;inset:0;display:block}',
   // Inside an action, only nested actions take clicks, so the deepest one wins.
   '.through{pointer-events:none}',

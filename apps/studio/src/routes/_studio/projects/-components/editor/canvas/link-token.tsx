@@ -29,7 +29,7 @@ export function LinkToken({
           type='button'
           variant='ghost'
           aria-label={`Link ${link.words}`}
-          className='pointer-events-auto inline h-auto rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-wrap text-inherit underline hover:bg-primary/10'
+          className='pointer-events-auto inline h-auto rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-line text-inherit underline hover:bg-primary/10'
           onPointerDown={(event) => event.stopPropagation()}
         >
           {link.words}

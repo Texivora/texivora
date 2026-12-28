@@ -355,24 +355,28 @@ export function registerBuildTools(
 
       const word = search.toLowerCase().replaceAll(/\s+/g, '-');
 
-      return answer(
-        packs.map(({ id, name, names, aliases }) => {
-          const found = new Set([
-            ...names.filter((icon) => icon.includes(word)),
-            ...Object.entries(aliases).flatMap(([alias, icon]) =>
-              alias.includes(word) ? [icon] : [],
-            ),
-          ]);
+      const results = packs.map(({ id, name, names, aliases }) => {
+        const found = new Set([
+          ...names.filter((icon) => icon.includes(word)),
+          ...Object.entries(aliases).flatMap(([alias, icon]) =>
+            alias.includes(word) ? [icon] : [],
+          ),
+        ]);
 
-          return {
-            pack: id,
-            name,
-            // The closest names are the shortest.
-            icons: [...found]
-              .sort((one, other) => one.length - other.length)
-              .slice(0, foundIcons),
-          };
-        }),
+        return {
+          pack: id,
+          name,
+          // The closest names are the shortest.
+          icons: [...found]
+            .sort((one, other) => one.length - other.length)
+            .slice(0, foundIcons),
+        };
+      });
+
+      return answer(
+        results.some(({ icons }) => icons.length > 0)
+          ? results
+          : `No icon pack installed in this project (${packs.map(({ name }) => name).join(', ')}) has an icon like this. Try another word, or tell the person which icon is missing: they can install more packs under Plugins.`,
       );
     },
   );

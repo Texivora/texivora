@@ -426,6 +426,30 @@ it('insets stretched elements from each side, and older ones evenly', () => {
   expect(css).toMatch(/\.c0\{[^}]*flex:1 0 auto/);
 });
 
+it('arranges a row in all of its minimum height', () => {
+  const page = createPageDocument();
+  const root = page.nodes[0]!;
+  const { css } = renderPage({
+    ...page,
+    nodes: [
+      root,
+      {
+        id: 'row',
+        parentId: root.id,
+        type: 'rectangle',
+        text: '',
+        layout: { ...emptyLayout, direction: 'horizontal', align: 'center' },
+        width: { mode: 'hug' },
+        height: { mode: 'hug', min: 44 },
+        appearance: { borderWidth: 1 },
+      },
+    ],
+  });
+
+  // Without what the border takes.
+  expect(css).toMatch(/\.c1\{[^}]*min-height:42px/);
+});
+
 describe('element states', () => {
   it('publishes the Ready design without what only other states show', () => {
     const page = createPageDocument();

@@ -7,7 +7,7 @@ import {
   SegmentedControlItem,
 } from '@texivora/ui/components/segmented-control';
 import type { ReactNode } from 'react';
-import { useAppEdits } from '../../../-hooks/app-edits';
+import { useAppEdits, useDraftUpdates } from '../../../-hooks/app-edits';
 import {
   type AppEdit,
   acceptAppEditsMutationOptions,
@@ -45,6 +45,7 @@ const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 export function EditsReview() {
   const { draftId } = draftRoute.useParams();
   const { review } = useAppEdits();
+  useDraftUpdates(draftId, review);
   const { mutationKey } = acceptAppEditsMutationOptions(draftId);
   const notAccepted = useMutationState({
     filters: { mutationKey, exact: true },
