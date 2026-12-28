@@ -145,7 +145,7 @@ Two kinds of column change, handled at different times.
 | Field's type changed    | Values convert, with a preview of those that cannot, which become empty                                                    | Values are cast to the type the release pinned; ones that cannot be cast read as empty |
 | Collection deleted      | Same as a removed field, for every field                                                                                   | Restoring asks to bring the collection back first                                      |
 
-`SELECT *` is expanded to the field IDs when a query is checked, so a release's `*` means the fields it was published with, never fields added later.
+`SELECT *` is expanded to the field IDs when a query is checked, so a release's `*` means the fields it was published with, never fields added later. A saved variable's `*` works the same way: once the collection gets other fields, the variable keeps the ones it had, and shows them by name when it is opened.
 
 **A query's result columns change.** Links and conditions name a variable and a column: the field ID for a plain field, or the alias for a computed column such as `count(*) AS comments`.
 - A column the query adds appears in the link picker; nothing changes.

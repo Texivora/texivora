@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { describeQuery } from '../src/describe';
 import { parseQuery } from '../src/parse';
 import { readStoredQuery } from '../src/stored';
 import { collections, ids, posts } from './fixtures';
@@ -61,25 +62,52 @@ describe('readStoredQuery', () => {
     }
   });
 
-  it('refuses a stored `*` the collection has outgrown', () => {
-    const query = parsed('SELECT * FROM posts');
+  it('keeps the columns of a stored `*` when the collection gets other fields', () => {
+    const query = JSON.parse(
+      JSON.stringify(
+        parsed('SELECT * FROM (SELECT * FROM posts) AS p ORDER BY 2 LIMIT 3'),
+      ),
+    );
     const grown = collections.map((collection) =>
       collection.id === posts.id
         ? {
             ...collection,
             fields: [
-              ...collection.fields,
               {
                 id: '00000000-0000-4000-8000-0000000000ff',
                 name: 'Summary',
                 type: 'text' as const,
                 required: false,
               },
+              ...collection.fields.toReversed(),
             ],
           }
         : collection,
     );
+    const read = readStoredQuery(query, grown).query;
 
-    expect(readStoredQuery(query, grown).query).toBeNull();
+    expect(read && describeQuery(read, grown).columns).toEqual(
+      describeQuery(query, collections).columns,
+    );
+
+    const [all] = query.columns;
+
+    for (const columns of [
+      [{ ...all, extra: true }],
+      [{ ...all, columns: [] }],
+      [{ ...all, columns: [{ ...all.columns[0], column: ids.elsewhere }] }],
+    ]) {
+      expect(readStoredQuery({ ...query, columns }, grown).query).toBeNull();
+    }
+  });
+
+  it('refuses a stored `*` with a column the collection no longer has', () => {
+    const query = parsed('SELECT * FROM posts');
+    const shrunk = collections.map((collection) => ({
+      ...collection,
+      fields: collection.fields.slice(1),
+    }));
+
+    expect(readStoredQuery(query, shrunk).query).toBeNull();
   });
 });

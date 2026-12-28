@@ -2,7 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { collectionName, collectionSlug, variableName } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
-import { newFields, writtenSource } from '../services/draft-data';
+import { collectionFieldEdits, newFields } from '../services/draft-collections';
+import { writtenSource } from '../services/draft-data';
 import { namedValues, newItems } from '../services/draft-items';
 import { answer, draftInput, writes } from './tool';
 
@@ -21,12 +22,21 @@ const collectionInput = draftInput.extend({
     .uuid()
     .describe('The collection’s ID, from create_collection or read_project.'),
 });
+const { addFields, changeFields, removeFields, fieldOrder } =
+  collectionFieldEdits.shape;
 const collectionEditInput = collectionInput.extend({
   name: collectionName.optional().describe('A new name for it.'),
-  address: address.optional(),
-  addFields: newFields
-    .optional()
-    .describe('Fields to add after the ones it has.'),
+  address: collectionSlug.optional().describe('A new address for it.'),
+  addFields: addFields.describe(
+    'Fields to add after the ones it has, as in create_collection.',
+  ),
+  changeFields: changeFields.describe(
+    'Changes to fields it has. `field` is the name of the field as it is now, and the rest is only what changes, such as a new `name` or `type`.',
+  ),
+  removeFields: removeFields.describe('The names of fields to remove.'),
+  fieldOrder: fieldOrder.describe(
+    'The names of its fields in the order you want, after your other changes. Those you leave out come last, as they are.',
+  ),
 });
 const newItemsInput = collectionInput.extend({
   items: newItems.describe(
@@ -79,8 +89,18 @@ function savedCollection({
   slug,
   revision,
   fields,
-}: SavedCollection) {
-  return answer({ collectionId: id, name, address: slug, revision, fields });
+  effects = [],
+}: Omit<SavedCollection, 'effects'> &
+  Partial<Pick<SavedCollection, 'effects'>>) {
+  return answer({
+    collectionId: id,
+    name,
+    address: slug,
+    revision,
+    fields,
+    // What the person has to know before they accept it.
+    warnings: effects.length > 0 ? effects : undefined,
+  });
 }
 
 type SavedVariable = Awaited<
@@ -116,17 +136,13 @@ export function registerDataTools(
     {
       title: 'Edit a collection of a draft',
       description:
-        'Changes the name or the address of a collection of a draft, or adds fields to it. To change a field it has, remove the collection and make it again. The project’s own collections can be read by variables, and not changed.',
+        'Changes the name, the address or the fields of a collection: adds, changes, removes and sorts them. In a draft from edit_app, that is any collection of the project: the draft has it from its first edit on. A field with a new name keeps its values. With a new type, they are converted, and the answer warns you about those that cannot be. A field that a variable reads cannot go, so change that variable first.',
       inputSchema: collectionEditInput,
       annotations: writes,
     },
-    async ({ address: slug, addFields: fields, ...changes }) =>
+    async ({ address: slug, ...changes }) =>
       savedCollection(
-        await operations.appDrafts.changeCollection({
-          ...changes,
-          slug,
-          fields,
-        }),
+        await operations.appDrafts.changeCollection({ ...changes, slug }),
       ),
   );
 
@@ -135,7 +151,7 @@ export function registerDataTools(
     {
       title: 'Remove a collection from a draft',
       description:
-        'Removes a collection with all of its items from a draft of an app, once nothing else in the draft uses it.',
+        'Removes a collection with all of its items from a draft of an app, once nothing else in the draft uses it. In a draft from edit_app, it takes back your changes to a collection, and never deletes one that the project has.',
       inputSchema: collectionInput,
       annotations: { ...writes, destructiveHint: true },
     },

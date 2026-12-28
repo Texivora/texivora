@@ -19,11 +19,16 @@ export type DraftedComponent = Component & {
 /** A variable of a draft, in the same way. */
 export type DraftedVariable = Variable & { base?: string | undefined };
 
+/** A collection of a draft, with the saved revision that was changed. */
+export type DraftedCollection = QueryCollection & {
+  base?: number | undefined;
+};
+
 /** What only a draft has, for the pages of its app to use. */
 export type Drafted = {
   draftId: string;
   components: readonly DraftedComponent[];
-  collections: readonly QueryCollection[];
+  collections: readonly DraftedCollection[];
   variables: readonly DraftedVariable[];
 };
 

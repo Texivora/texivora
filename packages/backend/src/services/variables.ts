@@ -23,7 +23,6 @@ import {
   parseQuery,
   printQuery,
   type Query,
-  type QueryCollection,
   readStoredQuery,
   stateConditionVariables,
 } from '@texivora/queries';
@@ -33,6 +32,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Collections } from './collections';
 import { Database } from './database';
+import { joinedCollections } from './draft-collection-changes';
 import type { Drafted } from './draft-records';
 import { joinedVariables } from './draft-variables';
 import { Execution } from './execution';
@@ -185,8 +185,8 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
-  // The collections the project's Backend holds, which queries read, and
-  // those only a draft has.
+  // The collections the project's Backend holds, which queries read, with the
+  // new and changed ones of a draft. `saved` are the project's own as they are.
   const backendCollections = Effect.fnUntraced(function* (
     projectId: string,
     drafted?: Drafted,
@@ -195,19 +195,14 @@ const makeVariables = Effect.gen(function* () {
       yield* collectionsService.backendCollections(projectId);
 
     if (!backendId) {
-      return { backendId, collections: [] };
+      return { backendId, collections: [], saved: [] };
     }
 
-    const schema = [...collections, ...(drafted?.collections ?? [])].map(
-      (collection): QueryCollection => ({
-        id: collection.id,
-        name: collection.name,
-        slug: collection.slug,
-        fields: collection.fields,
-      }),
-    );
-
-    return { backendId, collections: schema };
+    return {
+      backendId,
+      collections: joinedCollections(collections, drafted?.collections),
+      saved: collections,
+    };
   });
 
   /**

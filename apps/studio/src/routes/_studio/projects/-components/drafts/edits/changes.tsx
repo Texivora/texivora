@@ -166,7 +166,7 @@ function ColumnChange({
   );
 }
 
-function ShownOn({
+export function ShownOn({
   usedOn,
   elsewhere,
 }: Pick<EditedVariable, 'usedOn' | 'elsewhere'>) {
@@ -188,7 +188,7 @@ function ShownOn({
   );
 }
 
-function DetailChange({
+export function DetailChange({
   label,
   before,
   after,
@@ -244,11 +244,11 @@ function ElementChanges({ changes }: { changes: EditedComponent['elements'] }) {
   );
 }
 
-function Changes({ className, ...props }: ComponentProps<'dl'>) {
+export function Changes({ className, ...props }: ComponentProps<'dl'>) {
   return <dl className={cn('space-y-1.5 text-xs', className)} {...props} />;
 }
 
-function Change({ className, ...props }: ComponentProps<'div'>) {
+export function Change({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn('grid grid-cols-[5rem_minmax(0,1fr)] gap-2', className)}
@@ -257,7 +257,7 @@ function Change({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-function ChangeLabel({ className, ...props }: ComponentProps<'dt'>) {
+export function ChangeLabel({ className, ...props }: ComponentProps<'dt'>) {
   return (
     <dt
       className={cn('font-medium text-muted-foreground', className)}

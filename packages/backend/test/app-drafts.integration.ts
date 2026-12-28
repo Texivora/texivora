@@ -20,6 +20,7 @@ import {
   createAppDrafts,
   createCollections,
   createComponents,
+  createDraftCollections,
   createDraftData,
   createDraftItems,
   createDraftStore,
@@ -83,6 +84,7 @@ async function setUp(start: 'website' | 'web-app-with-backend' = 'website') {
     owner: createAppDrafts(db, ownerId),
     agent: createAppDrafts(db, ownerId, agentId),
     data: createDraftData(db, ownerId, agentId),
+    content: createDraftCollections(db, ownerId, agentId),
     drafted: createDraftItems(db, ownerId, agentId),
     store: createDraftStore(db, ownerId, agentId),
   };
@@ -369,7 +371,7 @@ it('builds components with the app, which copies follow', async () => {
 /** A project with a Backend, and a draft with authors, posts and their pages. */
 async function setUpPosts() {
   const project = await setUp('web-app-with-backend');
-  const { projectId, ownerId, agent, data, drafted } = project;
+  const { projectId, ownerId, agent, data, content, drafted } = project;
   const [backend] = await db
     .select({ id: projectParts.id })
     .from(projectParts)
@@ -380,11 +382,11 @@ async function setUpPosts() {
       ),
     );
   const { draftId, homePageId } = await agent.startDraft(projectId, 'Site');
-  const authors = await data.addCollection(projectId, draftId, {
+  const authors = await content.addCollection(projectId, draftId, {
     name: 'Authors',
     fields: [{ name: 'Name', type: 'text', required: true }],
   });
-  const posts = await data.addCollection(projectId, draftId, {
+  const posts = await content.addCollection(projectId, draftId, {
     name: 'Posts',
     fields: [
       { name: 'Title', type: 'text', required: true },
@@ -564,7 +566,7 @@ it('adds the collections, items and variables an app shows along with it', async
 });
 
 it('adds nothing when the project has the address of a collection by then', async () => {
-  const { projectId, backendId, draftId, owner, data, ...made } =
+  const { projectId, backendId, draftId, owner, content, ...made } =
     await setUpPosts();
   const { version } = await owner.previewDraft(projectId, draftId);
   await made.collections.createCollection(projectId, backendId, {
@@ -579,7 +581,7 @@ it('adds nothing when the project has the address of a collection by then', asyn
   );
   expect(await appsOf(projectId)).toEqual(before);
 
-  await data.changeCollection(projectId, draftId, made.posts.id, {
+  await content.changeCollection(projectId, draftId, made.posts.id, {
     slug: 'news',
   });
   const next = await owner.previewDraft(projectId, draftId);
@@ -596,6 +598,7 @@ it('says what is wrong with the data of an app', async () => {
     homePageId,
     agent,
     data,
+    content,
     drafted,
     store,
     ...made
@@ -621,8 +624,8 @@ it('says what is wrong with the data of an app', async () => {
     }),
   ).rejects.toThrow('nothing');
   await expect(
-    data.changeCollection(projectId, draftId, posts.id, {
-      fields: [{ name: 'Date', type: 'date', required: true }],
+    content.changeCollection(projectId, draftId, posts.id, {
+      addFields: [{ name: 'Date', type: 'date', required: true }],
     }),
   ).rejects.toThrow('Date');
   await expect(
@@ -643,7 +646,7 @@ it('says what is wrong with the data of an app', async () => {
     'Posts, All posts',
   );
   await expect(remove('variable', all.id)).rejects.toThrow('Home');
-  const spare = await data.addCollection(projectId, draftId, {
+  const spare = await content.addCollection(projectId, draftId, {
     name: 'Spare',
     fields: [{ name: 'Title', type: 'text' }],
   });

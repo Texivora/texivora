@@ -15,12 +15,14 @@ export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
 export type EditedPage = AppEdits['pages'][number];
 export type EditedComponent = AppEdits['components'][number];
 export type EditedVariable = AppEdits['variables'][number];
+export type EditedCollection = AppEdits['collections'][number];
 export type EditedItem = AppEdits['items'][number];
 /** Something that a draft changes. */
 export type AppEdit =
   | EditedPage
   | EditedComponent
   | EditedVariable
+  | EditedCollection
   | EditedItem;
 
 /** Everything a person decides on by itself. */
@@ -28,9 +30,10 @@ export function editsOf({
   pages,
   components,
   variables,
+  collections,
   items,
 }: AppEdits): AppEdit[] {
-  return [...pages, ...components, ...variables, ...items];
+  return [...pages, ...components, ...variables, ...collections, ...items];
 }
 
 /** The pages a draft changes in an app, and the app's site with them. */
