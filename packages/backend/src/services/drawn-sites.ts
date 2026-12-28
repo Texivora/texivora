@@ -44,7 +44,7 @@ function assignSlugs<
     /** For a page made for each item, what its address is made from. */
     itemsName: string | undefined;
   },
->(pages: Page[], homeId: string) {
+>(pages: Page[], homeId: string | undefined) {
   const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
 
   return pages.map((page) => {
@@ -76,6 +76,55 @@ function assignSlugs<
   });
 }
 
+/** A page as an app serves it: home is at the site's own address. */
+function servedDocument(
+  { id, document }: Pick<UndrawnPage, 'id' | 'document'>,
+  homeId: string | undefined,
+): PageDocument {
+  const { itemsOf: _, ...single } = document;
+
+  return id === homeId ? single : document;
+}
+
+/** The app's first page that has no other task. */
+function homeOf(
+  rows: readonly Pick<UndrawnPage, 'id' | 'slug'>[],
+  partId: string,
+) {
+  return homePageId(
+    rows.filter((row) => !pageRoleOf(row.slug)),
+    partId,
+  );
+}
+
+/**
+ * The pages of an app with the address that publishing gives each of them.
+ * They come in the order they were made.
+ */
+export function addressedPages<
+  Page extends Pick<UndrawnPage, 'id' | 'name' | 'slug' | 'document'>,
+>(
+  rows: readonly Page[],
+  partId: string,
+  collections: readonly { id: string; slug: string }[],
+) {
+  const homeId = homeOf(rows, partId);
+
+  return assignSlugs(
+    rows.map((row) => {
+      const { itemsOf } = servedDocument(row, homeId);
+
+      return {
+        ...row,
+        itemsName:
+          itemsOf &&
+          (collections.find(({ id }) => id === itemsOf)?.slug ?? row.name),
+      };
+    }),
+    homeId,
+  );
+}
+
 const makeDrawnSites = Effect.gen(function* () {
   const themes = yield* Themes;
   const iconsService = yield* Icons;
@@ -95,39 +144,18 @@ const makeDrawnSites = Effect.gen(function* () {
     rows: readonly UndrawnPage[],
     drafted?: Drafted,
   ) {
-    const homeId = homePageId(
-      rows.filter((row) => !pageRoleOf(row.slug)),
-      partId,
-    );
+    const homeId = homeOf(rows, partId);
 
     if (!homeId) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    // Home is served at the site's own address, so it is one page.
-    const savedDocuments = rows.map(({ id, document }): PageDocument => {
-      const { itemsOf: _, ...single } = document;
-
-      return id === homeId ? single : document;
-    });
+    const savedDocuments = rows.map((row) => servedDocument(row, homeId));
     const itemCollections = savedDocuments.some(({ itemsOf }) => itemsOf)
       ? (yield* variablesService.backendCollections(project.id, drafted))
           .collections
       : [];
-    const pages = assignSlugs(
-      rows.map((row, index) => {
-        const { itemsOf } = savedDocuments[index]!;
-
-        return {
-          ...row,
-          itemsName:
-            itemsOf &&
-            (itemCollections.find(({ id }) => id === itemsOf)?.slug ??
-              row.name),
-        };
-      }),
-      homeId,
-    );
+    const pages = addressedPages(rows, partId, itemCollections);
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(project.id);
     const components = joinedComponents(

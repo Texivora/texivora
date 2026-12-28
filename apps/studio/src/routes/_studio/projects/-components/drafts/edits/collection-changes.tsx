@@ -1,6 +1,6 @@
 import type { CollectionField } from '@texivora/kernel';
 import { useAppEdits } from '../../../-hooks/app-edits';
-import type { EditedCollection } from '../../../-utils/app-edits';
+import { type EditedCollection, itemEffects } from '../../../-utils/app-edits';
 import { fieldTypeLabels } from '../../../$projectId/data/-utils/collection-presets';
 import { Change, ChangeLabel, Changes, DetailChange, ShownOn } from './changes';
 
@@ -120,31 +120,20 @@ function CollectionWarnings({
 }: Pick<EditedCollection, 'emptied' | 'missing'>) {
   const { chosen } = useAppEdits();
 
-  /** How many of some items are accepted too. */
-  function countChosen(itemIds: readonly string[]) {
-    return itemIds.filter((id) => chosen.includes(id)).length;
-  }
+  const { emptying, lacking } = itemEffects({ emptied, missing }, chosen);
 
-  const lacking = missing
-    .map(({ items, filledBy, ...field }) => ({
-      ...field,
-      items: items - countChosen(filledBy),
-    }))
-    .filter(({ items }) => items > 0);
-
-  if (emptied.length === 0 && lacking.length === 0) {
+  if (emptying.length === 0 && lacking.length === 0) {
     return null;
   }
 
   return (
     <ul className='space-y-1 rounded-md bg-warning-muted p-2 text-xs'>
-      {emptied.map(({ fieldId, name, lost, filledBy, values, examples }) => (
+      {emptying.map(({ fieldId, name, lost, filled, example }) => (
         <li key={fieldId}>
-          {lost} of {values} {name} values can’t be converted and will be
-          emptied, such as{' '}
-          {examples.map((example) => `“${example}”`).join(', ')}.
-          {countChosen(filledBy) > 0 &&
-            ` ${filledInText(countChosen(filledBy), lost)}`}
+          {lost === 1
+            ? `1 ${name} value, “${example}”, can’t be converted and will be emptied.`
+            : `${lost} ${name} values, such as “${example}”, can’t be converted and will be emptied.`}
+          {filled > 0 && ` ${filledInText(filled, lost)}`}
         </li>
       ))}
       {lacking.map(({ fieldId, name, items }) => (

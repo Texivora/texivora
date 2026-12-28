@@ -27,6 +27,7 @@ import {
   appEditsQueryOptions,
   editsOf,
   isRemoved,
+  itemEffects,
 } from '../../-utils/app-edits';
 import { AddedWithEdits } from './edits/added';
 import { EditBadge } from './edits/layout';
@@ -205,6 +206,8 @@ function showsAtOnce(
 
 /** Whether accepting loses something that the names alone do not say. */
 function needsLook({ collections }: AppEdits, chosen: readonly AppEdit[]) {
+  const ids = chosen.map(({ id }) => id);
+
   return (
     chosen.some(
       ({ before }) =>
@@ -212,11 +215,13 @@ function needsLook({ collections }: AppEdits, chosen: readonly AppEdit[]) {
         'changedSince' in before &&
         before.changedSince,
     ) ||
-    collections.some(
-      ({ id, emptied, missing }) =>
-        chosen.some((edit) => edit.id === id) &&
-        (emptied.length > 0 || missing.length > 0),
-    )
+    collections.some((collection) => {
+      const { emptying, lacking } = itemEffects(collection, ids);
+
+      return (
+        ids.includes(collection.id) && emptying.length + lacking.length > 0
+      );
+    })
   );
 }
 

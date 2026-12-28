@@ -230,7 +230,9 @@ function placedItems(
 /** The live items of a collection, as they were read. */
 type ItemsState = { id: string; state: string; items: number };
 
-const itemsState = sql`(SELECT count(*) || '/' || coalesce(sum(revision), 0) || '/' || count(published) || '/' || coalesce(sum(published_revision * rowid), 0) || '/' || count(deleted_at) FROM collection_items WHERE collection_id = seen.value AND environment = 'live')`;
+// Each item with what of it is saved and published, so that no two sets of
+// items are the same text.
+const itemsState = sql`(SELECT coalesce(group_concat(item, ' '), '') FROM (SELECT rowid || '/' || revision || '/' || coalesce(published_revision, '') || '/' || (published IS NOT NULL) AS item FROM collection_items WHERE collection_id = seen.value AND environment = 'live' AND deleted_at IS NULL ORDER BY rowid))`;
 
 /** Whether the live items of some collections are still as they were read. */
 export function itemsUnchanged(states: readonly ItemsState[]) {
@@ -669,7 +671,7 @@ const makeDraftItems = Effect.gen(function* () {
           hidesOnly:
             saved.hidesOnly &&
             !published &&
-            input.values === undefined &&
+            Object.keys(input.values ?? {}).length === 0 &&
             input.slug === undefined,
         };
         const guard = sql`${referencesValid} AND ${free}`;
