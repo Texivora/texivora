@@ -1,5 +1,26 @@
 # @texivora/sites
 
+## 0.8.8
+
+### Patch Changes
+
+- Updated dependencies [732b2c6]
+  - @texivora/backend@0.70.1
+
+## 0.8.7
+
+### Patch Changes
+
+- Updated dependencies [d74261f]
+  - @texivora/backend@0.70.0
+
+## 0.8.6
+
+### Patch Changes
+
+- Updated dependencies [16a3aa4]
+  - @texivora/backend@0.69.1
+
 ## 0.8.5
 
 ### Patch Changes

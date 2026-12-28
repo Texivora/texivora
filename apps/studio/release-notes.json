@@ -1,5 +1,51 @@
 [
   {
+    "version": "0.89.4",
+    "changes": [
+      "A plugin can now state what its owner can edit, and every plugin is edited in the same form."
+    ]
+  },
+  {
+    "version": "0.89.3",
+    "changes": [
+      "Image and icon pickers, publishing, collection items, variables and their queries, sharing, projects, and workspaces now keep their shape while they load."
+    ]
+  },
+  {
+    "version": "0.89.2",
+    "changes": [
+      "Theme, Assets, Releases, Domains, Redirects and drafts keep their shape while they load, instead of showing a spinner.",
+      "Every image in the library is now shown in a card of the same height."
+    ]
+  },
+  {
+    "version": "0.89.1",
+    "changes": [
+      "The Plugins page and a plugin's page now keep their shape while loading, instead of showing a spinner.",
+      "Going to the Plugins page while another screen is still loading no longer shows an error."
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "changes": [
+      "Right-click a plugin to open, install, remove, edit, or delete it.",
+      "Plugins now show the picture of their creator or their own icon.",
+      "Open each plugin in its own tab."
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.87.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.87.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.86.0",
     "changes": [
       "Workspace owners can now change the icons of a pack they uploaded by adding or replacing them with SVG files, or removing icons.",

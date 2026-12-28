@@ -1,5 +1,34 @@
 # @texivora/backend
 
+## 0.70.1
+
+### Patch Changes
+
+- 732b2c6: A plugin says itself what its owner can edit, and every plugin is edited in the same form.
+- Updated dependencies [732b2c6]
+  - @texivora/database@0.34.1
+  - @texivora/icons-plugin@0.6.1
+
+## 0.70.0
+
+### Minor Changes
+
+- d74261f: The **Plugins** page lists every open icon pack there is, to search and install in one place. While one installs, its card shows how far it is and a button to cancel. **Upload icons** opens beside the list. Lucide and Simple Icons are now installed like any other pack, and projects that have them keep them.
+
+### Patch Changes
+
+- Updated dependencies [d74261f]
+  - @texivora/database@0.34.0
+  - @texivora/icons-plugin@0.6.0
+
+## 0.69.1
+
+### Patch Changes
+
+- 16a3aa4: Everything Studio knows about icon packs now comes from one icons plugin.
+- Updated dependencies [16a3aa4]
+  - @texivora/icons-plugin@0.5.0
+
 ## 0.69.0
 
 ### Minor Changes
