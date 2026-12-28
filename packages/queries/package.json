@@ -1,7 +1,7 @@
 {
   "name": "@texivora/queries",
   "private": true,
-  "version": "0.10.4",
+  "version": "0.10.7",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

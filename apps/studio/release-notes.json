@@ -1,5 +1,62 @@
 [
   {
+    "version": "0.98.1",
+    "changes": [
+      "You can now accept an agent's changes to a self‑publishing app and it will stay within Cloudflare's free plan limits."
+    ]
+  },
+  {
+    "version": "0.98.0",
+    "changes": [
+      "An agent can now update variables for apps you’ve already published, such as which posts appear in a list and their order.",
+      "You’ll now see what the agent has read before, and which page first displays the updated content."
+    ]
+  },
+  {
+    "version": "0.97.0",
+    "changes": [
+      "You can now let an agent change components of an app you already have, such as its header.",
+      "You see each component before and after, and you can see which pages show it.",
+      "You can accept the change together with the changed pages or on its own."
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "changes": [
+      "An agent can now change the pages of an app you already have.",
+      "You see each page before and after the change.",
+      "A list shows what is different on each page.",
+      "You can accept all pages or only the ones you want."
+    ]
+  },
+  {
+    "version": "0.95.0",
+    "changes": [
+      "You can now open a review agent that shows each theme before and after its change.",
+      "You may accept all theme changes at once or choose individual ones to apply."
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.93.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.92.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.91.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.90.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.90.0",
     "changes": [
       "Plugin pages now display the plugin author and the icon creator.",

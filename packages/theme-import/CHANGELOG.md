@@ -1,5 +1,38 @@
 # @texivora/theme-import
 
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [7d60635]
+  - @texivora/kernel@0.56.1
+
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [194778f]
+  - @texivora/kernel@0.56.0
+
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [eda5969]
+  - @texivora/kernel@0.55.0
+
+## 0.5.0
+
+### Minor Changes
+
+- 894a9cc: Theme changes from an agent open in a review that shows each one before and after, and you accept all of them or only the ones you want.
+
+## 0.4.0
+
+### Minor Changes
+
+- 700691a: Studio tells you when an agent proposed a theme or built an app, shows what it changes, and lets you review or discard it from the pop-up, the notifications and the Theme page.
+
 ## 0.3.13
 
 ### Patch Changes

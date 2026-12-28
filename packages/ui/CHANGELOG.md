@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.11.0
+
+### Minor Changes
+
+- 7dca84f: Notices, statuses and labels have colors that say what they mean: green for done, blue for news, amber for a warning and red for an error.
+
 ## 0.10.0
 
 ### Minor Changes

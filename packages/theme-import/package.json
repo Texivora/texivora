@@ -1,7 +1,7 @@
 {
   "name": "@texivora/theme-import",
   "private": true,
-  "version": "0.3.13",
+  "version": "0.5.3",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
