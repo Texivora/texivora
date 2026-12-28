@@ -1,5 +1,51 @@
 [
   {
+    "version": "0.102.3",
+    "changes": [
+      "Icon packs now describe what can be changed about them, including their icons.",
+      "Icon packs are edited in one way."
+    ]
+  },
+  {
+    "version": "0.102.2",
+    "changes": [
+      "Backend @texivora/backend is now at version 0.78.2 in version 0.102.2."
+    ]
+  },
+  {
+    "version": "0.102.1",
+    "changes": [
+      "Deleted items and emptied values are removed from the change preview.",
+      "Warnings now follow the choices you make.",
+      "Items saved or published by someone else while you review are marked for another look.",
+      "A working redirect is no longer changed to a page that is not live yet."
+    ]
+  },
+  {
+    "version": "0.102.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.101.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.100.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.100.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.99.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.98.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.98.1",
     "changes": [
       "You can now accept an agent's changes to a self‑publishing app and it will stay within Cloudflare's free plan limits."

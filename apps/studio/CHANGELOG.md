@@ -1,5 +1,97 @@
 # @texivora/studio
 
+## 0.102.3
+
+### Patch Changes
+
+- 6092820: An icon pack says itself what can change about it, its icons included, and is edited in one way.
+- Updated dependencies [6092820]
+  - @texivora/backend@0.78.3
+  - @texivora/icons-plugin@0.7.0
+
+## 0.102.2
+
+### Patch Changes
+
+- @texivora/backend@0.78.2
+
+## 0.102.1
+
+### Patch Changes
+
+- 64a1f30: The review of an agent's changes is more accurate: deleted items and emptied values are gone from the preview, warnings follow what you choose, and items that someone saved or published meanwhile ask for another look. A redirect that works is no longer changed to a page that is not live yet.
+- Updated dependencies [64a1f30]
+  - @texivora/backend@0.78.1
+  - @texivora/kernel@0.56.3
+  - @texivora/page-renderer@0.19.9
+  - @texivora/queries@0.10.10
+  - @texivora/theme-import@0.5.5
+  - @texivora/icons-plugin@0.6.7
+
+## 0.102.0
+
+### Minor Changes
+
+- e17856e: An agent can change the redirects of an app you already have, and rename it. You see each redirect and the name before and after, and accept them with the other changes or by themselves.
+
+### Patch Changes
+
+- Updated dependencies [e17856e]
+  - @texivora/backend@0.78.0
+  - @texivora/kernel@0.56.2
+  - @texivora/page-renderer@0.19.8
+  - @texivora/queries@0.10.9
+  - @texivora/theme-import@0.5.4
+  - @texivora/icons-plugin@0.6.6
+
+## 0.101.0
+
+### Minor Changes
+
+- c77c647: An agent can delete pages, components, collections, items, variables and images. You see what goes before you accept, and nothing that something else still uses can be deleted.
+
+### Patch Changes
+
+- Updated dependencies [c77c647]
+  - @texivora/backend@0.77.0
+
+## 0.100.1
+
+### Patch Changes
+
+- 4fef450: Adding a field to a collection, or putting its fields in another order, no longer breaks the variables that show all of its fields. The warning before a field changes its type counts each item once.
+- Updated dependencies [4fef450]
+  - @texivora/backend@0.76.1
+  - @texivora/queries@0.10.8
+
+## 0.100.0
+
+### Minor Changes
+
+- 4fef450: An agent can change the name, address and fields of collections you already have. You see each field before and after, and which values would be emptied, before you accept.
+
+### Patch Changes
+
+- Updated dependencies [4fef450]
+  - @texivora/backend@0.76.0
+
+## 0.99.0
+
+### Minor Changes
+
+- eade78e: An agent can change the items of collections you already have, add new ones, and show or hide them on your sites. You see each value before and after, and accept them one by one.
+
+### Patch Changes
+
+- Updated dependencies [eade78e]
+  - @texivora/backend@0.75.0
+
+## 0.98.2
+
+### Patch Changes
+
+- 1965b8d: Fixed deleting or publishing an item right after it was saved, which was sometimes refused because the page still had the version before.
+
 ## 0.98.1
 
 ### Patch Changes

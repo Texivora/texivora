@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.56.3
+
+### Patch Changes
+
+- 64a1f30: The review of an agent's changes is more accurate: deleted items and emptied values are gone from the preview, warnings follow what you choose, and items that someone saved or published meanwhile ask for another look. A redirect that works is no longer changed to a page that is not live yet.
+
+## 0.56.2
+
+### Patch Changes
+
+- e17856e: An agent can change the redirects of an app you already have, and rename it. You see each redirect and the name before and after, and accept them with the other changes or by themselves.
+
 ## 0.56.1
 
 ### Patch Changes

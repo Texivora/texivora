@@ -1,5 +1,17 @@
 # @texivora/database
 
+## 0.34.7
+
+### Patch Changes
+
+- e17856e: An agent can change the redirects of an app you already have, and rename it. You see each redirect and the name before and after, and accept them with the other changes or by themselves.
+
+## 0.34.6
+
+### Patch Changes
+
+- c77c647: An agent can delete pages, components, collections, items, variables and images. You see what goes before you accept, and nothing that something else still uses can be deleted.
+
 ## 0.34.5
 
 ### Patch Changes
