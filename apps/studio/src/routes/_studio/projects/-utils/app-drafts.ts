@@ -53,6 +53,26 @@ export function acceptAppDraftMutationOptions(draftId: string) {
   });
 }
 
+/**
+ * The pages of a new app that wait. The home page never does, also when the
+ * agent made another page that after the person left it out.
+ */
+export function leftPages(
+  pages: readonly { id: string; isHome: boolean }[],
+  without: readonly string[],
+) {
+  return pages.flatMap(({ id, isHome }) =>
+    !isHome && without.includes(id) ? [id] : [],
+  );
+}
+
+/** Says what leaving out a page does, where there is one to leave out. */
+export function leaveOutHint(pages: readonly unknown[]) {
+  return pages.length > 1
+    ? 'Pages you leave out stay in this draft.'
+    : undefined;
+}
+
 /** What adding the chosen pages of a new app is called. */
 export function addLabel(chosen: number, all: number) {
   return chosen === all ? 'Add to project' : `Add ${chosen} of ${all} pages`;

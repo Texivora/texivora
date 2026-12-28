@@ -2922,6 +2922,8 @@ it('refuses redirects that only work once a page left out, or not live yet, is t
     ['/old', '/'],
     ['/alias', '/contact'],
     ['/back', '/old'],
+    ['/shop/start', '/'],
+    ['/shop/*', '/contact'],
   ] as const) {
     await saved.save({ projectId, partId: projectId, source, target });
   }
@@ -2939,6 +2941,11 @@ it('refuses redirects that only work once a page left out, or not live yet, is t
   const id = redirects!.id;
 
   // The redirect in between was there before.
+  await expect(accept([back.pageId, id])).rejects.toThrow('Accept Contact too');
+
+  // Without the first redirect, the second one counts for that address.
+  await use('edit_redirects', { remove: ['/shop/start'] });
+  await lead('/');
   await expect(accept([back.pageId, id])).rejects.toThrow('Accept Contact too');
 
   // Only the new page ends this circle.
@@ -3507,9 +3514,17 @@ it('adds an open icon pack to a project', async () => {
       expect(await useTool(others, 'add_plugin', input)).toEqual({
         error: expect.stringContaining('Only the owner of the workspace'),
       });
+      expect((await useTool(others, 'find_plugins', { projectId })).value).toBe(
+        'No plugin fits. Try fewer or other words.',
+      );
       expect(await packs()).toEqual([]);
 
-      const { value } = await useTool(tokens, 'add_plugin', input);
+      // Asked for twice at once, it is copied once.
+      const [{ value }, again] = await Promise.all([
+        useTool(tokens, 'add_plugin', input),
+        useTool(tokens, 'add_plugin', input),
+      ]);
+      expect(again).toEqual({ value });
       expect(value).toEqual({
         pluginId: expect.any(String),
         installed: true,

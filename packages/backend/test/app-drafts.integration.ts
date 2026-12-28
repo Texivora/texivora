@@ -211,9 +211,21 @@ it('adds only some pages of an app, and keeps the others in the draft as changes
   });
   const { version, pages } = await owner.previewDraft(projectId, draftId);
   expect(pages).toMatchObject([
-    { name: 'Home', file: 'index.html', isHome: true },
-    { name: 'About', file: 'about/index.html', isHome: false },
-    { name: 'Contact', file: 'contact/index.html', isHome: false },
+    {
+      name: 'Home',
+      files: [{ name: 'Home', file: 'index.html' }],
+      isHome: true,
+    },
+    {
+      name: 'About',
+      files: [{ name: 'About', file: 'about/index.html' }],
+      isHome: false,
+    },
+    {
+      name: 'Contact',
+      files: [{ name: 'Contact', file: 'contact/index.html' }],
+      isHome: false,
+    },
   ]);
 
   const accept = (left: string[]) =>

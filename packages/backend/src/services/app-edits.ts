@@ -100,7 +100,7 @@ import { knownFields } from './field-conversions';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
-import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
+import { pageFiles, SitePages, shownImages, siteFiles } from './site-pages';
 import { Variables } from './variables';
 
 type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
@@ -379,7 +379,10 @@ function requireCollections(
     : Effect.void;
 }
 
-/** Refuses redirects to an address that only a page left out would have. */
+/**
+ * Refuses redirects to an address that only a page left out would have. Without
+ * a redirect, another one can lead there.
+ */
 function requireTargets(
   change: NonNullable<Settings['redirects']>,
   leftOut: readonly { name: string; assigned: string }[],
@@ -387,7 +390,7 @@ function requireTargets(
 ) {
   const redirects = joinedRedirects(change.before, change);
 
-  for (const { source } of change.redirects) {
+  for (const { source } of redirectEdits(change)) {
     const destination = redirectDestination(source, redirects, slugs);
     const page =
       destination === undefined || hasPageAt(slugs, destination)
@@ -398,7 +401,7 @@ function requireTargets(
 
     if (page) {
       return refuse(
-        `The redirect from ${source} leads to an address that ${page.name} gets in this draft. Accept ${page.name} too.`,
+        `Visitors to ${source} would get to an address that ${page.name} only has in this draft. Accept ${page.name} too.`,
       );
     }
   }
@@ -652,7 +655,9 @@ const makeAppEdits = Effect.gen(function* () {
     return {
       files: siteFiles(site, drawn, images),
       fileOf: (pageId: string, item?: string) =>
-        pageFile(site, drawn, pageId, item),
+        pageFiles(site, drawn, pageId).find(
+          (page) => item === undefined || page.item === item,
+        )?.file,
     };
   });
 

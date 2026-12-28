@@ -74,6 +74,7 @@ export function FoundIcons({
   const pages = found.data?.pages ?? [];
   const icons = pages.flatMap((page) => page.icons);
   const left = pages.at(-1)?.left ?? 0;
+  const someFailed = pages.some(({ failed }) => failed > 0);
 
   if (found.isPending) {
     return <FoundIconsSkeleton />;
@@ -101,6 +102,8 @@ export function FoundIcons({
                 title={title}
                 aria-label={title}
                 className='cursor-pointer'
+                // They are of the search before, and can be of another pack.
+                disabled={found.isPlaceholderData}
                 onClick={() => onPick({ pack, name })}
               >
                 {icon && <PackIcon icon={icon} />}
@@ -124,19 +127,23 @@ export function FoundIcons({
           </FoundIconsGrid>
         </div>
       )}
-      {found.isError && (
+      {(found.isError || someFailed) && (
         <div
           role='alert'
           className='flex flex-wrap items-center justify-center gap-2 py-4 text-sm text-muted-foreground'
         >
-          Unable to load the icons.
+          {icons.length > 0
+            ? 'Unable to load some of the icons.'
+            : 'Unable to load the icons.'}
           <Button
             type='button'
             size='sm'
             variant='outline'
             className='cursor-pointer'
             onClick={() =>
-              void (found.data ? found.fetchNextPage() : found.refetch())
+              void (found.isError && found.data
+                ? found.fetchNextPage()
+                : found.refetch())
             }
           >
             Try again

@@ -5,10 +5,7 @@ import { appDraftQueryOptions } from '../../-utils/app-drafts';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
-/**
- * What the app is called, which agent built it, and what it comes with that its
- * pages might not show.
- */
+/** What the app is called, and which agent built it. */
 export function AppDraftTitle() {
   const { projectId, draftId } = draftRoute.useParams();
   const { data, isPending } = useQuery(
@@ -24,10 +21,6 @@ export function AppDraftTitle() {
       {data.name}{' '}
       <span className='font-normal text-muted-foreground'>
         Draft by {data.agent}
-        {data.added.collections.length > 0 &&
-          `, with new collections: ${data.added.collections.join(', ')}`}
-        {data.redirects > 0 &&
-          `, sends ${data.redirects} old ${data.redirects === 1 ? 'address' : 'addresses'} to new ones`}
       </span>
     </>
   ) : (

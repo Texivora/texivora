@@ -68,7 +68,7 @@ import { Pages } from './pages';
 import { insertApp } from './parts';
 import { savedComponents, writeComponents } from './saved-components';
 import { SiteData } from './site-data';
-import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
+import { pageFiles, SitePages, shownImages, siteFiles } from './site-pages';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
@@ -942,8 +942,14 @@ const makeAppDrafts = Effect.gen(function* () {
         id,
         name,
         slug,
-        /** Where the site shows it, unless it has no item to show yet. */
-        file: pageFile(site, drawn, id),
+        /**
+         * Where the site shows it, for each item if it is made for them. It
+         * is nowhere while there is none.
+         */
+        files: pageFiles(site, drawn, id).map(({ name, file }) => ({
+          name,
+          file,
+        })),
         /** The page the app opens with, which it cannot do without. */
         isHome: id === homeId,
       })),

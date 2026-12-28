@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  mutationOptions,
-  queryOptions,
-} from '@tanstack/react-query';
+import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import {
   acceptAppEdits,
   previewSavedApp,
@@ -87,7 +83,6 @@ export function savedAppQueryOptions(
     queryKey: ['app-edits', projectId, draftId, 'saved', version],
     queryFn: () => previewSavedApp({ data: { projectId, draftId } }),
     enabled: version !== undefined,
-    placeholderData: keepPreviousData,
     staleTime: 0,
     retry: false,
   });

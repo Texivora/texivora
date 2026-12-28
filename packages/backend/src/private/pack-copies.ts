@@ -1,7 +1,10 @@
 import { createDatabase } from '@texivora/database';
 import { workspacePlugins } from '@texivora/database/schema';
 import { iconsPerFile, splitIcons } from '@texivora/icons-plugin';
-import { openPackParts } from '@texivora/icons-plugin/open-packs';
+import {
+  iconsPerRequest,
+  openPackParts,
+} from '@texivora/icons-plugin/open-packs';
 import type { IconDrawing } from '@texivora/kernel';
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
@@ -11,12 +14,6 @@ import { IconPacks } from '../services/icon-packs';
 import { packKey } from '../services/icons';
 import type { PackCopy } from '../services/open-packs';
 import { type BackendEnvironment, createServices } from './services';
-
-/**
- * How many icons one step reads. A step may compute for 10 milliseconds and a
- * copy may make 50 requests, which fits packs of about 18,000 icons.
- */
-const iconsPerStep = iconsPerFile * 2;
 
 /** Does a part of the work once, however often the copy is started again. */
 export type DoStep = <Result extends Rpc.Serializable<Result>>(
@@ -61,6 +58,7 @@ async function readRow(environment: BackendEnvironment, pluginId: string) {
       digest: workspacePlugins.digest,
       origin: workspacePlugins.origin,
       status: workspacePlugins.status,
+      version: workspacePlugins.version,
     })
     .from(workspacePlugins)
     .where(eq(workspacePlugins.id, pluginId));
@@ -96,12 +94,12 @@ async function copyIcons(
   // Icons that can't be used leave gaps, and files have to be full.
   let left: Icons = {};
 
-  for (let start = 0; start < names.length; start += iconsPerStep) {
-    const isLast = start + iconsPerStep >= names.length;
+  for (let start = 0; start < names.length; start += iconsPerRequest) {
+    const isLast = start + iconsPerRequest >= names.length;
     const before = { files, left };
     const part = await step(`copy-icons-${start}`, async () => {
       const read = await parts.readIcons(
-        names.slice(start, start + iconsPerStep),
+        names.slice(start, start + iconsPerRequest),
       );
       const filled = splitIcons({ ...before.left, ...read });
       const last = filled.at(-1) ?? {};
@@ -132,8 +130,15 @@ async function copyIcons(
 
   await step('finish', async () => {
     // It was finished before, by a step that could not say so.
-    if ((await readRow(environment, copy.pluginId))?.status === 'ready') {
+    const plugin = await readRow(environment, copy.pluginId);
+
+    if (plugin?.status === 'ready') {
       return;
+    }
+
+    // Its icons can be of two versions if another came out meanwhile.
+    if ((await parts.readVersion()) !== plugin?.version) {
+      throw new Error('The pack got a new version while it was copied.');
     }
 
     const license = await parts.readLicense();

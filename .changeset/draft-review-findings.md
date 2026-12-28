@@ -3,6 +3,7 @@
 "@texivora/backend": patch
 "@texivora/kernel": patch
 "@texivora/page-renderer": patch
+"@texivora/icons-plugin": patch
 "@texivora/ui": patch
 ---
 

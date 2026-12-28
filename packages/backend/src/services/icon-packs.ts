@@ -21,7 +21,7 @@ import {
   type IconDrawing,
   WorkspacePluginError,
 } from '@texivora/kernel';
-import { and, eq, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, eq, gt, lt, or, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import type { z } from 'zod';
 import { Database } from './database';
@@ -39,6 +39,18 @@ import {
 const maximumPlugins = 50;
 /** A plugin that is still being added after this long was given up. */
 const abandonedAfter = 24 * 60 * 60 * 1000;
+/** A copy in the background that takes longer than this was given up. */
+const copyLasts = 10 * 60 * 1000;
+
+/** An open pack that is being copied to a workspace right now. */
+export function isCopying(workspaceId: string, origin: string) {
+  return and(
+    eq(workspacePlugins.workspaceId, workspaceId),
+    eq(workspacePlugins.origin, origin),
+    eq(workspacePlugins.status, 'adding'),
+    gt(workspacePlugins.createdAt, new Date(Date.now() - copyLasts)),
+  );
+}
 
 /** Which of these icons, a JSON list, are shown where the pack is installed. */
 function shownIcons(pluginId: string, icons: string) {
@@ -115,10 +127,14 @@ const makeIconPacks = Effect.gen(function* () {
     return { pluginId: id, iconsPerFile };
   });
 
-  /** Starts adding a pack of icons, whose files are sent after this. */
+  /**
+   * Starts adding a pack of icons, whose files are sent after this. That starts
+   * again, unless `keepsCopy` says to leave a copy that is under way alone.
+   */
   const startPack = Effect.fnUntraced(function* (
     projectId: string,
     input: NewIconPack,
+    keepsCopy = false,
   ) {
     const { actor, authorized, workspaceId } = yield* scope(projectId);
     const pack = {
@@ -161,7 +177,7 @@ const makeIconPacks = Effect.gen(function* () {
     const madeBy = origin ? 'Texivora' : workspace.name;
 
     return yield* insertAdding(
-      sql`${authorized} AND (SELECT count(*) FROM workspace_plugins WHERE workspace_id = ${workspaceId} AND status = 'ready') < ${maximumPlugins}`,
+      sql`${authorized} AND (SELECT count(*) FROM workspace_plugins WHERE workspace_id = ${workspaceId} AND status = 'ready') < ${maximumPlugins}${keepsCopy && origin ? sql` AND NOT EXISTS (SELECT 1 FROM ${workspacePlugins} WHERE ${isCopying(workspaceId, origin)})` : sql``}`,
       {
         workspaceId,
         actorId: actor.id,
