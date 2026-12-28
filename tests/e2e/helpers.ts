@@ -218,6 +218,16 @@ export async function showProjectTools(page: Page) {
   }).toPass();
 }
 
+/** An item of the menu next to the project's name, such as Theme. */
+export async function projectResource(page: Page, name: string) {
+  await showProjectTools(page);
+  await page
+    .getByRole('button', { name: 'Project resources', exact: true })
+    .click();
+
+  return page.getByRole('menuitem', { name, exact: true });
+}
+
 /**
  * Closes the publishing dialog that Studio opens after the first save of a
  * project that was never published.

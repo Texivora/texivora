@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-27 — The project sidebar shows what you work on, and a menu the rest
+
+The sidebar listed everything a project has at once, so its pages sat between links that people open now and then.
+
+- **A menu next to the project's name holds Theme, Assets, Plugins and Releases.** They are one click further away, and the sidebar keeps the parts with their pages, components and data.
+- **With several Web apps, the menu names each app's releases,** as Releases alone would not say whose. It marks the app that is open.
+- **Each item keeps its right-click menu,** which opens it in a new tab or in split view.
+- **The sidebar's search covers what the sidebar shows,** so it no longer finds those four.
+- **Pointing at an app says its type.** Its icon alone did not tell a Web app from a Mobile app.
+
 ## 2026-12-27 — A plugin says what can be edited, and Texivora who may
 
 Studio and the backend each had their own list of what can change about an icon pack, so any other kind of plugin would have needed another form.

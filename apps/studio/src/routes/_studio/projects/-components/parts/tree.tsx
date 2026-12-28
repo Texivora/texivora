@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { isAppPart } from '@texivora/kernel';
+import { isAppPart, partNames } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { listProjects } from '../../../../../server/functions';
@@ -54,10 +59,17 @@ export function PartTree({
             <PartRow key={part.id}>
               <ExplorerGroup groupId={part.id}>
                 <PartRowHeader>
-                  <ExplorerGroupTrigger>
-                    <Icon className='size-4 shrink-0' />
-                    <PartRowName>{part.name}</PartRowName>
-                  </ExplorerGroupTrigger>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <ExplorerGroupTrigger>
+                        <Icon className='size-4 shrink-0' />
+                        <PartRowName>{part.name}</PartRowName>
+                      </ExplorerGroupTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side='right'>
+                      {partNames[part.kind]}
+                    </TooltipContent>
+                  </Tooltip>
                   {(manage || (open && isAppPart(part.kind))) && (
                     <PartRowActions aria-label={`${part.name} actions`}>
                       {open && isAppPart(part.kind) && (

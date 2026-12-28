@@ -4,7 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dropFiles,
-  showProjectTools,
+  projectResource,
 } from './helpers';
 
 // A 2×1 PNG: one red pixel and one transparent one.
@@ -30,11 +30,7 @@ test('an owner uploads images to the project library and deletes one', async ({
   const workspace = await createWorkspace(page, 'Assets workspace');
   await createApplication(page, workspace, 'Assets app', 'website');
 
-  await showProjectTools(page);
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Assets', exact: true })
-    .click();
+  await (await projectResource(page, 'Assets')).click();
   const empty = page.getByText('No images yet', { exact: true });
   await expect(empty).toBeVisible();
 

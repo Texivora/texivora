@@ -6,6 +6,7 @@ import {
   createApplication,
   createWorkspace,
   placeElement,
+  projectResource,
   waitForHydration,
 } from './helpers';
 import { pressKeybinding, studioKeys } from './keybindings';
@@ -277,8 +278,8 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(site.getByText('You look lost')).toBeVisible();
   await site.goto(siteUrl);
 
-  // The project sidebar links to the releases page.
-  await page.getByRole('link', { name: 'Releases', exact: true }).click();
+  // The menu next to the project's name links to the releases page.
+  await (await projectResource(page, 'Releases')).click();
   await expect(page).toHaveURL(/\/releases$/);
   await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
   await page.getByRole('button', { name: 'Unpublish site' }).click();

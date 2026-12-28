@@ -1,36 +1,15 @@
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from '@texivora/ui/components/context-menu';
 import { Input } from '@texivora/ui/components/input';
-import {
-  Columns2,
-  ImageIcon,
-  Palette,
-  Plus,
-  Puzzle,
-  SquareArrowOutUpRight,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
-import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { DraftLinks } from './drafts/links';
-import {
-  ExplorerGroup,
-  ExplorerGroupContent,
-  ExplorerGroupHeading,
-  ExplorerGroupTrigger,
-  ExplorerProjectContext,
-  ExplorerSearchContext,
-} from './explorer';
+import { ExplorerProjectContext, ExplorerSearchContext } from './explorer';
 import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
-import { SplitLink } from './split/split-link';
+import { ResourcesMenu } from './resources-menu';
 
 const studioRoute = getRouteApi('/_studio');
 
@@ -62,10 +41,11 @@ export function ProjectTools({
             <h1 className='min-w-0 truncate text-sm font-semibold'>
               {project.name}
             </h1>
+            {!preview && <ResourcesMenu project={project} />}
           </div>
           <Input
             aria-label='Search project explorer'
-            placeholder='Search resources…'
+            placeholder='Search this sidebar…'
             value={query}
             onChange={(event) => {
               const value = event.target.value;
@@ -100,115 +80,6 @@ export function ProjectTools({
               )}
             </PartTree>
             {canManage && !preview && <DraftLinks projectId={project.id} />}
-            <ExplorerGroup groupId='resources'>
-              <ExplorerGroupHeading>
-                <ExplorerGroupTrigger>Resources</ExplorerGroupTrigger>
-              </ExplorerGroupHeading>
-              <ExplorerGroupContent>
-                {!preview &&
-                  (!query ||
-                    'theme'.includes(query.trim().toLocaleLowerCase())) && (
-                    <ContextMenu>
-                      <ContextMenuTrigger asChild>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='mb-3 w-full justify-start'
-                          asChild
-                        >
-                          <Link
-                            to='/projects/$projectId/theme'
-                            params={{ projectId: project.id }}
-                            activeProps={{ className: 'bg-accent' }}
-                          >
-                            <Palette className='size-4' />
-                            Theme
-                          </Link>
-                        </Button>
-                      </ContextMenuTrigger>
-                      <ContextMenuContent>
-                        <ContextMenuItem asChild className='cursor-pointer'>
-                          <NewTabLink href={`/projects/${project.id}/theme`}>
-                            <SquareArrowOutUpRight />
-                            Open in new tab
-                          </NewTabLink>
-                        </ContextMenuItem>
-                        <ContextMenuItem asChild className='cursor-pointer'>
-                          <SplitLink
-                            projectId={project.id}
-                            pane={{ kind: 'theme' }}
-                          >
-                            <Columns2 />
-                            Open in split view
-                          </SplitLink>
-                        </ContextMenuItem>
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  )}
-                {!preview &&
-                  (!query ||
-                    'assets'.includes(query.trim().toLocaleLowerCase())) && (
-                    <ContextMenu>
-                      <ContextMenuTrigger asChild>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='mb-3 w-full justify-start'
-                          asChild
-                        >
-                          <Link
-                            to='/projects/$projectId/assets'
-                            params={{ projectId: project.id }}
-                            activeProps={{ className: 'bg-accent' }}
-                          >
-                            <ImageIcon className='size-4' />
-                            Assets
-                          </Link>
-                        </Button>
-                      </ContextMenuTrigger>
-                      <ContextMenuContent>
-                        <ContextMenuItem asChild className='cursor-pointer'>
-                          <NewTabLink href={`/projects/${project.id}/assets`}>
-                            <SquareArrowOutUpRight />
-                            Open in new tab
-                          </NewTabLink>
-                        </ContextMenuItem>
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  )}
-                {!preview &&
-                  (!query ||
-                    'plugins'.includes(query.trim().toLocaleLowerCase())) && (
-                    <ContextMenu>
-                      <ContextMenuTrigger asChild>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='mb-3 w-full justify-start'
-                          asChild
-                        >
-                          <Link
-                            to='/projects/$projectId/plugins'
-                            params={{ projectId: project.id }}
-                            activeProps={{ className: 'bg-accent' }}
-                          >
-                            <Puzzle className='size-4' />
-                            Plugins
-                          </Link>
-                        </Button>
-                      </ContextMenuTrigger>
-                      <ContextMenuContent>
-                        <ContextMenuItem asChild className='cursor-pointer'>
-                          <NewTabLink href={`/projects/${project.id}/plugins`}>
-                            <SquareArrowOutUpRight />
-                            Open in new tab
-                          </NewTabLink>
-                        </ContextMenuItem>
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  )}
-              </ExplorerGroupContent>
-            </ExplorerGroup>
           </div>
           {canManage && !preview && (
             <Button
