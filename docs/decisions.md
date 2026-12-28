@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-28 — The icon picker is one list
+
+Each pack had a section with a button for more icons, so finding one in the last pack took many clicks.
+
+- **The icons of all packs are one list,** and the closest names come first, whichever pack they are from. A button in the search field chooses packs.
+- **More icons load while scrolling,** 96 at a time. The names are all known, so searching asks the server only for drawings that were not loaded before.
+
 ## 2026-12-28 — Agents find and add plugins themselves
 
 An agent that needed icons could only ask the person to install a pack, and drew them as pictures instead.

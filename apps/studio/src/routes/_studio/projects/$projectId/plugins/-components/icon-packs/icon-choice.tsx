@@ -1,13 +1,14 @@
 import type { IconPackContent } from '@texivora/icons-plugin';
 import { findIcons, iconTitle } from '@texivora/icons-plugin';
 import { Button } from '@texivora/ui/components/button';
-import { Input } from '@texivora/ui/components/input';
+import { SearchInput } from '@texivora/ui/components/search-input';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import { PackIcon } from '../../../../-components/icons/drawing';
+import { ListEnd } from '../../../../-components/list-end';
 
-/** How many icons are shown at first, and added by Show more. */
+/** How many icons are shown at first, and each time the end is near. */
 const pageSize = 120;
 
 const placeholders = Array.from({ length: pageSize }, (_, icon) => `${icon}`);
@@ -16,10 +17,11 @@ function IconChoiceArea(props: Omit<ComponentProps<'div'>, 'className'>) {
   return <div className='flex min-h-0 flex-1 flex-col gap-3' {...props} />;
 }
 
-function IconChoiceSearch(props: ComponentProps<typeof Input>) {
+function IconChoiceSearch(
+  props: Omit<ComponentProps<typeof SearchInput>, 'aria-label' | 'placeholder'>,
+) {
   return (
-    <Input
-      type='search'
+    <SearchInput
       aria-label='Search the icons of this pack'
       placeholder='Search'
       {...props}
@@ -60,7 +62,7 @@ function IconChoiceGrid(props: Omit<ComponentProps<'ul'>, 'className'>) {
 export function IconChoiceSkeleton() {
   return (
     <IconChoiceArea>
-      <IconChoiceSearch disabled />
+      <IconChoiceSearch disabled value='' onValueChange={() => undefined} />
       <IconChoiceHint />
       <IconChoiceScroller aria-hidden='true' className='overflow-y-hidden'>
         <IconChoiceGrid>
@@ -90,6 +92,7 @@ export function IconChoice({
 }) {
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(pageSize);
+  const scroller = useRef<HTMLDivElement>(null);
   const found = findIcons({ names: Object.keys(icons), aliases: {} }, search);
   const news = new Set(added);
 
@@ -97,13 +100,13 @@ export function IconChoice({
     <IconChoiceArea>
       <IconChoiceSearch
         value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
+        onValueChange={(next) => {
+          setSearch(next);
           setLimit(pageSize);
         }}
       />
       <IconChoiceHint />
-      <IconChoiceScroller>
+      <IconChoiceScroller ref={scroller}>
         <IconChoiceGrid>
           {found.slice(0, limit).map((name) => (
             <li key={name}>
@@ -135,14 +138,12 @@ export function IconChoice({
           </p>
         )}
         {found.length > limit && (
-          <Button
-            size='sm'
-            variant='ghost'
-            className='w-full cursor-pointer'
-            onClick={() => setLimit(limit + pageSize)}
-          >
-            Show more
-          </Button>
+          <ListEnd
+            key={`${search}:${limit}`}
+            scroller={scroller}
+            margin='200px'
+            onReach={() => setLimit(limit + pageSize)}
+          />
         )}
       </IconChoiceScroller>
     </IconChoiceArea>

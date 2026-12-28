@@ -37,7 +37,7 @@ export {
   readUsableIcons,
 } from './packs/read';
 export { pickSamples } from './packs/samples';
-export { findIcons, iconTitle } from './packs/search';
+export { findIcons, iconTitle, searchPacks } from './packs/search';
 export {
   type Following,
   type OnProgress,
