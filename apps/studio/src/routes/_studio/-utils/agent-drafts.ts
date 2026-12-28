@@ -82,9 +82,15 @@ export function themeChangesQueryOptions(projectId: string, id: string) {
   });
 }
 
+/** What has to be known of a draft to discard it. */
+export type DiscardedDraft = Pick<
+  DraftNotification,
+  'id' | 'projectId' | 'change' | 'name' | 'agent'
+>;
+
 /** Deletes what an agent made, and takes it off every list. */
 export async function discardDraft(
-  { id, projectId, change }: DraftNotification,
+  { id, projectId, change }: DiscardedDraft,
   client: QueryClient,
 ) {
   await (change === 'theme'

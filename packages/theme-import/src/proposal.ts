@@ -2,10 +2,8 @@ import {
   lowContrast,
   minimumContrast,
   type ProjectTheme,
+  uniqueTokenName,
 } from '@texivora/kernel';
-import { applyImport } from './apply';
-import { readTheme } from './read-theme';
-import type { ImportedTheme, ThemeMatches } from './types';
 
 type Token = { id: string; name: string; role?: string | undefined };
 
@@ -23,87 +21,8 @@ function counterpart<Item extends Token>(
   );
 }
 
-/**
- * What a proposal does to the tokens of one kind: the ones it changes, as they
- * would be in `current`, and new ones. The first are noted in `matches`.
- */
-function readTokens<Item extends Token>(
-  current: readonly Item[],
-  proposed: readonly Item[],
-  saved: readonly Item[],
-  matches: ThemeMatches,
-) {
-  return proposed.flatMap((token) => {
-    const before = counterpart(saved, token);
-
-    if (!before) {
-      return [token];
-    }
-
-    const { id, name, role } = before;
-    const changes = Object.fromEntries(
-      Object.entries({ ...token, id, name, role }).filter(
-        ([field, value]) => before[field as keyof Item] !== value,
-      ),
-    );
-
-    if (Object.keys(changes).length === 0) {
-      return [];
-    }
-
-    const target = counterpart(current, before);
-
-    // It was deleted since, so taking it would add it again.
-    if (!target) {
-      return [token];
-    }
-
-    matches[target.id] = token.id;
-
-    return [{ ...target, ...changes, id: token.id }];
-  });
-}
-
 /** A theme someone proposes, and the saved one it started from. */
 export type ThemeProposal = { proposed: ProjectTheme; saved: ProjectTheme };
-
-/**
- * A proposal as an import into `theme`, which may have unsaved changes. Only
- * the fields it changes differ from `theme`, so accepting it keeps the rest.
- * Its tokens are matched by role and ID: a new one with a name like another's
- * is still a new one.
- */
-export function readProposal(
-  theme: ProjectTheme,
-  { proposed, saved }: ThemeProposal,
-) {
-  const matches: ThemeMatches = {};
-  const imported: ImportedTheme = {
-    ...readTheme({
-      ...proposed,
-      colors: readTokens(theme.colors, proposed.colors, saved.colors, matches),
-      spacing: readTokens(
-        theme.spacing,
-        proposed.spacing,
-        saved.spacing,
-        matches,
-      ),
-      radii: readTokens(theme.radii, proposed.radii, saved.radii, matches),
-      textStyles: readTokens(
-        theme.textStyles,
-        proposed.textStyles,
-        saved.textStyles,
-        matches,
-      ),
-    }),
-    colorScheme:
-      proposed.colorScheme === saved.colorScheme
-        ? undefined
-        : proposed.colorScheme,
-  };
-
-  return { imported, matches };
-}
 
 type Change<Kind, Value> = {
   kind: Kind;
@@ -158,6 +77,68 @@ export function themeChanges({ proposed, saved }: ThemeProposal) {
       ];
 }
 
+/**
+ * What a change would replace in a theme, which may have edits the proposal
+ * knows nothing about. Undefined when it would add a token.
+ */
+export function replacedBy(
+  theme: ProjectTheme,
+  change: ThemeChange,
+): ThemeChange['before'] {
+  if (change.kind === 'colorScheme') {
+    return theme.colorScheme;
+  }
+
+  return counterpart<ProjectTheme[typeof change.kind][number]>(
+    theme[change.kind],
+    change.before ?? change.after,
+  );
+}
+
+function acceptChange(theme: ProjectTheme, change: ThemeChange): ProjectTheme {
+  if (change.kind === 'colorScheme') {
+    return { ...theme, colorScheme: change.after };
+  }
+
+  const { kind, after } = change;
+  const before: Token | undefined = change.before;
+  const tokens: Token[] = theme[kind];
+  const target = counterpart<Token>(tokens, before ?? after);
+
+  // It is new, or was deleted since.
+  if (!target) {
+    const name = uniqueTokenName(after.name, tokens);
+
+    return { ...theme, [kind]: [...tokens, { ...after, name }] };
+  }
+
+  const changed = Object.fromEntries(
+    Object.entries(after).filter(
+      ([field, value]) => before?.[field as keyof Token] !== value,
+    ),
+  );
+  const { id, name, role } = target;
+
+  return {
+    ...theme,
+    [kind]: tokens.map((token) =>
+      token === target ? { ...token, ...changed, id, name, role } : token,
+    ),
+  };
+}
+
+/**
+ * A theme with some of the changes of a proposal. It may have unsaved edits:
+ * each change sets only the fields it is about, so the rest stays. Tokens keep
+ * their names and roles, and a new one keeps the ID it was proposed with.
+ */
+export function acceptChanges(
+  theme: ProjectTheme,
+  changes: readonly ThemeChange[],
+) {
+  return changes.reduce(acceptChange, theme);
+}
+
 function names(tokens: readonly Token[]) {
   return tokens.map((token) => token.name).join(', ');
 }
@@ -167,18 +148,7 @@ function names(tokens: readonly Token[]) {
  * proposes it should know first.
  */
 export function checkProposal(proposed: ProjectTheme, saved: ProjectTheme) {
-  const { imported, matches } = readProposal(saved, { proposed, saved });
-  let added = 0;
-  const accepted = applyImport(saved, imported, {
-    matches,
-    addRest: true,
-    useScheme: true,
-    newId: (prefix) => {
-      added += 1;
-
-      return `tok_${prefix}_${added}`;
-    },
-  });
+  const changes = themeChanges({ proposed, saved });
   const tokens = kinds.flatMap((kind) =>
     saved[kind].map((token: Token) => ({
       token,
@@ -189,7 +159,7 @@ export function checkProposal(proposed: ProjectTheme, saved: ProjectTheme) {
   const renamed = tokens.filter(
     (item) => item.proposed && item.proposed.name !== item.token.name,
   );
-  const warnings = lowContrast(accepted).map(
+  const warnings = lowContrast(acceptChanges(saved, changes)).map(
     ({ scheme, text, behind, contrast }) =>
       `${text} on ${behind} is hard to read in the ${scheme} colors: its contrast is ${contrast.toFixed(2)}:1, and text needs ${minimumContrast}:1.`,
   );
@@ -207,7 +177,7 @@ export function checkProposal(proposed: ProjectTheme, saved: ProjectTheme) {
   }
 
   return {
-    changes: JSON.stringify(accepted) !== JSON.stringify(saved),
+    changes: changes.length > 0,
     warnings,
   };
 }

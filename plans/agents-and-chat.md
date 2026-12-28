@@ -137,7 +137,7 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 - An agent that is not approved cannot sign in.
 - A draft changes and publishes nothing until the person accepts it, and an outdated one does not replace newer work.
 - Accepting a draft across pages, components and data saves all of it or none.
-- A browser journey opens an agent's proposal in the wizard and saves it.
+- A browser journey opens a proposal of an agent, accepts one of its changes and leaves the other.
 - A browser journey accepts a new app that was built with the tools, and publishes it.
 - The add command keeps the agent's existing settings.
 - The chat stops at its limits, and a key never appears in a response, a log or a prompt.
@@ -150,9 +150,9 @@ Agreed on 2026-12-24.
 
 - **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused.
 - **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
-- **The theme tools are built:** `read_theme`, `read_website`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
+- **The theme tools are built:** `read_theme`, `read_website`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens a review of what it changes. Audit names the agent.
 - **Claude can connect too,** as a connector on claude.ai and in its apps. Its sign-in is tested with its identity document, but Claude itself only reaches a public address, so it has to be tried on the production Studio.
-- **For your agent is built:** the import wizard asks what the theme should look like, shows the prompt and opens the theme that arrives. Claude Code and Codex each made themes from a description, a website and code.
+- **For your agent is built:** the import wizard asks what the theme should look like, shows the prompt and opens the review of what arrives. Claude Code and Codex each made themes from a description, a website and code.
 
 **Step 2** is built, and like step 1 not yet tried on Cloudflare's network:
 
@@ -184,3 +184,4 @@ Agreed on 2026-12-24.
 **Step 6** is being built:
 
 - **Live alerts are built:** a pop-up and the notifications say what an agent proposed or built, with the changes, **Review** and **Discard**. The Theme page shows the changes that are waiting for it.
+- **The view of theme changes is built:** each change before and after, to accept all or some. Apps an agent built keep their preview, as everything in them is new.

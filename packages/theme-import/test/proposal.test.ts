@@ -1,7 +1,11 @@
 import { type ProjectTheme, starterTheme } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
-import { applyImport } from '../src/apply';
-import { checkProposal, readProposal } from '../src/proposal';
+import {
+  acceptChanges,
+  checkProposal,
+  replacedBy,
+  themeChanges,
+} from '../src/proposal';
 
 const saved = starterTheme();
 
@@ -18,16 +22,9 @@ function recolored(
   };
 }
 
-/** What `theme` becomes when someone accepts a proposal as it opens. */
+/** What `theme` becomes when someone accepts all of a proposal. */
 function accept(theme: ProjectTheme, proposed: ProjectTheme) {
-  const { imported, matches } = readProposal(theme, { proposed, saved });
-
-  return applyImport(theme, imported, {
-    matches,
-    addRest: true,
-    useScheme: true,
-    newId: (prefix) => `tok_${prefix}_new`,
-  });
+  return acceptChanges(theme, themeChanges({ proposed, saved }));
 }
 
 it('takes only what a proposal changes or adds', () => {
@@ -41,12 +38,14 @@ it('takes only what a proposal changes or adds', () => {
   proposed.radii = proposed.radii.map((token) =>
     token.name === 'Full' ? { ...token, value: 100 } : token,
   );
-  const { imported } = readProposal(saved, { proposed, saved });
+  const changes = themeChanges({ proposed, saved });
 
-  expect(imported.colors.map(({ name }) => name)).toEqual(['Primary', 'Gold']);
-  expect(imported.radii.map(({ name }) => name)).toEqual(['Full']);
-  expect(imported.spacing).toEqual([]);
-  expect(imported.textStyles).toEqual([]);
+  expect(changes.map(({ kind, name }) => `${kind}/${name}`)).toEqual([
+    'colors/Primary',
+    'colors/Gold',
+    'radii/Full',
+  ]);
+  expect(accept(saved, proposed)).toEqual(proposed);
   expect(checkProposal(proposed, saved)).toEqual({
     changes: true,
     warnings: [],
@@ -85,23 +84,47 @@ it('keeps unsaved changes to whatever a proposal leaves alone', () => {
   );
 });
 
-it('adds a new token beside one with a name like it', () => {
-  const small = { id: 'tok_space_mine', name: 'Small Gap', value: 6 };
-  const before = { ...saved, spacing: [...saved.spacing, small] };
-  const proposed = {
-    ...before,
-    spacing: [
-      ...before.spacing,
-      { id: 'tok_space_theirs', name: 'small-gap', value: 10 },
-    ],
-  };
-  const { imported, matches } = readProposal(before, {
-    proposed,
-    saved: before,
+it('says what a change replaces in a theme with unsaved edits', () => {
+  const [change] = themeChanges({
+    proposed: recolored('primary', { light: '#0f766e' }),
+    saved,
   });
+  const draft = recolored('primary', { light: '#cc22aa' });
 
-  expect(matches).toEqual({});
-  expect(imported.spacing.map(({ name }) => name)).toEqual(['small-gap']);
+  expect(change && replacedBy(draft, change)).toMatchObject({
+    light: '#cc22aa',
+  });
+});
+
+it('takes one change and leaves the others', () => {
+  const proposed = recolored('primary', { light: '#0f766e' });
+  proposed.colorScheme = 'dark';
+  const [primary] = themeChanges({ proposed, saved });
+
+  expect(primary && acceptChanges(saved, [primary])).toEqual(
+    recolored('primary', { light: '#0f766e' }),
+  );
+});
+
+it('adds a new token once, under a name of its own', () => {
+  const gold = {
+    id: 'tok_color_gold',
+    name: 'Gold',
+    light: '#d4a017',
+    dark: '#d4a017',
+  };
+  const proposed = { ...saved, colors: [...saved.colors, gold] };
+  const draft = {
+    ...saved,
+    colors: [...saved.colors, { ...gold, id: 'tok_color_mine' }],
+  };
+  const accepted = accept(draft, proposed);
+
+  expect(accepted.colors.slice(-2).map(({ name }) => name)).toEqual([
+    'Gold',
+    'Gold 2',
+  ]);
+  expect(accept(accepted, proposed)).toEqual(accepted);
 });
 
 it('sees that a proposal changes only the published colors', () => {
