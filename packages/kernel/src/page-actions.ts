@@ -55,6 +55,14 @@ export const pageAction = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('call'), phone: phoneNumber }).strict(),
   z.object({ type: z.literal('scrollTo'), nodeId }).strict(),
+  z
+    .object({
+      type: z.literal('plugin'),
+      /** The plugin, and the name it has for the action. */
+      plugin: z.uuid(),
+      action: z.string().regex(/^[a-z][a-z0-9]{0,39}$/i),
+    })
+    .strict(),
 ]);
 
 export type PageAction = z.infer<typeof pageAction>;

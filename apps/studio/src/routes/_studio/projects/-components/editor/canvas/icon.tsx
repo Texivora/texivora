@@ -1,7 +1,7 @@
 import { iconTitle } from '@texivora/icons-plugin';
 import type { IconNode } from '@texivora/kernel';
 import { CircleHelp } from 'lucide-react';
-import { useIconDrawing } from '../../../-hooks/icon-drawing';
+import { useShownIcon } from '../../../-hooks/icon-drawing';
 import { PackIcon } from '../../icons/drawing';
 
 /**
@@ -9,7 +9,7 @@ import { PackIcon } from '../../icons/drawing';
  * placeholder, since publishing will refuse it.
  */
 export function CanvasIcon({ node }: { node: IconNode }) {
-  const { drawing, missing } = useIconDrawing(node.icon);
+  const { drawing, missing } = useShownIcon(node);
 
   if (missing) {
     return (

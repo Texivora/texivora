@@ -93,6 +93,7 @@ function makeOpenPacks(workflow?: PackWorkflow) {
             name,
             description: plugin.description,
             matches: pack?.matches ?? [],
+            elementActions: plugin.elementActions,
             installed: plugin.installation !== undefined,
           },
         ];
@@ -109,6 +110,7 @@ function makeOpenPacks(workflow?: PackWorkflow) {
           name,
           description: `${icons.toLocaleString('en-US')} icons by ${author.name}. License: ${license.name}.`,
           matches,
+          elementActions: [],
           installed: false,
         }));
 

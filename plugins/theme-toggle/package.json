@@ -1,0 +1,21 @@
+{
+  "name": "@texivora/theme-toggle-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/kernel": "workspace:*",
+    "@texivora/plugin-sdk": "0.12.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

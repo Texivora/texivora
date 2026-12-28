@@ -1039,7 +1039,8 @@ such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
       : ''
   }
 
-The pages contain no scripts and need no server code. A page that reads its
+The pages need no server code. If visitors can switch the site between light and
+dark, each page has one small inline script for it. A page that reads its
 address, as in \`/events/?type=music\`, or the time shows what it held without
 one when it was exported.
 `;

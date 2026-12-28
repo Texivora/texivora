@@ -86,6 +86,9 @@ const tokenKinds = ['colors', 'spacing', 'radii', 'textStyles'] as const;
 
 type TokenKind = (typeof tokenKinds)[number];
 
+/** How a site can look. `system` follows the visitor's device. */
+export const colorScheme = z.enum(['light', 'dark', 'system']);
+
 /**
  * A project's theme: the design tokens its pages can refer to. Colors have a
  * light and a dark value; `colorScheme` is the one a published site uses.
@@ -93,7 +96,7 @@ type TokenKind = (typeof tokenKinds)[number];
 export const projectTheme = z
   .object({
     version: z.literal(1),
-    colorScheme: z.enum(['light', 'dark', 'system']),
+    colorScheme,
     colors: z.array(colorToken).max(100),
     spacing: z.array(spacingToken).max(100),
     radii: z.array(radiusToken).max(100),
@@ -134,7 +137,7 @@ export const projectTheme = z
   });
 
 export type ProjectTheme = z.infer<typeof projectTheme>;
-export type ColorScheme = ProjectTheme['colorScheme'];
+export type ColorScheme = z.infer<typeof colorScheme>;
 /** Which of a color token's two values to use. */
 export type ThemeScheme = 'light' | 'dark';
 export type ThemeTokenKind = (typeof tokenKinds)[number];

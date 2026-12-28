@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-28 — Visitors can switch a site between light and dark
+
+A site showed one color scheme, or followed the visitor's device. Many sites have a button for it, and nothing in the editor could make one.
+
+- **It is a plugin,** Theme toggle, which comes with Texivora and which any project can install. It adds the actions **Toggle theme** and **Cycle theme** beside those that open a page or a link, so any element can be the button.
+- **A plugin names a setting and its values, and brings no code.** The plugin SDK knows no settings. Texivora decides which ones a site has, so far only its color scheme, and leaves out an action for any other.
+- **Published pages can now have one script,** the same on every site, and only on pages of a site that has such an element. The sites Worker allows it by its hash, so nothing that someone types can run. Doing it with CSS alone was rejected, because it could not remember the choice on the next page.
+- **The visitor's browser remembers the choice** in its local storage, for that site only. It is applied before the page is drawn, so the colors do not flash. The site stores nothing about a visitor.
+- **An icon can show the option that is chosen,** such as a sun or a moon. All of them are in the page, and CSS shows the one that fits.
+
 ## 2026-12-28 — What someone accepts stays what they looked at
 
 - **A deletion that an agent adds while someone reviews its changes starts unchecked.** They can have chosen another change to the same thing before, and the button would have deleted it instead.

@@ -1,5 +1,4 @@
 import { getRouteApi, Link, useParams } from '@tanstack/react-router';
-import { listFacts } from '@texivora/plugin-sdk';
 import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
 import { Check } from 'lucide-react';
@@ -33,9 +32,13 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { pluginId } = useParams({ strict: false });
   const row = usePluginPanelOpen();
   const listed = { ...plugin, ...useSampleDrawings(plugin) };
-  const { name, description, category, installation, offered } = plugin;
+  const { name, description, category, installation, offered, sections } =
+    plugin;
   const open = isPluginAt(plugin, pluginId);
-  const facts = listFacts(plugin);
+  // What is under a title explains the plugin, for whoever opens it.
+  const facts = sections.flatMap((section) =>
+    section.type === 'facts' && !section.title ? section.items : [],
+  );
 
   return (
     <PluginMenu plugin={plugin}>

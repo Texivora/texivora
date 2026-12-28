@@ -142,6 +142,7 @@ export {
   PartConflictError,
   PayloadTooLargeError,
   PlatformError,
+  PluginActionMissingError,
   PluginInUseError,
   PublishConflictError,
   PublishedDataError,
@@ -349,6 +350,14 @@ export {
   startingPointTypes,
   targetPlatform,
 } from './parts';
+export {
+  chosenOption,
+  nextOption,
+  type PluginAction,
+  pluginAction,
+  pluginActionKey,
+  usedPluginActions,
+} from './plugin-actions';
 export type {
   PageLength,
   PositionedPageDocument,
@@ -427,6 +436,7 @@ export type {
 } from './theme';
 export {
   colorRole,
+  colorScheme,
   colorStyle,
   colorValue,
   colorVariable,

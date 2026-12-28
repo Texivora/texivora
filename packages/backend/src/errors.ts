@@ -23,6 +23,7 @@ import type {
   PageDataLimitError,
   PageEditError,
   PayloadTooLargeError,
+  PluginActionMissingError,
   PluginInUseError,
   PublishedDataError,
   ReleaseCollectionMissingError,
@@ -126,6 +127,7 @@ export type BackendError =
   | FieldCollectionMissingError
   | GitHubError
   | IconMissingError
+  | PluginActionMissingError
   | ImageMissingError
   | InvalidInputError
   | InvalidPageLinkError

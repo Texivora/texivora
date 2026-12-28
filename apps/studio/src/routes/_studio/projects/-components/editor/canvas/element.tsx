@@ -677,6 +677,11 @@ function actionLabel(action: PageAction, node: PageNode, shown: PageNode) {
     return node.name ?? 'Open page';
   }
 
+  // Without words of its own, the plugin says what its action does.
+  if (action.type === 'plugin') {
+    return nodeText(shown);
+  }
+
   return node.name ?? (nodeText(shown) || 'Open link');
 }
 

@@ -94,7 +94,8 @@ function withLinkedText(
 
 /**
  * Where a value leads: a link field's action, or an address held as text.
- * A section of a page means nothing outside it, so data cannot name one.
+ * A section of a page means nothing outside it, so data cannot name one, and
+ * an action of a plugin leads nowhere.
  */
 function linkedAction(value: LinkedValue): PageAction | undefined {
   if (typeof value !== 'string') {
@@ -111,7 +112,7 @@ function linkedAction(value: LinkedValue): PageAction | undefined {
 
   const action = pageAction.safeParse(stored);
 
-  return action.success && action.data.type !== 'scrollTo'
+  return action.success && !['scrollTo', 'plugin'].includes(action.data.type)
     ? action.data
     : undefined;
 }

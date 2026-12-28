@@ -195,6 +195,8 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
         return `emails ${JSON.stringify(action.address)}`;
       case 'call':
         return `calls ${action.phone}`;
+      case 'plugin':
+        return `does ${JSON.stringify(action.action)} of plugin ${action.plugin}`;
       default:
         return `scrolls to ${action.nodeId}`;
     }

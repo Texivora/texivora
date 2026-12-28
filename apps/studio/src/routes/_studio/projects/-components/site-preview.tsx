@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { pageRole, rolePages } from '@texivora/kernel';
+import { colorScheme, nextOption, pageRole, rolePages } from '@texivora/kernel';
 import {
   Select,
   SelectContent,
@@ -84,6 +84,22 @@ export function SitePagePicker({
   );
 }
 
+/** Shows the next scheme of a button, as a site's own script would. */
+function chooseScheme(content: Document, button: Element) {
+  const schemes = button.getAttribute('data-schemes')?.split(' ') ?? [];
+  const options = colorScheme.array().parse(schemes);
+  const { value } = nextOption(
+    { options: options.map((scheme) => ({ value: scheme })) },
+    colorScheme.parse(content.documentElement.dataset.scheme),
+    content.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light',
+  );
+  content.documentElement.dataset.scheme = value;
+
+  return value;
+}
+
 /**
  * A site from its files, working as if it was published: its links open its
  * other pages, scroll to sections and open outside addresses in a new tab.
@@ -108,12 +124,19 @@ export function SitePreview({
   const { pages, current } = shownPage(files, page);
   // How far each page is scrolled, so another version of it opens there too.
   const scrolled = useRef<{ page: string | undefined; top: number }>(undefined);
+  // The scheme that was chosen on one of its pages, which the others follow.
+  const scheme = useRef<string>(undefined);
   const openPage = useOpenPage();
   const html = current ? releasePreview(files, current, imageSrc) : '';
 
   /** Follows links inside the frame, which cannot navigate on its own. */
   function followLinks(frame: HTMLIFrameElement) {
     const content = frame.contentDocument;
+
+    if (scheme.current && content?.documentElement.dataset.scheme) {
+      content.documentElement.dataset.scheme = scheme.current;
+    }
+
     content?.addEventListener('scroll', () => {
       scrolled.current = {
         page: current,
@@ -121,17 +144,23 @@ export function SitePreview({
       };
     });
     content?.addEventListener('click', (event) => {
-      const anchor =
+      const pressed =
         event.target instanceof content.defaultView!.Element
-          ? event.target.closest('a[href]')
+          ? event.target.closest('a[href], [data-schemes]')
           : null;
 
-      if (!anchor) {
+      if (!pressed) {
+        return;
+      }
+
+      if (pressed.hasAttribute('data-schemes')) {
+        scheme.current = chooseScheme(content, pressed);
+
         return;
       }
 
       event.preventDefault();
-      const link = releaseLink(anchor.getAttribute('href') ?? '', pages);
+      const link = releaseLink(pressed.getAttribute('href') ?? '', pages);
 
       if (link?.type === 'page') {
         openPage(link.path);

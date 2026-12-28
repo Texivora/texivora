@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import {
   createPageDocument,
@@ -9,6 +10,7 @@ import {
 } from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
+import { schemeScript } from '../../../packages/page-renderer/src';
 import { releasePath, siteFromHost } from '../src/paths';
 import { type SitesEnv, serveSite } from '../src/serve';
 
@@ -194,6 +196,16 @@ it('serves the live release with security headers and no cookies', async () => {
   const css = await get(`https://${slug}.texivora.app/_site/index.css`);
 
   expect(css.headers.get('Content-Type')).toBe('text/css; charset=utf-8');
+});
+
+it('allows the one script that sites are published with now', async () => {
+  const { slug } = await publishedSite(siteFiles);
+  const home = await get(`https://${slug}.texivora.app/`);
+  const hash = createHash('sha256').update(schemeScript).digest('base64');
+
+  expect(home.headers.get('Content-Security-Policy')).toContain(
+    `script-src 'sha256-${hash}'`,
+  );
 });
 
 it('answers HEAD without a body and refuses other methods', async () => {

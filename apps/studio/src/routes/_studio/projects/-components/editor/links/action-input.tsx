@@ -6,15 +6,22 @@ import {
   type PageAction,
   type PageDocument,
   pageRoleOf,
+  pluginActionKey,
 } from '@texivora/kernel';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectSeparator,
   SelectValue,
 } from '@texivora/ui/components/select';
 import { useState } from 'react';
+import {
+  usePluginAction,
+  usePluginActions,
+} from '../../../-hooks/plugin-actions';
 import { pagesQueryOptions } from '../../../-utils/pages';
 import {
   InspectorRow,
@@ -23,20 +30,27 @@ import {
 } from '../inspector-row';
 import { InspectorSelectTrigger } from '../inspector-select-trigger';
 
-type ActionType = 'none' | 'url' | 'page';
+type ActionType = 'none' | 'url' | 'page' | 'plugin';
 
 function typeOf(action: PageAction | undefined, required: boolean): ActionType {
   if (!action) {
     return required ? 'url' : 'none';
   }
 
-  return action.type === 'navigate' ? 'page' : 'url';
+  switch (action.type) {
+    case 'navigate':
+      return 'page';
+    case 'plugin':
+      return 'plugin';
+    default:
+      return 'url';
+  }
 }
 
 /**
- * What pressing something opens: a link, a page of the app, or nothing,
- * unless it is `required`. Choosing another kind clears the action until its
- * destination is given.
+ * What pressing something does: open a link or a page of the app, what an
+ * installed plugin adds, or nothing, unless it is `required`. Choosing another
+ * kind clears the action until its destination is given.
  */
 export function ActionInput({
   action,
@@ -56,6 +70,8 @@ export function ActionInput({
   });
   // Nobody goes to a Not found or Error page on purpose.
   const linkable = pages.data?.filter((page) => !pageRoleOf(page.slug));
+  const { actions: pluginActions = [] } = usePluginActions();
+  const { pluginAction, isMissing } = usePluginAction(action);
   const [type, setType] = useState(() => typeOf(action, required));
   const [error, setError] = useState('');
 
@@ -82,8 +98,25 @@ export function ActionInput({
         <InspectorRowLabel>Action</InspectorRowLabel>
         <InspectorRowControl>
           <Select
-            value={type}
+            value={action?.type === 'plugin' ? pluginActionKey(action) : type}
             onValueChange={(value) => {
+              const chosen = pluginActions.find(
+                ({ plugin, name }) =>
+                  pluginActionKey({ plugin, action: name }) === value,
+              );
+
+              if (chosen) {
+                setType('plugin');
+                setError('');
+                onChange({
+                  type: 'plugin',
+                  plugin: chosen.plugin,
+                  action: chosen.name,
+                });
+
+                return;
+              }
+
               setType(value as ActionType);
               setError('');
               onChange(undefined);
@@ -96,6 +129,19 @@ export function ActionInput({
               {!required && <SelectItem value='none'>No action</SelectItem>}
               <SelectItem value='url'>Open link</SelectItem>
               <SelectItem value='page'>Go to page</SelectItem>
+              {pluginActions.length > 0 && (
+                <SelectGroup>
+                  <SelectSeparator />
+                  {pluginActions.map(({ plugin, name, label }) => (
+                    <SelectItem
+                      key={`${plugin}/${name}`}
+                      value={pluginActionKey({ plugin, action: name })}
+                    >
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
             </SelectContent>
           </Select>
         </InspectorRowControl>
@@ -145,6 +191,17 @@ export function ActionInput({
             </Select>
           </InspectorRowControl>
         </InspectorRow>
+      )}
+      {pluginAction && (
+        <p className='text-xs text-muted-foreground'>
+          {pluginAction.description}
+        </p>
+      )}
+      {isMissing && (
+        <p role='alert' className='text-xs text-destructive'>
+          The plugin this action comes from is not installed. Install it again
+          or choose another action before publishing.
+        </p>
       )}
       {error && (
         <p role='alert' className='text-xs text-destructive'>

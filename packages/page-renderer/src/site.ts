@@ -2,9 +2,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import {
   type BaseSizeClass,
+  type ColorScheme,
   type IconDrawing,
   type PackLicense,
   type PageDocument,
+  type PluginAction,
   type ProjectTheme,
   pageIcons,
   pageRole,
@@ -14,13 +16,14 @@ import {
   rolePages,
 } from '@texivora/kernel';
 import { adaptsToSize, escapeHtml, renderPage } from './html';
+import { schemeScript } from './schemes';
 import { themeStylesheet } from './theme';
 
 /**
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 19;
+export const rendererVersion = 20;
 
 export type SitePage = {
   id: string;
@@ -123,13 +126,17 @@ function shell(options: {
   theme: boolean;
   /** Whether it says where its icons' licenses are. */
   licensed: boolean;
+  /** The scheme it starts in, when visitors can choose another. */
+  scheme?: ColorScheme | undefined;
   /** The layout width phones use: a frame's width, or `device-width`. */
   width: number | 'device-width';
   body: string;
 }) {
   return [
     '<!doctype html>',
-    '<html lang="en">',
+    options.scheme
+      ? `<html lang="en" data-scheme="${options.scheme}">`
+      : '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
     `<meta name="viewport" content="width=${options.width}">`,
@@ -137,6 +144,7 @@ function shell(options: {
     options.description
       ? `<meta name="description" content="${escapeHtml(options.description)}">`
       : '',
+    options.scheme ? `<script>${schemeScript}</script>` : '',
     options.theme ? `<link rel="stylesheet" href="/${themePath}">` : '',
     options.style === undefined
       ? `<link rel="stylesheet" href="/${options.stylesheet}">`
@@ -165,7 +173,17 @@ type SiteDetails = {
   icons?: ReadonlyMap<string, IconDrawing> | undefined;
   /** The licenses of the packs those icons come from. */
   iconLicenses?: readonly PackLicense[] | undefined;
+  /** What the actions of plugins do that its pages use, by their key. */
+  pluginActions?: ReadonlyMap<string, PluginAction> | undefined;
 };
+
+/** The scheme a site starts in, if something on it lets visitors choose. */
+function startingScheme({
+  theme,
+  pluginActions,
+}: Pick<SiteDetails, 'theme' | 'pluginActions'>) {
+  return pluginActions?.size ? theme?.colorScheme : undefined;
+}
 
 /** One page's markup, rules and the document around them. */
 function drawPage(
@@ -183,6 +201,7 @@ function drawPage(
     states: page.states,
     imageSrc: (assetId) => images.get(assetId),
     icons: site.icons,
+    pluginActions: site.pluginActions,
     pageHref: (pageId, item) => {
       const slug = slugOf(pageId, item);
 
@@ -205,6 +224,7 @@ function drawPage(
         stylesheet,
         style,
         theme: site.theme !== undefined && !alone,
+        scheme: startingScheme(site),
         licensed:
           !alone &&
           !!site.iconLicenses?.length &&
@@ -263,7 +283,9 @@ export function renderPageAlone({
 }) {
   // Links lead nowhere, but words with one still look like links.
   const { css, body } = drawPage(site, page, images, () => '');
-  const theme = site.theme ? `${themeStylesheet(site.theme)}\n` : '';
+  const theme = site.theme
+    ? `${themeStylesheet(site.theme, startingScheme(site) !== undefined)}\n`
+    : '';
 
   return body(inlineStyle(`${theme}${css}`), true);
 }
@@ -329,7 +351,7 @@ export function renderSite(
           {
             path: themePath,
             contentType: 'text/css; charset=utf-8',
-            body: themeStylesheet(theme),
+            body: themeStylesheet(theme, startingScheme(site) !== undefined),
           },
         ]
       : []),

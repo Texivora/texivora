@@ -25,6 +25,7 @@ import {
   pageIcons,
   pageRoleOf,
   partName,
+  usedPluginActions,
   variableReaches,
 } from '@texivora/kernel';
 import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
@@ -66,6 +67,7 @@ import { Icons } from './icons';
 import { parseInput } from './input';
 import { Pages } from './pages';
 import { insertApp } from './parts';
+import { PluginActions } from './plugin-actions';
 import { savedComponents, writeComponents } from './saved-components';
 import { SiteData } from './site-data';
 import { pageFiles, SitePages, shownImages, siteFiles } from './site-pages';
@@ -215,6 +217,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const draftRedirects = yield* DraftRedirects;
   const themes = yield* Themes;
   const icons = yield* Icons;
+  const pluginActions = yield* PluginActions;
   const sitePages = yield* SitePages;
   const siteData = yield* SiteData;
   const drawnSites = yield* DrawnSites;
@@ -282,6 +285,7 @@ const makeAppDrafts = Effect.gen(function* () {
     const shown = { nodes: expanded.flatMap(({ nodes }) => nodes) };
     const used = pageIcons(shown);
     const drawings = yield* icons.drawings(projectId, used);
+    const actions = yield* pluginActions.readActions(projectId, [shown]);
     const assets = pageAssetIds(shown);
     const library =
       assets.length > 0
@@ -295,6 +299,10 @@ const makeAppDrafts = Effect.gen(function* () {
       {
         text: 'No installed icon pack has this icon',
         ids: used.map(iconKey).filter((key) => !drawings.icons.has(key)),
+      },
+      {
+        text: 'No installed plugin has this action',
+        ids: usedPluginActions(shown).filter((key) => !actions.has(key)),
       },
       {
         text: 'Neither the library nor the draft has an image with this ID',

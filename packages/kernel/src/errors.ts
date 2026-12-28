@@ -434,7 +434,7 @@ export class ImageMissingError extends createPlatformError({
       `A page shows an image that is no longer in the library: ${pageList(pages)}. Pick another image, then publish.`,
   ) {}
 
-/** Pages or components still show icons of the pack being removed. */
+/** Pages or components still use the plugin being removed. */
 export class PluginInUseError extends createPlatformError({
   code: 'plugin_in_use',
   status: 409,
@@ -448,7 +448,7 @@ export class PluginInUseError extends createPlatformError({
       ...components.map((name) => `the component ${name}`),
     ];
 
-    return `Its icons are still used: ${uses.join(', ')}. Change them there first, then remove it.`;
+    return `It is still used: ${uses.join(', ')}. Change them there first, then remove it.`;
   }) {}
 
 /** A plugin could not be added to a workspace or taken out of it. */
@@ -512,6 +512,17 @@ export class IconMissingError extends createPlatformError({
   .implement(
     ({ pages }) =>
       `A page shows an icon whose pack is not installed: ${pageList(pages)}. Install the pack or pick another icon, then publish.`,
+  ) {}
+
+/** A page has an element with an action of a plugin that is not there. */
+export class PluginActionMissingError extends createPlatformError({
+  code: 'plugin_action_missing',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page has an element with an action of a plugin that is not installed: ${pageList(pages)}. Install the plugin or choose another action, then publish.`,
   ) {}
 
 /** A page shows or checks a value its variable does not return. */

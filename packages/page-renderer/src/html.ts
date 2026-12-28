@@ -12,7 +12,9 @@ import {
   type PageAction,
   type PageDocument,
   type PageNode,
+  type PluginAction,
   type ProjectTheme,
+  pluginActionKey,
   type ResolvedStates,
   readyPageDocument,
   resolveDocument,
@@ -37,6 +39,7 @@ import {
   hoverStyle,
   inheritsOnHover,
 } from './hover';
+import { optionClass, schemeButton, schemeCss } from './schemes';
 import { shapePath } from './shapes';
 import {
   childrenStyle,
@@ -224,7 +227,10 @@ export function sectionAnchors(document: PageDocument) {
   return anchors;
 }
 
-/** The address an action links to on the web, if it still has a target. */
+/**
+ * The address an action links to on the web, if it still has a target. An
+ * action of a plugin has none, because it opens nothing.
+ */
 export function actionHref(
   action: PageAction,
   anchors: Map<string, string>,
@@ -245,6 +251,9 @@ export function actionHref(
 
       return anchor ? `#${anchor}` : undefined;
     }
+
+    case 'plugin':
+      return undefined;
   }
 }
 
@@ -309,6 +318,11 @@ export function renderPage(
     imageSrc?: (assetId: string) => string | undefined;
     /** What each icon draws, by its `iconKey`. One without shows nothing. */
     icons?: ReadonlyMap<string, IconDrawing> | undefined;
+    /**
+     * What each action of a plugin does, by its `pluginActionKey`. An element
+     * whose action is missing here does nothing.
+     */
+    pluginActions?: ReadonlyMap<string, PluginAction> | undefined;
     /**
      * The state each element is in, for a page drawn with its data. Without
      * them every element shows its Ready design.
@@ -416,6 +430,13 @@ export function renderPage(
     return inside;
   }
 
+  /** What an action of a plugin does, if the page knows it. */
+  function pluginActionOf(action: PageAction | undefined) {
+    return action?.type === 'plugin'
+      ? options.pluginActions?.get(pluginActionKey(action))
+      : undefined;
+  }
+
   /** The first words an element shows. */
   function firstText(node: PageNode): string {
     if (node.type === 'text' && node.text.trim() && !node.hidden) {
@@ -445,6 +466,11 @@ export function renderPage(
 
         const href = actionHref(piece.action, anchors, options.pageHref);
         const text = escapeHtml(drawnLinkWords(piece.words));
+        const changes = pluginActionOf(piece.action);
+
+        if (changes) {
+          return `<button class="link" ${schemeButton(changes)}>${text}</button>`;
+        }
 
         return href
           ? `<a class="link" href="${escapeHtml(href)}">${text}</a>`
@@ -459,6 +485,8 @@ export function renderPage(
     const link = node.action
       ? actionHref(node.action, anchors, options.pageHref)
       : undefined;
+    const changes = pluginActionOf(node.action);
+    const isPressed = Boolean(link || changes);
     const id = anchors.get(node.id);
     const combined = node.type === 'rectangle' && node.operation;
     const classes = [
@@ -466,8 +494,8 @@ export function renderPage(
       boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
-      around.linked !== undefined && link ? 'target' : undefined,
-      around.linked !== undefined && !link ? 'through' : undefined,
+      around.linked !== undefined && isPressed ? 'target' : undefined,
+      around.linked !== undefined && !isPressed ? 'through' : undefined,
     ].filter(Boolean);
     const parts: string[] = [];
 
@@ -491,12 +519,18 @@ export function renderPage(
       return resolved.hidden ? { ...style, display: 'none' } : style;
     });
 
-    const inside = hoverRules(index, Boolean(link), around);
+    const inside = hoverRules(index, isPressed, around);
 
     // Each item's link is named by the item, not by the card they share.
     const itemText =
       node.action?.type === 'navigate' && node.action.item && firstText(node);
     const label = itemText || (node.name ?? (nodeText(node) || 'Open link'));
+
+    if (changes) {
+      parts.push(
+        `<button class="action" ${schemeButton(changes)} aria-label="${escapeHtml(nodeText(node) || changes.label)}"></button>`,
+      );
+    }
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {
@@ -527,7 +561,7 @@ export function renderPage(
         .join('');
 
       parts.push(
-        `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${words(node)}</span>` : ''}${contents}</div>`,
+        `<div class="c${index}${isPressed ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${words(node)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
       const article = nodeArticle(node);
@@ -551,19 +585,27 @@ export function renderPage(
         );
       }
     } else if (node.type === 'icon') {
-      const drawing = options.icons?.get(iconKey(node.icon));
+      const own = options.icons?.get(iconKey(node.icon));
+      // A link says what the icon means already.
+      const described =
+        node.label && !isPressed
+          ? `role="img" aria-label="${escapeHtml(node.label)}"`
+          : 'aria-hidden="true"';
+      // The icon of what is chosen takes the place of its own.
+      const icons = changes?.options.some(({ icon }) => icon)
+        ? changes.options.map((option) => ({
+            drawing: option.icon ?? own,
+            name: `icon ${optionClass(changes, option.value)}`,
+          }))
+        : [{ drawing: own, name: 'icon' }];
 
-      if (drawing) {
-        // A link says what the icon means already.
-        const described =
-          node.label && !link
-            ? `role="img" aria-label="${escapeHtml(node.label)}"`
-            : 'aria-hidden="true"';
-
-        // Its markup was checked when the pack was installed.
-        parts.push(
-          `<svg class="icon" viewBox="0 0 ${drawing.width} ${drawing.height}" ${described}>${drawing.body}</svg>`,
-        );
+      for (const { drawing, name } of icons) {
+        // Its markup was checked when the plugin was installed.
+        if (drawing) {
+          parts.push(
+            `<svg class="${name}" viewBox="0 0 ${drawing.width} ${drawing.height}" ${described}>${drawing.body}</svg>`,
+          );
+        }
       }
     }
 
@@ -599,6 +641,7 @@ export function renderPage(
       ...(document.nodes.some((node) => nodeArticle(node) !== undefined)
         ? articleCss
         : []),
+      ...(options.pluginActions?.size ? schemeCss : []),
       ...sheetLines(look, shared),
       ...(pointedLines.length > 0
         ? [`${hoverQuery}{${pointedLines.join('\n')}}`]

@@ -29,14 +29,28 @@ export type ServedRelease = {
 };
 
 /**
- * Published pages contain no scripts, forms or frames, so the policy allows
- * only their own images and styles: stylesheets, and in a page rendered for
- * a visit, the styles whose hash is `styleHash`.
+ * The hash of each version of the script that lets visitors choose how a site
+ * looks, `schemeScript` of the page renderer. A site keeps the one it was
+ * published with, so none is ever taken out.
+ */
+export const schemeScriptHashes = [
+  'o2wBk3bCEFre/OMiD6wQkc6eLKDVj/mC+D8q5VgqdDI=',
+];
+
+/**
+ * Published pages contain no forms or frames, so the policy allows only their
+ * own images and styles: stylesheets, and in a page rendered for a visit, the
+ * styles whose hash is `styleHash`. The one script that a page can have is
+ * Texivora's own.
  */
 function contentPolicy(styleHash?: string) {
   const styles = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
 
-  return `default-src 'none'; style-src ${styles}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  const scripts = schemeScriptHashes
+    .map((hash) => `'sha256-${hash}'`)
+    .join(' ');
+
+  return `default-src 'none'; script-src ${scripts}; style-src ${styles}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 }
 
 const securityHeaders = {
