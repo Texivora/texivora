@@ -18,6 +18,7 @@ interface __BaseEnv_Env {
 	BETTER_AUTH_SECRET?: string;
 	SIGNUP_OWNER_EMAIL?: string;
 	SAMPLE_JOBS: Workflow<Parameters<import("./src/worker").SampleGenerationWorkflow['run']>[0]['payload']>;
+	ICON_PACKS: Workflow<Parameters<import("./src/worker").IconPackWorkflow['run']>[0]['payload']>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -40,6 +41,7 @@ declare namespace Cloudflare {
 		BETTER_AUTH_SECRET: string;
 		SIGNUP_OWNER_EMAIL: string;
 		SAMPLE_JOBS: Workflow<Parameters<import("./src/worker").SampleGenerationWorkflow['run']>[0]['payload']>;
+		ICON_PACKS: Workflow<Parameters<import("./src/worker").IconPackWorkflow['run']>[0]['payload']>;
 	}
 	interface AlphaEnv {
 		WORKSPACE_IMAGES: R2Bucket;
@@ -51,6 +53,7 @@ declare namespace Cloudflare {
 		EMAIL_DELIVERY: "disabled";
 		BETTER_AUTH_SECRET: string;
 		SAMPLE_JOBS: Workflow<Parameters<import("./src/worker").SampleGenerationWorkflow['run']>[0]['payload']>;
+		ICON_PACKS: Workflow<Parameters<import("./src/worker").IconPackWorkflow['run']>[0]['payload']>;
 	}
 	interface Env extends __BaseEnv_Env {}
 }

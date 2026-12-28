@@ -1,3 +1,4 @@
+import { iconName } from '@texivora/kernel';
 import { z } from 'zod';
 import { defineIconPack, type NewIconPack } from '../packs/define';
 import { readUsableIcons } from '../packs/read';
@@ -21,8 +22,9 @@ const listedPack = z.object({
   samples: z.array(z.string()),
 });
 
-export type OpenPack = z.infer<typeof listedPack> & {
-  prefix: string;
+type ListedPack = z.infer<typeof listedPack> & { prefix: string };
+
+export type OpenPack = ListedPack & {
   /** What a workspace that has it calls the place it came from. */
   origin: string;
   /** The plugin it becomes, to show before anything of it is read. */
@@ -44,7 +46,11 @@ async function fetchJson(address: string, signal?: AbortSignal) {
 }
 
 /** What is known of a pack without its icons. */
-function readFacts({ name, author, license }: z.infer<typeof listedPack>) {
+function readFacts({
+  name,
+  author,
+  license,
+}: Pick<ListedPack, 'name' | 'author' | 'license'>) {
   return {
     name,
     author,
@@ -57,39 +63,107 @@ function readFacts({ name, author, license }: z.infer<typeof listedPack>) {
   };
 }
 
-/** The open icon packs there are, by name. */
-export async function listOpenPacks() {
-  const listed = z
-    .record(z.string(), z.unknown())
-    .parse(await fetchJson(`${registry}/collections`));
+/** The names in a pack, some of them under a category. */
+const packNames = z.object({
+  uncategorized: z.array(z.string()).optional(),
+  categories: z.record(z.string(), z.array(z.string())).optional(),
+  aliases: z.record(z.string(), z.string()).optional(),
+});
 
-  return Object.entries(listed)
-    .flatMap(([prefix, value]): OpenPack[] => {
+/** What a workspace calls the place that a pack comes from. */
+function originOf(prefix: string) {
+  return `iconify:${prefix}`;
+}
+
+/** The packs in what the registry answers, in its order. */
+function readListed(input: unknown) {
+  return Object.entries(z.record(z.string(), z.unknown()).parse(input)).flatMap(
+    ([prefix, value]): ListedPack[] => {
       const { data } = listedPack.safeParse(value);
 
       // One that is described in another way can't be added safely.
-      if (!data || data.hidden) {
-        return [];
-      }
+      return data && !data.hidden ? [{ ...data, prefix }] : [];
+    },
+  );
+}
 
-      const origin = `iconify:${prefix}`;
+/** The open icon packs there are, by name. */
+export async function listOpenPacks() {
+  return readListed(await fetchJson(`${registry}/collections`))
+    .map((pack): OpenPack => {
+      const origin = originOf(pack.prefix);
       const plugin = defineIconPack({
-        ...readFacts(data),
+        ...readFacts(pack),
         origin,
         madeBy: 'Texivora',
-        icons: data.total,
-        samples: data.samples,
+        icons: pack.total,
+        samples: pack.samples,
       });
 
-      return [{ ...data, prefix, origin, plugin }];
+      return { ...pack, origin, plugin };
     })
     .sort((first, second) => first.name.localeCompare(second.name));
 }
 
+/** What someone looks for in a pack: words about it, or an icon it has. */
+export type PackSearch = {
+  search?: string | undefined;
+  icon?: string | undefined;
+};
+
+const foundIcons = z.object({
+  icons: z.array(z.string()),
+  collections: z.unknown(),
+});
+
+/** The packs that have an icon with this name or one like it, and which. */
+async function findIcon(icon: string) {
+  const query = new URLSearchParams({ query: icon, limit: '999' });
+  const { icons, collections } = foundIcons.parse(
+    await fetchJson(`${registry}/search?${query}`),
+  );
+
+  return readListed(collections).map((pack) => ({
+    ...pack,
+    matches: icons
+      .filter((name) => name.startsWith(`${pack.prefix}:`))
+      .map((name) => name.slice(pack.prefix.length + 1)),
+  }));
+}
+
+/** The open packs that fit, each with the icons that were looked for. */
+export async function findOpenPacks({ search = '', icon }: PackSearch) {
+  const packs = icon
+    ? await findIcon(icon)
+    : readListed(await fetchJson(`${registry}/collections`)).map((pack) => ({
+        ...pack,
+        matches: [] as string[],
+      }));
+  const words = search.toLowerCase().split(/\s+/);
+
+  return packs
+    .filter(({ prefix, name, author, license }) => {
+      const text = `${prefix} ${name} ${author.name} ${license.title}`;
+
+      return words.every((word) => text.toLowerCase().includes(word));
+    })
+    .map(({ prefix, total, matches, ...pack }) => ({
+      ...readFacts(pack),
+      origin: originOf(prefix),
+      icons: total,
+      matches,
+    }));
+}
+
 /** A few icons of a pack, to see what it looks like before adding it. */
-export async function readSamples({ prefix, samples }: OpenPack) {
+export function readSamples({ prefix, samples }: ListedPack) {
+  return readSomeIcons(prefix, samples);
+}
+
+/** These icons of a pack, without those that do more than draw. */
+async function readSomeIcons(prefix: string, names: readonly string[]) {
   const set = await fetchJson(
-    `${registry}/${prefix}.json?icons=${samples.join(',')}`,
+    `${registry}/${prefix}.json?icons=${names.join(',')}`,
   );
 
   return readUsableIcons(set).pack.icons;
@@ -129,7 +203,7 @@ async function readOwnLicense(address = '', signal?: AbortSignal) {
 
 /** The common text of a license, in the name of the pack's author. */
 async function readCommonLicense(
-  { author, license }: OpenPack,
+  { author, license }: ListedPack,
   signal?: AbortSignal,
 ) {
   const { licenseText } = z
@@ -149,7 +223,7 @@ async function readCommonLicense(
 }
 
 /** The text of a pack's license, which has to come with its icons. */
-async function readLicense(pack: OpenPack, signal?: AbortSignal) {
+async function readLicense(pack: ListedPack, signal?: AbortSignal) {
   const { name, author, license } = pack;
   const text =
     (await readOwnLicense(license.url, signal)) ??
@@ -164,9 +238,9 @@ async function readLicense(pack: OpenPack, signal?: AbortSignal) {
   ].join('\n\n');
 }
 
-/** Reads a whole pack: the plugin it becomes, and what is stored with it. */
-export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
-  const source = `@iconify-json/${pack.prefix}`;
+/** The npm package of a pack, and its newest version. */
+async function readPackage(prefix: string, signal?: AbortSignal) {
+  const source = `@iconify-json/${prefix}`;
   const { version } = z
     .object({ version: z.string() })
     .parse(
@@ -175,6 +249,13 @@ export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
         signal,
       ),
     );
+
+  return { source, version };
+}
+
+/** Reads a whole pack: the plugin it becomes, and what is stored with it. */
+export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
+  const { source, version } = await readPackage(pack.prefix, signal);
   const [set, license] = await Promise.all([
     fetchJson(`${packages}/${source}@${version}/icons.json`, signal),
     readLicense(pack, signal),
@@ -193,5 +274,67 @@ export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
     content: { ...content, license },
     /** How many of its icons do more than draw, so they are not in it. */
     leftOut: refused.length,
+  };
+}
+
+/**
+ * An open pack that is read in parts, for a server that may not do all of it
+ * at once. Which pack it is comes from its `origin`.
+ */
+export function openPackParts(origin: string) {
+  const prefix = origin.replace(/^iconify:/, '');
+
+  async function find() {
+    const [pack] = readListed(
+      await fetchJson(`${registry}/collections?prefix=${prefix}`),
+    ).filter((listed) => listed.prefix === prefix);
+
+    if (!pack) {
+      throw new Error('There is no such icon pack.');
+    }
+
+    return pack;
+  }
+
+  return {
+    /** The plugin it becomes. Some of its icons can turn out to be unusable. */
+    readFacts: async (): Promise<NewIconPack> => {
+      const pack = await find();
+      const [{ version }, samples] = await Promise.all([
+        readPackage(prefix),
+        readSamples(pack),
+      ]);
+
+      return {
+        ...readFacts(pack),
+        version,
+        origin,
+        icons: pack.total,
+        samples,
+      };
+    },
+    /** The names of its icons, and the other names those are known by. */
+    readNames: async () => {
+      const {
+        uncategorized = [],
+        categories = {},
+        aliases = {},
+      } = packNames.parse(
+        await fetchJson(`${registry}/collection?prefix=${prefix}`),
+      );
+      const names = new Set([
+        ...uncategorized,
+        ...Object.values(categories).flat(),
+      ]);
+
+      return {
+        names: [...names].filter((name) => iconName.safeParse(name).success),
+        aliases,
+      };
+    },
+    /** These icons of it, at most 400 at a time. */
+    readIcons: (names: readonly string[]) => readSomeIcons(prefix, names),
+    /** The text of its license, which has to come with its icons. */
+    readLicense: async () => readLicense(await find()),
   };
 }

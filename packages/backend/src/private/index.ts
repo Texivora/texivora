@@ -1,7 +1,9 @@
 import { PlatformError } from '@texivora/kernel';
 
+export type { PackCopy } from '../services/open-packs';
 export { tendSiteDomains } from './domain-upkeep';
 export { clearDrafts } from './draft-upkeep';
+export { copyOpenPack } from './pack-copies';
 export {
   dispatchSampleJobs,
   failSampleJob,

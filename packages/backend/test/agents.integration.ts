@@ -15,6 +15,7 @@ import {
   projectParts,
   projectReleases,
   user,
+  workspacePlugins,
 } from '@texivora/database/schema';
 import {
   createPageDocument,
@@ -25,8 +26,13 @@ import { parseQuery } from '@texivora/queries';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
-import { clearDrafts, createPrivateBackend } from '../src/private';
+import {
+  clearDrafts,
+  copyOpenPack,
+  createPrivateBackend,
+} from '../src/private';
 import { screenshotHeight } from '../src/screenshots/photograph';
+import type { PackWorkflow } from '../src/services/open-packs';
 import { createAssets, createManagement, createProjects } from './helpers';
 // The backend loads this on demand. Loading it here keeps that out of the first test.
 import '../src/auth/agent-auth';
@@ -54,10 +60,23 @@ const { launch, limits } = vi.hoisted(() => ({
 }));
 vi.mock('@cloudflare/puppeteer', () => ({ default: { launch, limits } }));
 const background: Promise<unknown>[] = [];
+/** Runs a copy as Cloudflare does: later, and keeping only plain data. */
+const iconPacks: PackWorkflow = {
+  create: async (options) => {
+    background.push(
+      copyOpenPack(environment, options!.params!, async (_name, work) =>
+        JSON.parse(JSON.stringify((await work()) ?? null)),
+      ).catch(() => undefined),
+    );
+
+    return {} as WorkflowInstance;
+  },
+};
 const environment = {
   DB: binding,
   WORKSPACE_IMAGES: images,
   BROWSER: { fetch: vi.fn() },
+  ICON_PACKS: iconPacks,
   BETTER_AUTH_SECRET: crypto.randomUUID(),
   BETTER_AUTH_URL: origin,
   AUTH_IP_SOURCE: 'cloudflare',
@@ -3343,4 +3362,192 @@ it('says what to tell an agent, and when its theme is there', async () => {
   await expect(other.latestTheme({ projectId })).rejects.toThrow(
     'You do not have access',
   );
+});
+
+/** Runs `use` while an icon registry answers, with what it has for `path`. */
+async function withRegistry(
+  answer: (path: string) => unknown,
+  use: () => Promise<void>,
+) {
+  const network = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (address) => {
+      const url = new URL(String(address));
+      const content = answer(`${url.host}${url.pathname}`);
+
+      if (typeof content === 'function') {
+        return Response.json(content(url.searchParams));
+      }
+
+      return content === undefined
+        ? new Response('', { status: 500 })
+        : Response.json(content);
+    });
+
+  try {
+    await use();
+  } finally {
+    network.mockRestore();
+  }
+}
+
+// One icon in the middle does more than draw, so no file is where it was.
+const shapeNames = Array.from({ length: 450 }, (_, index) => `icon-${index}`);
+const shapes: Record<string, unknown> = {
+  'api.iconify.design/collections': {
+    shapes: {
+      name: 'Shapes',
+      total: shapeNames.length,
+      author: { name: 'Someone' },
+      license: { title: 'MIT', spdx: 'MIT' },
+      samples: ['icon-1', 'icon-2'],
+    },
+  },
+  'api.iconify.design/collection': {
+    uncategorized: shapeNames,
+    aliases: { 'other-name': 'icon-449', gone: 'icon-100' },
+  },
+  'api.iconify.design/shapes.json': (query: URLSearchParams) => ({
+    icons: Object.fromEntries(
+      query
+        .get('icons')!
+        .split(',')
+        .map((name) => [
+          name,
+          {
+            body:
+              name === 'icon-100'
+                ? '<script>1</script>'
+                : `<path d="M0 ${name.slice(5)}"/>`,
+          },
+        ]),
+    ),
+  }),
+  'data.jsdelivr.com/v1/packages/npm/@iconify-json/shapes/resolved': {
+    version: '1.2.3',
+  },
+  'cdn.jsdelivr.net/npm/spdx-license-list@6.10.0/licenses/MIT.json': {
+    licenseText: 'Permission is granted.',
+  },
+};
+
+it('adds an open icon pack to a project', async () => {
+  const person = await signUp();
+  const colleague = await signUp();
+  const { id: projectId, workspaceId } = await project(person.id, 'Mine');
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  const tokens = await connect(person.cookie);
+  const others = await connect(colleague.cookie);
+  const input = { projectId, pluginId: 'iconify:shapes' };
+  const { icons } = operationsOf(person.cookie);
+  const packs = () =>
+    db
+      .select()
+      .from(workspacePlugins)
+      .where(eq(workspacePlugins.workspaceId, workspaceId));
+
+  await withRegistry(
+    (path) => shapes[path],
+    async () => {
+      expect(await useTool(tokens, 'find_plugins', { projectId })).toEqual({
+        value: {
+          plugins: [
+            {
+              id: 'iconify:shapes',
+              name: 'Shapes',
+              description: '450 icons by Someone. License: MIT.',
+              installed: false,
+            },
+          ],
+        },
+      });
+      // A workspace is offered what its owner adds, so nobody else can.
+      expect(await useTool(others, 'add_plugin', input)).toEqual({
+        error: expect.stringContaining('Only the owner of the workspace'),
+      });
+      expect(await packs()).toEqual([]);
+
+      const { value } = await useTool(tokens, 'add_plugin', input);
+      expect(value).toEqual({
+        pluginId: expect.any(String),
+        installed: true,
+      });
+      const [pack] = await icons.list({ projectId });
+      expect(pack).toMatchObject({
+        id: value.pluginId,
+        names: shapeNames.filter((name) => name !== 'icon-100'),
+        aliases: { 'other-name': 'icon-449' },
+      });
+      // The last file starts one icon later than it does in the registry.
+      expect(
+        await icons.read({
+          projectId,
+          pack: pack!.id,
+          digest: pack!.digest,
+          file: 2,
+        }),
+      ).toEqual(
+        Object.fromEntries(
+          shapeNames.slice(401).map((name) => [
+            name,
+            {
+              body: `<path d="M0 ${name.slice(5)}"/>`,
+              width: 16,
+              height: 16,
+            },
+          ]),
+        ),
+      );
+      expect(await packs()).toMatchObject([{ status: 'ready', icons: 449 }]);
+      expect(
+        await db
+          .select({ id: auditEvents.id })
+          .from(auditEvents)
+          .where(
+            and(
+              eq(auditEvents.applicationId, projectId),
+              eq(auditEvents.operation, 'workspace_plugin.added'),
+              eq(auditEvents.actorId, person.id),
+              eq(auditEvents.agentId, claudeCode),
+            ),
+          ),
+      ).toHaveLength(1);
+
+      // It is there now, for everybody who designs the project.
+      expect(await useTool(others, 'add_plugin', input)).toEqual({ value });
+      expect(
+        (await useTool(tokens, 'find_plugins', { projectId })).value,
+      ).toMatchObject({ plugins: [{ id: value.pluginId, installed: true }] });
+    },
+  );
+});
+
+it('keeps nothing of an icon pack that could not be copied', async () => {
+  const person = await signUp();
+  const { id: projectId, workspaceId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+
+  await withRegistry(
+    (path) =>
+      path === 'cdn.jsdelivr.net/npm/spdx-license-list@6.10.0/licenses/MIT.json'
+        ? undefined
+        : shapes[path],
+    async () =>
+      expect(
+        await useTool(tokens, 'add_plugin', {
+          projectId,
+          pluginId: 'iconify:shapes',
+        }),
+      ).toEqual({ error: expect.stringContaining('could not be copied') }),
+  );
+  expect(
+    await db
+      .select()
+      .from(workspacePlugins)
+      .where(eq(workspacePlugins.workspaceId, workspaceId)),
+  ).toEqual([]);
 });

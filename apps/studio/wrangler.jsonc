@@ -7,6 +7,11 @@
       "binding": "SAMPLE_JOBS",
       "name": "texivora-local-samples",
       "class_name": "SampleGenerationWorkflow"
+    },
+    {
+      "binding": "ICON_PACKS",
+      "name": "texivora-local-icon-packs",
+      "class_name": "IconPackWorkflow"
     }
   ],
   "triggers": { "crons": ["* * * * *"] },
@@ -67,6 +72,11 @@
           "binding": "SAMPLE_JOBS",
           "name": "texivora-samples",
           "class_name": "SampleGenerationWorkflow"
+        },
+        {
+          "binding": "ICON_PACKS",
+          "name": "texivora-icon-packs",
+          "class_name": "IconPackWorkflow"
         }
       ],
       "triggers": { "crons": ["* * * * *"] },
@@ -124,6 +134,11 @@
           "binding": "SAMPLE_JOBS",
           "name": "texivora-alpha-samples",
           "class_name": "SampleGenerationWorkflow"
+        },
+        {
+          "binding": "ICON_PACKS",
+          "name": "texivora-alpha-icon-packs",
+          "class_name": "IconPackWorkflow"
         }
       ],
       "triggers": { "crons": ["* * * * *"] },

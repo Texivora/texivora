@@ -22,7 +22,7 @@ A page is a tree of up to 100 elements, at most 12 deep. Its root is a rectangle
 - \`rectangle\`: holds other elements, and can have a text of its own. A button is a rectangle with a text and an action. Only rectangles hold elements.
 - \`text\`: a \`heading\` or a \`paragraph\` of up to 2,000 characters, in one style. Words in it can be links.
 - \`image\`: an image from the project's library, with a description in \`alt\`.
-- \`icon\`: an icon from an icon pack installed in the project.
+- \`icon\`: an icon from an icon pack installed in the project. Use one instead of a picture of an icon, because it takes the color of the text and the theme.
 - \`circle\`: only a shape.
 - \`component\`: a copy of one of the project's components.
 
@@ -129,7 +129,7 @@ What each type has of its own:
 - \`rectangle\`: \`layout\` with \`direction\` (vertical if left out), \`gap\` and each side of \`padding\` as a token or pixels, \`align\` (start, center, end or stretch, which is usual), \`justify\` (start, center, end or space-between), \`wrap\`, \`contentWidth\`, \`columns\`, \`oneLine\`, \`rows\`, \`scroll\` and \`clip\`. A button also has \`text\`, and holds nothing else.
 - \`text\`: \`text\`, and \`variant\`, which is \`heading\` or \`paragraph\`. For links on some of its words, also give \`"links": {"text": ["See ", {"words": "our work", "action": {…}}, "."]}\`.
 - \`image\`: \`assetId\` from list_images, download_image or an upload, \`alt\`, \`fit\` (cover, contain or fill) and a \`height\`.
-- \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. It takes its color from \`color\`, and is 24 pixels wide and high.
+- \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. When no installed pack has the icon, find one that does with find_plugins and add it with add_plugin. It takes its color from \`color\`, and is 24 pixels wide and high.
 - \`circle\`: a \`width\` and a \`height\`.
 - \`component\`: \`component\`, the ID of a component, and \`props\` with the values this copy gives it, by the ID of the prop, such as \`{"title": "Our work"}\`. A prop left out keeps its default.  An \`action\` on a copy makes all of it open something. A link prop takes \`{"type": "url", "url": "https://…"}\` or \`{"type": "asset", "assetId": "…"}\`.
 

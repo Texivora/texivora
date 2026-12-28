@@ -425,8 +425,41 @@ const makeIconPacks = Effect.gen(function* () {
     );
   });
 
+  /**
+   * Makes a copy of an open pack ready, once all of its files are there. How
+   * many icons it has is only known now, because some can't be used.
+   */
+  const finishCopy = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    contents: z.infer<typeof iconPackContents>,
+  ) {
+    const { authorized, workspaceId } = yield* scope(projectId);
+    const plugin = yield* requirePlugin(workspaceId, pluginId, 'adding');
+    const count = contents.names.length;
+    const definition = JSON.parse(plugin.definition);
+
+    yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
+      [
+        db
+          .update(workspacePlugins)
+          .set({
+            icons: count,
+            definition: JSON.stringify({
+              ...definition,
+              icons: { ...definition.icons, count },
+            }),
+          })
+          .where(eq(workspacePlugins.id, pluginId)),
+      ],
+    );
+    yield* finishPack(projectId, pluginId, contents);
+  });
+
   return {
     discardPack,
+    finishCopy,
     finishPack,
     readIcons,
     startIconChange,

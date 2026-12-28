@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-28 — Agents find and add plugins themselves
+
+An agent that needed icons could only ask the person to install a pack, and drew them as pictures instead.
+
+- **`find_plugins` searches what the Plugins page shows,** by name, or an open pack by an icon it has, and `add_plugin` installs one in the project.
+- **It is not part of a draft.** Installing a pack changes no page, and an outline that shows its icons is only valid once the project has them. The project's history says which agent added it, and people can remove it like any other.
+- **The person's own rights decide,** and the agent needs to be allowed to make drafts. Whoever can design a project can install what its workspace offers it. Only the owner of a workspace can bring a new pack to it.
+- **An open pack is copied by a Workflow, 400 icons at a time.** In Studio the browser copies it, but an agent has none, and one request may not compute long enough for a whole pack. The agent waits about 20 seconds, which was plenty for a pack of 2,200 icons, and can ask again for a larger one.
+- **A copy that fails is deleted,** so the next try starts from the beginning.
+
 ## 2026-12-28 — A new app can be accepted page by page
 
 A draft of a new app was added whole or not at all.

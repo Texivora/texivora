@@ -119,6 +119,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
           applicationId: projectId,
           operation,
           executionId: execution.id,
+          agentId: execution.agent?.id,
         }),
     };
   });

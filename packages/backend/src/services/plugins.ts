@@ -145,6 +145,7 @@ const makePlugins = Effect.gen(function* () {
           applicationId: projectId,
           operation: 'plugin.installed',
           executionId: execution.id,
+          agentId: execution.agent?.id,
         }),
       ],
     );
@@ -218,6 +219,7 @@ const makePlugins = Effect.gen(function* () {
           applicationId: projectId,
           operation: 'plugin.removed',
           executionId: execution.id,
+          agentId: execution.agent?.id,
         }),
       ],
     );

@@ -7,6 +7,7 @@ import {
 import { iconDrawing } from '@texivora/kernel';
 import { z } from 'zod';
 import { IconPacks } from '../../services/icon-packs';
+import { OpenPacks } from '../../services/open-packs';
 import { Plugins } from '../../services/plugins';
 import {
   pluginChanges,
@@ -16,6 +17,14 @@ import { define } from './define';
 
 const projectInput = z.object({ projectId: z.uuid() }).strict();
 const installInput = projectInput.extend({ pluginId: z.uuid() });
+const findInput = projectInput.extend({
+  search: z.string().trim().max(60).optional(),
+  icon: z.string().trim().min(1).max(60).optional(),
+});
+/** One that the workspace has, or where an open pack is copied from. */
+const addInput = projectInput.extend({
+  pluginId: z.union([z.uuid(), newIconPack.shape.origin.unwrap()]),
+});
 const removeInput = projectInput.extend({ installationId: z.uuid() });
 const startPackInput = projectInput.extend({ pack: newIconPack });
 const pluginInput = projectInput.extend({ pluginId: z.uuid() });
@@ -44,6 +53,18 @@ export const plugins = {
     .input(installInput)
     .run(({ projectId, pluginId }) =>
       Plugins.use((service) => service.installPlugin(projectId, pluginId)),
+    ),
+  find: define
+    .member('project_plugins.find')
+    .input(findInput)
+    .run(({ projectId, ...wanted }) =>
+      OpenPacks.use((service) => service.find(projectId, wanted)),
+    ),
+  add: define
+    .member('project_plugin.add')
+    .input(addInput)
+    .run(({ projectId, pluginId }) =>
+      OpenPacks.use((service) => service.add(projectId, pluginId)),
     ),
   startPack: define
     .member('workspace_plugin.start_pack')

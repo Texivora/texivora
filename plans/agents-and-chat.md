@@ -187,4 +187,5 @@ Agreed on 2026-12-24.
 - **The view of theme changes is built:** each change before and after, to accept all or some. Apps an agent built keep their preview, as everything in them is new.
 - **Changing the pages of an app is built:** an agent changes, adds and compares pages of a Web app in a draft, and the person accepts all or some.
 - **Changing its components and variables is built,** in the same drafts and the same review. Items of its collections can be changed, added, shown and hidden the same way, one by one. The fields of a collection can be added, changed, removed and sorted, and the review says which values that empties. So can the redirects of its site and its name.
+- **Adding plugins is built:** an agent finds a plugin by its name, or an open icon pack by an icon it needs, and installs it. When it is new to the workspace, only its owner's agent can.
 - **Deleting is built:** an agent deletes pages, components, collections, items, variables and images that nothing uses any more, once the person accepts it.
