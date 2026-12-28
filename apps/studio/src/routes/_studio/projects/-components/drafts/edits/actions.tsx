@@ -6,7 +6,10 @@ import { DiscardDraft } from '../../../../-components/agent-drafts/discard';
 import { notify } from '../../../../-utils/notify';
 import { useAppEdits } from '../../../-hooks/app-edits';
 import { appDraftsQueryOptions } from '../../../-utils/app-drafts';
-import { acceptAppEditsMutationOptions } from '../../../-utils/app-edits';
+import {
+  acceptAppEditsMutationOptions,
+  editsOf,
+} from '../../../-utils/app-edits';
 import { useAfterSave } from '../../editor/form/after-save';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
@@ -15,7 +18,7 @@ function acceptLabel(chosen: number, all: number) {
   return chosen === all ? 'Accept all' : `Accept ${chosen} of ${all}`;
 }
 
-/** Decides what becomes of the changes: all of them, or the chosen pages. */
+/** Decides what becomes of the changes: all of them, or the chosen ones. */
 export function EditsActions() {
   const { projectId, draftId } = draftRoute.useParams();
   const navigate = useNavigate();
@@ -57,19 +60,20 @@ export function EditsActions() {
   );
 }
 
-/** Saves the chosen pages, and leaves once none are left to decide on. */
+/** Saves the chosen ones, and leaves once none are left to decide on. */
 function AcceptEdits() {
   const { projectId, draftId } = draftRoute.useParams();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { review, chosen } = useAppEdits();
-  const { appId = '', name, version = '', pages = [] } = review.data ?? {};
+  const { appId = '', name, version = '' } = review.data ?? {};
+  const all = review.data ? editsOf(review.data).length : 0;
   const afterSave = useAfterSave(projectId, appId);
   const accept = useMutation(acceptAppEditsMutationOptions(draftId));
 
   function acceptChosen() {
     accept.mutate(
-      { data: { projectId, draftId, version, pageIds: chosen } },
+      { data: { projectId, draftId, version, ids: chosen } },
       {
         onSuccess: async ({ left, autoPublish }) => {
           await (left > 0
@@ -88,7 +92,7 @@ function AcceptEdits() {
           if (!autoPublish) {
             notify.success(
               `Changed ${name}`,
-              left > 0 ? 'The other pages wait for you here.' : undefined,
+              left > 0 ? 'The others wait for you here.' : undefined,
             );
           }
 
@@ -106,12 +110,12 @@ function AcceptEdits() {
       disabled={
         accept.isPending ||
         review.isFetching ||
-        (chosen.length === 0 && pages.length > 0)
+        (chosen.length === 0 && all > 0)
       }
       onClick={acceptChosen}
     >
       {accept.isPending && <Spinner />}
-      {acceptLabel(chosen.length, pages.length)}
+      {acceptLabel(chosen.length, all)}
     </Button>
   );
 }

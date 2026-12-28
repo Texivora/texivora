@@ -10,10 +10,16 @@ const lifetime = 7 * 24 * 60 * 60 * 1000;
 /** How many drafts of a kind one person keeps in a project. */
 const maximumDrafts = 20;
 
+/** A component of a draft: a new one, or changes to one of the project. */
+export type DraftedComponent = Component & {
+  /** The version of the project's own that was changed. A new one has none. */
+  base?: string | undefined;
+};
+
 /** What only a draft has, for the pages of its app to use. */
 export type Drafted = {
   draftId: string;
-  components: readonly Component[];
+  components: readonly DraftedComponent[];
   collections: readonly QueryCollection[];
   variables: readonly Variable[];
 };

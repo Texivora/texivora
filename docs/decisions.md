@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-27 — An agent changes the components of an app in a draft
+
+A header is on every page, so an agent that could only change pages could not change it without breaking its copies.
+
+- **A component joins the draft with its first change,** as a page does. In the draft, every page already shows it with the changes.
+- **It is an item of its own in the review,** with its changes, the pages that show it, and whether other apps have it. It can be accepted without the pages, and the other way around.
+- **The review draws it by itself,** filled in as its first copy is. Its largest page was the alternative, but there the change can be far down or hidden.
+- **What a component compares to is its content.** All components of a project share one revision, so that revision would warn about every save of any of them.
+- **A component that other apps offer cannot get a link to a page of this app, or a variable only this app has.** The other apps would break. The agent is told to add a prop for it.
+- **An agent cannot delete a saved component yet.** Removing one from the draft takes back its changes.
+
 ## 2026-12-27 — An agent changes the pages of an app in a draft
 
 An agent could only build new apps. Now it can also change the pages of a Web app the project has, and add some.

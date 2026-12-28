@@ -3,12 +3,12 @@ import {
   AccessDeniedError,
   AppDraftError,
   type Component,
-  componentKey,
+  componentReaches,
   componentsDocument,
   componentsDocumentVersion,
   createPageDocument,
   editPage,
-  freeName,
+  expandCopies,
   InvalidPageLinkError,
   iconKey,
   itemPageAddress,
@@ -21,9 +21,11 @@ import {
   PageSlugTakenError,
   pageAddressSlug,
   pageAssetIds,
+  pageDataVariables,
   pageIcons,
   pageRoleOf,
   partName,
+  variableReaches,
 } from '@texivora/kernel';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -31,6 +33,7 @@ import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
 import { Database } from './database';
+import { componentVersion, joinedComponents } from './draft-components';
 import { DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
 import { addPages, addRevisions } from './draft-pages';
@@ -60,6 +63,7 @@ import { savedComponents, writeComponents } from './saved-components';
 import { SiteData } from './site-data';
 import { SitePages, shownImages, siteFiles } from './site-pages';
 import { Themes } from './themes';
+import { Variables } from './variables';
 
 /** How many pages an app has while it is a draft. */
 const maximumPages = 20;
@@ -122,7 +126,7 @@ function changedPage(
 
 /** A component with what is new about it, beside the others a page can use. */
 function changedComponent(
-  { revision, ...item }: DraftComponent,
+  { revision, base, ...item }: DraftComponent,
   { name = item.name, props = item.props, edits = [] }: ComponentInput,
   others: readonly Component[],
 ) {
@@ -152,7 +156,7 @@ function changedComponent(
     );
   }
 
-  return Effect.succeed({ ...changed, revision });
+  return Effect.succeed({ ...changed, revision, base });
 }
 
 /** An empty design of the size Studio starts with, but with no color yet. */
@@ -175,24 +179,11 @@ export function asPage({ id, name, design }: Component) {
   return { id, name, document: design };
 }
 
-/** The project's components with the draft's, each under a name of its own. */
-function joinedComponents(
-  saved: readonly Component[],
-  drafted: readonly DraftComponent[],
-) {
-  return drafted.reduce<Component[]>(
-    (all, { revision: _, ...item }) => {
-      const names = all.map(({ name }) => name);
-      const taken = names.map(componentKey).includes(componentKey(item.name));
-
-      // The project got one of that name since the agent chose it.
-      return [
-        ...all,
-        { ...item, name: taken ? freeName(names, item.name) : item.name },
-      ];
-    },
-    [...saved],
-  );
+/** The pages a design links to. */
+function linkedIds({ nodes }: Pick<PageDocument, 'nodes'>) {
+  return nodes
+    .flatMap(nodeActions)
+    .flatMap((action) => (action.type === 'navigate' ? [action.pageId] : []));
 }
 
 /**
@@ -214,6 +205,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const siteData = yield* SiteData;
   const drawnSites = yield* DrawnSites;
   const pagesService = yield* Pages;
+  const variablesService = yield* Variables;
   const { BETTER_AUTH_URL } = yield* Config;
   const { origin } = new URL(BETTER_AUTH_URL);
 
@@ -298,14 +290,9 @@ const makeAppDrafts = Effect.gen(function* () {
       },
       {
         text: 'The app has no page with this ID to link to',
-        ids: shown.nodes
-          .flatMap(nodeActions)
-          .flatMap((action) =>
-            action.type === 'navigate' &&
-            !linked.some(({ id }) => id === action.pageId)
-              ? [action.pageId]
-              : [],
-          ),
+        ids: linkedIds(shown).filter(
+          (target) => !linked.some(({ id }) => id === target),
+        ),
       },
     ].filter(({ ids }) => ids.length > 0);
 
@@ -355,8 +342,8 @@ const makeAppDrafts = Effect.gen(function* () {
     return page;
   }
 
-  function storedComponent({ name, props, design }: DraftComponent) {
-    return { name, props, design };
+  function storedComponent({ name, props, design, base }: DraftComponent) {
+    return { name, props, design, base };
   }
 
   /** The pages that others can link to, with those the app has already. */
@@ -377,7 +364,7 @@ const makeAppDrafts = Effect.gen(function* () {
 
     return [
       ...saved.filter(({ slug }) => !pageRoleOf(slug)),
-      ...pages.filter(({ base }) => base === null),
+      ...pages.filter(({ isNew }) => isNew),
     ];
   });
 
@@ -426,9 +413,10 @@ const makeAppDrafts = Effect.gen(function* () {
           kind: draftChanges.kind,
           id: draftChanges.resourceId,
           name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
-          base: sql<
-            number | null
-          >`json_extract(${draftChanges.document}, '$.base')`,
+          isNew:
+            sql<boolean>`json_extract(${draftChanges.document}, '$.base') IS NULL`.mapWith(
+              Boolean,
+            ),
         })
         .from(drafts)
         .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
@@ -443,7 +431,7 @@ const makeAppDrafts = Effect.gen(function* () {
     function ofKind(draftId: string, kind: DraftKind) {
       return rows
         .filter((row) => row.draftId === draftId && row.kind === kind)
-        .map(({ id, name }) => ({ id, name }));
+        .map(({ id, name, isNew }) => ({ id, name, isNew }));
     }
 
     return rows
@@ -455,13 +443,7 @@ const makeAppDrafts = Effect.gen(function* () {
         appId: kind === 'edits' ? id : undefined,
         agent: findApprovedAgent(agentId)?.name ?? agentId,
         expiresAt: expiresAt.toISOString(),
-        pages: rows
-          .filter((row) => row.draftId === draftId && row.kind === 'page')
-          .map((page) => ({
-            id: page.id,
-            name: page.name,
-            isNew: page.base === null,
-          })),
+        pages: ofKind(draftId, 'page'),
         components: ofKind(draftId, 'component'),
         collections: ofKind(draftId, 'collection'),
         variables: ofKind(draftId, 'variable'),
@@ -637,6 +619,58 @@ const makeAppDrafts = Effect.gen(function* () {
     return store.removeChange(projectId, draftId, 'component', componentId);
   }
 
+  /**
+   * Whether what changed also works in the other apps that offer a component,
+   * by itself or inside one of theirs. Those have neither this app's pages nor
+   * its variables.
+   */
+  const checkElsewhere = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    saved: readonly Component[],
+    drafted: DraftContents,
+  ) {
+    const components = joinedComponents(saved, drafted.components);
+    const { variables } = yield* variablesService.currentVariables(
+      projectId,
+      drafted,
+    );
+
+    for (const before of saved) {
+      const others = before.scope.apps.filter((app) => app !== partId);
+      const after = components.find(({ id }) => id === before.id)!;
+
+      if (others.length === 0) {
+        continue;
+      }
+
+      // With what the components inside it use.
+      const old = expandCopies(before.design, saved);
+      const current = expandCopies(after.design, components);
+      const links = linkedIds(current).filter(
+        (id) => !linkedIds(old).includes(id),
+      );
+      const values = pageDataVariables(current).filter(
+        (id) => !pageDataVariables(old).includes(id),
+      );
+      const missing = variables.variables.find(
+        (item) =>
+          values.includes(item.id) &&
+          !others.every((app) =>
+            variableReaches(item, { id: before.id, partId: app }),
+          ),
+      );
+
+      if (links.length > 0 || missing) {
+        return yield* Effect.fail(
+          new PageEditError({
+            problem: `${before.name} is offered in other apps too, which do not have ${missing ? `the variable ${missing.name}` : 'the page it would link to'}. Give it a prop for that, which each copy fills in.`,
+          }),
+        );
+      }
+    }
+  });
+
   /** A component with its changes, once it can be saved in the project. */
   const checkedComponent = Effect.fnUntraced(function* (
     projectId: string,
@@ -645,23 +679,59 @@ const makeAppDrafts = Effect.gen(function* () {
     input: ComponentInput,
     drafted: DraftContents,
   ) {
-    const others = drafted.components
-      .filter(({ id }) => id !== saved.id)
-      .map(({ revision: _, ...item }): Component => item);
+    const partId = draft.app.id;
     const { components } = yield* projectComponents(projectId);
-    const item = yield* changedComponent(saved, input, [
-      ...components.components,
-      ...others,
-    ]);
+    const before = components.components.find(({ id }) => id === saved.id);
+
+    // Deleted since the agent changed it, which is final.
+    if (saved.base !== undefined && !before) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'component' }));
+    }
+
+    const others = drafted.components.filter(({ id }) => id !== saved.id);
+    const item = yield* changedComponent(
+      { ...saved, scope: before?.scope ?? saved.scope },
+      input,
+      joinedComponents(
+        components.components.filter(({ id }) => id !== saved.id),
+        others,
+      ),
+    );
+
+    yield* checkElsewhere(projectId, partId, components.components, {
+      ...drafted,
+      components: [...others, item],
+    });
+
     yield* checkPages(
       projectId,
-      draft.app.id,
-      [asPage(item)],
+      partId,
+      [{ ...asPage(item), previous: before?.design }],
       yield* linkedPages(projectId, draft),
       { ...drafted, components: [...others, item] },
     );
 
     return item;
+  });
+
+  /** A component the draft does not change yet, as the project has it now. */
+  const savedComponent = Effect.fnUntraced(function* (
+    projectId: string,
+    { app, edits }: Draft,
+    componentId: string,
+  ) {
+    const { components } = yield* projectComponents(projectId);
+    const item = components.components.find(({ id }) => id === componentId);
+
+    if (!edits || !item || !componentReaches(item, app.id)) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'component' }));
+    }
+
+    return {
+      ...item,
+      revision: 0,
+      base: componentVersion(item),
+    } satisfies DraftComponent;
   });
 
   const addComponent = Effect.fnUntraced(function* (
@@ -709,7 +779,10 @@ const makeAppDrafts = Effect.gen(function* () {
     );
   });
 
-  /** Changes a component, and with it every copy the draft has of it. */
+  /**
+   * Changes a component, and with it every copy of it. The first change to one
+   * the project has already takes it into the draft.
+   */
   const changeComponent = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -723,12 +796,16 @@ const makeAppDrafts = Effect.gen(function* () {
       Effect.gen(function* () {
         const draft = yield* readDraft(projectId, draftId);
         const drafted = yield* readDrafted(draftId, draft.app.id);
-        const saved = drafted.components.find(({ id }) => id === componentId);
+        const own = drafted.components.find(({ id }) => id === componentId);
 
-        if (!saved) {
-          return yield* Effect.fail(new AppDraftError({ reason: 'component' }));
+        if (!own && draft.components.length >= maximumComponents) {
+          return yield* Effect.fail(
+            new AppDraftError({ reason: 'components' }),
+          );
         }
 
+        const saved =
+          own ?? (yield* savedComponent(projectId, draft, componentId));
         const item = yield* checkedComponent(
           projectId,
           draft,
@@ -736,6 +813,22 @@ const makeAppDrafts = Effect.gen(function* () {
           input,
           drafted,
         );
+
+        if (!own) {
+          yield* store.insertChange(
+            projectId,
+            draftId,
+            {
+              kind: 'component',
+              id: componentId,
+              document: storedComponent(item),
+            },
+            roomInDraft(draftId, 'component', maximumComponents),
+          );
+
+          return { ...item, revision: 1 };
+        }
+
         const revision = yield* store.updateChange(
           projectId,
           draftId,
@@ -843,14 +936,21 @@ const makeAppDrafts = Effect.gen(function* () {
       now,
       actorId,
     });
+    const saved = yield* projectComponents(projectId);
+    const { components } = saved.components;
     const valid = yield* checkPages(
       projectId,
       app.id,
-      [...pages, ...drafted.components.map(asPage)],
+      [
+        ...pages,
+        ...drafted.components.map((item) => ({
+          ...asPage(item),
+          previous: components.find(({ id }) => id === item.id)?.design,
+        })),
+      ],
       linked,
       drafted,
     );
-    const saved = yield* projectComponents(projectId);
 
     return {
       guard: sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${saved.revision} AND ${draftUnchanged(draft)} AND ${valid} AND ${data.guard} AND ${images.guard}`,
@@ -863,10 +963,7 @@ const makeAppDrafts = Effect.gen(function* () {
               revision: saved.revision + 1,
               components: yield* parseInput(componentsDocument, {
                 version: componentsDocumentVersion,
-                components: joinedComponents(
-                  saved.components.components,
-                  drafted.components,
-                ),
+                components: joinedComponents(components, drafted.components),
               }),
               actorId,
               updatedAt: now,

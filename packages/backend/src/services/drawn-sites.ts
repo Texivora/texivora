@@ -16,6 +16,7 @@ import {
 } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
 import { Components } from './components';
+import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Icons } from './icons';
 import { SiteData } from './site-data';
@@ -30,6 +31,8 @@ export type UndrawnPage = {
   title: string | null;
   description: string | null;
   document: PageDocument;
+  /** The page whose variables it can show, if that is another one. */
+  dataOf?: string | undefined;
 };
 
 // Gives each page without a pinned slug a unique one derived from its name.
@@ -127,10 +130,10 @@ const makeDrawnSites = Effect.gen(function* () {
     );
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(project.id);
-    const components = [
-      ...saved.components.components,
-      ...(drafted?.components ?? []),
-    ];
+    const components = joinedComponents(
+      saved.components.components,
+      drafted?.components,
+    );
     const documents = savedDocuments.map((document) =>
       expandCopies(document, components),
     );
@@ -182,6 +185,7 @@ const makeDrawnSites = Effect.gen(function* () {
       id: page.id,
       name: page.name,
       document: documents[index]!,
+      dataOf: page.dataOf,
     }));
     const siteVariables = yield* siteData.pagesVariables(
       project.id,

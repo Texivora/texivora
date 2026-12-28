@@ -185,4 +185,5 @@ Agreed on 2026-12-24.
 
 - **Live alerts are built:** a pop-up and the notifications say what an agent proposed or built, with the changes, **Review** and **Discard**. The Theme page shows the changes that are waiting for it.
 - **The view of theme changes is built:** each change before and after, to accept all or some. Apps an agent built keep their preview, as everything in them is new.
-- **Changing the pages of an app is built:** an agent changes, adds and compares pages of a Web app in a draft, and the person accepts all or some. Components come next, then collections with their items.
+- **Changing the pages of an app is built:** an agent changes, adds and compares pages of a Web app in a draft, and the person accepts all or some.
+- **Changing its components is built,** in the same drafts and the same review. Collections with their items and variables come next, then deleting things and changing redirects.

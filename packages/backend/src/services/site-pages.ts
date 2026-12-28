@@ -114,7 +114,13 @@ const maximumItemElements = 40_000;
 const maximumItemCharacters = 20_000_000;
 
 /** A page about to be drawn, with its copies expanded. */
-export type DataPage = { id: string; name: string; document: PageDocument };
+export type DataPage = {
+  id: string;
+  name: string;
+  document: PageDocument;
+  /** The page whose variables it can show, if that is another one. */
+  dataOf?: string | undefined;
+};
 
 /** One published item of a collection, with what its own pages show. */
 export type SiteItem = {

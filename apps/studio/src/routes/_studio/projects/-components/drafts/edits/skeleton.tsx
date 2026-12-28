@@ -8,49 +8,47 @@ import { useListedDraft } from '../../../-hooks/app-edits';
 import { SitePreviewSkeleton } from '../../site-preview';
 import { DraftArea, DraftSite } from '../layout';
 import {
-  EditedPageBadge,
-  EditedPageBar,
-  EditedPageItem,
-  EditedPagePreview,
-  EditedPages,
+  EditBadge,
+  EditBar,
+  EditGroup,
+  EditItem,
+  EditPreview,
   EditsLayout,
   EditsList,
 } from './layout';
 
-/** The review while it loads. The list of drafts knows its pages already. */
+type ListedEdit = { id: string; name: string; isNew: boolean };
+
+/** The review while it loads. The list of drafts knows its changes already. */
 export function EditsSkeleton() {
   const { data: listed } = useListedDraft();
   // As the review lists them, with the new ones last.
   const pages = (listed?.pages ?? []).toSorted(
     (one, other) => Number(one.isNew) - Number(other.isNew),
   );
+  const components = (listed?.components ?? []).filter(({ isNew }) => !isNew);
 
   return (
     <DraftArea role='status' aria-label='Loading the changes'>
       <EditsLayout>
         <EditsList>
-          <EditedPages>
-            {pages.map(({ id, name, isNew }) => (
-              <EditedPageItem key={id}>
-                <EditedPageBar>
-                  <Checkbox checked disabled aria-hidden='true' />
-                  <span className='min-w-0 flex-1 truncate font-medium'>
-                    {name}
-                  </span>
-                  <EditedPageBadge isNew={isNew} />
-                </EditedPageBar>
-                {!isNew && (
-                  <div className='space-y-1.5'>
-                    <Skeleton className='h-4 w-48' />
-                    <Skeleton className='h-4 w-40' />
-                  </div>
-                )}
-              </EditedPageItem>
-            ))}
-          </EditedPages>
+          {pages.length > 0 && (
+            <EditGroup title='Pages'>
+              {pages.map((page) => (
+                <ListedItem key={page.id} edit={page} />
+              ))}
+            </EditGroup>
+          )}
+          {components.length > 0 && (
+            <EditGroup title='Components'>
+              {components.map((component) => (
+                <ListedItem key={component.id} edit={component} />
+              ))}
+            </EditGroup>
+          )}
         </EditsList>
-        <EditedPagePreview>
-          <EditedPageBar>
+        <EditPreview>
+          <EditBar>
             <Skeleton className='h-4 w-24' />
             <SegmentedControl
               aria-label='Version'
@@ -72,12 +70,30 @@ export function EditsSkeleton() {
                 After
               </SegmentedControlItem>
             </SegmentedControl>
-          </EditedPageBar>
+          </EditBar>
           <DraftSite>
             <SitePreviewSkeleton />
           </DraftSite>
-        </EditedPagePreview>
+        </EditPreview>
       </EditsLayout>
     </DraftArea>
+  );
+}
+
+function ListedItem({ edit: { name, isNew } }: { edit: ListedEdit }) {
+  return (
+    <EditItem>
+      <EditBar>
+        <Checkbox checked disabled aria-hidden='true' />
+        <span className='min-w-0 flex-1 truncate font-medium'>{name}</span>
+        <EditBadge isNew={isNew} />
+      </EditBar>
+      {!isNew && (
+        <div className='space-y-1.5'>
+          <Skeleton className='h-4 w-48' />
+          <Skeleton className='h-4 w-40' />
+        </div>
+      )}
+    </EditItem>
   );
 }

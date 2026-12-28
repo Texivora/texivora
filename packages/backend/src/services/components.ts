@@ -22,6 +22,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, componentsReleased } from './autosaves';
 import { Database } from './database';
+import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -211,10 +212,10 @@ const makeComponents = Effect.gen(function* () {
     drafted?: Drafted,
   ) {
     const saved = yield* currentComponents(projectId);
-    const components = [
-      ...saved.components.components,
-      ...(drafted?.components ?? []),
-    ];
+    const components = joinedComponents(
+      saved.components.components,
+      drafted?.components,
+    );
     const valid = pages.every(({ document, previous }) => {
       // A copy the page already had, the same element of the same component,
       // stays; a new one, even of the same component, needs it in this app.

@@ -8,28 +8,29 @@ import {
 } from '@texivora/ui/components/segmented-control';
 import { useAppEdits } from '../../../-hooks/app-edits';
 import {
+  type AppEdit,
   acceptAppEditsMutationOptions,
-  type EditedPage,
+  editsOf,
   savedAppQueryOptions,
 } from '../../../-utils/app-edits';
 import { assetUrl } from '../../../-utils/asset-files';
 import { SitePreview, SitePreviewSkeleton } from '../../site-preview';
 import { DraftArea, DraftSite } from '../layout';
+import { ComponentChanges, PageChanges } from './changes';
 import {
-  EditedPageBadge,
-  EditedPageBar,
-  EditedPageItem,
-  EditedPagePreview,
-  EditedPages,
+  EditBadge,
+  EditBar,
+  EditGroup,
+  EditItem,
+  EditPreview,
   EditsLayout,
   EditsList,
 } from './layout';
-import { PageChanges } from './page-changes';
 import { EditsSkeleton } from './skeleton';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
-/** Every page an agent changed, before and after, to take all or some. */
+/** Everything an agent changed, before and after, to take all or some. */
 export function EditsReview() {
   const { draftId } = draftRoute.useParams();
   const { review } = useAppEdits();
@@ -68,64 +69,90 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { pages, current } = useShownPage();
+  const { pages, components, current } = useShownEdit();
 
   return (
     <EditsLayout>
       <EditsList>
-        <EditedPages aria-label='Changed pages'>
-          {pages.map((page) => (
-            <EditedPageItem
-              key={page.id}
-              aria-current={page === current ? 'page' : undefined}
-            >
-              <EditedPageBar>
-                <ChoosePage page={page} />
-                <OpenPage page={page} />
-                <EditedPageBadge isNew={!page.before} />
-              </EditedPageBar>
-              <PageChanges page={page} />
-              {page.before?.changedSince && (
-                <p className='rounded-md bg-warning-muted p-2 text-xs'>
-                  This page was saved again after the agent started on it.
-                  Accepting replaces what was saved.
-                </p>
-              )}
-            </EditedPageItem>
-          ))}
-        </EditedPages>
-        <AddedWithPages />
+        {pages.length > 0 && (
+          <EditGroup title='Pages'>
+            {pages.map((page) => (
+              <EditItem
+                key={page.id}
+                aria-current={page === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={page} />
+                  <OpenEdit edit={page} />
+                  <EditBadge isNew={!page.before} />
+                </EditBar>
+                <PageChanges page={page} />
+                {page.before?.changedSince && <ChangedSince />}
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
+        {components.length > 0 && (
+          <EditGroup title='Components'>
+            {components.map((component) => (
+              <EditItem
+                key={component.id}
+                aria-current={component === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={component} />
+                  <OpenEdit edit={component} />
+                  <EditBadge isNew={false} />
+                </EditBar>
+                <ComponentChanges component={component} />
+                {component.before.changedSince && <ChangedSince />}
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
+        <AddedWithEdits />
       </EditsList>
-      <PageComparison />
+      <EditComparison />
     </EditsLayout>
   );
 }
 
+function ChangedSince() {
+  return (
+    <p className='rounded-md bg-warning-muted p-2 text-xs'>
+      This was saved again after the agent started on it. Accepting replaces
+      what was saved.
+    </p>
+  );
+}
+
 /**
- * The page to look at: the one chosen in the list, or the one that a link in
- * the site led to, before or after the changes.
+ * The page or component to look at: the one chosen in the list, or the page
+ * that a link in the site led to, before or after the changes.
  */
-function useShownPage() {
+function useShownEdit() {
   const { projectId, draftId } = draftRoute.useParams();
   const { review } = useAppEdits();
-  const { files = [], pages = [] } = review.data ?? {};
+  const { files = [], pages = [], components = [] } = review.data ?? {};
   const { page: linked, change, version = 'after' } = draftRoute.useSearch();
   const saved = useQuery({
     ...savedAppQueryOptions(projectId, draftId),
     enabled: version === 'before',
   });
-  const site = version === 'before' ? saved.data : { files, pages };
+  const all = review.data ? editsOf(review.data) : [];
+  const site = version === 'before' ? saved.data : { files, pages: all };
 
-  function fileOf({ id }: EditedPage) {
+  function fileOf({ id }: AppEdit) {
     return site?.pages.find((page) => page.id === id)?.file;
   }
 
   const current = linked
-    ? pages.find((page) => fileOf(page) === linked)
-    : (pages.find(({ id }) => id === change) ?? pages[0]);
+    ? all.find((edit) => fileOf(edit) === linked)
+    : (all.find(({ id }) => id === change) ?? all[0]);
 
   return {
     pages,
+    components,
     current,
     version,
     saved,
@@ -134,7 +161,7 @@ function useShownPage() {
   };
 }
 
-function ChoosePage({ page: { id, name } }: { page: EditedPage }) {
+function ChooseEdit({ edit: { id, name } }: { edit: AppEdit }) {
   const { chosen } = useAppEdits();
   const navigate = useNavigate();
 
@@ -158,7 +185,7 @@ function ChoosePage({ page: { id, name } }: { page: EditedPage }) {
   );
 }
 
-function OpenPage({ page: { id, name } }: { page: EditedPage }) {
+function OpenEdit({ edit: { id, name } }: { edit: AppEdit }) {
   const navigate = useNavigate();
 
   return (
@@ -192,7 +219,7 @@ const addedKinds = [
 ] as const;
 
 /** What else the draft has, which comes with whatever is accepted first. */
-function AddedWithPages() {
+function AddedWithEdits() {
   const { review } = useAppEdits();
   const added = review.data?.added;
   const kinds = addedKinds.filter(({ key }) => added?.[key].length);
@@ -218,11 +245,11 @@ function AddedWithPages() {
   );
 }
 
-/** A page as it is, or with the changes. */
-function PageComparison() {
+/** A page or component as it is, or with the changes. */
+function EditComparison() {
   const { projectId } = draftRoute.useParams();
   const navigate = useNavigate();
-  const { current, version, saved, files, file } = useShownPage();
+  const { current, version, saved, files, file } = useShownEdit();
 
   function show(next: string) {
     void navigate({
@@ -238,8 +265,8 @@ function PageComparison() {
   }
 
   return (
-    <EditedPagePreview>
-      <EditedPageBar>
+    <EditPreview>
+      <EditBar>
         <p className='truncate text-sm font-medium'>{current?.name}</p>
         <SegmentedControl
           aria-label='Version'
@@ -258,12 +285,12 @@ function PageComparison() {
             After
           </SegmentedControlItem>
         </SegmentedControl>
-      </EditedPageBar>
+      </EditBar>
       <DraftSite>
         {version === 'before' && saved.isPending && (
           <SitePreviewSkeleton
             role='status'
-            aria-label='Loading the page before the changes'
+            aria-label='Loading it before the changes'
           />
         )}
         {version === 'before' && saved.isError && (
@@ -292,6 +319,6 @@ function PageComparison() {
           />
         )}
       </DraftSite>
-    </EditedPagePreview>
+    </EditPreview>
   );
 }

@@ -107,7 +107,8 @@ const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
 const acceptEditsInput = acceptInput.extend({
-  pageIds: z.array(z.uuid()).max(20),
+  /** The pages and components to accept. */
+  ids: z.array(z.uuid()).max(100),
 });
 
 /**
@@ -348,10 +349,10 @@ export const appDrafts = {
   acceptEdits: define
     .member('app_draft.accept_edits')
     .input(acceptEditsInput)
-    .run(({ projectId, draftId, version, pageIds }) =>
+    .run(({ projectId, draftId, version, ids }) =>
       Effect.gen(function* () {
         const accepted = yield* AppEdits.use((service) =>
-          service.acceptEdits(projectId, draftId, version, pageIds),
+          service.acceptEdits(projectId, draftId, version, ids),
         );
         // After the save commits, so a failed publish never loses the save.
         const autoPublish = yield* Sites.use((service) =>
