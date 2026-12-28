@@ -39,7 +39,25 @@ function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
   });
 }
 
-test('a stacked PR is neither checked nor reported as passed', () => {
+test('a stacked PR starts no machine and is not reported as passed', () => {
+  for (const [event, base, runs] of [
+    ['pull_request', 'feat/below', false],
+    ['pull_request', 'main', true],
+    ['push', undefined, true],
+    ['workflow_dispatch', undefined, true],
+  ]) {
+    const github = {
+      event_name: event,
+      event: base ? { pull_request: { base: { ref: base } } } : {},
+    };
+    assert.equal(jobRuns('affected', { github }), runs, `${event}: ${base}`);
+  }
+
+  const needs = { affected: { result: 'skipped', outputs: { stacked: '' } } };
+  assert.equal(jobRuns('passed', { needs }), false);
+});
+
+test('a PR moved onto another one is neither checked nor reported as passed', () => {
   for (const job of ['checks', 'passed']) {
     for (const [stacked, runs] of [
       ['true', false],

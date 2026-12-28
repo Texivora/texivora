@@ -3,9 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
-  # A PR stacked on another branch starts no run, so pushing to a stack costs
-  # nothing. The commit and push hooks ran the same checks, and main runs them
-  # again before it deploys, with every browser test of the affected apps.
+  # GitHub starts a run for every PR of a stack on main, whatever `branches`
+  # says. The jobs below skip those on top of another PR before a machine starts,
+  # so pushing to a stack costs nothing. The commit and push hooks ran the same
+  # checks, and main runs them again before it deploys, with every browser test
+  # of the affected apps.
   # Moving such a PR onto main starts none either, only its next push does.
   # Start one earlier with a manual run on its branch.
   pull_request:
@@ -24,6 +26,7 @@ jobs:
   # Installs nothing, so the jobs below start within seconds and run together.
   affected:
     name: Choose checks
+    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,7 +48,7 @@ jobs:
         with:
           fetch-depth: 0
       # gh stack opens each PR against main and moves it onto the branch below
-      # a moment later. The event still names main, so the base is read now.
+      # a moment later. That event still names main, so the base is read now.
       - id: base
         if: github.event_name == 'pull_request'
         env:
@@ -164,7 +167,7 @@ jobs:
     name: CI passed
     needs: [affected, checks, integration, e2e]
     # Says nothing about a stacked PR, which was not checked.
-    if: always() && needs.affected.outputs.stacked != 'true'
+    if: always() && needs.affected.result != 'skipped' && needs.affected.outputs.stacked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
