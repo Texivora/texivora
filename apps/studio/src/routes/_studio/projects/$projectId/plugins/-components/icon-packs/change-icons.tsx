@@ -41,7 +41,7 @@ export function ChangeIcons({ plugin }: { plugin: ProjectPlugin }) {
   const [saving, setSaving] = useState(false);
 
   // An open pack stays as its makers published it.
-  if (!plugin.editable?.credits) {
+  if (!plugin.editable || plugin.origin) {
     return null;
   }
 

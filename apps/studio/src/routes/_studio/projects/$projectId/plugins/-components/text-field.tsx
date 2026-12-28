@@ -7,36 +7,22 @@ import {
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 
-/** What a form asks about who made a pack, by the name of its field. */
-export const creditFields = [
-  { name: 'author', label: 'Made by', placeholder: '', hint: undefined },
-  {
-    name: 'license',
-    label: 'License',
-    placeholder: 'Our own icons',
-    hint: 'How you may use them, such as the license you bought.',
-  },
-  {
-    name: 'website',
-    label: 'Website',
-    placeholder: 'https://',
-    hint: 'Where their license is, or your own site if you drew them.',
-  },
-] as const;
-
-/** One line of text about a pack. */
-export function PackField({
+/** One line of text about a plugin. */
+export function PluginTextField({
   field,
   label,
   placeholder,
   hint,
+  type,
 }: {
   field: AnyFieldApi;
   label: string;
-  placeholder?: string;
+  placeholder?: string | undefined;
   hint?: string | undefined;
+  /** What it is, for the keyboard of a phone. The schema checks it. */
+  type?: 'text' | 'url';
 }) {
-  const id = `pack-${field.name}`;
+  const id = `plugin-${field.name}`;
   const { isValid, errors } = field.state.meta;
 
   return (
@@ -45,6 +31,7 @@ export function PackField({
       <Input
         id={id}
         placeholder={placeholder}
+        inputMode={type}
         autoComplete='off'
         aria-invalid={!isValid}
         value={field.state.value}

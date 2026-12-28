@@ -70,7 +70,9 @@ const makeIcons = Effect.gen(function* () {
           id: pluginInstallations.pluginId,
           digest: pluginInstallations.artifactDigest,
           name: sql<string>`json_extract(${workspacePlugins.definition}, '$.name')`,
-          author: workspacePlugins.author,
+          author: sql<
+            string | null
+          >`json_extract(${workspacePlugins.definition}, '$.author.name')`,
           origin: workspacePlugins.origin,
           license: sql<string>`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
         })

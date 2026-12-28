@@ -1,4 +1,3 @@
-import type { Plugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import { defineIconPack, type NewIconPack } from '../packs/define';
 import { readUsableIcons } from '../packs/read';
@@ -27,7 +26,7 @@ export type OpenPack = z.infer<typeof listedPack> & {
   /** What a workspace that has it calls the place it came from. */
   origin: string;
   /** The plugin it becomes, to show before anything of it is read. */
-  plugin: Plugin<'assets'>;
+  plugin: ReturnType<typeof defineIconPack>;
 };
 
 function unreachable() {
@@ -73,13 +72,15 @@ export async function listOpenPacks() {
         return [];
       }
 
+      const origin = `iconify:${prefix}`;
       const plugin = defineIconPack({
         ...readFacts(data),
+        origin,
         icons: data.total,
         samples: data.samples,
       });
 
-      return [{ ...data, prefix, origin: `iconify:${prefix}`, plugin }];
+      return [{ ...data, prefix, origin, plugin }];
     })
     .sort((first, second) => first.name.localeCompare(second.name));
 }

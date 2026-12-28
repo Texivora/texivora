@@ -152,7 +152,6 @@ const makeIconPacks = Effect.gen(function* () {
         actorId: actor.id,
         origin,
         version,
-        author: pack.author.name,
         definition: JSON.stringify(
           defineIconPack({ ...pack, samples: Object.keys(pack.samples) }),
         ),
@@ -309,6 +308,18 @@ const makeIconPacks = Effect.gen(function* () {
       );
     }
 
+    const definition = readDefinition(plugin.definition);
+
+    // Only plugins with icons get this far, which their type does not say.
+    if (definition.type !== 'assets') {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const changed = replaceIcons(definition, {
+      icons,
+      samples: Object.keys(JSON.parse(drawings)),
+    });
+
     yield* refuseShown(pluginId, removed);
     yield* storage.put(
       packKey(digest, 'index'),
@@ -327,13 +338,7 @@ const makeIconPacks = Effect.gen(function* () {
             digest,
             icons,
             drawings,
-            definition: JSON.stringify(
-              replaceIcons(
-                readDefinition(plugin.definition),
-                { icons, samples: Object.keys(JSON.parse(drawings)) },
-                plugin,
-              ),
-            ),
+            definition: JSON.stringify(changed),
           })
           .where(eq(workspacePlugins.id, pluginId)),
         db

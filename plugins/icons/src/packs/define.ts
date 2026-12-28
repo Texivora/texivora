@@ -55,30 +55,7 @@ export const iconChange = z.strictObject({
   samples: newIconPack.shape.samples,
 });
 
-/** What can be changed about a pack without changing its icons. */
-export const iconPackDetails = z.strictObject({
-  name: newIconPack.shape.name,
-  /** Left empty, it says how many icons it has and who made them. */
-  description: z.string().trim().max(300),
-  /** Who made it, for one that someone brought. An open pack keeps its own. */
-  credits: z
-    .strictObject({
-      author: newIconPack.shape.author.shape.name,
-      license: newIconPack.shape.license,
-    })
-    .optional(),
-});
-
 export type NewIconPack = z.infer<typeof newIconPack>;
-
-/** What is known of a pack besides its definition. */
-type Counted = { icons: number; author: string | null };
-
-function describeIcons({ icons, author }: Counted) {
-  const count = `${icons.toLocaleString('en-US')} ${icons === 1 ? 'icon' : 'icons'}`;
-
-  return author ? `${count} by ${author}.` : `${count}.`;
-}
 
 /** What the page of a pack shows, with some of its icons. */
 function aboutIcons(samples: readonly string[]): AboutSection[] {
@@ -98,73 +75,43 @@ function aboutIcons(samples: readonly string[]): AboutSection[] {
 /** Defines the plugin that brings a pack of icons, whatever they are from. */
 export function defineIconPack({
   name,
+  origin,
   author,
   license,
   icons,
   samples,
-}: Pick<NewIconPack, 'name' | 'author' | 'license' | 'icons'> & {
+}: Pick<NewIconPack, 'name' | 'origin' | 'author' | 'license' | 'icons'> & {
   /** The names of the icons its page shows. */
   samples: readonly string[];
-}): Plugin<'assets'> {
+}) {
   return definePlugin({
     type: 'assets',
     name,
+    author: { name: author.name },
+    // Whoever made an open pack has to stay named the way they ask.
+    editable: origin
+      ? ['name', 'description']
+      : ['name', 'description', 'author', 'license'],
     about: {
-      description: describeIcons({ icons, author: author.name }),
       category: 'Icons',
       ...(author.url && {
         sources: { website: { label: 'Website', url: author.url } },
       }),
       sections: aboutIcons(samples),
     },
-    icons: { file: './icons.json', license },
+    icons: { file: './icons.json', license, count: icons },
   });
 }
 
-/** What someone wrote about a pack, or nothing if that was left to us. */
-export function ownDescription({ about }: Plugin<'assets'>, counted: Counted) {
-  const description = about?.description ?? '';
-
-  return description === describeIcons(counted) ? '' : description;
-}
-
-/** The plugin of a pack that is called or credited in another way. */
-export function editIconPack(
-  plugin: Plugin<'assets'>,
-  { name, description, credits }: z.infer<typeof iconPackDetails>,
-  { icons, author }: Counted,
-): Plugin<'assets'> {
-  return definePlugin({
-    ...plugin,
-    name,
-    about: {
-      ...plugin.about,
-      description:
-        description ||
-        describeIcons({ icons, author: credits?.author ?? author }),
-    },
-    icons: {
-      ...plugin.icons!,
-      ...(credits && { license: credits.license }),
-    },
-  });
-}
-
-/** The plugin of a pack that has other icons than `before`. */
+/** The plugin of a pack that gets other icons. */
 export function replaceIcons(
   plugin: Plugin<'assets'>,
   { icons, samples }: { icons: number; samples: readonly string[] },
-  before: Counted,
-): Plugin<'assets'> {
+) {
   return definePlugin({
     ...plugin,
-    about: {
-      ...plugin.about,
-      description:
-        ownDescription(plugin, before) ||
-        describeIcons({ icons, author: before.author }),
-      sections: aboutIcons(samples),
-    },
+    about: { ...plugin.about, sections: aboutIcons(samples) },
+    icons: { ...plugin.icons!, count: icons },
   });
 }
 

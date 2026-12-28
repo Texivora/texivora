@@ -6,20 +6,20 @@ import {
   workspacePlugins,
 } from '@texivora/database/schema';
 import {
-  editIconPack,
-  iconPackDetails,
-  ownDescription,
-} from '@texivora/icons-plugin';
-import {
   AccessDeniedError,
   iconDrawing,
   iconName,
   WorkspacePluginError,
 } from '@texivora/kernel';
-import { type Plugin, pluginSchema } from '@texivora/plugin-sdk';
+import {
+  LockedFieldError,
+  loadPlugin,
+  pluginChangesSchema,
+} from '@texivora/plugin-sdk';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
+import { InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
@@ -34,15 +34,14 @@ export type WorkspacePlugin = typeof workspacePlugins.$inferSelect;
 const drawnIcons = z.record(iconName, iconDrawing);
 
 /** What the owner of a workspace can change about a plugin of theirs. */
-export const pluginChanges = iconPackDetails.extend({
+export const pluginChanges = pluginChangesSchema.extend({
   /** The projects that can use it, or null for all of the workspace. */
   projects: z.array(z.uuid()).min(1).max(1000).nullable(),
 });
 
 /** A plugin's definition as it was stored. */
 export function readDefinition(definition: string) {
-  // The schema checks it, but its type does not say which kinds there are.
-  return pluginSchema.parse(JSON.parse(definition)) as Plugin<'assets'>;
+  return loadPlugin(JSON.parse(definition));
 }
 
 const projectIds = z.array(z.string()).nullable();
@@ -200,14 +199,14 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     const plugin = yield* requirePlugin(workspaceId, pluginId, 'ready');
     const { projects: allowedProjects, ...details } = changes;
 
-    // Whoever made an open pack has to stay named the way they ask.
-    if (details.credits && plugin.origin) {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
-    }
-
-    const definition = readDefinition(plugin.definition);
-    const author = details.credits?.author ?? plugin.author;
-    const changed = editIconPack(definition, details, plugin);
+    // The plugin itself says what its owner can change.
+    const changed = yield* Effect.try({
+      try: () => readDefinition(plugin.definition).edit(details),
+      catch: (cause) =>
+        cause instanceof LockedFieldError
+          ? new AccessDeniedError(undefined)
+          : new InvalidInputError(undefined, { cause }),
+    });
     const allowed = allowedProjects && JSON.stringify(allowedProjects);
     const refuseLeftOut = allowedProjects
       ? refuseUsed(pluginId, allowedProjects)
@@ -220,7 +219,6 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         db
           .update(workspacePlugins)
           .set({
-            author,
             definition: JSON.stringify(changed),
             projects: allowed,
           })
@@ -316,19 +314,10 @@ const makeWorkspacePlugins = Effect.gen(function* () {
             drawings,
             plugin,
             offered: allowed === null || allowed.includes(projectId),
-            /** What its owner can change, as it is now. */
+            /** What its owner edits it from: the plugin itself, and its projects. */
             editable:
               owned && row.workspaceId
-                ? {
-                    description: ownDescription(plugin, row),
-                    credits: row.origin
-                      ? null
-                      : {
-                          author: row.author ?? '',
-                          license: plugin.icons!.license,
-                        },
-                    projects: allowed,
-                  }
+                ? { definition: row.definition, projects: allowed }
                 : undefined,
           };
         }),

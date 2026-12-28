@@ -8,7 +8,7 @@ import {
   workspacePlugins,
 } from '@texivora/database/schema';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
@@ -335,10 +335,8 @@ it('changes what a plugin says and which projects can use it', async () => {
   const changes = {
     name: 'Brand',
     description: '',
-    credits: {
-      author: 'Studio North',
-      license: { name: 'Bought', url: 'https://example.com/terms' },
-    },
+    author: { name: 'Studio North' },
+    license: { name: 'Bought', url: 'https://example.com/terms' },
     projects: [project.id],
   };
   const change = (more: Partial<typeof changes>, projectId = project.id) =>
@@ -351,11 +349,7 @@ it('changes what a plugin says and which projects can use it', async () => {
     name: 'Brand',
     description: '1 icon by Studio North.',
     offered: true,
-    editable: {
-      description: '',
-      credits: changes.credits,
-      projects: [project.id],
-    },
+    editable: { projects: [project.id] },
   });
   // What a site publishes names whoever made them, as it says now.
   const { licenses } = await createIcons(db, ownerId, bucket).drawings(
@@ -524,12 +518,15 @@ it('keeps an open pack crediting who made it', async () => {
   const changes = { name: 'Ours', description: 'For buttons', projects: null };
   const { license } = newPack(1);
 
-  await expect(
-    own.changePlugin(project.id, pluginId, {
-      ...changes,
-      credits: { author: 'Us', license },
-    }),
-  ).rejects.toMatchObject({ code: 'access_denied' });
+  for (const credits of [{ author: { name: 'Us' } }, { license }]) {
+    await expect(
+      own.changePlugin(project.id, pluginId, {
+        ...changes,
+        ...credits,
+      }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  }
+
   // Nor can its icons be other ones than were published.
   await expect(
     packs.startIconChange(project.id, pluginId, {
@@ -931,4 +928,57 @@ it('keeps the packs that came with Texivora in projects that have them', async (
   expect(await owner.listPlugins(project.id)).toMatchObject([
     { id: own.pluginId },
   ]);
+});
+
+it('lets packs from before plugins could be edited be edited like new ones', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const open = await addPack(ownerId, project.id);
+  const brought = await addPack(ownerId, project.id, 'Brand');
+
+  const store = (
+    pluginId: string,
+    origin: string | null,
+    author: string | null,
+    description: string,
+  ) => {
+    const definition = JSON.stringify({
+      type: 'assets',
+      name: 'Before',
+      about: { category: 'Icons', description },
+      icons: { file: './icons.json', license: newPack(1).license },
+    });
+
+    return db.run(
+      sql`UPDATE workspace_plugins SET origin = ${origin}, author = ${author}, icons = 1200, definition = ${definition} WHERE id = ${pluginId}`,
+    );
+  };
+
+  // The first ones only named their author in the description made for them.
+  await store(open.pluginId, 'iconify:before', null, '1,200 icons by Someone.');
+  await store(brought.pluginId, null, 'Us', 'For buttons');
+  await migrate('0050_plugin_editing.sql');
+
+  const plugins = await owner.listPlugins(project.id);
+
+  const find = (pluginId: string) => {
+    const { description, author, editable } = plugins.find(
+      ({ id }) => id === pluginId,
+    )!;
+
+    return { description, author, ...JSON.parse(editable!.definition) };
+  };
+
+  expect(find(open.pluginId)).toMatchObject({
+    description: '1,200 icons by Someone.',
+    author: { name: 'Someone' },
+    editable: ['name', 'description'],
+    about: { category: 'Icons' },
+    icons: { count: 1200 },
+  });
+  expect(find(open.pluginId).about.description).toBeUndefined();
+  expect(find(brought.pluginId)).toMatchObject({
+    description: 'For buttons',
+    author: { name: 'Us' },
+    editable: ['name', 'description', 'author', 'license'],
+  });
 });

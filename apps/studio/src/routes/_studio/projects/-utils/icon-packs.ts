@@ -17,7 +17,6 @@ import {
   sendIcons,
 } from '@texivora/icons-plugin';
 import type { OpenPack } from '@texivora/icons-plugin/open-packs';
-import { describePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import {
   discardIconPack,
@@ -114,7 +113,7 @@ function listOpenPack(openPack: OpenPack): ListedPlugin {
   const { origin, plugin } = openPack;
 
   return {
-    ...describePlugin(plugin),
+    ...plugin.describe(),
     id: origin,
     version: '',
     origin,

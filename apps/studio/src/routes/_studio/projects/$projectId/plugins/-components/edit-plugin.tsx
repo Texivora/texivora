@@ -20,16 +20,15 @@ import {
   FieldSet,
 } from '@texivora/ui/components/field';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { cn } from '@texivora/ui/lib/utils';
+import { useState } from 'react';
 import { notify } from '../../../../-utils/notify';
 import { useWorkspaceProjects } from '../../../-hooks/project-access';
 import {
   changePluginMutationOptions,
   pluginForm,
-  pluginValues,
 } from '../../../-utils/edit-plugin';
 import type { ProjectPlugin } from '../../../-utils/plugins';
-import { creditFields, PackField } from './icon-packs/pack-field';
+import { PluginTextField } from './text-field';
 
 const pluginRoute = getRouteApi(
   '/_studio/projects/$projectId/plugins/$pluginId',
@@ -97,20 +96,19 @@ function PluginForm({
 }) {
   const { projectId } = pluginRoute.useParams();
   const projects = useWorkspaceProjects();
-  const hasCredits = editable.credits !== null;
-  const schema = pluginForm(hasCredits);
-  const save = useMutation(
-    changePluginMutationOptions(projectId, plugin.id, hasCredits),
+  const [{ fields, schema, defaultValues }] = useState(() =>
+    pluginForm(editable, projects),
   );
+  const save = useMutation(changePluginMutationOptions(projectId, plugin.id));
   const form = useForm({
-    defaultValues: pluginValues(plugin, editable, projects),
+    defaultValues,
     validators: { onSubmit: schema },
     onSubmit: ({ value }) => {
       const values = schema.parse(value);
 
       save.mutate(values, {
         onSuccess: () => {
-          notify.success(`Saved ${values.name}`);
+          notify.success(`Saved ${values.plugin.name ?? plugin.name}`);
           onDone();
         },
       });
@@ -127,26 +125,20 @@ function PluginForm({
     >
       {/* Only the fields scroll, so saving and its errors stay in view. */}
       <div className='-mx-1 min-h-0 space-y-5 overflow-y-auto p-1'>
-        <div className={cn('grid gap-4', hasCredits && 'sm:grid-cols-2')}>
-          <form.Field name='name'>
-            {(field) => <PackField field={field} label='Name' />}
-          </form.Field>
-          {hasCredits &&
-            creditFields.map(({ name, ...texts }) => (
-              <form.Field key={name} name={name}>
-                {(field) => <PackField field={field} {...texts} />}
-              </form.Field>
-            ))}
+        <div className='space-y-4'>
+          {fields.map(({ name, label, type, placeholder }) => (
+            <form.Field key={name} name={`plugin.${name}`}>
+              {(field) => (
+                <PluginTextField
+                  field={field}
+                  label={label}
+                  type={type}
+                  placeholder={placeholder}
+                />
+              )}
+            </form.Field>
+          ))}
         </div>
-        <form.Field name='description'>
-          {(field) => (
-            <PackField
-              field={field}
-              label='Description'
-              hint='Leave it empty to show how many icons it has and who made them.'
-            />
-          )}
-        </form.Field>
         <FieldSet className='gap-3'>
           <FieldLegend variant='label'>Who can use it</FieldLegend>
           <form.Field name='everywhere'>

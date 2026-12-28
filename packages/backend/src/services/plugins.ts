@@ -9,7 +9,6 @@ import {
   PluginInUseError,
   pageIcons,
 } from '@texivora/kernel';
-import { describePlugin } from '@texivora/plugin-sdk';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -81,14 +80,14 @@ const makePlugins = Effect.gen(function* () {
           );
 
           return {
-            ...describePlugin(plugin),
+            ...plugin.describe(),
             id,
             version,
             /** Where its content comes from, if it was copied from somewhere. */
             origin,
             /** Whether this project can install it. */
             offered,
-            /** What the person can change about it, for one they own. */
+            /** What the person edits it from, for one they own. */
             editable,
             /** The icons its description names, by their name. */
             drawings,

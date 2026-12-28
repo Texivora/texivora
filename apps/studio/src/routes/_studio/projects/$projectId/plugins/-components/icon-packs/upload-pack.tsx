@@ -9,13 +9,30 @@ import {
   uploadedPack,
   uploadPackMutationOptions,
 } from '../../../../-utils/icon-packs';
-import { creditFields, PackField } from './pack-field';
+import { PluginTextField } from '../text-field';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
 import { LeftOutFiles, SvgPackPreview } from './svg-pack-preview';
 import { TextColorField } from './text-color-field';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+/** What a form asks about who made a pack, by the name of its field. */
+const creditFields = [
+  { name: 'author', label: 'Made by', placeholder: '', hint: undefined },
+  {
+    name: 'license',
+    label: 'License',
+    placeholder: 'Our own icons',
+    hint: 'How you may use them, such as the license you bought.',
+  },
+  {
+    name: 'website',
+    label: 'Website',
+    placeholder: 'https://',
+    hint: 'Where their license is, or your own site if you drew them.',
+  },
+] as const;
 
 /** Turns someone's SVG files into an icon pack for their workspace. */
 export function UploadPack() {
@@ -108,12 +125,16 @@ function PackForm({
       <div className='grid gap-4 sm:grid-cols-2'>
         <form.Field name='name'>
           {(field) => (
-            <PackField field={field} label='Name' placeholder='Brand icons' />
+            <PluginTextField
+              field={field}
+              label='Name'
+              placeholder='Brand icons'
+            />
           )}
         </form.Field>
         {creditFields.map(({ name, ...texts }) => (
           <form.Field key={name} name={name}>
-            {(field) => <PackField field={field} {...texts} />}
+            {(field) => <PluginTextField field={field} {...texts} />}
           </form.Field>
         ))}
       </div>
