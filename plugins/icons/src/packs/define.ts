@@ -1,9 +1,5 @@
 import { iconDrawing, iconName } from '@texivora/kernel';
-import {
-  type AboutSection,
-  definePlugin,
-  type Plugin,
-} from '@texivora/plugin-sdk';
+import { type AboutSection, definePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import { maximumWorkspaceIcons } from './read';
 
@@ -58,7 +54,7 @@ export const iconChange = z.strictObject({
 export type NewIconPack = z.infer<typeof newIconPack>;
 
 /** What the page of a pack shows, with some of its icons. */
-function aboutIcons(samples: readonly string[]): AboutSection[] {
+export function aboutIcons(samples: readonly string[]): AboutSection[] {
   return [
     {
       type: 'gallery',
@@ -87,14 +83,13 @@ export function defineIconPack({
   /** The names of the icons its page shows. */
   samples: readonly string[];
 }) {
+  // Whoever made an open pack has to stay named the way they ask.
+  const isOwn = origin === undefined;
+
   return definePlugin({
     type: 'assets',
     name,
     author: { plugin: madeBy, icons: author.name },
-    // Whoever made an open pack has to stay named the way they ask.
-    editable: origin
-      ? ['name', 'description']
-      : ['name', 'description', 'author', 'license'],
     about: {
       category: 'Icons',
       ...(author.url && {
@@ -103,18 +98,11 @@ export function defineIconPack({
       sections: aboutIcons(samples),
     },
     icons: { file: './icons.json', license, count: icons },
-  });
-}
-
-/** The plugin of a pack that gets other icons. */
-export function replaceIcons(
-  plugin: Plugin<'assets'>,
-  { icons, samples }: { icons: number; samples: readonly string[] },
-) {
-  return definePlugin({
-    ...plugin,
-    about: { ...plugin.about, sections: aboutIcons(samples) },
-    icons: { ...plugin.icons!, count: icons },
+  }).withEdits({
+    name: true,
+    author: isOwn,
+    about: { description: true, sections: isOwn },
+    icons: isOwn && { license: true, count: true },
   });
 }
 

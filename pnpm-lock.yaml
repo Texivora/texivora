@@ -157,8 +157,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.11.0
+        version: 0.11.0
       '@texivora/plugin-sdk-react':
         specifier: 0.3.2
         version: 0.3.2(react@19.3.1)
@@ -375,8 +375,8 @@ importers:
         specifier: workspace:*
         version: link:../page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.11.0
+        version: 0.11.0
       '@texivora/queries':
         specifier: workspace:*
         version: link:../queries
@@ -631,8 +631,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/kernel
       '@texivora/plugin-sdk':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.11.0
+        version: 0.11.0
       domhandler:
         specifier: ^6.0.1
         version: 6.0.1
@@ -662,8 +662,8 @@ importers:
   plugins/notes:
     dependencies:
       '@texivora/plugin-sdk':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.11.0
+        version: 0.11.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3853,6 +3853,9 @@ packages:
     resolution: {integrity: sha512-3DLrGXLWV6jvRfakkm5x65jfo6P5G5foKxtx085tGLU1nW/uGC/Sk6K2qh51mrvAzVoZQTKIfU7pnyRPpsuVQQ==}
     peerDependencies:
       react: ^19.0.0
+
+  '@texivora/plugin-sdk@0.11.0':
+    resolution: {integrity: sha512-QwQ5+lX4Jt/D97RKwTDfoGqKOn79vT50bSEXhCOrNv+O5E1gv4INuVcRYnKnz7eW4NlhCFRBmViqyvs1v2YTnQ==}
 
   '@texivora/plugin-sdk@0.9.0':
     resolution: {integrity: sha512-3T9JxHf21EA2dS/D5op+DYhVJjoAAq9xiD7KZUB8NTp8CW6PT3YOnQ73ZCpQ5g5nCXwEIWYswKo0f/RIog6Uqw==}
@@ -9336,6 +9339,13 @@ snapshots:
     dependencies:
       '@texivora/plugin-sdk': 0.9.0
       react: 19.3.1
+
+  '@texivora/plugin-sdk@0.11.0':
+    dependencies:
+      '@jfdevelops/create-error': 0.2.3
+      '@jfdevelops/multi-step-form-core': 1.0.0
+      '@standard-schema/spec': 1.1.0
+      zod: 4.6.7
 
   '@texivora/plugin-sdk@0.9.0':
     dependencies:

@@ -1,5 +1,5 @@
 import { mutationOptions } from '@tanstack/react-query';
-import { loadPlugin, type PluginValues } from '@texivora/plugin-sdk';
+import { type AnyFormValues, loadPlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import { changePlugin } from '../../../../server/functions';
 import { refreshChangedPack } from './icon-packs';
@@ -7,7 +7,7 @@ import type { ProjectPlugin } from './plugins';
 
 type EditedPlugin = {
   /** What the plugin itself lets its owner change. */
-  plugin: Partial<PluginValues>;
+  plugin: AnyFormValues;
   /** Whether every project of the workspace can use it, also later ones. */
   everywhere: boolean;
   projects: string[];
@@ -57,7 +57,10 @@ export function changePluginMutationOptions(
         data: {
           projectId,
           pluginId,
-          changes: { ...plugin, projects: everywhere ? null : projects },
+          changes: {
+            details: plugin,
+            projects: everywhere ? null : projects,
+          },
         },
       }),
     onSuccess: refreshChangedPack,

@@ -11,11 +11,7 @@ import {
   iconName,
   WorkspacePluginError,
 } from '@texivora/kernel';
-import {
-  LockedFieldError,
-  loadPlugin,
-  pluginChangesSchema,
-} from '@texivora/plugin-sdk';
+import { loadPlugin } from '@texivora/plugin-sdk';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -34,14 +30,34 @@ export type WorkspacePlugin = typeof workspacePlugins.$inferSelect;
 const drawnIcons = z.record(iconName, iconDrawing);
 
 /** What the owner of a workspace can change about a plugin of theirs. */
-export const pluginChanges = pluginChangesSchema.extend({
+export const pluginChanges = z.strictObject({
+  /** The texts that the plugin's own form asks for. */
+  details: z.record(z.string(), z.unknown()),
   /** The projects that can use it, or null for all of the workspace. */
   projects: z.array(z.uuid()).min(1).max(1000).nullable(),
 });
 
 /** A plugin's definition as it was stored. */
 export function readDefinition(definition: string) {
-  return loadPlugin(JSON.parse(definition));
+  const { editable, ...plugin } = JSON.parse(definition);
+
+  if (!editable) {
+    return loadPlugin(plugin);
+  }
+
+  // Packs stored before `edits` have a list of names instead. It has the
+  // author only for icons that the workspace brought itself.
+  const isOwn = editable.includes('author');
+
+  return loadPlugin({
+    edits: {
+      name: true,
+      author: isOwn,
+      about: { description: true, sections: isOwn },
+      icons: isOwn && { license: true, count: true },
+    },
+    ...plugin,
+  });
 }
 
 const projectIds = z.array(z.string()).nullable();
@@ -197,15 +213,17 @@ const makeWorkspacePlugins = Effect.gen(function* () {
   ) {
     const { audit, authorized, workspaceId } = yield* scope(projectId);
     const plugin = yield* requirePlugin(workspaceId, pluginId, 'ready');
-    const { projects: allowedProjects, ...details } = changes;
+    const { projects: allowedProjects, details } = changes;
 
-    // The plugin itself says what its owner can change.
+    // Its form has what an owner can type. How many icons it has also changes,
+    // but only with the icons.
     const changed = yield* Effect.try({
-      try: () => readDefinition(plugin.definition).edit(details),
-      catch: (cause) =>
-        cause instanceof LockedFieldError
-          ? new AccessDeniedError(undefined)
-          : new InvalidInputError(undefined, { cause }),
+      try: () => {
+        const definition = readDefinition(plugin.definition);
+
+        return definition.edit(definition.editForm().schema.parse(details));
+      },
+      catch: (cause) => new InvalidInputError(undefined, { cause }),
     });
     const allowed = allowedProjects && JSON.stringify(allowedProjects);
     const refuseLeftOut = allowedProjects
@@ -232,6 +250,8 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         (denied) => refuseLeftOut.pipe(Effect.andThen(Effect.fail(denied))),
       ),
     );
+
+    return { name: changed.name };
   });
 
   /** Deletes a plugin of the workspace that no project has installed. */
@@ -317,7 +337,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
             /** What its owner edits it from: the plugin itself, and its projects. */
             editable:
               owned && row.workspaceId
-                ? { definition: row.definition, projects: allowed }
+                ? { definition: JSON.stringify(plugin), projects: allowed }
                 : undefined,
           };
         }),

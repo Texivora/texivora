@@ -12,13 +12,13 @@ export {
   toggleIcon,
 } from './packs/change';
 export {
+  aboutIcons,
   defineIconPack,
   iconChange,
   iconPackContents,
   type NewIconPack,
   newIconPack,
   nextVersion,
-  replaceIcons,
   writeCredits,
 } from './packs/define';
 export {
