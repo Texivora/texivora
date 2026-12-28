@@ -208,6 +208,27 @@ export function deleteCollectionMutationOptions(projectId: string) {
   });
 }
 
+/**
+ * Puts a written item where it is open, so that what is done to it next has
+ * its new revision before the lists are loaded again.
+ */
+function keepItem(
+  client: QueryClient,
+  { projectId, partId }: { projectId: string; partId: string },
+  item: Awaited<ReturnType<typeof getItem>>,
+) {
+  client.setQueryData(
+    itemQueryOptions(
+      projectId,
+      partId,
+      item.collectionId,
+      item.environment,
+      item.id,
+    ).queryKey,
+    item,
+  );
+}
+
 export function createItemMutationOptions(projectId: string) {
   const mutationFn = withLiveEdit(
     projectId,
@@ -217,6 +238,8 @@ export function createItemMutationOptions(projectId: string) {
 
   return mutationOptions({
     mutationFn,
+    onSuccess: (item, { data }, _result, { client }) =>
+      keepItem(client, data, item),
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
@@ -231,6 +254,8 @@ export function saveItemMutationOptions(projectId: string) {
 
   return mutationOptions({
     mutationFn,
+    onSuccess: (item, { data }, _result, { client }) =>
+      keepItem(client, data, item),
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
@@ -245,6 +270,8 @@ export function publishItemMutationOptions(projectId: string) {
 
   return mutationOptions({
     mutationFn,
+    onSuccess: (item, { data }, _result, { client }) =>
+      keepItem(client, data, item),
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
