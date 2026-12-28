@@ -104,9 +104,9 @@ test('each worker gets its own servers and Studio settings', () => {
 });
 
 test('a run skips ports that another server is using', async () => {
-  const other = createServer().listen(0, '127.0.0.1');
+  const busy = await findBrowserPort(2);
+  const other = createServer().listen(busy, '127.0.0.1');
   await once(other, 'listening');
-  const busy = other.address().port;
   const free = await findBrowserPort(2);
   const picks = [busy, busy - 10, free];
 

@@ -1,6 +1,5 @@
-import type { IconDrawing } from '@texivora/kernel';
-
-function drawing(shapes: string): IconDrawing {
+/** An icon as Iconify JSON sets have them. */
+function drawing(shapes: string) {
   return {
     body: `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes}</g>`,
     width: 24,

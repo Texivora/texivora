@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-router';
 import {
   type BaseSizeClass,
+  colorScheme,
   roleAllows,
   type SizeClass,
   sizeClass,
@@ -101,7 +102,7 @@ const searchSchema = z.object({
   // The part a rename or archive dialog acts on.
   part: z.string().optional().catch(undefined),
   // The color scheme canvases show; the site's own when unset.
-  scheme: z.enum(['light', 'dark']).optional().catch(undefined),
+  scheme: colorScheme.optional().catch(undefined),
   // The size class canvases show; each app's base when unset.
   size: sizeClass.optional().catch(undefined),
   ...splitSearch.shape,

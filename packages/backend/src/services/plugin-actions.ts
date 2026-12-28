@@ -15,13 +15,18 @@ import { Database } from './database';
 
 type IncludedPlugin = {
   id: string;
+  /** Projects keep the version that they installed. */
   version: string;
   plugin: Plugin & Pick<LoadedPlugin, 'describe'>;
   /** What the icons that it names draw. */
   icons: Record<string, IconDrawing>;
 };
 
-/** The plugins that come with Texivora, which any project can install. */
+/**
+ * The plugins that come with Texivora, which any project can install. To
+ * change what one does, add its new version before the old one, which stays for
+ * the projects that installed it.
+ */
 export const includedPlugins: readonly IncludedPlugin[] = [
   {
     id: '04681cd5-bbb9-458a-ad5e-b558c5611fb7',
@@ -30,6 +35,12 @@ export const includedPlugins: readonly IncludedPlugin[] = [
     icons,
   },
 ];
+
+/** The newest version of each, for projects that install it now. */
+export const newestIncluded = includedPlugins.filter(
+  ({ id }, index) =>
+    includedPlugins.findIndex((plugin) => plugin.id === id) === index,
+);
 
 /**
  * What the element actions of a plugin do, with their icons drawn. One for a
@@ -80,7 +91,10 @@ const makePluginActions = Effect.gen(function* () {
 
     const installed = yield* query(() =>
       db
-        .select({ id: pluginInstallations.pluginId })
+        .select({
+          id: pluginInstallations.pluginId,
+          version: pluginInstallations.releaseVersion,
+        })
         .from(pluginInstallations)
         .where(
           and(
@@ -93,8 +107,13 @@ const makePluginActions = Effect.gen(function* () {
         ),
     );
 
-    for (const { id, plugin, icons } of includedPlugins) {
-      if (!installed.some((installation) => installation.id === id)) {
+    for (const { id, version, plugin, icons } of includedPlugins) {
+      if (
+        !installed.some(
+          (installation) =>
+            installation.id === id && installation.version === version,
+        )
+      ) {
         continue;
       }
 

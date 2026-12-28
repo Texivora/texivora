@@ -680,9 +680,6 @@ importers:
 
   plugins/theme-toggle:
     dependencies:
-      '@texivora/kernel':
-        specifier: workspace:*
-        version: link:../../packages/kernel
       '@texivora/plugin-sdk':
         specifier: 0.12.0
         version: 0.12.0

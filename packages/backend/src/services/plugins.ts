@@ -17,7 +17,11 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { hasProjectPermission } from './ownership';
-import { elementActionsOf, includedPlugins } from './plugin-actions';
+import {
+  elementActionsOf,
+  includedPlugins,
+  newestIncluded,
+} from './plugin-actions';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import {
@@ -86,7 +90,7 @@ const makePlugins = Effect.gen(function* () {
         isIncluded: false,
         elementActions: elementActionsOf(plugin.plugin),
       })),
-      ...includedPlugins.map(({ icons, ...plugin }) => ({
+      ...newestIncluded.map(({ icons, ...plugin }) => ({
         ...plugin,
         isIncluded: true,
         digest: `texivora:${plugin.version}`,
@@ -126,6 +130,10 @@ const makePlugins = Effect.gen(function* () {
             const installation = installed.find(
               ({ pluginId }) => pluginId === id,
             );
+            const pinned = includedPlugins.find(
+              (release) =>
+                release.id === id && release.version === installation?.version,
+            );
 
             return {
               ...plugin.describe(),
@@ -140,7 +148,9 @@ const makePlugins = Effect.gen(function* () {
               /** Icons to show it with, by their name. */
               drawings,
               /** What elements of its pages can do with it. */
-              elementActions,
+              elementActions: pinned
+                ? elementActionsOf(pinned.plugin, pinned.icons)
+                : elementActions,
               installation: installation && {
                 id: installation.id,
                 version: installation.version,

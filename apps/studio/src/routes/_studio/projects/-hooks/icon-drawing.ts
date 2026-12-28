@@ -40,10 +40,11 @@ export function useIconDrawing({ pack: id, name }: IconRef) {
 export function useShownIcon(node: IconNode) {
   const own = useIconDrawing(node.icon);
   const { pluginAction } = usePluginAction(node.action);
-  const { scheme } = useCanvasTheme();
+  const { scheme, chosenScheme } = useCanvasTheme();
   const chosen =
     pluginAction &&
-    (chosenOption(pluginAction, scheme, scheme) ?? pluginAction.options[0]);
+    (chosenOption(pluginAction, chosenScheme, scheme) ??
+      pluginAction.options[0]);
 
   return chosen?.icon
     ? { drawing: chosen.icon, missing: own.missing, isChosen: true }

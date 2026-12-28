@@ -11,6 +11,7 @@ const canvas: CanvasTheme = {
   projectTheme: project,
   saved: project,
   scheme: 'light',
+  chosenScheme: 'light',
   size: 'compact',
 };
 

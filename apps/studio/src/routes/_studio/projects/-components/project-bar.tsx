@@ -51,7 +51,8 @@ import { hasOpenDialog, studioKeys } from '../../-utils/keybindings';
 import { useOpenProject } from '../-hooks/project-access';
 import { useProjectBar } from '../-hooks/project-bar';
 import { sizeClassLabels } from '../-utils/size-preview';
-import { defaultScheme, useProjectTheme } from '../-utils/theme';
+import { useProjectTheme } from '../-utils/theme';
+import { useCanvasScheme } from './editor/canvas/theme';
 import { PublishPopover } from './publish/publish-popover';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -96,9 +97,8 @@ export function ProjectSidebarToggle() {
 /** Shows every canvas in the project in the other color scheme. */
 function CanvasSchemeToggle() {
   const { projectId } = projectRoute.useParams();
-  const { scheme: chosen } = projectRoute.useSearch();
   const { theme } = useProjectTheme(projectId);
-  const scheme = chosen ?? defaultScheme(theme?.colorScheme);
+  const { scheme } = useCanvasScheme(theme);
   const next = scheme === 'dark' ? 'light' : 'dark';
 
   return (

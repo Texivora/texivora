@@ -96,7 +96,7 @@ function PluginActionButton({
   children: ReactNode;
 }) {
   const { pluginAction } = usePluginAction(action);
-  const { scheme } = useCanvasTheme();
+  const { scheme, chosenScheme } = useCanvasTheme();
   const navigate = useNavigate();
 
   return (
@@ -112,15 +112,12 @@ function PluginActionButton({
           return;
         }
 
-        const { value } = nextOption(pluginAction, scheme, scheme);
+        const { value } = nextOption(pluginAction, chosenScheme, scheme);
+
         void navigate({
           to: '.',
           resetScroll: false,
-          search: (previous) => ({
-            ...previous,
-            // Without one, canvases show what the site starts in.
-            scheme: value === 'system' ? undefined : value,
-          }),
+          search: (previous) => ({ ...previous, scheme: value }),
         });
       }}
     >

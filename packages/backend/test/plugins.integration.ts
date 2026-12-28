@@ -754,6 +754,15 @@ it('publishes an action of a plugin while the project has it', async () => {
     code: 'plugin_in_use',
   });
 
+  // It does what the installed version did, never what another one does.
+  await db
+    .update(pluginInstallations)
+    .set({ releaseVersion: '0.0.1' })
+    .where(eq(pluginInstallations.id, id));
+  await expect(publish()).rejects.toMatchObject({
+    code: 'plugin_action_missing',
+  });
+
   await createPages(db, ownerId).savePage(
     project.id,
     project.id,
