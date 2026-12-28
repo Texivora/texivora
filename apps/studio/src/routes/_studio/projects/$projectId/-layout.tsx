@@ -16,6 +16,7 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
+import { ScreenHeaderLoading } from '../-components/header-loading';
 import {
   ProjectPane,
   ProjectPaneActions,
@@ -97,7 +98,7 @@ export const PaneEmpty = createReusable({
   },
 });
 
-/** A pane's toolbar and content; each state fills only the content. */
+/** A pane's title and actions, in the project bar, and the content below. */
 export const paneState = createRenderState({
   state: 'Pane',
   props: {
@@ -137,17 +138,22 @@ const defaultState = paneState.createRenderState({
 
 export const loadingState = paneState.createRenderState({
   state: 'Loading',
-  render: function LoadingRender(
-    { actions: _actions, ...props },
-    { composables },
-  ) {
-    return (
-      <composables.Ref {...props}>
-        <PaneLoading subject={props.subject} />
-      </composables.Ref>
-    );
+  render: function LoadingRender({ subject }) {
+    return <PaneSkeleton subject={subject} />;
   },
 });
+
+/** A screen that loads, and what it has in the project bar meanwhile. */
+function PaneSkeleton({ subject }: { subject?: string | undefined }) {
+  return (
+    <ProjectPane>
+      <ScreenHeaderLoading />
+      <ProjectPaneContent>
+        <PaneLoading subject={subject} />
+      </ProjectPaneContent>
+    </ProjectPane>
+  );
+}
 
 /** What a screen, or a pane beside it, shows while its data loads. */
 export function PaneLoading({ subject }: { subject: string | undefined }) {
@@ -250,11 +256,7 @@ export const errorState = paneState.createRenderState({
 
 defineLazyDefaults({
   Loading: function PaneModuleLoading() {
-    return (
-      <p className='flex items-center gap-2 p-4 text-sm text-muted-foreground'>
-        <Spinner /> Loading
-      </p>
-    );
+    return <PaneSkeleton />;
   },
   Error: function PaneModuleError() {
     return (

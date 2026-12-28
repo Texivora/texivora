@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
+import { useFillsHeader } from '../../../../-components/shell/header-slot';
 import {
   applicationQueryOptions,
   loadStudioData,
@@ -55,6 +56,8 @@ export const Route = createFileRoute(
 });
 
 function App() {
+  useFillsHeader();
+
   const { projectId } = Route.useParams();
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);

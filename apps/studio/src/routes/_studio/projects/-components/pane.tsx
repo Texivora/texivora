@@ -1,22 +1,35 @@
 import { withRenderIf } from '@texivora/ui/lib/render-if';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps } from 'react';
+import {
+  StudioHeaderSlot,
+  useFillsHeader,
+} from '../../-components/shell/header-slot';
 
-/** A screen in a project's content area: a toolbar above its content. */
+/** A screen in a project's content area. */
 export function ProjectPane({ className, ...props }: ComponentProps<'div'>) {
+  useFillsHeader();
+
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)} {...props} />
   );
 }
 
-export function ProjectPaneToolbar({
-  className,
-  ...props
-}: ComponentProps<'div'>) {
+/** The screen's title and actions, which the project bar shows. */
+export function ProjectPaneToolbar(props: ComponentProps<'div'>) {
+  return (
+    <StudioHeaderSlot name='page'>
+      <ProjectPaneBar {...props} />
+    </StudioHeaderSlot>
+  );
+}
+
+/** How the title and actions are laid out in the project bar. */
+export function ProjectPaneBar({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2',
+        'flex min-w-0 flex-1 flex-wrap items-center gap-2 pl-1',
         className,
       )}
       {...props}
@@ -28,9 +41,7 @@ export function ProjectPaneTitle({
   className,
   ...props
 }: ComponentProps<'h1'>) {
-  return (
-    <h1 className={cn('mr-auto text-sm font-semibold', className)} {...props} />
-  );
+  return <h1 className={cn('text-sm font-semibold', className)} {...props} />;
 }
 
 export const ProjectPaneActions = withRenderIf(function ProjectPaneActions({
@@ -39,7 +50,10 @@ export const ProjectPaneActions = withRenderIf(function ProjectPaneActions({
 }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
+      className={cn(
+        'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
+        className,
+      )}
       {...props}
     />
   );

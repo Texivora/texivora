@@ -14,7 +14,8 @@ export function AutoPublishIndicator() {
           <Zap className='size-3.5 fill-current text-amber-500' />
         </span>
       </TooltipTrigger>
-      <TooltipContent>
+      {/* Above, it would cover the Save button when the bar wraps. */}
+      <TooltipContent side='bottom'>
         Auto publish is on: saving by hand publishes the site, unless autosaved
         changes are waiting for you to publish.
       </TooltipContent>

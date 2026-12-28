@@ -7,11 +7,22 @@ import { viewPlugins } from '../../../../../-utils/plugins';
 import { PaneEmpty, paneState } from '../../../../-layout';
 import { AddIconPack } from '../../../-components/add-icon-pack';
 import { PluginCard } from '../../../-components/card';
-import { PluginSearch } from '../../../-components/search';
+import { PluginSearch, pluginListId } from '../../../-components/search';
 import { PluginViewOptions } from '../../../-components/view-options';
 import { useProjectPlugins } from '../../../-hooks/project-plugins';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
+
+/** In the project bar: what finds and adds plugins. */
+function PluginActions() {
+  return (
+    <>
+      <PluginSearch />
+      <PluginViewOptions />
+      <AddIconPack />
+    </>
+  );
+}
 
 /**
  * The plugins in a grid. The page of one slides in from the right over three
@@ -57,16 +68,8 @@ function Plugins() {
           <div
             className={cn('flex flex-col gap-4 p-4', open && 'w-[25cqw] gap-3')}
           >
-            <motion.div
-              layout='position'
-              role='search'
-              className='flex flex-wrap items-center gap-2'
-            >
-              <PluginSearch />
-              <PluginViewOptions />
-              {!open && <AddIconPack />}
-            </motion.div>
             <ul
+              id={pluginListId}
               aria-label='Plugins'
               className={
                 open
@@ -107,7 +110,7 @@ export const defaultState = paneState.createRenderState({
   state: 'default',
   render: function PluginsPage(props, { composables }) {
     return (
-      <composables.Ref {...props}>
+      <composables.Ref {...props} actions={<PluginActions />}>
         <Plugins />
       </composables.Ref>
     );

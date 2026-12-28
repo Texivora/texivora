@@ -1,7 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Plus, Server, Table2 } from 'lucide-react';
-import { StudioHeaderSlot } from '../../../../../../-components/shell/header';
+import { StudioHeaderSlot } from '../../../../../../-components/shell/header-slot';
 import { QueryWorkbench } from '../../../../../-components/query/workbench';
 import { useBackendPart } from '../../../../../-hooks/backend-part';
 import { useProjectPermission } from '../../../../../-hooks/project-access';

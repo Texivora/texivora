@@ -1,5 +1,5 @@
 import { Redo2, Undo2 } from 'lucide-react';
-import { StudioHeaderSlot } from '../../../../-components/shell/header';
+import { StudioHeaderSlot } from '../../../../-components/shell/header-slot';
 import { studioKeys } from '../../../../-utils/keybindings';
 import { AutosaveStatus } from '../autosave-status';
 import { EditorLayers } from '../layers';

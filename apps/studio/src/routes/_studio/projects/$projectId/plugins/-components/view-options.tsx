@@ -19,7 +19,11 @@ const sorts = {
 };
 
 /** Which plugins are listed, and in what order. */
-export function PluginViewOptions() {
+export function PluginViewOptions({
+  disabled = false,
+}: {
+  disabled?: boolean;
+}) {
   const { show, sort } = pluginsRoute.useSearch();
   const navigate = useNavigate();
   // Others only see plugins that are installed.
@@ -41,6 +45,7 @@ export function PluginViewOptions() {
   return (
     <>
       <Select
+        disabled={disabled}
         value={show ?? 'all'}
         onValueChange={(value) =>
           change({
@@ -52,7 +57,7 @@ export function PluginViewOptions() {
         }
       >
         <SelectTrigger size='sm' aria-label='Show plugins'>
-          <SelectValue />
+          <SelectValue>{filters[show ?? 'all']}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {Object.entries(filters).map(([value, label]) => (
@@ -63,6 +68,7 @@ export function PluginViewOptions() {
         </SelectContent>
       </Select>
       <Select
+        disabled={disabled}
         value={sort ?? 'name'}
         onValueChange={(value) =>
           change({
@@ -74,7 +80,7 @@ export function PluginViewOptions() {
         }
       >
         <SelectTrigger size='sm' aria-label='Sort plugins'>
-          <SelectValue />
+          <SelectValue>{sorts[sort ?? 'name']}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {Object.entries(sorts).map(([value, label]) => (

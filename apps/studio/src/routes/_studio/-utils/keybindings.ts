@@ -50,6 +50,7 @@ export const {
   scopes: registeredScopes,
   keys: {
     search: 'Mod+K',
+    find: 'Mod+F',
     settings: 'Mod+,',
     sidebar: 'Mod+B',
     save: 'Mod+S',
@@ -84,6 +85,7 @@ export const {
       { label: 'Toggle navigation sidebar', key: 'sidebar' },
     ],
     Project: [
+      { label: 'Search plugins or items', key: 'find' },
       { label: 'Toggle query panel in Data', key: 'queryPanel' },
       { label: 'Share project', key: 'share' },
       { label: 'Open publishing', key: 'publish' },

@@ -94,6 +94,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
+import { useSearchKey } from '../../../../-hooks/search-key';
 import { notify } from '../../../../-utils/notify';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import {
@@ -330,6 +331,7 @@ function buildColumns(
 function ItemSearch({ label }: { label: string }) {
   const { q } = dataRoute.useSearch();
   const navigate = useNavigate();
+  const input = useSearchKey();
   const [draft, setDraft] = useState({ source: q, value: q ?? '' });
   // The URL wins when it changes from elsewhere, such as going back.
   const value =
@@ -360,6 +362,7 @@ function ItemSearch({ label }: { label: string }) {
         className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
       />
       <Input
+        ref={input}
         type='search'
         aria-label={label}
         placeholder='Search'

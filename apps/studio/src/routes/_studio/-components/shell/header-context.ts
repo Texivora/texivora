@@ -1,8 +1,8 @@
 import { createContext } from 'react';
 
 export type HeaderSlot =
-  | 'sidebar'
   | 'heading'
+  | 'page'
   | 'views'
   | 'save'
   | 'actions'
@@ -17,4 +17,6 @@ export type HeaderSlot =
 export const HeaderContext = createContext<{
   slots: Partial<Record<HeaderSlot, HTMLElement | null>>;
   setLayers?: (element: HTMLDivElement | null) => void;
+  /** Set once a screen fills the header itself. */
+  setFilled?: (filled: boolean) => void;
 }>({ slots: {} });
