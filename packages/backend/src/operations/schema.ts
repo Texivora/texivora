@@ -44,6 +44,7 @@ export const operations = [
     'review_edits',
     'preview_saved',
     'accept_edits',
+    'undo_change',
     'add_page',
     'change_page',
     'remove_page',

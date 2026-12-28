@@ -37,6 +37,7 @@ import {
   DraftStore,
   draftUnchanged,
   refuse,
+  requireKept,
   roomInDraft,
 } from './draft-store';
 import { joinedVariables, unreadableVariables } from './draft-variables';
@@ -251,7 +252,11 @@ const makeDraftCollections = Effect.gen(function* () {
     after: readonly QueryCollection[],
   ) {
     const { variables: saved } = yield* variables.currentVariables(projectId);
-    const all = joinedVariables(saved.variables, drafted.variables);
+    const all = joinedVariables(
+      saved.variables,
+      drafted.variables,
+      drafted.removed,
+    );
     const broken = unreadableVariables(all, before);
     const names = unreadableVariables(all, after)
       .filter((item) => !broken.includes(item))
@@ -366,6 +371,7 @@ const makeDraftCollections = Effect.gen(function* () {
           projectId,
           draftId,
         );
+        yield* requireKept(draft, collectionId);
         const before = saved.find(({ id }) => id === collectionId);
         const own = drafted.collections.find(({ id }) => id === collectionId);
         const isThere = own?.base === undefined || before !== undefined;

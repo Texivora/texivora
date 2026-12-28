@@ -11,7 +11,14 @@ import {
 } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
-import { answer, draftInput, projectInput, readOnly, writes } from './tool';
+import {
+  answer,
+  draftInput,
+  projectInput,
+  readOnly,
+  removed,
+  writes,
+} from './tool';
 
 const appInput = projectInput.extend({
   name: partName.describe('What to call the app, such as “Website”.'),
@@ -88,6 +95,13 @@ const imagesInput = projectInput.extend({
 });
 const imageInput = draftInput.extend({
   assetId: z.uuid().describe('The image’s ID, from list_images.'),
+});
+const undoInput = draftInput.extend({
+  id: z
+    .uuid()
+    .describe(
+      'The ID of the page, component, variable, collection, item or image.',
+    ),
 });
 const downloadInput = draftInput.extend({
   address: z
@@ -232,17 +246,13 @@ export function registerBuildTools(
   server.registerTool(
     'remove_page',
     {
-      title: 'Remove a page from a draft',
+      title: 'Remove a page',
       description:
-        'Removes a page from a draft of an app. The first page of a new app is the one at the site’s own address. In a draft from edit_app, it takes back your changes to a page, and never deletes one that the app has.',
+        'Removes a page from a draft of an app. The first page of an app is the one at the site’s own address. In a draft from edit_app, it also deletes a page that the app has, once the person accepts that. Nothing else can link to it any more, so change those links first.',
       inputSchema: pageInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removePage(input);
-
-      return answer({ removed: input.pageId });
-    },
+    async (input) => removed(await operations.appDrafts.removePage(input)),
   );
 
   server.registerTool(
@@ -274,17 +284,13 @@ export function registerBuildTools(
   server.registerTool(
     'remove_component',
     {
-      title: 'Remove a component from a draft',
+      title: 'Remove a component',
       description:
-        'Removes a component from a draft of an app, once nothing in the draft has a copy of it. In a draft from edit_app, it takes back your changes to a component, and never deletes one that the project has.',
+        'Removes a component from a draft of an app, once nothing has a copy of it. In a draft from edit_app, it also deletes a component that the project has, once the person accepts that.',
       inputSchema: componentInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removeComponent(input);
-
-      return answer({ removed: input.componentId });
-    },
+    async (input) => removed(await operations.appDrafts.removeComponent(input)),
   );
 
   server.registerTool(
@@ -420,14 +426,26 @@ export function registerBuildTools(
     {
       title: 'Remove an image',
       description:
-        'Removes an image from the draft. What shows it has to change first. It cannot remove one from the project’s library.',
+        'Removes an image from a draft of an app, once nothing shows it. In a draft from edit_app, it also deletes an image of the project’s library, once the person accepts that.',
       inputSchema: imageInput,
       annotations: { ...writes, destructiveHint: true },
     },
-    async (input) => {
-      await operations.appDrafts.removeImage(input);
+    async (input) => removed(await operations.appDrafts.removeImage(input)),
+  );
 
-      return answer({ removed: true });
+  server.registerTool(
+    'undo_change',
+    {
+      title: 'Take back a change',
+      description:
+        'Takes back what a draft from edit_app does to one thing: what you changed about it, or that it is deleted. The project’s own stays as it is.',
+      inputSchema: undoInput,
+      annotations: { ...writes, destructiveHint: true },
+    },
+    async (input) => {
+      await operations.appDrafts.undoChange(input);
+
+      return answer({ undone: input.id });
     },
   );
 }

@@ -52,7 +52,7 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     return null;
   }
 
-  const { pages, components, variables, collections, items } = apps;
+  const { pages, components, variables, collections, items, removed } = apps;
   const parts = [
     counted(pages.filter(({ isNew }) => isNew).length, 'page'),
     counted(components.filter(({ isNew }) => isNew).length, 'component'),
@@ -67,19 +67,31 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     ...collections,
     ...items,
   ].filter(({ isNew }) => !isNew);
+  const chips = [
+    ...removed.map(({ id, name }) => ({
+      id,
+      label: `Deletes ${name}`,
+      variant: 'destructive' as const,
+    })),
+    ...changed.map(({ id, name }) => ({
+      id,
+      label: name,
+      variant: 'info' as const,
+    })),
+  ];
 
   return (
     <div className='grid gap-1.5'>
-      {changed.length > 0 && (
+      {chips.length > 0 && (
         <ul aria-label='Changes' className='flex flex-wrap gap-1.5'>
-          {changed.slice(0, shownChanges).map(({ id, name }) => (
+          {chips.slice(0, shownChanges).map(({ id, label, variant }) => (
             <li key={id}>
-              <Badge variant='info'>{name}</Badge>
+              <Badge variant={variant}>{label}</Badge>
             </li>
           ))}
-          {changed.length > shownChanges && (
+          {chips.length > shownChanges && (
             <li className='py-0.5 text-muted-foreground'>
-              and {changed.length - shownChanges} more
+              and {chips.length - shownChanges} more
             </li>
           )}
         </ul>

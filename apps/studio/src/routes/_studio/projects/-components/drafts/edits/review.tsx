@@ -6,11 +6,13 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@texivora/ui/components/segmented-control';
+import type { ReactNode } from 'react';
 import { useAppEdits } from '../../../-hooks/app-edits';
 import {
   type AppEdit,
   acceptAppEditsMutationOptions,
   editsOf,
+  isRemoved,
   savedAppQueryOptions,
 } from '../../../-utils/app-edits';
 import { assetUrl } from '../../../-utils/asset-files';
@@ -32,6 +34,7 @@ import {
   EditsLayout,
   EditsList,
 } from './layout';
+import { RemovalDetails } from './removal-details';
 import { EditsSkeleton } from './skeleton';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
@@ -75,13 +78,38 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { pages, components, variables, collections, items, current } =
+  const { removed, pages, components, variables, collections, items, current } =
     useShownEdit();
   const filled = [...new Set(items.map(({ collection }) => collection))];
 
   return (
     <EditsLayout>
       <EditsList>
+        {removed.length > 0 && (
+          <EditGroup
+            title='Deleted'
+            description='Accepting deletes these. Studio cannot bring them back.'
+          >
+            {removed.map((removal) => (
+              <EditItem
+                key={removal.id}
+                aria-current={removal === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={removal} />
+                  <OpenEdit edit={removal} />
+                  <EditBadge change='removed' />
+                </EditBar>
+                <RemovalDetails removal={removal} />
+                {removal.before.changedSince && (
+                  <ChangedSince>
+                    This was saved again after the agent chose to delete it.
+                  </ChangedSince>
+                )}
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
         {pages.length > 0 && (
           <EditGroup title='Pages'>
             {pages.map((page) => (
@@ -92,7 +120,7 @@ function Edits() {
                 <EditBar>
                   <ChooseEdit edit={page} />
                   <OpenEdit edit={page} />
-                  <EditBadge isNew={!page.before} />
+                  <EditBadge change={page.before ? 'changed' : 'added'} />
                 </EditBar>
                 <PageChanges page={page} />
                 {page.before?.changedSince && <ChangedSince />}
@@ -110,7 +138,7 @@ function Edits() {
                 <EditBar>
                   <ChooseEdit edit={component} />
                   <OpenEdit edit={component} />
-                  <EditBadge isNew={false} />
+                  <EditBadge change='changed' />
                 </EditBar>
                 <ComponentChanges component={component} />
                 {component.before.changedSince && <ChangedSince />}
@@ -128,7 +156,7 @@ function Edits() {
                 <EditBar>
                   <ChooseEdit edit={variable} />
                   <OpenEdit edit={variable} />
-                  <EditBadge isNew={false} />
+                  <EditBadge change='changed' />
                 </EditBar>
                 <VariableChanges variable={variable} />
                 {variable.before.changedSince && <ChangedSince />}
@@ -149,7 +177,7 @@ function Edits() {
                 <EditBar>
                   <ChooseEdit edit={collection} />
                   <OpenEdit edit={collection} />
-                  <EditBadge isNew={false} />
+                  <EditBadge change='changed' />
                 </EditBar>
                 <CollectionChanges collection={collection} />
                 {collection.before.changedSince && <ChangedSince />}
@@ -173,7 +201,7 @@ function Edits() {
                   <EditBar>
                     <ChooseEdit edit={item} />
                     <OpenEdit edit={item} />
-                    <EditBadge isNew={!item.before} />
+                    <EditBadge change={item.before ? 'changed' : 'added'} />
                   </EditBar>
                   <ItemChanges item={item} />
                   {item.before?.changedSince && <ChangedSince />}
@@ -188,13 +216,12 @@ function Edits() {
   );
 }
 
-function ChangedSince() {
-  return (
-    <p className='rounded-md bg-warning-muted p-2 text-xs'>
-      This was saved again after the agent started on it. Accepting replaces
-      what was saved.
-    </p>
-  );
+function ChangedSince({
+  children = 'This was saved again after the agent started on it. Accepting replaces what was saved.',
+}: {
+  children?: ReactNode;
+}) {
+  return <p className='rounded-md bg-warning-muted p-2 text-xs'>{children}</p>;
 }
 
 /**
@@ -211,30 +238,34 @@ function useShownEdit() {
     variables = [],
     collections = [],
     items = [],
+    removed = [],
   } = review.data ?? {};
-  const { page: linked, change, version = 'after' } = draftRoute.useSearch();
+  const { page: linked, change, version: asked } = draftRoute.useSearch();
+  const all = review.data ? editsOf(review.data) : [];
+  const chosen = all.find(({ id }) => id === change) ?? all[0];
+  const version = asked ?? (isRemoved(chosen) ? 'before' : 'after');
   const saved = useQuery({
     ...savedAppQueryOptions(projectId, draftId),
     enabled: version === 'before',
   });
-  const all = review.data ? editsOf(review.data) : [];
   const site = version === 'before' ? saved.data : { files, pages: all };
 
   function fileOf({ id }: AppEdit) {
     return site?.pages.find((page) => page.id === id)?.file;
   }
 
-  const current = linked
-    ? all.find((edit) => fileOf(edit) === linked)
-    : (all.find(({ id }) => id === change) ?? all[0]);
+  const current = linked ? all.find((edit) => fileOf(edit) === linked) : chosen;
 
   return {
+    removed,
     pages,
     components,
     variables,
     collections,
     items,
     current,
+    /** Whether the changes leave nothing of it to see. */
+    isGone: isRemoved(current ?? chosen),
     version,
     saved,
     files: site?.files,
@@ -328,6 +359,10 @@ function AddedWithEdits() {
 
 /** Why a change has no page to look at. */
 function nothingToShow(edit: AppEdit | undefined) {
+  if (isRemoved(edit)) {
+    return 'There is nothing to show. No page of this app shows it.';
+  }
+
   if (edit && 'published' in edit && !edit.published) {
     return 'There is nothing to show. Sites do not show this item.';
   }
@@ -341,7 +376,9 @@ function nothingToShow(edit: AppEdit | undefined) {
 function EditComparison() {
   const { projectId } = draftRoute.useParams();
   const navigate = useNavigate();
-  const { current, version, saved, files, file } = useShownEdit();
+  const { current, isGone, version, saved, files, file } = useShownEdit();
+  const image =
+    isRemoved(current) && current.kind === 'image' ? current : undefined;
 
   function show(next: string) {
     void navigate({
@@ -373,7 +410,11 @@ function EditComparison() {
           >
             Before
           </SegmentedControlItem>
-          <SegmentedControlItem value='after' className='w-auto px-3'>
+          <SegmentedControlItem
+            value='after'
+            className='w-auto px-3'
+            disabled={isGone}
+          >
             After
           </SegmentedControlItem>
         </SegmentedControl>
@@ -393,7 +434,14 @@ function EditComparison() {
             </Button>
           </div>
         )}
-        {files && !file && (
+        {image && (
+          <img
+            src={assetUrl(projectId, image.id)}
+            alt={image.name}
+            className='m-auto max-h-full max-w-full object-contain'
+          />
+        )}
+        {files && !file && !image && (
           <p className='text-sm text-muted-foreground'>
             {nothingToShow(current)}
           </p>

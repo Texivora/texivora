@@ -9,10 +9,11 @@ import {
 import { contentVersion, withDrafted } from './draft-overlay';
 import type { DraftedComponent } from './draft-records';
 
-/** The project's components with the new and changed ones of a draft. */
+/** The project's components as a draft adds, changes and deletes them. */
 export function joinedComponents(
   saved: readonly Component[],
   drafted: readonly DraftedComponent[] = [],
+  removed: readonly { id: string }[] = [],
 ): Component[] {
   return withDrafted(
     saved,
@@ -25,6 +26,7 @@ export function joinedComponents(
       props,
       design,
     }),
+    removed,
   );
 }
 

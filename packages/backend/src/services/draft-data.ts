@@ -26,6 +26,7 @@ import {
   DraftStore,
   type DraftVariable,
   refuse,
+  requireKept,
   roomInDraft,
 } from './draft-store';
 import {
@@ -134,6 +135,7 @@ const makeDraftData = Effect.gen(function* () {
     const others = joinedVariables(
       saved.variables,
       drafted.variables.filter(({ id }) => id !== item.id),
+      drafted.removed,
     ).filter(({ id }) => id !== item.id);
     const parsed = variablesDocument.safeParse({
       ...saved,
@@ -179,11 +181,15 @@ const makeDraftData = Effect.gen(function* () {
       const joined = joinedComponents(
         components.components,
         drafted.components,
+        drafted.removed,
       );
 
       const shown = [
         ...saved
-          .filter(({ pageId }) => !pages.some(({ id }) => id === pageId))
+          .filter(
+            ({ pageId }) =>
+              ![...pages, ...drafted.removed].some(({ id }) => id === pageId),
+          )
           .map(({ page, document }) => ({ name: page, document })),
         ...pages,
         ...joined.map(({ name, design }) => ({ name, document: design })),
@@ -233,9 +239,11 @@ const makeDraftData = Effect.gen(function* () {
   /** A variable the draft does not change yet, as the project has it now. */
   const savedVariable = Effect.fnUntraced(function* (
     projectId: string,
-    { app, edits }: Draft,
+    draft: Draft,
     variableId: string,
   ) {
+    yield* requireKept(draft, variableId);
+    const { app, edits } = draft;
     const { variables: saved } = yield* variables.currentVariables(projectId);
     const item = saved.variables.find(({ id }) => id === variableId);
 
@@ -421,7 +429,7 @@ const makeDraftData = Effect.gen(function* () {
       now,
     );
     const current = yield* variables.currentVariables(projectId);
-    const all = joinedCollections(project.saved, collections);
+    const all = joinedCollections(project.saved, collections, drafted.removed);
 
     const broken = unreadableVariables(drafted.variables, all);
 
@@ -446,7 +454,8 @@ const makeDraftData = Effect.gen(function* () {
       statements: [
         ...content.statements,
         ...items.statements,
-        ...(drafted.variables.length > 0
+        ...(drafted.variables.length > 0 ||
+        drafted.removed.some(({ kind }) => kind === 'variable')
           ? writeVariables(db, {
               projectId,
               revision: current.revision + 1,
@@ -455,6 +464,7 @@ const makeDraftData = Effect.gen(function* () {
                 variables: joinedVariables(
                   current.variables.variables,
                   drafted.variables,
+                  drafted.removed,
                 ),
               }),
               actorId,
@@ -469,6 +479,7 @@ const makeDraftData = Effect.gen(function* () {
     addVariable,
     changeVariable,
     removeVariable,
+    reachesApp,
     columnsOnlyIn,
     acceptance,
   };

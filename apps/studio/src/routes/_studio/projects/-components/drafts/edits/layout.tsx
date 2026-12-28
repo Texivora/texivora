@@ -67,12 +67,17 @@ export function EditItem({ className, ...props }: ComponentProps<'li'>) {
   );
 }
 
-export function EditBadge({ isNew }: { isNew: boolean }) {
-  return (
-    <Badge variant={isNew ? 'success' : 'info'}>
-      {isNew ? 'New' : 'Changed'}
-    </Badge>
-  );
+const editBadges = {
+  added: { variant: 'success', label: 'New' },
+  changed: { variant: 'info', label: 'Changed' },
+  removed: { variant: 'destructive', label: 'Deleted' },
+} as const;
+
+/** Says what becomes of something. */
+export function EditBadge({ change }: { change: keyof typeof editBadges }) {
+  const { variant, label } = editBadges[change];
+
+  return <Badge variant={variant}>{label}</Badge>;
 }
 
 /** One of them before or after, under the switch between those. */

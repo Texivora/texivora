@@ -6,20 +6,24 @@ import {
   readItemValues,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
+import { withoutRemoved } from './draft-overlay';
 import type { DraftedCollection } from './draft-records';
 
 type StoredValues = Record<string, unknown>;
 
 /**
- * The project's collections with the new and changed ones of a draft. Changes
+ * The project's collections as a draft adds, changes and deletes them. Changes
  * to one that was deleted since are left out.
  */
 export function joinedCollections(
   saved: readonly QueryCollection[],
   drafted: readonly DraftedCollection[] = [],
+  removed: readonly { id: string }[] = [],
 ): QueryCollection[] {
   return [
-    ...saved.map((item) => drafted.find(({ id }) => id === item.id) ?? item),
+    ...withoutRemoved(saved, removed).map(
+      (item) => drafted.find(({ id }) => id === item.id) ?? item,
+    ),
     ...drafted.filter(({ base }) => base === undefined),
   ].map(({ id, name, slug, fields }) => ({ id, name, slug, fields }));
 }

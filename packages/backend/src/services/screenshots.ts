@@ -203,7 +203,11 @@ const makeScreenshots = Effect.gen(function* () {
     const saved = yield* components.currentComponents(projectId);
     const document = expandCopies(
       page.document,
-      joinedComponents(saved.components.components, page.drafted?.components),
+      joinedComponents(
+        saved.components.components,
+        page.drafted?.components,
+        page.drafted?.removed,
+      ),
     );
 
     if (missingTokens(document, theme).length > 0) {

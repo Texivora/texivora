@@ -9,6 +9,14 @@ type Naming = {
   free: (taken: string[], name: string) => string;
 };
 
+/** What the project has without what a draft deletes. */
+export function withoutRemoved<Item extends { id: string }>(
+  saved: readonly Item[],
+  removed: readonly { id: string }[],
+) {
+  return saved.filter(({ id }) => !removed.some((item) => item.id === id));
+}
+
 /**
  * What the project has with that of a draft: its changes in place of what they
  * change, then its new ones. Changes to something that was deleted since are
@@ -25,8 +33,11 @@ export function withDrafted<
   { keyOf, free }: Naming,
   /** The item without what only the draft says about it. */
   itemOf: (change: Change) => Item,
+  /** What the draft deletes. */
+  removed: readonly { id: string }[],
 ): Item[] {
-  const names = saved
+  const kept = withoutRemoved(saved, removed);
+  const names = kept
     .filter((item) => !drafted.some(({ id }) => id === item.id))
     .map(({ name }) => name);
   const ofDraft = new Map<string, Item>();
@@ -51,7 +62,7 @@ export function withDrafted<
   }
 
   return [
-    ...saved.map((item) => ofDraft.get(item.id) ?? item),
+    ...kept.map((item) => ofDraft.get(item.id) ?? item),
     ...[...ofDraft.values()].filter(
       ({ id }) => !saved.some((item) => item.id === id),
     ),

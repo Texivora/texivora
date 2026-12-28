@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-28 — An agent deletes things once a person accepts it
+
+An agent could change everything in a project and delete nothing, so what it replaced stayed behind.
+
+- **A deletion waits in the draft like any change.** The review lists deletions first, shows each thing as it is now, and says that Studio cannot bring them back.
+- **Something only the draft has is deleted at once.** Nobody has accepted it, so there is nothing to ask.
+- **Nothing goes that something else still uses,** in any app of the project. The agent is told what uses it, to change that first. Deleting it anyway was rejected, because it leaves broken links and pages that cannot be published.
+- **Accepting checks that again.** A page cannot be deleted while the change that takes its link away is left out, or when someone linked to it since.
+- **Every app keeps a page,** and an agent cannot delete an app.
+- **`undo_change` takes a change or a deletion back.** The `remove_` tools did that for changes, but now they delete.
+
 ## 2026-12-27 — An agent changes the variables of an app in a draft
 
 What a list shows, and in what order, is decided by its variable, so an agent could not change that on an app that was there.
@@ -18,7 +29,6 @@ A header is on every page, so an agent that could only change pages could not ch
 - **The review draws it by itself,** filled in as its first copy is. Its largest page was the alternative, but there the change can be far down or hidden.
 - **What a component compares to is its content.** All components of a project share one revision, so that revision would warn about every save of any of them.
 - **A component that other apps offer cannot get a link to a page of this app, or a variable only this app has.** The other apps would break. The agent is told to add a prop for it.
-- **An agent cannot delete a saved component yet.** Removing one from the draft takes back its changes.
 
 ## 2026-12-27 — An agent changes the pages of an app in a draft
 
@@ -32,7 +42,6 @@ An agent could only build new apps. Now it can also change the pages of a Web ap
 - **Designers can do this,** as they can save pages. Adding a new app stays with the owner.
 - **Accepting is a save,** so auto publish follows if the app has it on. The audit log says that the pages came from a draft.
 - **New components, collections, variables and images come with the first pages accepted,** since any of the pages can need them. Changing the ones the project has comes next. Redirects of an app stay as they are for now.
-- **An agent cannot delete a saved page.** Removing one from the draft only takes back its changes.
 
 ## 2026-12-27 — An agent's theme opens in a review of its own
 

@@ -9,6 +9,7 @@ import {
   drafts,
   oauthClient,
   oauthRefreshToken,
+  projectAssets,
   projectPages,
   projectParts,
   user,
@@ -1758,7 +1759,7 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
   await expect(accept([home])).rejects.toThrow('Accept Team too');
 
   // Nor can one change be swapped for another under the same approval.
-  await use('remove_page', { pageId: about });
+  await use('undo_change', { id: about });
   await use('edit_page', { pageId: about, title: 'Something else' });
   await expect(
     person.appDrafts.acceptEdits({
@@ -2043,7 +2044,7 @@ it('changes variables of a project in a draft, and saves those the person accept
   expect(review.added.variables).toEqual([]);
   await expect(save([about])).rejects.toThrow('Accept Latest posts too');
   expect(
-    (await use('remove_variable', { variableId, ...next })).error,
+    (await use('undo_change', { id: variableId, ...next })).error,
   ).toContain('address on About');
 
   expect(await save([variableId])).toMatchObject({ left: 1 });
@@ -2358,7 +2359,7 @@ it('changes the fields of a collection in a draft, and saves them once the perso
   // An item needs the collection's changes only for what is new in them.
   await expect(save([hello])).rejects.toThrow('Accept the change to Posts too');
   expect(
-    (await use('remove_collection', { collectionId, ...next })).error,
+    (await use('undo_change', { id: collectionId, ...next })).error,
   ).toContain('Hello fills in Subtitle');
   expect(await save([goodbye])).toMatchObject({ left: 2 });
   expect(await read()).toEqual([
@@ -2422,12 +2423,200 @@ it('takes back the changes to a collection, and keeps its items as they were', a
   const shown = await use('read_collection', { collectionId, itemId, ...next });
   expect(shown.value.values).toEqual({ Title: 'Hi' });
 
-  const { error } = await use('remove_collection', { collectionId, ...next });
+  const { error } = await use('undo_change', { id: collectionId, ...next });
   expect(error).toBeUndefined();
   const review = await appDrafts.reviewEdits(next);
   expect(review.collections).toEqual([]);
   expect(review.items).toMatchObject([
     { fields: [{ name: 'Title', before: 'Hello', after: 'Hi' }] },
+  ]);
+});
+
+it('deletes things of a project once the person accepts it, and nothing still uses them', async () => {
+  const { draft, tokens, ids, use, accept, appDrafts, ...project } =
+    await draftOfChanges(['About']);
+  const [home, about] = ids as [string, string];
+  const { projectId } = draft;
+  const app = { projectId, partId: projectId };
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [{ name: 'Title', type: 'text' }],
+  });
+  const { collectionId } = posts;
+  const { value: made } = await use('create_items', {
+    collectionId,
+    items: [{ values: { Title: 'Hello' } }, { values: { Title: 'Bye' } }],
+  });
+  const { value: variable } = await use('create_variable', {
+    name: 'Latest',
+    source: { type: 'query', sql: 'SELECT title FROM posts LIMIT 1' },
+  });
+  const { variableId, columns } = variable;
+  const { value: badge } = await use('create_component', { name: 'Badge' });
+  const { componentId } = badge;
+  const elements = [
+    { id: 'badge', type: 'component', component: componentId },
+    {
+      id: 'more',
+      type: 'text',
+      text: 'About',
+      action: { type: 'navigate', pageId: about },
+    },
+    {
+      id: 'latest',
+      type: 'text',
+      text: 'Post',
+      links: { text: [{ variable: variableId, column: columns[0].key }] },
+    },
+  ].map((element) => ({ ...element, parentId: 'root' }));
+  await use('edit_page', { pageId: home, edits: [{ do: 'add', elements }] });
+  await accept([home]);
+
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+
+  const save = async (chosen: string[]) => {
+    const { version } = await appDrafts.reviewEdits(next);
+
+    return appDrafts.acceptEdits({ ...next, version, ids: chosen });
+  };
+
+  const removals = [
+    ['remove_page', { pageId: about }, 'Home'],
+    ['remove_component', { componentId }, 'Home'],
+    ['remove_variable', { variableId }, 'Home'],
+    ['remove_collection', { collectionId }, 'Latest (variable)'],
+  ] as const;
+
+  for (const [tool, input, user] of removals) {
+    expect((await use(tool, { ...input, ...next })).error).toContain(
+      `Change them first: ${user}.`,
+    );
+  }
+
+  await use('edit_page', {
+    pageId: home,
+    edits: elements.map(({ id }) => ({ do: 'remove', id })),
+    ...next,
+  });
+  await use('remove_item', { itemId: made.items[0].itemId, ...next });
+
+  for (const [tool, input] of removals) {
+    expect((await use(tool, { ...input, ...next })).error).toBeUndefined();
+  }
+
+  // The draft no longer has them, and the project still does.
+  expect(
+    (await use('edit_page', { pageId: about, title: 'Us', ...next })).error,
+  ).toContain('This draft deletes About');
+  expect((await use('undo_change', { id: home, ...next })).error).toContain(
+    'Home would use About again',
+  );
+  expect(await project.pages.list(app)).toHaveLength(2);
+  const review = await appDrafts.reviewEdits(next);
+  expect(review.removed).toMatchObject([
+    { kind: 'page', name: 'About', before: { changedSince: false } },
+    { kind: 'component', name: 'Badge' },
+    { kind: 'variable', name: 'Latest' },
+    { kind: 'collection', name: 'Posts', items: 2 },
+  ]);
+
+  await expect(save([about])).rejects.toThrow('Accept the change to Home too');
+  expect(await save([home, about])).toMatchObject({ left: 3 });
+  expect(await project.pages.list(app)).toMatchObject([{ id: home }]);
+  await expect(save([collectionId])).rejects.toThrow(
+    'Accept the change to Latest too',
+  );
+  expect(await save([componentId, variableId, collectionId])).toMatchObject({
+    left: 0,
+  });
+  expect(
+    (await project.components.get({ projectId })).components.components,
+  ).toEqual([]);
+  expect(
+    (await project.variables.get({ projectId })).variables.variables,
+  ).toEqual([]);
+  const { value: outline } = await useTool(tokens, 'read_project', {
+    projectId,
+  });
+  expect(outline).toMatchObject({ collections: [], drafts: [] });
+});
+
+it('deletes an item and an image that nothing shows, and never the last page', async () => {
+  const { owner, draft, tokens, ids, use, accept, appDrafts, pages } =
+    await draftOfChanges(['About']);
+  const [home, about] = ids as [string, string];
+  const { projectId } = draft;
+  const assetId = crypto.randomUUID();
+  const key = `projects/${projectId}/assets/${assetId}`;
+  await images.put(key, png);
+  await db.insert(projectAssets).values({
+    id: assetId,
+    applicationId: projectId,
+    actorId: owner.id,
+    key,
+    name: 'team.png',
+    contentType: 'image/png',
+    size: png.byteLength,
+    width: 1,
+    height: 1,
+  });
+  const { value: posts } = await use('create_collection', {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text' },
+      { name: 'Photo', type: 'image' },
+    ],
+  });
+  const { collectionId } = posts;
+  const { value: made } = await use('create_items', {
+    collectionId,
+    items: [{ values: { Title: 'Hello', Photo: assetId } }],
+  });
+  const [{ itemId }] = made.items;
+  await use('edit_page', { pageId: about, address: 'about' });
+  await accept([about]);
+  const { value } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: value.draftId as string };
+  const remove = (tool: string, input: object) =>
+    use(tool, { ...input, ...next });
+
+  expect((await remove('remove_image', { assetId })).error).toContain(
+    'Hello in Posts',
+  );
+  await remove('remove_item', { itemId });
+  expect((await remove('remove_image', { assetId })).error).toBeUndefined();
+
+  // Another page can take the address, and then keeps it.
+  await remove('remove_page', { pageId: about });
+  expect((await remove('remove_page', { pageId: home })).error).toContain(
+    'needs a page',
+  );
+  const { value: other } = await use('create_page', {
+    name: 'About us',
+    address: 'about',
+    ...next,
+  });
+  expect((await use('undo_change', { id: about, ...next })).error).toBeTruthy();
+
+  const { version } = await appDrafts.reviewEdits(next);
+  expect(
+    await appDrafts.acceptEdits({
+      ...next,
+      version,
+      ids: [itemId, assetId, about, other.pageId],
+    }),
+  ).toMatchObject({ left: 0, collectionIds: [collectionId] });
+  expect(await images.head(key)).toBeNull();
+  expect(await pages.list({ projectId, partId: projectId })).toMatchObject([
+    { id: home },
+    { id: other.pageId, slug: 'about' },
   ]);
 });
 

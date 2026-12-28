@@ -4,6 +4,7 @@ import {
   SegmentedControlItem,
 } from '@texivora/ui/components/segmented-control';
 import { Skeleton } from '@texivora/ui/components/skeleton';
+import type { ComponentProps } from 'react';
 import { useListedDraft } from '../../../-hooks/app-edits';
 import { SitePreviewSkeleton } from '../../site-preview';
 import { DraftArea, DraftSite } from '../layout';
@@ -17,7 +18,8 @@ import {
   EditsList,
 } from './layout';
 
-type ListedEdit = { id: string; name: string; isNew: boolean };
+type Listed = { id: string; name: string };
+type Change = ComponentProps<typeof EditBadge>['change'];
 
 /** The review while it loads. The list of drafts knows its changes already. */
 export function EditsSkeleton() {
@@ -26,9 +28,11 @@ export function EditsSkeleton() {
   const pages = (listed?.pages ?? []).toSorted(
     (one, other) => Number(one.isNew) - Number(other.isNew),
   );
+  const { removed = [], items = [] } = listed ?? {};
   const shared = [
     { title: 'Components', listed: listed?.components },
     { title: 'Variables', listed: listed?.variables },
+    { title: 'Collections', listed: listed?.collections },
   ].map(({ title, listed: all = [] }) => ({
     title,
     changed: all.filter(({ isNew }) => !isNew),
@@ -38,10 +42,24 @@ export function EditsSkeleton() {
     <DraftArea role='status' aria-label='Loading the changes'>
       <EditsLayout>
         <EditsList>
+          {removed.length > 0 && (
+            <EditGroup
+              title='Deleted'
+              description='Accepting deletes these. Studio cannot bring them back.'
+            >
+              {removed.map((removal) => (
+                <ListedItem key={removal.id} edit={removal} change='removed' />
+              ))}
+            </EditGroup>
+          )}
           {pages.length > 0 && (
             <EditGroup title='Pages'>
               {pages.map((page) => (
-                <ListedItem key={page.id} edit={page} />
+                <ListedItem
+                  key={page.id}
+                  edit={page}
+                  change={page.isNew ? 'added' : 'changed'}
+                />
               ))}
             </EditGroup>
           )}
@@ -50,10 +68,21 @@ export function EditsSkeleton() {
               changed.length > 0 && (
                 <EditGroup key={title} title={title}>
                   {changed.map((edit) => (
-                    <ListedItem key={edit.id} edit={edit} />
+                    <ListedItem key={edit.id} edit={edit} change='changed' />
                   ))}
                 </EditGroup>
               ),
+          )}
+          {items.length > 0 && (
+            <EditGroup title='Items'>
+              {items.map((item) => (
+                <ListedItem
+                  key={item.id}
+                  edit={item}
+                  change={item.isNew ? 'added' : 'changed'}
+                />
+              ))}
+            </EditGroup>
           )}
         </EditsList>
         <EditPreview>
@@ -89,15 +118,21 @@ export function EditsSkeleton() {
   );
 }
 
-function ListedItem({ edit: { name, isNew } }: { edit: ListedEdit }) {
+function ListedItem({
+  edit: { name },
+  change,
+}: {
+  edit: Listed;
+  change: Change;
+}) {
   return (
     <EditItem>
       <EditBar>
         <Checkbox checked disabled aria-hidden='true' />
         <span className='min-w-0 flex-1 truncate font-medium'>{name}</span>
-        <EditBadge isNew={isNew} />
+        <EditBadge change={change} />
       </EditBar>
-      {!isNew && (
+      {change !== 'added' && (
         <div className='space-y-1.5'>
           <Skeleton className='h-4 w-48' />
           <Skeleton className='h-4 w-40' />
