@@ -1,5 +1,25 @@
 # @texivora/icons-plugin
 
+## 0.7.0
+
+### Minor Changes
+
+- 6092820: An icon pack says itself what can change about it, its icons included, and is edited in one way.
+
+## 0.6.7
+
+### Patch Changes
+
+- Updated dependencies [64a1f30]
+  - @texivora/kernel@0.56.3
+
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [e17856e]
+  - @texivora/kernel@0.56.2
+
 ## 0.6.5
 
 ### Patch Changes

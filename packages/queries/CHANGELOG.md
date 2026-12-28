@@ -1,5 +1,25 @@
 # @texivora/queries
 
+## 0.10.10
+
+### Patch Changes
+
+- Updated dependencies [64a1f30]
+  - @texivora/kernel@0.56.3
+
+## 0.10.9
+
+### Patch Changes
+
+- Updated dependencies [e17856e]
+  - @texivora/kernel@0.56.2
+
+## 0.10.8
+
+### Patch Changes
+
+- 4fef450: Adding a field to a collection, or putting its fields in another order, no longer breaks the variables that show all of its fields. The warning before a field changes its type counts each item once.
+
 ## 0.10.7
 
 ### Patch Changes

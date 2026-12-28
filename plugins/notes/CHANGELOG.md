@@ -1,5 +1,11 @@
 # @texivora/notes-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- 6092820: Uses version 0.11.0 of the plugin SDK.
+
 ## 0.1.1
 
 ### Patch Changes
