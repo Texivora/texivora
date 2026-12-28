@@ -8,12 +8,12 @@ export function DomainStatus({
   switch (status) {
     case 'live':
       return published ? (
-        <Badge>Live</Badge>
+        <Badge variant='success'>Live</Badge>
       ) : (
-        <Badge variant='secondary'>Site not published</Badge>
+        <Badge variant='warning'>Site not published</Badge>
       );
     case 'connecting':
-      return <Badge variant='secondary'>Connecting</Badge>;
+      return <Badge variant='info'>Connecting</Badge>;
     case 'failing':
       return <Badge variant='destructive'>Record missing</Badge>;
     case 'unproven':

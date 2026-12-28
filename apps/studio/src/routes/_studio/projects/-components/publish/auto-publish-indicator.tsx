@@ -11,7 +11,7 @@ export function AutoPublishIndicator() {
     <Tooltip>
       <TooltipTrigger asChild>
         <span data-testid='auto-publish-indicator' className='inline-flex'>
-          <Zap className='size-3.5 fill-current text-amber-500' />
+          <Zap className='size-3.5 fill-current text-warning' />
         </span>
       </TooltipTrigger>
       {/* Above, it would cover the Save button when the bar wraps. */}

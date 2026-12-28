@@ -221,7 +221,7 @@ export function AppearanceInspector({
         </Alert>
       )}
       {tokens && tokens.unsaved.length > 0 && (
-        <Alert className='text-xs'>
+        <Alert variant='warning' className='text-xs'>
           <AlertDescription>
             This element uses a token from the unsaved theme. Save the theme
             before publishing.
@@ -229,7 +229,7 @@ export function AppearanceInspector({
         </Alert>
       )}
       {tokens && tokens.deleted.length > 0 && (
-        <Alert className='text-xs'>
+        <Alert variant='warning' className='text-xs'>
           <AlertDescription>
             This element uses a token deleted in the unsaved theme. The theme
             cannot be saved while a saved page uses it.

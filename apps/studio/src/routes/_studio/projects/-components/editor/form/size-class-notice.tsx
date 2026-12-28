@@ -12,7 +12,11 @@ export function SizeClassNotice() {
   const label = sizeClassLabels[size];
 
   return (
-    <Alert aria-label='Size class' className='shrink-0 rounded-none'>
+    <Alert
+      variant='info'
+      aria-label='Size class'
+      className='shrink-0 rounded-none'
+    >
       <AlertDescription className='flex flex-wrap items-center gap-2'>
         <span>
           Editing the {label} layout. Changes here apply to{' '}

@@ -14,7 +14,7 @@ function FeedbackStatusMessage({
       aria-live='polite'
       className={cn(
         'text-xs/relaxed empty:hidden',
-        status?.tone === 'success' && 'text-emerald-700 dark:text-emerald-300',
+        status?.tone === 'success' && 'text-success',
         status?.tone === 'error' && 'text-destructive',
         status?.tone === 'info' && 'text-muted-foreground',
         className,

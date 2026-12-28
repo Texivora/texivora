@@ -117,7 +117,7 @@ function ConnectAgentPage() {
             You’re signed in as {agent.userEmail}.
           </p>
         </div>
-        <Alert>
+        <Alert variant='warning'>
           <AlertTitle>Did you just start this yourself?</AlertTitle>
           <AlertDescription>
             Only allow it if you did. Otherwise, someone else may be trying to

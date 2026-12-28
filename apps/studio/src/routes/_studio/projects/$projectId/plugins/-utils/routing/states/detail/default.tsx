@@ -102,7 +102,7 @@ export const detailState = detailFrame.createRenderState({
         badges={
           <>
             <Badge variant='outline'>{category}</Badge>
-            {installation && <Badge variant='secondary'>Installed</Badge>}
+            {installation && <Badge variant='success'>Installed</Badge>}
             {!offered && <Badge variant='outline'>Other projects only</Badge>}
           </>
         }

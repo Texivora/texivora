@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-27 — Four colors say what a notice means
+
+Notices and labels were gray or navy, so what needed attention looked like everything else.
+
+- **Green is done, blue is news, amber is a warning and red is an error,** in toasts, alerts, badges and notifications.
+- **They are theme colors,** `success`, `info`, `warning` and `destructive`, each with a soft `-muted` background, and have values for light and dark. Screens use these and never a color of Tailwind's own, so one place decides them.
+
 ## 2026-12-27 — The project sidebar shows what you work on, and a menu the rest
 
 The sidebar listed everything a project has at once, so its pages sat between links that people open now and then.

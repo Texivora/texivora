@@ -21,7 +21,7 @@ export function SiteAddress({ url, live }: { url: string; live: boolean }) {
         <span className='truncate text-muted-foreground'>{name}</span>
       )}
       {live ? (
-        <Badge>Live</Badge>
+        <Badge variant='success'>Live</Badge>
       ) : (
         <Badge variant='secondary'>Not published</Badge>
       )}

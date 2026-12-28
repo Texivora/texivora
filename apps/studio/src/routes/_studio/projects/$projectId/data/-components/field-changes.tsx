@@ -1,4 +1,9 @@
 import type { CollectionField } from '@texivora/kernel';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@texivora/ui/components/alert';
 import { TriangleAlert } from 'lucide-react';
 import { useId } from 'react';
 import type {
@@ -20,14 +25,11 @@ export function FieldChangesReview({ preview }: { preview: FieldsPreview }) {
   const missing = preview.required.filter((entry) => entry.missing > 0);
 
   return (
-    <div
-      role='alert'
-      className='flex gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm'
-    >
-      <TriangleAlert className='mt-0.5 size-4 shrink-0 text-amber-600' />
-      <div className='space-y-1'>
-        <p className='font-medium'>Saving changes live items</p>
-        <ul className='space-y-1 text-muted-foreground'>
+    <Alert variant='warning'>
+      <TriangleAlert />
+      <AlertTitle>Saving changes live items</AlertTitle>
+      <AlertDescription>
+        <ul className='space-y-1'>
           {lost.map((change) => (
             <li key={change.fieldId}>
               {change.lost} of {change.values} {change.name} values can’t be
@@ -43,8 +45,8 @@ export function FieldChangesReview({ preview }: { preview: FieldsPreview }) {
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 

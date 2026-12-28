@@ -255,7 +255,7 @@ const statusColumn = helper.display({
 
     return (
       <CellContent>
-        <Badge variant={status === 'published' ? 'default' : 'secondary'}>
+        <Badge variant={status === 'published' ? 'success' : 'secondary'}>
           {itemStatusLabels[status]}
         </Badge>
       </CellContent>
