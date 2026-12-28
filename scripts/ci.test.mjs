@@ -102,6 +102,37 @@ test('release jobs proceed after passing CI with skipped browser tests', () => {
   }
 });
 
+test('nothing is deployed unless CI and the release job passed', () => {
+  const context = {
+    github: { event_name: 'push', ref: 'refs/heads/main' },
+    needs: {
+      affected: { outputs: { deploy: '["studio"]' } },
+      passed: { result: 'success' },
+      release: { result: 'success' },
+    },
+    skipped: true,
+  };
+
+  assert.match(
+    workflow,
+    /\n {2}deploy:\n(?: {4}.*\n)*? {4}needs: \[.*\brelease\b.*\]/,
+  );
+  assert.equal(jobRuns('deploy', context), true);
+
+  for (const job of ['passed', 'release']) {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(
+        jobRuns('deploy', {
+          ...context,
+          needs: { ...context.needs, [job]: { result } },
+        }),
+        false,
+        `${job}: ${result}`,
+      );
+    }
+  }
+});
+
 test('Discord announces successful deploys and reports failed release preparation', () => {
   const context = {
     needs: {
@@ -112,18 +143,7 @@ test('Discord announces successful deploys and reports failed release preparatio
     skipped: true,
   };
 
-  // Release results only decide which apps are deferred, never whether to announce.
-  for (const result of ['success', 'failure', 'skipped']) {
-    assert.equal(
-      jobRuns('notify-deploy', {
-        ...context,
-        needs: { ...context.needs, release: { result } },
-      }),
-      true,
-      `release: ${result}`,
-    );
-  }
-
+  assert.equal(jobRuns('notify-deploy', context), true);
   assert.equal(
     jobRuns('notify-deploy', { ...context, cancelled: true }),
     false,
@@ -142,15 +162,15 @@ test('Discord announces successful deploys and reports failed release preparatio
 
   assert.equal(jobRuns('notify-failure', context), false);
 
-  for (const job of ['deploy', 'release']) {
-    assert.equal(
-      jobRuns('notify-failure', {
-        ...context,
-        needs: { ...context.needs, [job]: { result: 'failure' } },
-      }),
-      true,
-      job,
-    );
+  // A failed release holds the deploy back, so only the failure is reported.
+  for (const results of [
+    { deploy: { result: 'failure' } },
+    { release: { result: 'failure' }, deploy: { result: 'skipped' } },
+  ]) {
+    const failed = { ...context, needs: { ...context.needs, ...results } };
+
+    assert.equal(jobRuns('notify-failure', failed), true);
+    assert.equal(jobRuns('notify-deploy', failed), false);
   }
 
   // The passed job reports CI failures itself, before it fails the run.

@@ -140,6 +140,13 @@ December used about 7,170 GitHub minutes, $43 against the $18 a month that the p
 - **One run can check a whole stack,** started by hand on its top branch.
 - **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
 
+## 2026-12-26 — Nothing goes live from a run that failed to release
+
+GitHub refused the version tags of a release because of an error on its side. The run failed, but its deploys had started beside the release job, so the new versions went live without tags or GitHub releases.
+
+- **Deploys wait for the release job.** This adds about a minute to a deploy, and more when many versions are released at once. A run that stops there is deployed by a rerun or by the next run.
+- **The tag push is tried again** for about three minutes. Pushes of more tags had worked before, so it is not split up.
+
 ## 2026-12-26 — The Plugins page lists every icon pack there is
 
 Studio came with two icon packs, and a workspace's owner found all others in a dialog.
