@@ -1,5 +1,114 @@
 # @texivora/studio
 
+## 0.98.1
+
+### Patch Changes
+
+- 567073b: Accepting an agent's changes to an app that publishes by itself stays within what Cloudflare's free plan allows.
+- Updated dependencies [567073b]
+  - @texivora/backend@0.74.1
+
+## 0.98.0
+
+### Minor Changes
+
+- 7d60635: An agent can change the variables of an app you already have, such as which posts a list shows and in what order. You see what each one read before, and the first page that shows it.
+
+### Patch Changes
+
+- Updated dependencies [7d60635]
+  - @texivora/backend@0.74.0
+  - @texivora/kernel@0.56.1
+  - @texivora/page-renderer@0.19.7
+  - @texivora/queries@0.10.7
+  - @texivora/theme-import@0.5.3
+  - @texivora/icons-plugin@0.6.5
+
+## 0.97.0
+
+### Minor Changes
+
+- 194778f: An agent can change the components of an app you already have, such as its header. You see each one before and after, which pages show it, and accept it together with the changed pages or by itself.
+
+### Patch Changes
+
+- Updated dependencies [194778f]
+  - @texivora/backend@0.73.0
+  - @texivora/kernel@0.56.0
+  - @texivora/page-renderer@0.19.6
+  - @texivora/queries@0.10.6
+  - @texivora/theme-import@0.5.2
+  - @texivora/icons-plugin@0.6.4
+
+## 0.96.0
+
+### Minor Changes
+
+- eda5969: An agent can change the pages of an app you already have. You see each page before and after, with a list of what is different, and accept all pages or only the ones you want.
+
+### Patch Changes
+
+- Updated dependencies [eda5969]
+  - @texivora/backend@0.72.0
+  - @texivora/kernel@0.55.0
+  - @texivora/page-renderer@0.19.5
+  - @texivora/queries@0.10.5
+  - @texivora/theme-import@0.5.1
+  - @texivora/icons-plugin@0.6.3
+
+## 0.95.0
+
+### Minor Changes
+
+- 894a9cc: Theme changes from an agent open in a review that shows each one before and after, and you accept all of them or only the ones you want.
+
+### Patch Changes
+
+- Updated dependencies [894a9cc]
+  - @texivora/theme-import@0.5.0
+  - @texivora/backend@0.71.1
+
+## 0.94.0
+
+### Minor Changes
+
+- 700691a: Studio tells you when an agent proposed a theme or built an app, shows what it changes, and lets you review or discard it from the pop-up, the notifications and the Theme page.
+
+### Patch Changes
+
+- Updated dependencies [700691a]
+  - @texivora/backend@0.71.0
+  - @texivora/theme-import@0.4.0
+
+## 0.93.0
+
+### Minor Changes
+
+- 7dca84f: Notices, statuses and labels have colors that say what they mean: green for done, blue for news, amber for a warning and red for an error.
+
+### Patch Changes
+
+- Updated dependencies [7dca84f]
+  - @texivora/ui@0.11.0
+
+## 0.92.0
+
+### Minor Changes
+
+- 4882c18: The project sidebar expands only the app you're in, lists a Backend's collections directly, and keeps Not found and Error in a System pages group.
+
+## 0.91.0
+
+### Minor Changes
+
+- 5fc6a3d: Theme, Assets, Plugins and Releases moved from the project sidebar to a menu next to the project's name. Each app in the sidebar says which type of app it is when you point at it.
+
+## 0.90.1
+
+### Patch Changes
+
+- @texivora/backend@0.70.4
+
 ## 0.90.0
 
 ### Minor Changes

@@ -1,5 +1,17 @@
 # @texivora/database
 
+## 0.34.5
+
+### Patch Changes
+
+- eda5969: An agent can change the pages of an app you already have. You see each page before and after, with a list of what is different, and accept all pages or only the ones you want.
+
+## 0.34.4
+
+### Patch Changes
+
+- 7d5e490: Packs that were added while the plugin authors update went out say who made them too.
+
 ## 0.34.3
 
 ### Patch Changes

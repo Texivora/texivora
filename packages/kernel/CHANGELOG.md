@@ -1,5 +1,23 @@
 # @texivora/kernel
 
+## 0.56.1
+
+### Patch Changes
+
+- 7d60635: An agent can change the variables of an app you already have, such as which posts a list shows and in what order. You see what each one read before, and the first page that shows it.
+
+## 0.56.0
+
+### Minor Changes
+
+- 194778f: An agent can change the components of an app you already have, such as its header. You see each one before and after, which pages show it, and accept it together with the changed pages or by itself.
+
+## 0.55.0
+
+### Minor Changes
+
+- eda5969: An agent can change the pages of an app you already have. You see each page before and after, with a list of what is different, and accept all pages or only the ones you want.
+
 ## 0.54.0
 
 ### Minor Changes
