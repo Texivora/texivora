@@ -2,9 +2,11 @@ import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps } from 'react';
 import type {
   EditedComponent,
+  EditedItem,
   EditedPage,
   EditedVariable,
 } from '../../../-utils/app-edits';
+import { textChanges } from '../../../-utils/text-changes';
 
 /** How many elements or pages are named before the rest are only counted. */
 const namedItems = 6;
@@ -20,6 +22,12 @@ const elements = [
   { key: 'changed', label: 'Changed', className: 'text-info' },
   { key: 'removed', label: 'Removed', className: 'text-destructive' },
 ] as const;
+
+const textChangeStyles = {
+  ins: 'bg-success-muted no-underline',
+  del: 'me-1 bg-destructive-muted',
+  span: undefined,
+};
 
 /** What differs between a page and how the app has it. */
 export function PageChanges({ page }: { page: EditedPage }) {
@@ -81,6 +89,59 @@ export function VariableChanges({
       <ColumnChange label='Gone' columns={columns.removed} />
       <ShownOn {...uses} />
     </Changes>
+  );
+}
+
+/** What differs between an item and what sites show of it, or all of a new one. */
+export function ItemChanges({
+  item: { address, published, before, fields, usedOn },
+}: {
+  item: EditedItem;
+}) {
+  return (
+    <Changes>
+      {before && (
+        <DetailChange label='Address' before={before.address} after={address} />
+      )}
+      {(before?.published ?? true) !== published && (
+        <Change>
+          <ChangeLabel>On sites</ChangeLabel>
+          <dd>{published ? 'Shown from now on' : 'Not shown'}</dd>
+        </Change>
+      )}
+      {fields.map((field) => (
+        <Change key={field.id}>
+          <ChangeLabel className='break-words'>{field.name}</ChangeLabel>
+          <TextChange before={field.before} after={field.after} />
+        </Change>
+      ))}
+      {published && <ShownOn usedOn={usedOn} elsewhere={false} />}
+    </Changes>
+  );
+}
+
+/** Only what changed in a text, with a few words around it. */
+function TextChange({ before, after }: { before: string; after: string }) {
+  if (!before || !after) {
+    return (
+      <dd className='line-clamp-4 min-w-0 break-words whitespace-pre-line'>
+        {after || <del className='text-muted-foreground'>{before}</del>}
+      </dd>
+    );
+  }
+
+  return (
+    <dd className='line-clamp-[12] min-w-0 break-words whitespace-pre-line'>
+      {textChanges(before, after).map(({ kind: Part, text }, index) => (
+        <Part
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts of fixed text
+          key={index}
+          className={textChangeStyles[Part]}
+        >
+          {text}
+        </Part>
+      ))}
+    </dd>
   );
 }
 

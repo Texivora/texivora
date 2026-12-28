@@ -45,7 +45,7 @@ const no = new Set(['false', '0', 'no']);
 
 /**
  * Whose items a query reads: those a project has published. Only to show the
- * draft of an app does `draftId` add the items that nothing but it has.
+ * draft of an app does `draftId` put its new and changed items in place.
  */
 export type ItemSource = {
   projectId: string;
@@ -53,9 +53,12 @@ export type ItemSource = {
   draftId?: string | undefined;
 };
 
-/** The items of a draft, as they would be published now. */
+/**
+ * The items of a draft, as they would be published now. One that the project
+ * has keeps the time it was made, and one that was deleted since is left out.
+ */
 function draftedItems(projectId: string, draftId: string) {
-  return sql`SELECT change.resource_id, change.document ->> '$.collectionId', change.document ->> '$.slug', draft.created_at + row_number() OVER (ORDER BY change.rowid), draft.created_at, change.document -> '$.values' FROM draft_changes AS change JOIN drafts AS draft ON draft.id = change.draft_id WHERE draft.id = ${draftId} AND draft.application_id = ${projectId} AND change.kind = 'item'`;
+  return sql`SELECT change.resource_id, change.document ->> '$.collectionId', change.document ->> '$.slug', coalesce(saved.created_at, draft.created_at + row_number() OVER (ORDER BY change.rowid)), draft.created_at, change.document -> '$.values' FROM draft_changes AS change JOIN drafts AS draft ON draft.id = change.draft_id LEFT JOIN collection_items AS saved ON saved.id = change.resource_id AND saved.environment = 'live' AND saved.deleted_at IS NULL WHERE draft.id = ${draftId} AND draft.application_id = ${projectId} AND change.kind = 'item' AND coalesce(change.document ->> '$.published', 1) AND (change.document ->> '$.base' IS NULL OR saved.id IS NOT NULL)`;
 }
 
 /**
@@ -65,7 +68,7 @@ function draftedItems(projectId: string, draftId: string) {
  */
 function publishedItems({ projectId, backendId, draftId }: ItemSource) {
   const drafted = draftId
-    ? sql` UNION ALL SELECT * FROM (${draftedItems(projectId, draftId)})`
+    ? sql` AND item.id NOT IN (SELECT resource_id FROM draft_changes WHERE draft_id = ${draftId} AND kind = 'item') UNION ALL SELECT * FROM (${draftedItems(projectId, draftId)})`
     : sql``;
 
   return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, item.published AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${backendId} AND collection.deleted_at IS NULL)${drafted}`;

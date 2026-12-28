@@ -34,9 +34,11 @@ function EditItems({ className, ...props }: ComponentProps<'ul'>) {
 /** The changes of one kind under its name. */
 export function EditGroup({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -46,6 +48,7 @@ export function EditGroup({
       <h2 id={id} className='text-xs font-medium text-muted-foreground'>
         {title}
       </h2>
+      {description && <p className='text-xs'>{description}</p>}
       <EditItems>{children}</EditItems>
     </section>
   );

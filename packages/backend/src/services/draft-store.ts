@@ -161,6 +161,11 @@ export function roomInDraft(
   return sql`(SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = ${kind}) <= ${limit - count}`;
 }
 
+/** Tells an agent, or the person, what a draft cannot do. */
+export function refuse(problem: string) {
+  return Effect.fail(new PageEditError({ problem }));
+}
+
 /** Why something other parts of a draft use cannot be taken out of it. */
 function stillUsed(kind: DraftKind, names: string) {
   switch (kind) {

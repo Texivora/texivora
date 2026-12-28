@@ -240,6 +240,9 @@ export const readIcons = createServerFn({ method: 'GET' })
 export const listCollections = createServerFn({ method: 'GET' })
   .validator(getCollectionInput('list'))
   .handler(({ data }) => getOperations().collections.list(data));
+export const updateSites = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('updateSites'))
+  .handler(({ data }) => getOperations().collections.updateSites(data));
 export const getDataActivity = createServerFn({ method: 'GET' })
   .validator(getCollectionInput('activity'))
   .handler(({ data }) => getOperations().collections.activity(data));

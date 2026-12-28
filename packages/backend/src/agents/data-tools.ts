@@ -2,12 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { collectionName, collectionSlug, variableName } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
-import {
-  namedValues,
-  newFields,
-  newItems,
-  writtenSource,
-} from '../services/draft-data';
+import { newFields, writtenSource } from '../services/draft-data';
+import { namedValues, newItems } from '../services/draft-items';
 import { answer, draftInput, writes } from './tool';
 
 const address = collectionSlug.describe(
@@ -34,7 +30,7 @@ const collectionEditInput = collectionInput.extend({
 });
 const newItemsInput = collectionInput.extend({
   items: newItems.describe(
-    'Up to 50 items, each with its `values` by the names of the fields. Its `slug` is its address, which follows its title if you leave it out.',
+    'Up to 50 items, each with its `values` by the names of the fields. Its `slug` is its address, which follows its title if you leave it out. With `"published": false`, sites do not show it yet.',
   ),
 });
 const itemInput = draftInput.extend({
@@ -49,6 +45,12 @@ const itemEditInput = itemInput.extend({
       'Only the values that change, by the names of the fields. A null empties one.',
     ),
   address: collectionSlug.optional().describe('A new address for it.'),
+  published: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether sites show it once the person accepts it. Left out, that stays as it is.',
+    ),
 });
 const source = writtenSource.describe(
   'Where its data comes from: a query over collections, one fixed value, or a parameter of the page’s address. read_guide has the format.',
@@ -89,7 +91,7 @@ function savedVariable({ id, name, revision, columns }: SavedVariable) {
   return answer({ variableId: id, name, revision, columns });
 }
 
-/** Tools that give a new app its content, in the draft that the app is in. */
+/** Tools that give an app its content, in a draft of it. */
 export function registerDataTools(
   server: McpServer,
   operations: OperationCalls,
@@ -147,9 +149,9 @@ export function registerDataTools(
   server.registerTool(
     'create_items',
     {
-      title: 'Add items to a collection of a draft',
+      title: 'Add items to a collection',
       description:
-        'Adds items to a collection of a draft, all of them or none. A draft holds up to 200 items. Use the real content the person gave you. They are published along with the app when the person adds it to the project.',
+        'Adds items to a collection, all of them or none. In a draft from edit_app, that can also be a collection the project has already. A draft holds up to 200 new and changed items. Use the real content the person gave you. They are published when the person accepts them.',
       inputSchema: newItemsInput,
       annotations: writes,
     },
@@ -164,9 +166,9 @@ export function registerDataTools(
   server.registerTool(
     'edit_item',
     {
-      title: 'Edit an item of a draft',
+      title: 'Edit an item',
       description:
-        'Changes some values or the address of an item of a draft. read_collection has what is in it.',
+        'Changes some values or the address of an item, or whether sites show it. In a draft from edit_app, that is any live item of the project: the draft has it from its first edit on. read_collection has what is in it.',
       inputSchema: itemEditInput,
       annotations: writes,
     },
@@ -186,7 +188,7 @@ export function registerDataTools(
     {
       title: 'Remove an item from a draft',
       description:
-        'Removes an item from a collection of a draft, once no other item points at it.',
+        'Removes an item from a draft, once no other item points at it. In a draft from edit_app, it takes back your changes to an item, and never deletes one that the project has.',
       inputSchema: itemInput,
       annotations: { ...writes, destructiveHint: true },
     },

@@ -21,6 +21,7 @@ import {
   createCollections,
   createComponents,
   createDraftData,
+  createDraftItems,
   createDraftStore,
   createManagement,
   createProjects,
@@ -82,6 +83,7 @@ async function setUp(start: 'website' | 'web-app-with-backend' = 'website') {
     owner: createAppDrafts(db, ownerId),
     agent: createAppDrafts(db, ownerId, agentId),
     data: createDraftData(db, ownerId, agentId),
+    drafted: createDraftItems(db, ownerId, agentId),
     store: createDraftStore(db, ownerId, agentId),
   };
 }
@@ -367,7 +369,7 @@ it('builds components with the app, which copies follow', async () => {
 /** A project with a Backend, and a draft with authors, posts and their pages. */
 async function setUpPosts() {
   const project = await setUp('web-app-with-backend');
-  const { projectId, ownerId, agent, data } = project;
+  const { projectId, ownerId, agent, data, drafted } = project;
   const [backend] = await db
     .select({ id: projectParts.id })
     .from(projectParts)
@@ -389,10 +391,10 @@ async function setUpPosts() {
       { name: 'Author', type: 'reference', collectionId: authors.id },
     ],
   });
-  const [sam] = await data.addItems(projectId, draftId, authors.id, [
+  const [sam] = await drafted.addItems(projectId, draftId, authors.id, [
     { values: { Name: 'Sam' } },
   ]);
-  const items = await data.addItems(projectId, draftId, posts.id, [
+  const items = await drafted.addItems(projectId, draftId, posts.id, [
     { values: { title: 'Hello', Author: sam!.id } },
     { values: { Title: 'Hello' } },
   ]);
@@ -588,11 +590,19 @@ it('adds nothing when the project has the address of a collection by then', asyn
 });
 
 it('says what is wrong with the data of an app', async () => {
-  const { projectId, draftId, homePageId, agent, data, store, ...made } =
-    await setUpPosts();
+  const {
+    projectId,
+    draftId,
+    homePageId,
+    agent,
+    data,
+    drafted,
+    store,
+    ...made
+  } = await setUpPosts();
   const { posts, authors, sam, all } = made;
   const add = (values: Record<string, unknown>) =>
-    data.addItems(projectId, draftId, posts.id, [
+    drafted.addItems(projectId, draftId, posts.id, [
       { values: { Title: 'Fine' } },
       { values },
     ]);
@@ -602,7 +612,7 @@ it('says what is wrong with the data of an app', async () => {
   await expect(add({ Title: 'Hi', Author: posts.id })).rejects.toThrow(
     posts.id,
   );
-  const read = await data.readCollection(projectId, draftId, posts.id);
+  const read = await drafted.readCollection(projectId, draftId, posts.id);
   expect(read.items).toHaveLength(2);
 
   await expect(
@@ -637,7 +647,7 @@ it('says what is wrong with the data of an app', async () => {
     name: 'Spare',
     fields: [{ name: 'Title', type: 'text' }],
   });
-  await data.addItems(projectId, draftId, spare.id, [
+  await drafted.addItems(projectId, draftId, spare.id, [
     { values: { Title: 'One' } },
   ]);
   await remove('collection', spare.id);

@@ -4,21 +4,33 @@ import {
   previewSavedApp,
   publishSavedSite,
   reviewAppEdits,
+  updateSites,
 } from '../../../../server/functions';
 import { reloadCollections } from './collections';
 import { componentsQueryOptions } from './components';
 import { variablesQueryOptions } from './saved-variables';
+import { withSiteNotice } from './site-notice';
 
 export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
 export type EditedPage = AppEdits['pages'][number];
 export type EditedComponent = AppEdits['components'][number];
 export type EditedVariable = AppEdits['variables'][number];
+export type EditedItem = AppEdits['items'][number];
 /** Something that a draft changes. */
-export type AppEdit = EditedPage | EditedComponent | EditedVariable;
+export type AppEdit =
+  | EditedPage
+  | EditedComponent
+  | EditedVariable
+  | EditedItem;
 
 /** Everything a person decides on by itself. */
-export function editsOf({ pages, components, variables }: AppEdits): AppEdit[] {
-  return [...pages, ...components, ...variables];
+export function editsOf({
+  pages,
+  components,
+  variables,
+  items,
+}: AppEdits): AppEdit[] {
+  return [...pages, ...components, ...variables, ...items];
 }
 
 /** The pages a draft changes in an app, and the app's site with them. */
@@ -41,26 +53,40 @@ export function savedAppQueryOptions(projectId: string, draftId: string) {
   });
 }
 
-/** Accepts changes, then publishes the app if it does that by itself. */
+/**
+ * Accepts changes, then publishes the app if it does that by itself, and
+ * updates every site that shows what changed in the project's content.
+ */
 async function acceptAndPublish(input: Parameters<typeof acceptAppEdits>[0]) {
   const accepted = await acceptAppEdits(input);
+  const { appId, collectionIds } = accepted;
   const { projectId } = input.data;
   // The changes are saved by now, whatever becomes of the site.
   const autoPublish = await publishSavedSite({
-    data: { projectId, partId: accepted.appId },
+    data: { projectId, partId: appId },
   }).catch(() => ({
     published: false as const,
     message: 'The site could not be published.',
   }));
 
-  return { ...accepted, autoPublish };
+  const siteUpdate =
+    collectionIds.length > 0
+      ? await updateSites({ data: { projectId, collectionIds } }).catch(() => ({
+          updated: false as const,
+          message: 'The site could not be updated.',
+        }))
+      : null;
+
+  return { ...accepted, autoPublish, siteUpdate };
 }
 
 /** Its key lets the review say why changes were not accepted. */
 export function acceptAppEditsMutationOptions(draftId: string) {
+  const mutationFn = withSiteNotice(acceptAndPublish);
+
   return mutationOptions({
     mutationKey: ['accept-app-edits', draftId],
-    mutationFn: acceptAndPublish,
+    mutationFn,
     onSuccess: (
       { appId, left },
       { data: { projectId, draftId } },

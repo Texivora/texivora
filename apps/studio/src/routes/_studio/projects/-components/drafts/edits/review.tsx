@@ -16,7 +16,12 @@ import {
 import { assetUrl } from '../../../-utils/asset-files';
 import { SitePreview, SitePreviewSkeleton } from '../../site-preview';
 import { DraftArea, DraftSite } from '../layout';
-import { ComponentChanges, PageChanges, VariableChanges } from './changes';
+import {
+  ComponentChanges,
+  ItemChanges,
+  PageChanges,
+  VariableChanges,
+} from './changes';
 import {
   EditBadge,
   EditBar,
@@ -69,7 +74,8 @@ export function EditsReview() {
 }
 
 function Edits() {
-  const { pages, components, variables, current } = useShownEdit();
+  const { pages, components, variables, items, current } = useShownEdit();
+  const collections = [...new Set(items.map(({ collection }) => collection))];
 
   return (
     <EditsLayout>
@@ -128,6 +134,30 @@ function Edits() {
             ))}
           </EditGroup>
         )}
+        {collections.map((collection) => (
+          <EditGroup
+            key={collection}
+            title={`Items of ${collection}`}
+            description='Published sites show these as soon as you accept them.'
+          >
+            {items
+              .filter((item) => item.collection === collection)
+              .map((item) => (
+                <EditItem
+                  key={item.id}
+                  aria-current={item === current ? 'page' : undefined}
+                >
+                  <EditBar>
+                    <ChooseEdit edit={item} />
+                    <OpenEdit edit={item} />
+                    <EditBadge isNew={!item.before} />
+                  </EditBar>
+                  <ItemChanges item={item} />
+                  {item.before?.changedSince && <ChangedSince />}
+                </EditItem>
+              ))}
+          </EditGroup>
+        ))}
         <AddedWithEdits />
       </EditsList>
       <EditComparison />
@@ -156,6 +186,7 @@ function useShownEdit() {
     pages = [],
     components = [],
     variables = [],
+    items = [],
   } = review.data ?? {};
   const { page: linked, change, version = 'after' } = draftRoute.useSearch();
   const saved = useQuery({
@@ -177,6 +208,7 @@ function useShownEdit() {
     pages,
     components,
     variables,
+    items,
     current,
     version,
     saved,
@@ -269,6 +301,17 @@ function AddedWithEdits() {
   );
 }
 
+/** Why a change has no page to look at. */
+function nothingToShow(edit: AppEdit | undefined) {
+  if (edit && 'published' in edit && !edit.published) {
+    return 'There is nothing to show. Sites do not show this item.';
+  }
+
+  return edit && 'usedOn' in edit
+    ? 'There is nothing to show. No page of this app shows it.'
+    : 'There is nothing to show yet. This page is made for each item of a collection, and none is published.';
+}
+
 /** What a change shows as it is, or with the changes. */
 function EditComparison() {
   const { projectId } = draftRoute.useParams();
@@ -327,9 +370,7 @@ function EditComparison() {
         )}
         {files && !file && (
           <p className='text-sm text-muted-foreground'>
-            {current && 'usedOn' in current
-              ? 'There is nothing to show. No page of this app shows it.'
-              : 'There is nothing to show yet. This page is made for each item of a collection, and none is published.'}
+            {nothingToShow(current)}
           </p>
         )}
         {files && file && (

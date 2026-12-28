@@ -64,6 +64,7 @@ import {
   type Column,
   desc,
   eq,
+  inArray,
   isNull,
   ne,
   or,
@@ -189,6 +190,29 @@ function presentCollection(record: typeof projectCollections.$inferSelect) {
   };
 }
 
+/** Some collections of a project, for a change that is checked elsewhere. */
+export const savedCollections = Effect.fnUntraced(function* (
+  projectId: string,
+  collectionIds: readonly string[],
+) {
+  const { db, query } = yield* Database;
+  const records = yield* query(() =>
+    db
+      .select()
+      .from(projectCollections)
+      .where(
+        and(
+          inArray(projectCollections.id, [...collectionIds]),
+          eq(projectCollections.applicationId, projectId),
+          isNull(projectCollections.deletedAt),
+        ),
+      )
+      .orderBy(asc(projectCollections.createdAt), asc(projectCollections.id)),
+  );
+
+  return records.map(presentCollection);
+});
+
 /** Where a field's value sits in an item's stored values. */
 function valuePath(fieldId: string) {
   return `$."${fieldId}"`;
@@ -284,7 +308,7 @@ const conversionParameterSize = 500_000;
  * field with many large values converts in several statements of the same
  * batch.
  */
-function parameterChunks<Entry>(entries: Entry[]) {
+export function parameterChunks<Entry>(entries: Entry[]) {
   const chunks: Entry[][] = [];
   let chunk: Entry[] = [];
   let size = 0;

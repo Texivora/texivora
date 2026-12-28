@@ -34,8 +34,9 @@ import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
 import { Database } from './database';
 import { componentVersion, joinedComponents } from './draft-components';
-import { DraftData } from './draft-data';
+import { type AcceptedContents, DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
+import { noItemEdits } from './draft-items';
 import { addPages, addRevisions } from './draft-pages';
 import {
   type Drafted,
@@ -412,7 +413,8 @@ const makeAppDrafts = Effect.gen(function* () {
           expiresAt: drafts.expiresAt,
           kind: draftChanges.kind,
           id: draftChanges.resourceId,
-          name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
+          // An item has an address instead of a name.
+          name: sql<string>`coalesce(${draftChanges.document} ->> '$.name', ${draftChanges.document} ->> '$.slug')`,
           isNew:
             sql<boolean>`json_extract(${draftChanges.document}, '$.base') IS NULL`.mapWith(
               Boolean,
@@ -446,6 +448,7 @@ const makeAppDrafts = Effect.gen(function* () {
         pages: ofKind(draftId, 'page'),
         components: ofKind(draftId, 'component'),
         collections: ofKind(draftId, 'collection'),
+        items: ofKind(draftId, 'item'),
         variables: ofKind(draftId, 'variable'),
       }));
   });
@@ -918,7 +921,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const acceptance = Effect.fnUntraced(function* (
     projectId: string,
     draft: Draft,
-    drafted: DraftContents,
+    drafted: AcceptedContents,
     pages: Parameters<typeof checkPages>[2],
     linked: readonly { id: string }[],
     { now, actorId }: { now: Date; actorId: string },
@@ -996,7 +999,11 @@ const makeAppDrafts = Effect.gen(function* () {
     const contents = yield* acceptance(
       projectId,
       draft,
-      yield* readDrafted(draftId, app.id),
+      {
+        ...(yield* readDrafted(draftId, app.id)),
+        items: noItemEdits,
+        left: [],
+      },
       pages,
       pages,
       { now, actorId: actor.id },

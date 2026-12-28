@@ -261,7 +261,7 @@ async function fixture(
   function follow() {
     return createSiteData(db, ownerId, bucket, images).renderAfterChange(
       project.id,
-      posts.id,
+      [posts.id],
     );
   }
 
@@ -629,7 +629,7 @@ describe('published pages with live data', () => {
         crypto.randomUUID(),
         bucket,
         images,
-      ).renderAfterChange(second.project.id, first.posts.id),
+      ).renderAfterChange(second.project.id, [first.posts.id]),
     ).toBeNull();
   });
 

@@ -454,12 +454,15 @@ const makeSiteData = Effect.gen(function* () {
   }
 
   /**
-   * Renders the project's live sites again after a collection's live items
-   * changed. It checks no permission: the change was allowed, and a site
+   * Renders the project's live sites again after live items of some of its
+   * collections changed. It checks no permission: the change was allowed, and a site
    * follows its data whoever changes it. A failure never fails the change:
    * the result says what happened, and null means no site shows the data.
    */
-  const renderAfterChange = (projectId: string, collectionId: string) =>
+  const renderAfterChange = (
+    projectId: string,
+    collectionIds: readonly string[],
+  ) =>
     Effect.gen(function* () {
       const releases = yield* run(() =>
         db
@@ -473,7 +476,7 @@ const makeSiteData = Effect.gen(function* () {
             and(
               eq(projectReleases.applicationId, projectId),
               isNotNull(projectReleases.collections),
-              sql`EXISTS (SELECT 1 FROM json_each(${projectReleases.collections}) WHERE value = ${collectionId})`,
+              sql`EXISTS (SELECT 1 FROM json_each(${projectReleases.collections}) WHERE value IN (SELECT value FROM json_each(${JSON.stringify(collectionIds)})))`,
             ),
           ),
       );
