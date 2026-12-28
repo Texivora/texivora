@@ -105,6 +105,8 @@ export type DraftKind =
   | 'image'
   // All of them at once, since they have no ID of their own.
   | 'redirects'
+  // What the app is called from then on, for one the project has.
+  | 'name'
   // Whatever of the project it deletes, which says what that is.
   | 'removal';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
@@ -313,6 +315,7 @@ const makeDraftStore = Effect.gen(function* () {
       variables: ofKind('variable'),
       images: ofKind('image'),
       redirects: ofKind('redirects')[0],
+      renamed: ofKind('name')[0],
       removed: ofKind('removal'),
       changes,
       version: versionOf(changes),

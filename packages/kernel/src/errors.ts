@@ -200,7 +200,6 @@ export class AppDraftError extends createPlatformError({
         'last',
         'changed',
         'app',
-        'redirects',
         'busy',
       ]),
     }),
@@ -229,8 +228,6 @@ export class AppDraftError extends createPlatformError({
         changed:
           'The draft changed while you looked at it. Look at it again before you accept it.',
         app: 'The app this draft changes was archived or deleted.',
-        redirects:
-          'The redirects of an app that is there already cannot be changed yet, only those of a new one.',
         busy: 'Another change to this was saved at the same time. Try again.',
       })[reason],
   ) {}

@@ -12,6 +12,7 @@ import {
   pageAddressSlug,
   pageChanges,
   pageRoleOf,
+  type SiteRedirect,
   slugFromName,
   type Variable,
 } from '@texivora/kernel';
@@ -21,7 +22,7 @@ import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
-import { AppDrafts, asPage } from './app-drafts';
+import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Collections, knownFields, type SavedCollection } from './collections';
 import { Database } from './database';
 import {
@@ -43,9 +44,20 @@ import {
   readNames,
 } from './draft-item-changes';
 import { DraftItems, type ItemEdits, itemName } from './draft-items';
+import { DraftName } from './draft-name';
 import { withoutRemoved } from './draft-overlay';
-import { addPages, addRevisions, changePages } from './draft-pages';
+import {
+  addPages,
+  addRevisions,
+  changePages,
+  withChanges,
+} from './draft-pages';
 import { draftExpiry, insertDraft, openAppDrafts } from './draft-records';
+import {
+  DraftRedirects,
+  joinedRedirects,
+  requireRedirects,
+} from './draft-redirects';
 import { DraftRemovals, type Removal } from './draft-removals';
 import {
   countChange,
@@ -87,25 +99,39 @@ function addressedPage(page: DraftPage, saved: SavedPage) {
     : page;
 }
 
-/** The app's pages as a draft adds, changes and deletes them. */
-function withChanges(
-  saved: readonly SavedPage[],
-  changes: readonly DraftPage[],
-  removed: readonly { id: string }[],
-): UndrawnPage[] {
-  return [
-    ...withoutRemoved(saved, removed).map((page) => {
-      const change = changes.find(({ id }) => id === page.id);
+/** What a draft changes about the app itself, with what it has now. */
+type Settings = {
+  name: { id: string; name: string; before: string } | undefined;
+  redirects:
+    | {
+        id: string;
+        redirects: readonly SiteRedirect[];
+        removed: readonly string[];
+        before: readonly SiteRedirect[];
+      }
+    | undefined;
+};
 
-      return change
-        ? {
-            ...change,
-            // A page for errors keeps the slug that says what it is for.
-            slug: pageRoleOf(page.slug) ? page.slug : change.slug,
-          }
-        : page;
-    }),
-    ...changes.filter(({ base }) => base === undefined),
+/** Each redirect that a draft adds, changes or takes out. */
+function redirectEdits({
+  redirects,
+  removed,
+  before,
+}: NonNullable<Settings['redirects']>) {
+  return [
+    ...redirects.map(({ source, target }) => ({
+      source,
+      target,
+      before: before.find((item) => item.source === source)?.target,
+    })),
+    // Someone can have taken it out themselves meanwhile.
+    ...before
+      .filter(({ source }) => removed.includes(source))
+      .map(({ source, target }) => ({
+        source,
+        target: undefined,
+        before: target,
+      })),
   ];
 }
 
@@ -126,9 +152,13 @@ function editsVersion(
   collections: readonly SavedCollection[],
   { collections: filled, items }: ItemEdits,
   removals: readonly Removal[],
+  settings: Settings,
 ) {
   return versionOf([
     ...changes,
+    ...[settings.name, settings.redirects].flatMap((item) =>
+      item ? [{ id: item.id, revision: JSON.stringify(item.before) }] : [],
+    ),
     // What items are in counts too, as its fields say what they hold.
     ...collections.filter(({ id }) =>
       [...changes, ...filled].some((item) => item.id === id),
@@ -332,6 +362,28 @@ function requireLinks(
   return Effect.void;
 }
 
+/** Refuses redirects to an address that only a page left out would have. */
+function requireTargets(
+  redirects: readonly SiteRedirect[],
+  leftOut: readonly DraftPage[],
+  slugs: readonly string[],
+) {
+  for (const { source, target } of redirects) {
+    const address = target.replace(/[?#].*$/, '').replace(/\/+$/, '');
+    const page = leftOut.find(
+      ({ slug }) => slug && !slugs.includes(slug) && address === `/${slug}`,
+    );
+
+    if (page) {
+      return refuse(
+        `The redirect from ${source} leads to ${target}, an address that ${page.name} gets in this draft. Accept ${page.name} too.`,
+      );
+    }
+  }
+
+  return Effect.void;
+}
+
 /**
  * Changes that agents draft to an app that is there. The person they are for
  * looks at each of them before and after, and accepts all of them or only
@@ -345,6 +397,8 @@ const makeAppEdits = Effect.gen(function* () {
   const draftData = yield* DraftData;
   const draftItems = yield* DraftItems;
   const draftRemovals = yield* DraftRemovals;
+  const draftRedirects = yield* DraftRedirects;
+  const draftName = yield* DraftName;
   const variablesService = yield* Variables;
   const collectionsService = yield* Collections;
   const drawnSites = yield* DrawnSites;
@@ -372,6 +426,23 @@ const makeAppEdits = Effect.gen(function* () {
     );
 
     return app ?? (yield* Effect.fail(new AppDraftError({ reason: 'app' })));
+  });
+
+  /** The redirects a draft changes, beside those the site has now. */
+  const readRedirects = Effect.fnUntraced(function* ({
+    id: draftId,
+    app,
+    redirects: change,
+  }: Draft) {
+    if (!change) {
+      return undefined;
+    }
+
+    const { redirects, removed = [] } =
+      yield* draftRedirects.readRedirects(draftId);
+    const before = yield* draftRedirects.readSaved(app.id);
+
+    return { id: change.id, redirects, removed, before };
   });
 
   /** A draft with the app it changes, both as they are now. */
@@ -413,6 +484,14 @@ const makeAppEdits = Effect.gen(function* () {
       drafted.removed,
       { pages: saved, components, variables, collections: savedCollections },
     );
+    const settings: Settings = {
+      name: draft.renamed && {
+        id: draft.renamed.id,
+        name: draft.renamed.name,
+        before: name,
+      },
+      redirects: yield* readRedirects(draft),
+    };
 
     return {
       draft,
@@ -426,6 +505,7 @@ const makeAppEdits = Effect.gen(function* () {
       savedCollections,
       items,
       removals,
+      settings,
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
@@ -462,6 +542,7 @@ const makeAppEdits = Effect.gen(function* () {
         savedCollections,
         items,
         removals,
+        settings,
       ),
     };
   });
@@ -611,6 +692,7 @@ const makeAppEdits = Effect.gen(function* () {
       savedCollections,
       items,
       removals,
+      settings,
       pages,
       drafted,
       version,
@@ -828,6 +910,21 @@ const makeAppEdits = Effect.gen(function* () {
           before: { changedSince },
         }),
       ),
+      rename: settings.name && {
+        id: settings.name.id,
+        name: settingNames.name,
+        /** The app itself shows nothing of these two. */
+        file: undefined,
+        before: { name: settings.name.before },
+        after: settings.name.name,
+      },
+      redirects: settings.redirects && {
+        id: settings.redirects.id,
+        name: settingNames.redirects,
+        file: undefined,
+        before: {},
+        changes: redirectEdits(settings.redirects),
+      },
       added: {
         components: drafted.components
           .filter((item) => !isChange(item))
@@ -929,6 +1026,7 @@ const makeAppEdits = Effect.gen(function* () {
       savedCollections,
       items,
       removals,
+      settings,
       pages,
       drafted: contained,
       version: current,
@@ -942,6 +1040,7 @@ const makeAppEdits = Effect.gen(function* () {
       ].filter(isChange),
       ...items.items,
       ...removals,
+      ...[settings.name, settings.redirects].flatMap((item) => item ?? []),
     ];
 
     function isChosen({ id }: { id: string }) {
@@ -967,6 +1066,7 @@ const makeAppEdits = Effect.gen(function* () {
     }
 
     const leftIds = left.map(({ id }) => id);
+    const leftPages = pages.filter((page) => !isChosen(page));
     const chosenRemovals = removals.filter(isChosen);
     const drafted = {
       ...contained,
@@ -1006,6 +1106,23 @@ const makeAppEdits = Effect.gen(function* () {
     }
 
     const now = new Date();
+    const renaming =
+      settings.name && isChosen(settings.name)
+        ? yield* draftName.acceptance(projectId, partId, settings.name, now)
+        : undefined;
+    const redirecting =
+      settings.redirects && isChosen(settings.redirects)
+        ? settings.redirects
+        : undefined;
+
+    if (redirecting) {
+      yield* requireTargets(redirecting.redirects, leftPages, slugs);
+      yield* requireRedirects(
+        joinedRedirects(redirecting.before, redirecting),
+        after.map(({ slug }) => slug),
+      );
+    }
+
     const contents = yield* appDrafts.acceptance(
       projectId,
       draft,
@@ -1036,7 +1153,7 @@ const makeAppEdits = Effect.gen(function* () {
     const kept = JSON.stringify(leftIds);
 
     yield* commit(
-      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${deletion.guard}`,
+      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.
@@ -1059,6 +1176,8 @@ const makeAppEdits = Effect.gen(function* () {
         }),
         addRevisions(db, accepted),
         ...contents.statements,
+        ...(renaming?.statements ?? []),
+        ...draftRedirects.acceptance(draftId, partId, redirecting, now),
         countChange(db, draftId),
         left.length > 0
           ? db
@@ -1085,6 +1204,8 @@ const makeAppEdits = Effect.gen(function* () {
     return {
       appId: partId,
       left: left.length,
+      /** Whether the site shows any of it, or it is about the app itself. */
+      isDrawn: count > (renaming ? 1 : 0) + (redirecting ? 1 : 0),
       /** Whose items changed, which sites show as they are now. */
       collectionIds: [
         ...new Set([

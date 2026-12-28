@@ -69,6 +69,7 @@ export const operations = [
     'list_images',
     'remove_image',
     'change_redirects',
+    'rename',
     'photograph_page',
     'preview',
     'accept',

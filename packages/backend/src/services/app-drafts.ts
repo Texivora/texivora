@@ -42,6 +42,7 @@ import { addPages, addRevisions } from './draft-pages';
 import {
   type Drafted,
   draftExpiry,
+  draftedAppName,
   insertDraft,
   openAppDrafts,
 } from './draft-records';
@@ -74,6 +75,13 @@ const maximumPages = 20;
 const maximumComponents = 30;
 
 const appChange = z.strictObject({ name: partName });
+
+/** What a draft changes about an app itself, as people know it. */
+export const settingNames = { name: 'Name', redirects: 'Redirects' };
+
+function isSetting(kind: string) {
+  return kind in settingNames;
+}
 
 type PageInput = {
   name?: string | undefined;
@@ -418,6 +426,7 @@ const makeAppDrafts = Effect.gen(function* () {
           expiresAt: drafts.expiresAt,
           kind: draftChanges.kind,
           id: draftChanges.resourceId,
+          appName: draftedAppName,
           // An item has an address instead of a name.
           name: sql<string>`coalesce(${draftChanges.document} ->> '$.name', ${draftChanges.document} ->> '$.slug')`,
           isNew:
@@ -445,9 +454,9 @@ const makeAppDrafts = Effect.gen(function* () {
 
     return rows
       .filter(({ kind }) => kind === 'app' || kind === 'edits')
-      .map(({ draftId, agentId, expiresAt, kind, id, name }) => ({
+      .map(({ draftId, agentId, expiresAt, kind, id, appName }) => ({
         id: draftId,
-        name,
+        name: appName ?? '',
         /** The app it changes, unless it is a new one. */
         appId: kind === 'edits' ? id : undefined,
         agent: findApprovedAgent(agentId)?.name ?? agentId,
@@ -457,6 +466,16 @@ const makeAppDrafts = Effect.gen(function* () {
         collections: ofKind(draftId, 'collection'),
         items: ofKind(draftId, 'item'),
         variables: ofKind(draftId, 'variable'),
+        /** What it changes about an app that is there, besides its pages. */
+        settings:
+          kind === 'edits'
+            ? rows
+                .filter((row) => row.draftId === draftId && isSetting(row.kind))
+                .map((row) => ({
+                  id: row.id,
+                  name: settingNames[row.kind as keyof typeof settingNames],
+                }))
+            : [],
         /** What the project has that it deletes. */
         removed: rows
           .filter((row) => row.draftId === draftId && row.kind === 'removal')

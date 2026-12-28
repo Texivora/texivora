@@ -194,6 +194,12 @@ const memberCalls = {
         draftId: id,
         variableId: id,
       }),
+    rename: () =>
+      operations.appDrafts.rename({
+        projectId: id,
+        draftId: id,
+        name: 'Renamed',
+      }),
     undoChange: () =>
       operations.appDrafts.undoChange({ projectId: id, draftId: id, id }),
     preview: () => operations.appDrafts.preview({ projectId: id, draftId: id }),

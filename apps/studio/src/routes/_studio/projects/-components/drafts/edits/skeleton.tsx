@@ -28,7 +28,7 @@ export function EditsSkeleton() {
   const pages = (listed?.pages ?? []).toSorted(
     (one, other) => Number(one.isNew) - Number(other.isNew),
   );
-  const { removed = [], items = [] } = listed ?? {};
+  const { removed = [], items = [], settings = [] } = listed ?? {};
   const shared = [
     { title: 'Components', listed: listed?.components },
     { title: 'Variables', listed: listed?.variables },
@@ -81,6 +81,13 @@ export function EditsSkeleton() {
                   edit={item}
                   change={item.isNew ? 'added' : 'changed'}
                 />
+              ))}
+            </EditGroup>
+          )}
+          {settings.length > 0 && (
+            <EditGroup title='App'>
+              {settings.map((setting) => (
+                <ListedItem key={setting.id} edit={setting} change='changed' />
               ))}
             </EditGroup>
           )}
