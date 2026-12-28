@@ -2,6 +2,7 @@ import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import {
   acceptAppEdits,
   previewSavedApp,
+  publishSavedSite,
   reviewAppEdits,
 } from '../../../../server/functions';
 import { reloadCollections } from './collections';
@@ -40,11 +41,26 @@ export function savedAppQueryOptions(projectId: string, draftId: string) {
   });
 }
 
+/** Accepts changes, then publishes the app if it does that by itself. */
+async function acceptAndPublish(input: Parameters<typeof acceptAppEdits>[0]) {
+  const accepted = await acceptAppEdits(input);
+  const { projectId } = input.data;
+  // The changes are saved by now, whatever becomes of the site.
+  const autoPublish = await publishSavedSite({
+    data: { projectId, partId: accepted.appId },
+  }).catch(() => ({
+    published: false as const,
+    message: 'The site could not be published.',
+  }));
+
+  return { ...accepted, autoPublish };
+}
+
 /** Its key lets the review say why changes were not accepted. */
 export function acceptAppEditsMutationOptions(draftId: string) {
   return mutationOptions({
     mutationKey: ['accept-app-edits', draftId],
-    mutationFn: acceptAppEdits,
+    mutationFn: acceptAndPublish,
     onSuccess: (
       { appId, left },
       { data: { projectId, draftId } },

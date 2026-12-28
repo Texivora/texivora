@@ -350,18 +350,25 @@ const makeAppEdits = Effect.gen(function* () {
     accepted: DraftContents,
     pages: readonly DraftPage[],
   ) {
-    for (const item of variables.filter(isChange)) {
-      const before = saved.find(({ id }) => id === item.id)!;
-      const isAccepted = accepted.variables.includes(item);
-      const [missing] = yield* draftData.columnsOnlyIn(
-        projectId,
+    const changed = variables.filter(isChange).map((item) => ({
+      item,
+      before: saved.find(({ id }) => id === item.id)!,
+      isAccepted: accepted.variables.includes(item),
+    }));
+    const missing = yield* draftData.columnsOnlyIn(
+      projectId,
+      changed.map(({ item, before, isAccepted }) =>
         isAccepted ? [before, item] : [item, before],
-        accepted,
-        pages,
-      );
+      ),
+      accepted,
+      pages,
+    );
 
-      if (missing) {
-        const { page, column } = missing;
+    for (const [index, { item, isAccepted }] of changed.entries()) {
+      const [first] = missing[index]!;
+
+      if (first) {
+        const { page, column } = first;
 
         return yield* Effect.fail(
           new PageEditError({

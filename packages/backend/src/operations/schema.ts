@@ -19,6 +19,7 @@ export const operations = [
     'project',
     'create',
     'publish',
+    'publish_saved',
     'unpublish',
     'auto_publish',
     'canvas_view',

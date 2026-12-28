@@ -191,27 +191,12 @@ const makeVariables = Effect.gen(function* () {
     projectId: string,
     drafted?: Drafted,
   ) {
-    const [backend] = yield* database.query(() =>
-      db
-        .select({ id: projectParts.id })
-        .from(projectParts)
-        .where(
-          and(
-            eq(projectParts.applicationId, projectId),
-            eq(projectParts.kind, 'backend'),
-            isNull(projectParts.archivedAt),
-          ),
-        ),
-    );
+    const { backendId, collections } =
+      yield* collectionsService.backendCollections(projectId);
 
-    if (!backend) {
-      return { backendId: null, collections: [] };
+    if (!backendId) {
+      return { backendId, collections: [] };
     }
-
-    const { collections } = yield* collectionsService.queryableCollections(
-      projectId,
-      backend.id,
-    );
 
     const schema = [...collections, ...(drafted?.collections ?? [])].map(
       (collection): QueryCollection => ({
@@ -222,7 +207,7 @@ const makeVariables = Effect.gen(function* () {
       }),
     );
 
-    return { backendId: backend.id, collections: schema };
+    return { backendId, collections: schema };
   });
 
   /**

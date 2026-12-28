@@ -26,7 +26,6 @@ import { DraftImages } from '../../services/draft-images';
 import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
-import { Sites } from '../../services/sites';
 import { define } from './define';
 import { photographOptions } from './pages';
 
@@ -350,17 +349,9 @@ export const appDrafts = {
     .member('app_draft.accept_edits')
     .input(acceptEditsInput)
     .run(({ projectId, draftId, version, ids }) =>
-      Effect.gen(function* () {
-        const accepted = yield* AppEdits.use((service) =>
-          service.acceptEdits(projectId, draftId, version, ids),
-        );
-        // After the save commits, so a failed publish never loses the save.
-        const autoPublish = yield* Sites.use((service) =>
-          service.publishAfterSave(projectId, accepted.appId),
-        );
-
-        return { ...accepted, autoPublish };
-      }),
+      AppEdits.use((service) =>
+        service.acceptEdits(projectId, draftId, version, ids),
+      ),
     ),
   discard: define
     .member('app_draft.discard')

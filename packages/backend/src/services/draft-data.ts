@@ -653,23 +653,30 @@ const makeDraftData = Effect.gen(function* () {
 
   /**
    * What the project's pages, with those of a draft in place, show that only
-   * the first version of a variable has.
+   * the first of two versions of a variable has. It answers for several
+   * variables at once, so the pages are read once.
    */
   const columnsOnlyIn = Effect.fnUntraced(
     function* (
       projectId: string,
-      versions: readonly [Variable, Variable],
+      changes: readonly (readonly [Variable, Variable])[],
       drafted: DraftContents,
       pages: readonly DraftPage[],
     ) {
+      if (changes.length === 0) {
+        return [];
+      }
+
       const { collections } = yield* variables.backendCollections(
         projectId,
         drafted,
       );
-      const columns = ownColumns(versions, collections);
+      const columns = changes.map((versions) =>
+        ownColumns(versions, collections),
+      );
 
-      if (columns.length === 0) {
-        return [];
+      if (columns.every((own) => own.length === 0)) {
+        return changes.map(() => []);
       }
 
       const { components } = yield* savedComponents(projectId);
@@ -679,17 +686,16 @@ const makeDraftData = Effect.gen(function* () {
         drafted.components,
       );
 
-      return shownColumns(
-        versions[0].id,
-        columns,
-        [
-          ...saved
-            .filter(({ pageId }) => !pages.some(({ id }) => id === pageId))
-            .map(({ page, document }) => ({ name: page, document })),
-          ...pages,
-          ...joined.map(({ name, design }) => ({ name, document: design })),
-        ],
-        joined,
+      const shown = [
+        ...saved
+          .filter(({ pageId }) => !pages.some(({ id }) => id === pageId))
+          .map(({ page, document }) => ({ name: page, document })),
+        ...pages,
+        ...joined.map(({ name, design }) => ({ name, document: design })),
+      ];
+
+      return changes.map(([{ id }], index) =>
+        shownColumns(id, columns[index]!, shown, joined),
       );
     },
     Effect.provideService(Database, database),
@@ -702,7 +708,12 @@ const makeDraftData = Effect.gen(function* () {
     drafted: DraftContents,
     pages: readonly DraftPage[],
   ) {
-    const lost = yield* columnsOnlyIn(projectId, versions, drafted, pages);
+    const [lost = []] = yield* columnsOnlyIn(
+      projectId,
+      [versions],
+      drafted,
+      pages,
+    );
 
     if (lost.length > 0) {
       return yield* refuse(

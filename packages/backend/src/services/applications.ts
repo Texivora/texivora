@@ -127,9 +127,20 @@ const makeApplications = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const [record] = yield* database.query(() =>
       db
-        .select({ application: applications, ownerId: workspaces.ownerId })
+        .select({
+          application: applications,
+          ownerId: workspaces.ownerId,
+          role: applicationGrants.role,
+        })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+        .leftJoin(
+          applicationGrants,
+          and(
+            eq(applicationGrants.applicationId, applications.id),
+            eq(applicationGrants.userId, actorId),
+          ),
+        )
         .where(
           and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
         ),
@@ -139,23 +150,12 @@ const makeApplications = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const [grant] = yield* database.query(() =>
-      db
-        .select()
-        .from(applicationGrants)
-        .where(
-          and(
-            eq(applicationGrants.applicationId, applicationId),
-            eq(applicationGrants.userId, actorId),
-          ),
-        ),
-    );
     yield* Effect.try({
       try: () =>
         authorizeApplication(
           {
             isWorkspaceOwner: record.ownerId === actorId,
-            applicationRole: grant ? grantRole(grant.role) : null,
+            applicationRole: record.role ? grantRole(record.role) : null,
           },
           permission,
         ),
