@@ -100,7 +100,8 @@ const makePluginServers = Effect.gen(function* () {
     };
 
     /**
-     * Whether the person may still do this. Until roles can name what a plugin
+     * Whether the person may still do this, and the plugin is still there and
+     * not turned off for the project. Until roles can name what a plugin
      * offers, whoever sees the project can read and only its owner can write.
      */
     function allowed(kind: CapabilityRequest['kind']) {
@@ -109,7 +110,7 @@ const makePluginServers = Effect.gen(function* () {
           ? hasProjectPermission(actor.id, projectId, 'project.view')
           : ownsWorkspace(actor.id, workspaceId);
 
-      return sql`${person} AND EXISTS (SELECT 1 FROM project_plugins WHERE id = ${scope.installationId} AND application_id = ${projectId} AND plugin_id = ${pluginId})`;
+      return sql`${person} AND EXISTS (SELECT 1 FROM project_plugins WHERE id = ${scope.installationId} AND application_id = ${projectId} AND plugin_id = ${pluginId}) AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE id = ${scope.installationId} AND enabled = 0)`;
     }
 
     return yield* Effect.tryPromise({

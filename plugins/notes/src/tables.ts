@@ -8,15 +8,14 @@ import {
 } from 'drizzle-orm/sqlite-core';
 
 /**
- * Every note of every project. The migration also ties each one to an
- * installation of its project, whose table belongs to the platform.
+ * Every note of every project. The migration also ties each one to its project,
+ * whose table belongs to the platform.
  */
 export const notes = sqliteTable(
   'notes',
   {
     id: text().primaryKey(),
     applicationId: text('application_id').notNull(),
-    installationId: text('installation_id').notNull(),
     title: text().notNull(),
     body: text().notNull(),
     revision: integer().notNull().default(1),
@@ -25,7 +24,6 @@ export const notes = sqliteTable(
   (table) => [
     index('notes_scope_page_idx').on(
       table.applicationId,
-      table.installationId,
       table.createdAt,
       table.id,
     ),

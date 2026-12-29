@@ -1,6 +1,7 @@
 ---
 "@texivora/studio": patch
 "@texivora/backend": minor
+"@texivora/database": patch
 "@texivora/notes-plugin": patch
 ---
 

@@ -18,7 +18,6 @@ import {
 } from '@texivora/kernel';
 import { notePage } from '@texivora/notes-plugin';
 import { server } from '@texivora/notes-plugin/server';
-import { notes } from '@texivora/notes-plugin/tables';
 import { and, eq, isNull } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
@@ -88,14 +87,20 @@ beforeAll(async () => {
         allowRead: true,
         allowWrite: true,
       });
-      await db.insert(notes).values({
-        id: legacyNoteId,
-        applicationId: legacyId,
-        installationId: legacyInstallationId,
-        title: 'Before migration',
-        body: 'Preserve this content',
-        createdAt: 1,
-      });
+      // Notes belonged to an installation before migration 0059.
+      await binding
+        .prepare(
+          'INSERT INTO notes (id, application_id, installation_id, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          legacyNoteId,
+          legacyId,
+          legacyInstallationId,
+          'Before migration',
+          'Preserve this content',
+          1,
+        )
+        .run();
     }
 
     const migration = await readFile(new URL(filename, directory), 'utf8');

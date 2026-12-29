@@ -126,7 +126,7 @@ function createRequest(title = 'Note') {
 
 const listRequest = { kind: 'query', name: 'list', input: { limit: 20 } };
 
-it('persists validated notes, isolates installations, and correlates audit records', async () => {
+it('persists validated notes, isolates projects, and correlates audit records', async () => {
   const f = await fixture();
   const created = note.parse(await f.execute(createRequest(' Trimmed ')));
   expect(created).toMatchObject({
@@ -200,7 +200,23 @@ it('runs only a plugin that the project has', async () => {
     f.owner.run(f.application.id, crypto.randomUUID(), listRequest),
   ).rejects.toThrow();
 
-  // One that the whole workspace has counts for each of its projects.
+  // Turning it off closes it, without taking the notes away.
+  const created = note.parse(await f.execute(createRequest()));
+
+  async function setEnabled(enabled: boolean) {
+    await db
+      .update(pluginInstallations)
+      .set({ enabled })
+      .where(eq(pluginInstallations.id, f.installation.id));
+  }
+
+  await setEnabled(false);
+  await expect(f.execute(listRequest)).rejects.toThrow();
+  await expect(f.execute(createRequest())).rejects.toThrow();
+  await setEnabled(true);
+
+  // One that the whole workspace has counts for each of its projects, and a
+  // project that had it before keeps its notes.
   await db.insert(workspaceInstallations).values({
     id: crypto.randomUUID(),
     workspaceId: f.application.workspaceId,
@@ -208,10 +224,15 @@ it('runs only a plugin that the project has', async () => {
     releaseVersion: '0.0.0',
     artifactDigest: 'texivora:0.0.0',
   });
+  expect(notePage.parse(await f.execute(listRequest)).items).toEqual([created]);
+  const inSibling = note.parse(
+    await f.owner.run(f.sibling.id, server.id, createRequest('Sibling')),
+  );
   expect(
     notePage.parse(await f.owner.run(f.sibling.id, server.id, listRequest))
       .items,
-  ).toEqual([]);
+  ).toEqual([inSibling]);
+  expect(notePage.parse(await f.execute(listRequest)).items).toEqual([created]);
 });
 
 it('rejects stale and concurrent updates without extra writes or audit events', async () => {
@@ -285,9 +306,8 @@ it('paginates deterministically across equal timestamps and rejects forged input
   const f = await fixture();
   await db.insert(notes).values(
     ['a', 'b', 'c'].map((id) => ({
-      id: `${f.installation.id}-${id}`,
+      id: `${f.application.id}-${id}`,
       applicationId: f.application.id,
-      installationId: f.installation.id,
       title: id,
       body: '',
       createdAt: 1,
@@ -325,19 +345,9 @@ it('paginates deterministically across equal timestamps and rejects forged input
   ).rejects.toThrow();
 });
 
-it('enforces database scope constraints and immutable identities', async () => {
+it('never moves a note or an installation to another project', async () => {
   const f = await fixture();
   const created = note.parse(await f.execute(createRequest()));
-  await expect(
-    db.insert(notes).values({
-      id: crypto.randomUUID(),
-      applicationId: f.sibling.id,
-      installationId: f.installation.id,
-      title: 'Wrong scope',
-      body: '',
-      createdAt: 1,
-    }),
-  ).rejects.toThrow();
   await expect(
     db
       .update(notes)
