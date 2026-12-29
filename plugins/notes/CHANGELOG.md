@@ -1,5 +1,11 @@
 # @texivora/notes-plugin
 
+## 0.1.3
+
+### Patch Changes
+
+- d6a6726: Let visitors switch your site between light and dark. Install the Theme toggle plugin, then choose "Toggle theme" as the action of any element.
+
 ## 0.1.2
 
 ### Patch Changes

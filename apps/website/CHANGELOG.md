@@ -1,5 +1,19 @@
 # @texivora/website
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [89dfb62]
+  - @texivora/ui@0.12.1
+
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [2114d34]
+  - @texivora/ui@0.12.0
+
 ## 0.2.2
 
 ### Patch Changes

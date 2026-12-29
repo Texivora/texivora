@@ -1,5 +1,17 @@
 # @texivora/ui
 
+## 0.12.1
+
+### Patch Changes
+
+- 89dfb62: See everything an agent's app adds before you accept it. A deletion that shows up while you review starts unchecked, and redirects can no longer lead visitors in circles until you publish.
+
+## 0.12.0
+
+### Minor Changes
+
+- 2114d34: Find icons in one list across all your packs. More of them load as you scroll, you can choose which packs to look in, and a button clears the search.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -1,5 +1,61 @@
 # @texivora/sites
 
+## 0.9.0
+
+### Minor Changes
+
+- d6a6726: Let visitors switch your site between light and dark. Install the Theme toggle plugin, then choose "Toggle theme" as the action of any element.
+
+### Patch Changes
+
+- Updated dependencies [d6a6726]
+  - @texivora/backend@0.81.0
+  - @texivora/kernel@0.57.0
+
+## 0.8.31
+
+### Patch Changes
+
+- Updated dependencies [89dfb62]
+  - @texivora/backend@0.80.2
+  - @texivora/kernel@0.56.6
+
+## 0.8.30
+
+### Patch Changes
+
+- @texivora/backend@0.80.1
+
+## 0.8.29
+
+### Patch Changes
+
+- Updated dependencies [0b8f9eb]
+  - @texivora/backend@0.80.0
+  - @texivora/kernel@0.56.5
+
+## 0.8.28
+
+### Patch Changes
+
+- Updated dependencies [66f9ee5]
+  - @texivora/backend@0.79.0
+
+## 0.8.27
+
+### Patch Changes
+
+- Updated dependencies [290a262]
+  - @texivora/backend@0.78.5
+  - @texivora/kernel@0.56.4
+
+## 0.8.26
+
+### Patch Changes
+
+- Updated dependencies [9ea3c47]
+  - @texivora/backend@0.78.4
+
 ## 0.8.25
 
 ### Patch Changes
