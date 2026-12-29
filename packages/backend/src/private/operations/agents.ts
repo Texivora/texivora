@@ -1,5 +1,6 @@
 import { agentAccess } from '@texivora/kernel';
 import { z } from 'zod';
+import { AgentSaves } from '../../services/agent-saves';
 import { Agents } from '../../services/agents';
 import { define } from './define';
 
@@ -13,6 +14,7 @@ const overrideInput = z.strictObject({
   /** Null follows the level above. */
   access: agentAccess.nullable(),
 });
+const clearSaveInput = z.strictObject({ id: z.uuid() });
 const disconnectInput = z.strictObject({ id: z.string().min(1).max(500) });
 
 export const agents = {
@@ -29,6 +31,10 @@ export const agents = {
     .member('agent.disconnect')
     .input(disconnectInput)
     .run(({ id }) => Agents.use((service) => service.disconnect(id))),
+  clearSave: define
+    .member('agent_save.clear')
+    .input(clearSaveInput)
+    .run(({ id }) => AgentSaves.use((service) => service.clear(id))),
   setAccess: define
     .member('agent.access')
     .input(accessInput)

@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-28 — The notifications say what an agent saved by itself
+
+An agent that may save its own work changed a project without the person hearing of it, unless they read the agent's chat.
+
+- **It is news of something done, so it is green,** beside the blue drafts that wait for the person. It names what changed, or the pages of a new app, and opens the theme, the app or the plugin. The number on the bell leaves it out, as there is nothing to decide.
+- **It quotes the words that the agent passed on, and says that they come from the agent.** Texivora can't verify them, but the person can: someone who never wrote them sees it here. An agent that works directly does not have to pass any on.
+- **It is written together with the work.** An agent can't save without it, and it never tells of something that failed.
+- **Adding a plugin counts too,** because that never waits in a draft. The write checks the choice of the person again there as well, so a large icon pack that is still being copied is not added after they switch to drafts only.
+- **The person sees it until they clear it, for up to seven days.** The audit events are the record, so a cleared one is deleted. An agent can't clear one.
+- **Studio reads what changed again.** A page that is open in an editor stays as it is, so nobody loses what they were typing. Saving it says that there is a newer version, and opening it again shows that one.
+
 ## 2026-12-28 — People decide how much agents do by themselves
 
 An agent could prepare changes, but only the person could apply them, even someone who would rather have it just do the work.

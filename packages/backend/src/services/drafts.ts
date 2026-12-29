@@ -13,10 +13,11 @@ import {
 } from '@texivora/kernel';
 import {
   acceptChanges,
+  changeName,
   checkProposal,
   themeChanges,
 } from '@texivora/theme-import/proposal';
-import { and, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -26,7 +27,7 @@ import {
 } from '../agents/approved';
 import { Config } from '../config/config';
 import { Actor } from './actor';
-import { readAgentAccess } from './agent-access';
+import { type Applying, readAgentAccess } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import {
@@ -241,11 +242,12 @@ const makeDrafts = Effect.gen(function* () {
   const applyTheme = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    allowed: SQL,
+    { allowed, record }: Applying,
   ) {
     const actor = yield* Actor;
     const { revision, proposed, saved } = yield* openTheme(projectId, draftId);
     const changes = themeChanges({ proposed, saved });
+    const names = changes.map(changeName);
 
     yield* themes.saveTheme(
       projectId,
@@ -254,11 +256,19 @@ const makeDrafts = Effect.gen(function* () {
       {
         // The person can discard it in the meantime.
         allowed: sql`${allowed} AND EXISTS (SELECT 1 FROM ${drafts} WHERE ${drafts.id} = ${draftId} AND ${openDrafts(actor.id, projectId)})`,
-        statements: [db.delete(drafts).where(eq(drafts.id, draftId))],
+        statements: [
+          db.delete(drafts).where(eq(drafts.id, draftId)),
+          ...record({
+            kind: 'theme',
+            resourceId: projectId,
+            name: null,
+            parts: names,
+          }),
+        ],
       },
     );
 
-    return { saved: changes.map(({ name }) => name), waiting: [] };
+    return { saved: names, waiting: [] };
   });
 
   /** The newest theme proposed to the person in this project, by its ID. */

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { controlSampleJob } from '../../../server/functions';
+import { clearAgentSave, controlSampleJob } from '../../../server/functions';
 import type { DraftNotification, Notification } from '../-utils/notifications';
 import { notify } from '../-utils/notify';
 import { clearInstall } from '../projects/-utils/plugin-installs';
@@ -9,6 +9,12 @@ async function clearNotification(
 ) {
   if (item.kind === 'plugin') {
     clearInstall(item);
+
+    return;
+  }
+
+  if (item.kind === 'saved') {
+    await clearAgentSave({ data: { id: item.id } });
 
     return;
   }

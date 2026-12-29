@@ -25,11 +25,12 @@ import {
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
-import { readAgentAccess } from './agent-access';
+import { type Applying, readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
@@ -1268,7 +1269,11 @@ const makeAppEdits = Effect.gen(function* () {
     draftId: string,
     opened: Effect.Success<ReturnType<typeof open>>,
     ids: readonly string[],
-    allowed: SQL = sql`TRUE`,
+    /** What else has to be true, and what else is saved, with the changes. */
+    {
+      allowed = sql`TRUE`,
+      statements = [],
+    }: { allowed?: SQL; statements?: BatchItem<'sqlite'>[] } = {},
   ) {
     const { actor, audit, authorized } = yield* scope(projectId);
     const {
@@ -1463,6 +1468,7 @@ const makeAppEdits = Effect.gen(function* () {
                 ),
               )
           : db.delete(drafts).where(eq(drafts.id, draftId)),
+        ...statements,
       ],
     ).pipe(
       Effect.catchIf(
@@ -1513,13 +1519,15 @@ const makeAppEdits = Effect.gen(function* () {
   const applyEdits = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    allowed: SQL,
+    { allowed, record }: Applying,
   ) {
     const opened = yield* open(projectId, draftId);
     const waiting = waitingChanges(opened);
     const changes = [...opened.pages, ...changesBeside(opened)];
     const chosen = changes.filter(({ id }) => !waiting.has(id));
     const isSaved = chosen.length > 0 || waiting.size === 0;
+    const names = [...chosen, ...addedBeside(opened)].map(({ name }) => name);
+    const { app } = opened.draft;
 
     if (isSaved) {
       yield* accept(
@@ -1527,7 +1535,18 @@ const makeAppEdits = Effect.gen(function* () {
         draftId,
         opened,
         chosen.map(({ id }) => id),
-        allowed,
+        {
+          allowed,
+          statements:
+            names.length > 0
+              ? record({
+                  kind: 'edits',
+                  resourceId: app.id,
+                  name: app.name,
+                  parts: names,
+                })
+              : [],
+        },
       ).pipe(
         Effect.catchIf(
           (error) => error instanceof PageEditError && waiting.size > 0,
@@ -1540,10 +1559,8 @@ const makeAppEdits = Effect.gen(function* () {
     }
 
     return {
-      appId: opened.draft.app.id,
-      saved: isSaved
-        ? [...chosen, ...addedBeside(opened)].map(({ name }) => name)
-        : [],
+      appId: app.id,
+      saved: isSaved ? names : [],
       waiting: changes.flatMap(({ id, name }) => {
         const why = waiting.get(id);
 

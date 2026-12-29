@@ -13,6 +13,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
+import { installingPlugin } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -190,8 +191,16 @@ const makePlugins = Effect.gen(function* () {
       return;
     }
 
+    const installing = yield* installingPlugin(projectId, {
+      id: pluginId,
+      name: plugin.plugin.describe().name,
+    }).pipe(
+      Effect.provideService(Database, database),
+      Effect.provideService(Execution, execution),
+    );
+
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -208,6 +217,7 @@ const makePlugins = Effect.gen(function* () {
           executionId: execution.id,
           agentId: execution.agent?.id,
         }),
+        ...installing.statements,
       ],
     );
   });

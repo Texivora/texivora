@@ -53,6 +53,18 @@ export type ThemeChange =
       >;
     }[(typeof kinds)[number]];
 
+/** Spacing and radii share names such as “Medium”, so these say what it is. */
+export function changeName({ kind, name }: ThemeChange) {
+  switch (kind) {
+    case 'spacing':
+      return `${name} spacing`;
+    case 'radii':
+      return `${name} radius`;
+    default:
+      return name;
+  }
+}
+
 /** What a proposal changes about the theme it started from, one by one. */
 export function themeChanges({ proposed, saved }: ThemeProposal) {
   const tokens = kinds.flatMap((kind) =>

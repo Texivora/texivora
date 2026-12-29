@@ -28,6 +28,11 @@ export type DraftNotification = Extract<
   Notifications[number],
   { kind: 'draft' }
 >;
+/** What an agent saved by itself, where the person allows that. */
+export type SavedNotification = Extract<
+  Notifications[number],
+  { kind: 'saved' }
+>;
 
 const empty: Notifications = [];
 
@@ -173,14 +178,14 @@ export function useNotifications() {
 
   return useMemo(() => {
     const notifications = rows.map((row) =>
-      row.kind === 'draft'
-        ? row
-        : {
+      row.kind === 'sample'
+        ? {
             ...row,
             items: Array.from({ length: row.total }, (_, index) =>
               itemStatus(row, index),
             ),
-          },
+          }
+        : row,
     );
 
     return [...notifications, ...installs].sort(
@@ -223,11 +228,19 @@ export function refreshSampleQueries(
 
 export type Notification = ReturnType<typeof useNotifications>[number];
 export type SampleNotification = Extract<Notification, { kind: 'sample' }>;
+/** Work that Studio does, which can be waited for. */
+export type WorkNotification = Extract<
+  Notification,
+  { kind: 'sample' | 'plugin' }
+>;
 
 /** Whether its work is still to be done, even if it is paused. */
 export function isUnfinished(item: Notification) {
+  if (item.kind === 'draft' || item.kind === 'saved') {
+    return false;
+  }
+
   return (
-    item.kind !== 'draft' &&
     ['queued', 'running'].includes(item.status) &&
     (item.kind === 'plugin' || item.command !== 'stopped')
   );
@@ -237,6 +250,10 @@ export function isUnfinished(item: Notification) {
 export function isRunning(item: Notification) {
   if (item.kind === 'draft') {
     return item.working;
+  }
+
+  if (item.kind === 'saved') {
+    return false;
   }
 
   return (

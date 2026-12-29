@@ -13,8 +13,9 @@ type PageParams = { projectId: string; partId: string; pageId: string };
 
 /**
  * Loads a page, or uses the one loaded before. Pointing at a link to a page
- * loads it again once it is old, so the click after it opens the latest. A
- * page that is open keeps what it shows.
+ * loads it again once it is old, so the click after it opens the latest, and
+ * so does opening one that changed elsewhere. A page that is open keeps what
+ * it shows.
  */
 export function loadPage(
   queryClient: QueryClient,
@@ -22,10 +23,15 @@ export function loadPage(
   preload: boolean,
 ) {
   const options = pageQueryOptions(projectId, partId, pageId);
-  const open = queryClient
+  const loaded = queryClient
     .getQueryCache()
-    .find({ queryKey: options.queryKey })
-    ?.isActive();
+    .find({ queryKey: options.queryKey });
+  const open = loaded?.isActive();
+
+  if (loaded?.state.isInvalidated && !open) {
+    // The editor would start from it while the new one loads.
+    queryClient.removeQueries({ queryKey: options.queryKey, exact: true });
+  }
 
   return preload && !open
     ? queryClient.fetchQuery(options)

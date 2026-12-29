@@ -6,10 +6,12 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
+import { cn } from '@texivora/ui/lib/utils';
 import { Bell, ListX } from 'lucide-react';
 import { useMemo } from 'react';
 import { useClearNotification } from '../../-hooks/clear-notification';
 import { useDraftAlerts } from '../../-hooks/draft-alerts';
+import { useSaveAlerts } from '../../-hooks/save-alerts';
 import {
   isRunning,
   isUnfinished,
@@ -21,6 +23,7 @@ import { NotificationAction } from './notification-action';
 import { NotificationFilters } from './notification-filters';
 import { PluginNotificationCard } from './plugin-notification-card';
 import { SampleNotificationCard } from './sample-notification-card';
+import { SavedNotificationCard } from './saved-notification-card';
 
 const route = getRouteApi('/_studio');
 
@@ -41,17 +44,23 @@ export function Notifications() {
     () => all.filter((item) => item.kind === 'draft'),
     [all],
   );
+  const saves = useMemo(
+    () => all.filter((item) => item.kind === 'saved'),
+    [all],
+  );
   const finished = shown
     .filter((item) => item.kind !== 'draft')
     .filter((item) => !isUnfinished(item));
-  const closeAlerts = useDraftAlerts(drafts);
+  const closeDraftAlerts = useDraftAlerts(drafts);
+  const closeSaveAlerts = useSaveAlerts(saves);
 
   return (
     <Popover
       onOpenChange={(open) => {
         // The list shows the same, and the alerts would cover it.
         if (open) {
-          closeAlerts();
+          closeDraftAlerts();
+          closeSaveAlerts();
         }
       }}
     >
@@ -63,6 +72,7 @@ export function Notifications() {
           aria-label={[
             'Notifications',
             drafts.length > 0 && `${drafts.length} to review`,
+            saves.length > 0 && `${saves.length} saved by agents`,
             running > 0 && `${running} running`,
           ]
             .filter(Boolean)
@@ -75,8 +85,13 @@ export function Notifications() {
               {drafts.length}
             </span>
           ) : (
-            running > 0 && (
-              <span className='absolute top-0 right-0 size-2 rounded-full bg-info' />
+            (running > 0 || saves.length > 0) && (
+              <span
+                className={cn(
+                  'absolute top-0 right-0 size-2 rounded-full',
+                  running > 0 ? 'bg-info' : 'bg-success',
+                )}
+              />
             )
           )}
         </Button>
@@ -130,5 +145,7 @@ function NotificationCard({ item }: { item: Notification }) {
       return <PluginNotificationCard item={item} />;
     case 'sample':
       return <SampleNotificationCard item={item} />;
+    case 'saved':
+      return <SavedNotificationCard item={item} />;
   }
 }

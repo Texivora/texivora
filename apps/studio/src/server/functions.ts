@@ -52,6 +52,9 @@ export const describeAgent = createServerFn({ method: 'GET' })
 export const disconnectAgent = createServerFn({ method: 'POST' })
   .validator(getAgentInput('disconnect'))
   .handler(({ data }) => getOperations().agents.disconnect(data));
+export const clearAgentSave = createServerFn({ method: 'POST' })
+  .validator(getAgentInput('clearSave'))
+  .handler(({ data }) => getOperations().agents.clearSave(data));
 export const setAgentAccess = createServerFn({ method: 'POST' })
   .validator(getAgentInput('setAccess'))
   .handler(({ data }) => getOperations().agents.setAccess(data));

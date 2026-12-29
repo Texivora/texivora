@@ -1401,6 +1401,40 @@ export const drafts = sqliteTable(
   ],
 );
 
+/**
+ * What an agent saved by itself, until the person it works for clears it or a
+ * week has passed. It is only for telling them: the audit events are the record.
+ */
+export const agentSaves = sqliteTable(
+  'agent_saves',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id),
+    agentId: text('agent_id').notNull(),
+    // Not checked by the database, as with the kinds of draft changes.
+    kind: text({ enum: ['theme', 'app', 'edits', 'plugin'] }).notNull(),
+    /** The app or the plugin, and the project for its theme. */
+    resourceId: text('resource_id').notNull(),
+    /** What the app or the plugin was called. */
+    name: text(),
+    /** The names of what changed, as JSON. */
+    parts: text().notNull(),
+    /** What the person wrote that asked for it, as the agent quotes it. */
+    requested: text(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index('agent_saves_owner_idx').on(table.ownerId, table.createdAt),
+  ],
+);
+
 /** Each document a draft changes, as the draft would save it. */
 export const draftChanges = sqliteTable(
   'draft_changes',

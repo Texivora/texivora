@@ -21,7 +21,7 @@ import {
   notificationsQueryOptions,
 } from './notifications';
 
-function draftsIn(notifications: Notifications) {
+export function draftsIn(notifications: Notifications) {
   return notifications.filter((item) => item.kind === 'draft');
 }
 

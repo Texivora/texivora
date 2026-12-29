@@ -3583,6 +3583,11 @@ it('adds an open icon pack to a project', async () => {
           ),
       ).toHaveLength(1);
 
+      // The person hears of it once.
+      expect(await operationsOf(person.cookie).jobs.list()).toMatchObject([
+        { kind: 'saved', change: 'plugin', name: 'Shapes' },
+      ]);
+
       // It is there now, for everybody who designs the project.
       expect(await useTool(others, 'add_plugin', input)).toEqual({ value });
       expect(
@@ -3743,6 +3748,28 @@ it('saves its own changes where the person lets it, without what has to wait', a
       environment: 'live',
     }),
   ).toMatchObject({ items: [] });
+  // The person hears of it, with what the agent says they asked.
+  const saves = (await operationsOf(owner.cookie).jobs.list()).filter(
+    ({ kind }) => kind === 'saved',
+  );
+  expect(saves).toMatchObject([
+    {
+      change: 'edits',
+      agent: 'Claude Code',
+      resourceId: projectId,
+      parts: { names: ['About', 'Notes'], count: 2 },
+      requested,
+    },
+  ]);
+  // Nobody else can take it away.
+  const stranger = await signUp();
+  await operationsOf(stranger.cookie).agents.clearSave({ id: saves[0]!.id });
+  expect(await operationsOf(stranger.cookie).jobs.list()).toEqual([]);
+  expect(await operationsOf(owner.cookie).jobs.list()).toContainEqual(saves[0]);
+  await agents.clearSave({ id: saves[0]!.id });
+  expect(await operationsOf(owner.cookie).jobs.list()).not.toContainEqual(
+    saves[0],
+  );
   // The rest is still there for the person, who can also be the one to call it.
   expect((await person.appDrafts.reviewEdits(draft)).removed).toHaveLength(1);
   await expect(
@@ -3778,6 +3805,12 @@ it('saves its own changes where the person lets it, without what has to wait', a
     revision: revision + 1,
     theme: withPrimary('#123456', theme),
   });
+  // The first one waits as a draft, and the others were saved.
+  expect(await operationsOf(owner.cookie).jobs.list()).toMatchObject([
+    { kind: 'draft', change: 'edits' },
+    { kind: 'saved', change: 'theme', requested: null },
+    { kind: 'saved', change: 'app', name: 'Shop' },
+  ]);
 });
 
 it('keeps nothing of an icon pack that could not be copied', async () => {

@@ -7,6 +7,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { Actor } from './actor';
+import { recordSave } from './agent-saves';
 import { Database } from './database';
 import { Execution } from './execution';
 
@@ -38,7 +39,8 @@ export const readAgentAccess = Effect.fnUntraced(function* (projectId: string) {
 
 /**
  * Lets an agent save its own work where the person allows it, which can take
- * their words. The write repeats the check with what this returns.
+ * their words. The write repeats the check with `allowed`, and tells the person
+ * with the statements of `record`.
  */
 export const requireApplying = Effect.fnUntraced(function* (
   projectId: string,
@@ -46,6 +48,7 @@ export const requireApplying = Effect.fnUntraced(function* (
 ) {
   const actor = yield* Actor;
   const { agent } = yield* Execution;
+  const { db } = yield* Database;
 
   // A person accepts a draft, which says what they looked at.
   if (!agent) {
@@ -58,5 +61,53 @@ export const requireApplying = Effect.fnUntraced(function* (
     return yield* Effect.fail(new AgentAccessError({ access }));
   }
 
-  return sql`${accessIn(actor.id, projectId)} = ${access}`;
+  return {
+    allowed: sql`${accessIn(actor.id, projectId)} = ${access}`,
+    record: (
+      save: Pick<
+        Parameters<typeof recordSave>[1],
+        'kind' | 'resourceId' | 'name' | 'parts'
+      >,
+    ) =>
+      recordSave(db, {
+        ...save,
+        applicationId: projectId,
+        ownerId: actor.id,
+        agentId: agent.id,
+        requested,
+      }),
+  };
 });
+
+/**
+ * What the write that installs a plugin needs when an agent does it: that it
+ * still may, and a record for the person. A person needs neither.
+ */
+export const installingPlugin = Effect.fnUntraced(function* (
+  projectId: string,
+  plugin: { id: string; name: string },
+) {
+  const actor = yield* Actor;
+  const { agent } = yield* Execution;
+  const { db } = yield* Database;
+
+  if (!agent) {
+    return { allowed: sql`TRUE`, statements: [] };
+  }
+
+  return {
+    allowed: sql`${accessIn(actor.id, projectId)} <> 'draft'`,
+    statements: recordSave(db, {
+      applicationId: projectId,
+      ownerId: actor.id,
+      agentId: agent.id,
+      kind: 'plugin',
+      resourceId: plugin.id,
+      name: plugin.name,
+      parts: [],
+    }),
+  };
+});
+
+/** That an agent may save its work, for the write that does it. */
+export type Applying = Effect.Success<ReturnType<typeof requireApplying>>;
