@@ -15,15 +15,21 @@ import {
   limitedGroups,
 } from '../../-utils/element-limits';
 import { useEditor } from './form/editor';
+import { viewAction } from './page-controls';
 
-/** How plugins name an element, and what changes it. */
+/** How plugins name an element, and what changes and shows it. */
 function useElementProps(elementId: string) {
-  const { initialPage, kind } = useEditor();
+  const { edits, initialPage, kind } = useEditor();
+  const isWhole = edits.source.nodes.some(
+    ({ id, parentId }) => id === elementId && parentId === null,
+  );
 
   return {
     projectId: initialPage.applicationId,
     target: [initialPage.id, elementId],
     action: kind === 'component' ? 'editor.editComponents' : 'editor.editPages',
+    // A page is hidden in its settings, and a component is seen where it is used.
+    viewAction: kind === 'component' || isWhole ? null : viewAction,
   };
 }
 

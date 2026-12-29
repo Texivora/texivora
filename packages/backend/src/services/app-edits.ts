@@ -7,7 +7,9 @@ import {
   changedFields,
   componentChanges,
   hasPageAt,
+  itemPageAddress,
   itemReferences,
+  keepsHidden,
   loopingRedirect,
   newlyRequiredFields,
   nodeActions,
@@ -22,6 +24,7 @@ import {
   type SiteRedirect,
   slugFromName,
   type Variable,
+  withoutHidden,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
@@ -32,6 +35,7 @@ import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
+import { Checkpoint } from './checkpoint';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
 import {
@@ -99,6 +103,7 @@ import {
 } from './draft-variables';
 import { addressedPages, DrawnSites, type UndrawnPage } from './drawn-sites';
 import { knownFields } from './field-conversions';
+import { readHidden } from './hidden-content';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
@@ -612,6 +617,10 @@ function requireLive(
  */
 const makeAppEdits = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const { db, query, commit } = database;
   const store = yield* DraftStore;
   const appDrafts = yield* AppDrafts;
@@ -679,7 +688,12 @@ const makeAppEdits = Effect.gen(function* () {
 
     const { name } = yield* requireApp(projectId, draft.app.id);
     const saved = yield* appPages(projectId, draft.app.id).pipe(
-      Effect.provideService(Database, database),
+      Effect.provide(reads),
+    );
+    // To whom a page is hidden since, it is as if someone had deleted it.
+    const visible = saved.filter(({ hidden }) => !hidden);
+    const { elementsOf } = yield* readHidden(projectId).pipe(
+      Effect.provide(reads),
     );
     const {
       revision: componentsRevision,
@@ -715,7 +729,12 @@ const makeAppEdits = Effect.gen(function* () {
     const removals = yield* draftRemovals.readRemovals(
       projectId,
       drafted.removed,
-      { pages: saved, components, variables, collections: savedCollections },
+      {
+        pages: visible,
+        components,
+        variables,
+        collections: savedCollections,
+      },
       states,
     );
     const settings: Settings = {
@@ -732,6 +751,14 @@ const makeAppEdits = Effect.gen(function* () {
       draft,
       name,
       saved,
+      elementsOf,
+      /** A page without the elements on it that the person can't see. */
+      seen: <Page extends { id: string; document: PageDocument }>(
+        page: Page,
+      ) => ({
+        ...page,
+        document: withoutHidden(page.document, elementsOf(page.id)),
+      }),
       components,
       componentsRevision,
       variables,
@@ -745,7 +772,7 @@ const makeAppEdits = Effect.gen(function* () {
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
-        ...saved.flatMap((own) =>
+        ...visible.flatMap((own) =>
           pages
             .filter((page) => page.id === own.id && isChange(page))
             .map((page) => addressedPage(page, own)),
@@ -791,15 +818,31 @@ const makeAppEdits = Effect.gen(function* () {
     pages: readonly UndrawnPage[],
     drafted?: DraftContents,
   ) {
-    const { site, drawn } = yield* drawnSites.drawSite(
+    const { site, drawn: all } = yield* drawnSites.drawSite(
       project,
       partId,
-      pages,
+      // Links to a page that the person can't see don't tell its address.
+      pages.map((page) =>
+        page.hidden
+          ? {
+              ...page,
+              slug: page.document.itemsOf ? itemPageAddress(page.id) : page.id,
+            }
+          : page,
+      ),
       drafted,
+    );
+    const hidden = new Set(
+      pages.filter((page) => page.hidden).map(({ id }) => id),
+    );
+    // Others can link to a page that the person can't see, so it is left out
+    // only once all are drawn.
+    const drawn = all.map((page) =>
+      hidden.has(page.pageId) ? { ...page, missing: true } : page,
     );
     const images = yield* sitePages.libraryImages(
       project.id,
-      shownImages(drawn),
+      shownImages(drawn.filter(({ missing }) => !missing)),
       drafted?.draftId,
     );
 
@@ -906,6 +949,7 @@ const makeAppEdits = Effect.gen(function* () {
       draft,
       name,
       saved,
+      seen,
       components,
       variables,
       collections,
@@ -918,7 +962,8 @@ const makeAppEdits = Effect.gen(function* () {
       version,
     } = yield* open(projectId, draftId);
     const { app } = draft;
-    const after = withChanges(saved, pages, removals);
+    const all = withChanges(saved, pages, removals).map(seen);
+    const after = all.filter(({ hidden }) => !hidden);
     const joined = joinedComponents(components, drafted.components, removals);
     const reading = {
       components: joined,
@@ -950,7 +995,7 @@ const makeAppEdits = Effect.gen(function* () {
     const names = yield* readNames(projectId, draftId, [
       ...itemValues,
       ...itemValues.map(({ fields, saved: values }) => ({ fields, values })),
-    ]).pipe(Effect.provideService(Database, database));
+    ]).pipe(Effect.provide(reads));
     const changed = drafted.components.filter(isChange);
 
     function isRemoved(itemId: string) {
@@ -970,7 +1015,7 @@ const makeAppEdits = Effect.gen(function* () {
     const { files, fileOf } = yield* draw(
       project,
       app.id,
-      [...after, ...changed.map((item) => componentPage(item, after))],
+      [...all, ...changed.map((item) => componentPage(item, after))],
       drafted,
     );
 
@@ -1002,7 +1047,8 @@ const makeAppEdits = Effect.gen(function* () {
             /** Saved again since the agent started from it. */
             changedSince: before.revision !== page.base,
           },
-          elements: before && pageChanges(before.document, page.document),
+          elements:
+            before && pageChanges(seen(before).document, seen(page).document),
         };
       }),
       components: changed.map((item) => {
@@ -1204,6 +1250,7 @@ const makeAppEdits = Effect.gen(function* () {
     const {
       draft,
       saved,
+      seen,
       components,
       variables,
       savedCollections,
@@ -1211,6 +1258,8 @@ const makeAppEdits = Effect.gen(function* () {
       removals,
     } = yield* open(projectId, draftId);
     const reading = { components, variables, collections: savedCollections };
+    const shown = saved.map(seen);
+    const visible = shown.filter(({ hidden }) => !hidden);
 
     function inDraft({ id }: { id: string }) {
       return draft.changes.some((change) => change.id === id);
@@ -1222,23 +1271,23 @@ const makeAppEdits = Effect.gen(function* () {
       removals.flatMap(({ kind, id }) => (kind === 'item' ? [id] : [])),
     );
     const { files, fileOf } = yield* draw(project, draft.app.id, [
-      ...saved,
-      ...changed.map((item) => componentPage(item, saved)),
+      ...shown,
+      ...changed.map((item) => componentPage(item, visible)),
     ]);
 
     return {
       files,
       pages: [
-        ...[...saved, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
+        ...[...visible, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
         ...variables.filter(inDraft).map(({ id }) => ({
           id,
-          file: pagesOfVariable(id, saved, components)
+          file: pagesOfVariable(id, visible, components)
             .map((page) => fileOf(page.id))
             .find(Boolean),
         })),
         ...savedCollections.filter(inDraft).map(({ id }) => ({
           id,
-          file: pagesOfCollection(id, saved, reading)
+          file: pagesOfCollection(id, visible, reading)
             .map((page) => fileOf(page.id))
             .find(Boolean),
         })),
@@ -1249,7 +1298,7 @@ const makeAppEdits = Effect.gen(function* () {
           id,
           file: before?.published
             ? itemFile(
-                pagesOfCollection(collectionId, saved, reading),
+                pagesOfCollection(collectionId, visible, reading),
                 collectionId,
                 before.slug,
                 fileOf,
@@ -1279,6 +1328,7 @@ const makeAppEdits = Effect.gen(function* () {
     const {
       draft,
       saved,
+      elementsOf,
       componentsRevision,
       variables,
       variablesRevision,
@@ -1298,6 +1348,23 @@ const makeAppEdits = Effect.gen(function* () {
     }
 
     const chosen = pages.filter(isChosen);
+    // Someone who sees all of a page can have changed the rest of it since.
+    const outdated = chosen.find((page) => {
+      const own = saved.find(({ id }) => id === page.id);
+
+      return (
+        own && !keepsHidden(own.document, page.document, elementsOf(page.id))
+      );
+    });
+
+    if (outdated) {
+      return yield* Effect.fail(
+        new PageEditError({
+          problem: `Something on ${outdated.name} that you can’t see changed since. Leave it out, and make the change to it again.`,
+        }),
+      );
+    }
+
     const left = [...pages, ...changed].filter((item) => !isChosen(item));
     const count = pages.length + changed.length - left.length;
 

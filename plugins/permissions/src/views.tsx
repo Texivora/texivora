@@ -1,5 +1,6 @@
 import { defineViews } from '@texivora/plugin-sdk-react';
-import { ElementLock, ElementMark } from './element-lock';
+import { AccessMark, ElementAccess, PageAccess, PageMark } from './access';
+import { ElementLock, LockMark } from './element-lock';
 import { permissions } from './index';
 import { RoleChoice, RoleName, RoleSummary } from './role-of-person';
 import { RolesScreen } from './roles-screen';
@@ -10,5 +11,9 @@ export const views = defineViews(permissions, {
   roleName: RoleName,
   roleSummary: RoleSummary,
   elementLock: ElementLock,
-  elementMark: ElementMark,
+  lockMark: LockMark,
+  elementAccess: ElementAccess,
+  accessMark: AccessMark,
+  pageAccess: PageAccess,
+  pageMark: PageMark,
 });

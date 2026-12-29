@@ -7,7 +7,22 @@ import { pageDocument } from '@texivora/kernel';
 import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { Database } from './database';
+import { readHidden } from './hidden-content';
 import { parseInput } from './input';
+
+/** Stands for the name of a page that someone can't see. */
+export const hiddenPageName = 'A page you can’t see';
+
+/** What someone may know a page as. */
+export function shownPageName({
+  name,
+  hidden,
+}: {
+  name: string;
+  hidden?: boolean | undefined;
+}) {
+  return hidden ? hiddenPageName : name;
+}
 
 /** Matches pages whose saved document has this text anywhere in it. */
 export function mentions(text: string) {
@@ -17,13 +32,14 @@ export function mentions(text: string) {
 /**
  * The saved pages of a project, in any of its apps, that match `filter`,
  * without checking who asks. Deleting something that pages use reads it to
- * find them.
+ * find them. Those that the actor can't see are `hidden`, and have no name.
  */
 export const savedPages = Effect.fnUntraced(function* (
   projectId: string,
   filter: SQL,
 ) {
   const { db, query } = yield* Database;
+  const { pages: hiddenPages } = yield* readHidden(projectId);
   const rows = yield* query(() =>
     db
       .select({
@@ -61,6 +77,11 @@ export const savedPages = Effect.fnUntraced(function* (
     parseInput(pageDocument, JSON.parse(document)).pipe(
       Effect.map((parsed) => ({
         ...row,
+        hidden: hiddenPages.includes(row.pageId),
+        page: shownPageName({
+          name: row.page,
+          hidden: hiddenPages.includes(row.pageId),
+        }),
         // Pages from before projects had apps belong to its first Web app,
         // which shares the project's ID.
         partId: partId ?? projectId,
@@ -72,13 +93,15 @@ export const savedPages = Effect.fnUntraced(function* (
 
 /**
  * An app's saved pages in the order they were made, without checking who asks.
- * Edits that were not saved yet are not in them.
+ * Edits that were not saved yet are not in them. Those that the actor can't see
+ * are `hidden`, for whoever shows them.
  */
 export const appPages = Effect.fnUntraced(function* (
   projectId: string,
   partId: string,
 ) {
   const { db, query } = yield* Database;
+  const { pages: hiddenPages } = yield* readHidden(projectId);
   const rows = yield* query(() =>
     db
       .select({
@@ -111,7 +134,11 @@ export const appPages = Effect.fnUntraced(function* (
 
   return yield* Effect.forEach(rows, (row) =>
     parseInput(pageDocument, JSON.parse(row.document)).pipe(
-      Effect.map((document) => ({ ...row, document })),
+      Effect.map((document) => ({
+        ...row,
+        document,
+        hidden: hiddenPages.includes(row.id),
+      })),
     ),
   );
 });

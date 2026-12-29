@@ -20,6 +20,7 @@ import {
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
+import { Checkpoint } from './checkpoint';
 import type { SavedCollection } from './collections';
 import { Database } from './database';
 import { joinedCollections } from './draft-collection-changes';
@@ -124,6 +125,10 @@ function mentionsOne(text: SQL, ids: string) {
  */
 const makeDraftRemovals = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const { db, query } = database;
   const store = yield* DraftStore;
   const storage = yield* Storage;
@@ -292,239 +297,230 @@ const makeDraftRemovals = Effect.gen(function* () {
    * What would still use things that are to be deleted, anywhere in the
    * project, with the changes that count. Everything refers to others by ID.
    */
-  const usersOf = Effect.fnUntraced(
-    function* (
-      projectId: string,
-      targets: readonly Pick<DraftRemoval, 'id' | 'name'>[],
-      { appId, pages, drafted, left }: CountedChanges,
-    ) {
-      if (targets.length === 0) {
-        return [];
-      }
+  const usersOf = Effect.fnUntraced(function* (
+    projectId: string,
+    targets: readonly Pick<DraftRemoval, 'id' | 'name'>[],
+    { appId, pages, drafted, left }: CountedChanges,
+  ) {
+    if (targets.length === 0) {
+      return [];
+    }
 
-      const { removed } = drafted;
-      const ids = JSON.stringify(targets.map(({ id }) => id));
-      const saved = yield* savedPages(
-        projectId,
-        mentionsOne(sql`${pageRevisions.document}`, ids),
-      );
-      const otherPages = saved.filter(
-        ({ pageId }) =>
-          ![...pages, ...removed].some((item) => item.id === pageId),
-      );
-      const { components } = yield* savedComponents(projectId);
-      const { variables } = yield* variablesService.currentVariables(projectId);
-      const project = yield* variablesService.backendCollections(projectId);
-      const collections = joinedCollections(
-        project.saved,
-        drafted.collections,
-        removed,
-      );
-      const draftedItems = (yield* draftItems.readItems(
-        drafted.draftId,
-        collections,
-      )).filter(({ id }) => !left.includes(id));
-      const mentioned = yield* query(() =>
-        db
-          .select({
-            id: collectionItems.id,
-            collectionId: collectionItems.collectionId,
-            slug: collectionItems.slug,
-            draft: collectionItems.draft,
-            published: collectionItems.published,
-          })
-          .from(collectionItems)
-          .where(
-            and(
-              eq(collectionItems.applicationId, projectId),
-              // Those for designing only copy live ones or are samples. Agents
-              // cannot change them, so they do not keep an image or a page.
-              eq(collectionItems.environment, 'live'),
-              isNull(collectionItems.deletedAt),
-              or(
-                mentionsOne(sql`${collectionItems.draft}`, ids),
-                mentionsOne(
-                  sql`coalesce(${collectionItems.published}, '')`,
-                  ids,
-                ),
-              ),
+    const { removed } = drafted;
+    const ids = JSON.stringify(targets.map(({ id }) => id));
+    const saved = yield* savedPages(
+      projectId,
+      mentionsOne(sql`${pageRevisions.document}`, ids),
+    );
+    const otherPages = saved.filter(
+      ({ pageId }) =>
+        ![...pages, ...removed].some((item) => item.id === pageId),
+    );
+    const { components } = yield* savedComponents(projectId);
+    const { variables } = yield* variablesService.currentVariables(projectId);
+    const project = yield* variablesService.backendCollections(projectId);
+    const collections = joinedCollections(
+      project.saved,
+      drafted.collections,
+      removed,
+    );
+    const draftedItems = (yield* draftItems.readItems(
+      drafted.draftId,
+      collections,
+    )).filter(({ id }) => !left.includes(id));
+    const mentioned = yield* query(() =>
+      db
+        .select({
+          id: collectionItems.id,
+          collectionId: collectionItems.collectionId,
+          slug: collectionItems.slug,
+          draft: collectionItems.draft,
+          published: collectionItems.published,
+        })
+        .from(collectionItems)
+        .where(
+          and(
+            eq(collectionItems.applicationId, projectId),
+            // Those for designing only copy live ones or are samples. Agents
+            // cannot change them, so they do not keep an image or a page.
+            eq(collectionItems.environment, 'live'),
+            isNull(collectionItems.deletedAt),
+            or(
+              mentionsOne(sql`${collectionItems.draft}`, ids),
+              mentionsOne(sql`coalesce(${collectionItems.published}, '')`, ids),
             ),
           ),
-      );
-      const items = [
-        ...draftedItems.map((item) => ({ ...item, versions: [item.values] })),
-        ...mentioned
-          .filter(
-            ({ id }) =>
-              ![...draftedItems, ...removed].some((item) => item.id === id),
-          )
-          .map(({ draft, published, ...item }) => {
-            const values = JSON.parse(draft);
-
-            return {
-              ...item,
-              values,
-              versions: [values, JSON.parse(published ?? '{}')],
-            };
-          }),
-      ];
-
-      const users = [
-        ...otherPages.map(
-          ({ pageId, page, app, partId, archived, document }) => ({
-            id: pageId,
-            name: partId === appId ? page : `${app} / ${page}`,
-            type: archived ? 'archived app' : undefined,
-            content: document as unknown,
-          }),
         ),
-        ...pages.map(({ id, name, document }) => ({
-          id,
-          name,
-          content: document,
-        })),
-        ...joinedComponents(
-          components.components,
-          drafted.components,
-          removed,
-        ).map(({ id, name, props, design }) => ({
-          id,
-          name,
-          type: 'component',
-          content: { props, design },
-        })),
-        ...joinedVariables(variables.variables, drafted.variables, removed).map(
-          ({ id, name, source }) => ({
-            id,
-            name,
-            type: 'variable',
-            content: source,
-          }),
-        ),
-        ...collections.map(({ id, name, fields }) => ({
-          id,
-          name,
-          type: 'collection',
-          content: fields,
-        })),
-        ...items.flatMap((item) => {
-          const collection = collections.find(
-            ({ id }) => id === item.collectionId,
-          );
+    );
+    const items = [
+      ...draftedItems.map((item) => ({ ...item, versions: [item.values] })),
+      ...mentioned
+        .filter(
+          ({ id }) =>
+            ![...draftedItems, ...removed].some((item) => item.id === id),
+        )
+        .map(({ draft, published, ...item }) => {
+          const values = JSON.parse(draft);
 
-          if (!collection) {
-            return [];
-          }
-
-          const fields = [...collection.fields];
-
-          return [
-            {
-              id: item.id,
-              name: `${itemName(fields, item)} in ${collection.name}`,
-              // Values of fields that are gone are kept, but show nowhere.
-              content: item.versions
-                .map((values) => itemReferences(fields, values))
-                .map((references) => [
-                  references.assetIds,
-                  references.pageIds,
-                  references.items.map(({ itemId }) => itemId),
-                ]),
-            },
-          ];
+          return {
+            ...item,
+            values,
+            versions: [values, JSON.parse(published ?? '{}')],
+          };
         }),
-      ].map(({ content, ...user }) => ({
-        ...user,
-        text: JSON.stringify(content),
-      }));
+    ];
 
-      return targets.flatMap((target) => {
-        const its = users.filter(
-          ({ id, text }) => id !== target.id && text.includes(target.id),
+    const users = [
+      ...otherPages.map(
+        ({ pageId, page, app, partId, archived, document }) => ({
+          id: pageId,
+          name: partId === appId ? page : `${app} / ${page}`,
+          type: archived ? 'archived app' : undefined,
+          content: document as unknown,
+        }),
+      ),
+      ...pages.map(({ id, name, document }) => ({
+        id,
+        name,
+        content: document,
+      })),
+      ...joinedComponents(
+        components.components,
+        drafted.components,
+        removed,
+      ).map(({ id, name, props, design }) => ({
+        id,
+        name,
+        type: 'component',
+        content: { props, design },
+      })),
+      ...joinedVariables(variables.variables, drafted.variables, removed).map(
+        ({ id, name, source }) => ({
+          id,
+          name,
+          type: 'variable',
+          content: source,
+        }),
+      ),
+      ...collections.map(({ id, name, fields }) => ({
+        id,
+        name,
+        type: 'collection',
+        content: fields,
+      })),
+      ...items.flatMap((item) => {
+        const collection = collections.find(
+          ({ id }) => id === item.collectionId,
         );
 
-        return its.length > 0 ? [{ target, users: its }] : [];
-      });
-    },
-    Effect.provideService(Database, database),
-  );
+        if (!collection) {
+          return [];
+        }
+
+        const fields = [...collection.fields];
+
+        return [
+          {
+            id: item.id,
+            name: `${itemName(fields, item)} in ${collection.name}`,
+            // Values of fields that are gone are kept, but show nowhere.
+            content: item.versions
+              .map((values) => itemReferences(fields, values))
+              .map((references) => [
+                references.assetIds,
+                references.pageIds,
+                references.items.map(({ itemId }) => itemId),
+              ]),
+          },
+        ];
+      }),
+    ].map(({ content, ...user }) => ({
+      ...user,
+      text: JSON.stringify(content),
+    }));
+
+    return targets.flatMap((target) => {
+      const its = users.filter(
+        ({ id, text }) => id !== target.id && text.includes(target.id),
+      );
+
+      return its.length > 0 ? [{ target, users: its }] : [];
+    });
+  }, Effect.provide(reads));
 
   /** What is saved of something that an agent wants to delete. */
-  const findSaved = Effect.fnUntraced(
-    function* (
-      projectId: string,
-      { app }: Draft,
-      kind: DraftRemoval['kind'],
-      id: string,
-      collections: readonly SavedCollection[],
-    ) {
-      const missing = Effect.fail(new AppDraftError({ reason: kind }));
+  const findSaved = Effect.fnUntraced(function* (
+    projectId: string,
+    { app }: Draft,
+    kind: DraftRemoval['kind'],
+    id: string,
+    collections: readonly SavedCollection[],
+  ) {
+    const missing = Effect.fail(new AppDraftError({ reason: kind }));
 
-      switch (kind) {
-        case 'page': {
-          const page = (yield* appPages(projectId, app.id)).find(
-            (item) => item.id === id,
-          );
+    switch (kind) {
+      case 'page': {
+        const page = (yield* appPages(projectId, app.id)).find(
+          (item) => item.id === id && !item.hidden,
+        );
 
-          return page
-            ? { name: page.name, base: String(page.revision) }
-            : yield* missing;
-        }
-
-        case 'component': {
-          const { components } = yield* savedComponents(projectId);
-          const item = components.components.find((one) => one.id === id);
-
-          return item && componentReaches(item, app.id)
-            ? { name: item.name, base: componentVersion(item) }
-            : yield* missing;
-        }
-
-        case 'variable': {
-          const { variables } =
-            yield* variablesService.currentVariables(projectId);
-          const item = variables.variables.find((one) => one.id === id);
-
-          return item && (yield* draftData.reachesApp(projectId, app.id, item))
-            ? { name: item.name, base: variableVersion(item) }
-            : yield* missing;
-        }
-
-        case 'collection': {
-          const item = collections.find((one) => one.id === id);
-
-          return item
-            ? { name: item.name, base: String(item.revision) }
-            : yield* missing;
-        }
-
-        case 'item': {
-          const [item] = yield* draftItems.readSaved(projectId, [id]);
-          const collection = collections.find(
-            (one) => one.id === item?.collectionId,
-          );
-
-          return item && collection
-            ? {
-                name: itemName(collection.fields, {
-                  slug: item.slug,
-                  values: JSON.parse(item.draft),
-                }),
-                base: String(item.revision),
-                collectionId: collection.id,
-              }
-            : yield* missing;
-        }
-
-        case 'image': {
-          const [image] = yield* readImages(projectId, [id]);
-
-          return image ? { name: image.name, base: '1' } : yield* missing;
-        }
+        return page
+          ? { name: page.name, base: String(page.revision) }
+          : yield* missing;
       }
-    },
-    Effect.provideService(Database, database),
-  );
+
+      case 'component': {
+        const { components } = yield* savedComponents(projectId);
+        const item = components.components.find((one) => one.id === id);
+
+        return item && componentReaches(item, app.id)
+          ? { name: item.name, base: componentVersion(item) }
+          : yield* missing;
+      }
+
+      case 'variable': {
+        const { variables } =
+          yield* variablesService.currentVariables(projectId);
+        const item = variables.variables.find((one) => one.id === id);
+
+        return item && (yield* draftData.reachesApp(projectId, app.id, item))
+          ? { name: item.name, base: variableVersion(item) }
+          : yield* missing;
+      }
+
+      case 'collection': {
+        const item = collections.find((one) => one.id === id);
+
+        return item
+          ? { name: item.name, base: String(item.revision) }
+          : yield* missing;
+      }
+
+      case 'item': {
+        const [item] = yield* draftItems.readSaved(projectId, [id]);
+        const collection = collections.find(
+          (one) => one.id === item?.collectionId,
+        );
+
+        return item && collection
+          ? {
+              name: itemName(collection.fields, {
+                slug: item.slug,
+                values: JSON.parse(item.draft),
+              }),
+              base: String(item.revision),
+              collectionId: collection.id,
+            }
+          : yield* missing;
+      }
+
+      case 'image': {
+        const [image] = yield* readImages(projectId, [id]);
+
+        return image ? { name: image.name, base: '1' } : yield* missing;
+      }
+    }
+  }, Effect.provide(reads));
 
   /** Takes a change back, or something that only the draft has out of it. */
   const takeOut = Effect.fnUntraced(function* (
@@ -671,27 +667,22 @@ const makeDraftRemovals = Effect.gen(function* () {
   });
 
   /** Refuses to leave an app without a page that is not for errors. */
-  const requirePage = Effect.fnUntraced(
-    function* (
-      projectId: string,
-      partId: string,
-      pages: readonly DraftPage[],
-      removed: readonly { id: string }[],
-    ) {
-      const saved = yield* appPages(projectId, partId);
-      const rest = [
-        ...withoutRemoved(saved, removed).filter(
-          ({ slug }) => !pageRoleOf(slug),
-        ),
-        ...pages.filter(({ base }) => base === undefined),
-      ];
+  const requirePage = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    pages: readonly DraftPage[],
+    removed: readonly { id: string }[],
+  ) {
+    const saved = yield* appPages(projectId, partId);
+    const rest = [
+      ...withoutRemoved(saved, removed).filter(({ slug }) => !pageRoleOf(slug)),
+      ...pages.filter(({ base }) => base === undefined),
+    ];
 
-      if (rest.length === 0) {
-        return yield* Effect.fail(new AppDraftError({ reason: 'last' }));
-      }
-    },
-    Effect.provideService(Database, database),
-  );
+    if (rest.length === 0) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'last' }));
+    }
+  }, Effect.provide(reads));
 
   /**
    * Takes back what a draft does to one thing: a deletion, a change, or

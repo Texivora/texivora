@@ -143,12 +143,22 @@ const permissionsServer = defineServer(permissions, {
     },
     saveRule: async ({ commit, ...context }, rule) => {
       const projectId = projectOf(context);
+      const { role } = rule;
+
+      if (
+        role !== null &&
+        !defaultRoles.some(({ id }) => id === role) &&
+        (await findRoles(context.tables.roles, [role])).length === 0
+      ) {
+        throw new permissions.errors.saveRule('This role was deleted.');
+      }
+
       const rules = await findRules(context.tables.rules, [projectId]);
       const before = rules.find((other) => isSameRule(other, rule));
 
       if (!before && rules.length >= maximumRules) {
         throw new permissions.errors.saveRule(
-          'This project has too many locks. Lift one first.',
+          'This project has too much that is locked or hidden. Undo some of it first.',
         );
       }
 

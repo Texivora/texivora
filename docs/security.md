@@ -67,6 +67,17 @@ Only the owner can read the rules of a project; others get what is about them. R
 
 A lock does not cover the theme, the data that an element shows, or what surrounds the element: a parent can still be hidden, or something else placed on top.
 
+## Hidden pages and elements
+
+The owner of a workspace hides a page of a project, or an element of one with everything inside it, from a role. It is a rule in the same table as the locks, about `workspace.viewProject`. The checkpoint gives it among someone's `limits`, and `readHidden` in `packages/backend/src/services/hidden-content.ts` reads it from there. A rule that changes meanwhile stops the write, as with locks. Nothing is hidden from the owner, and an agent sees what its person sees.
+
+- **Pages:** `seesPage` is part of each query that lists or opens pages for someone. What reads pages for the project as a whole, such as publishing or deleting an image, still reads all of them: `savedPages` and `appPages` mark those that the person can't see, and a message calls each `A page you can’t see`. A page can link to a hidden one, and Studio shows that link as not available. A draft of an agent leaves out what it changes of a page that was hidden since.
+- **Elements:** pages are stored whole, also in drafts. Each way to read a page for someone takes out what they can't see with `withoutHidden`: opening it, screenshots, and what agents read, draft and show for review. Saving a page or changing it in a draft puts that back with `wholePage`, and refuses with `hidden_content` if what held it is gone. Locks and links are checked on the whole page.
+
+A new way to read pages for someone has to do the same.
+
+Hiding counts in Studio only. Whoever can publish a site publishes all its pages, and then everyone can visit them. An address that a hidden page has is still taken. Components and data that a hidden element uses are not hidden with it. Someone who can delete a page deletes what is hidden on it too, unless that is locked.
+
 ## Agents
 
 Someone can let an approved agent, which is Claude, Claude Code or Codex, work in Texivora for them. The agent calls tools at `/mcp`, and each tool calls an operation Studio uses.

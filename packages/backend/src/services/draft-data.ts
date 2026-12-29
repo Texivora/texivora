@@ -14,6 +14,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { joinedCollections } from './draft-collection-changes';
 import { DraftCollections } from './draft-collections';
@@ -86,6 +87,10 @@ export type AcceptedContents = DraftContents & {
  */
 const makeDraftData = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const { db } = database;
   const store = yield* DraftStore;
   const variables = yield* Variables;
@@ -159,48 +164,45 @@ const makeDraftData = Effect.gen(function* () {
    * the first of two versions of a variable has. It answers for several
    * variables at once, so the pages are read once.
    */
-  const columnsOnlyIn = Effect.fnUntraced(
-    function* (
-      projectId: string,
-      changes: readonly (readonly [VariableVersion, VariableVersion])[],
-      drafted: DraftContents,
-      pages: readonly DraftPage[],
-    ) {
-      if (changes.length === 0) {
-        return [];
-      }
+  const columnsOnlyIn = Effect.fnUntraced(function* (
+    projectId: string,
+    changes: readonly (readonly [VariableVersion, VariableVersion])[],
+    drafted: DraftContents,
+    pages: readonly DraftPage[],
+  ) {
+    if (changes.length === 0) {
+      return [];
+    }
 
-      const columns = changes.map(ownColumns);
+    const columns = changes.map(ownColumns);
 
-      if (columns.every((own) => own.length === 0)) {
-        return changes.map(() => []);
-      }
+    if (columns.every((own) => own.length === 0)) {
+      return changes.map(() => []);
+    }
 
-      const { components } = yield* savedComponents(projectId);
-      const saved = yield* savedPages(projectId, sql`TRUE`);
-      const joined = joinedComponents(
-        components.components,
-        drafted.components,
-        drafted.removed,
-      );
+    const { components } = yield* savedComponents(projectId);
+    const saved = yield* savedPages(projectId, sql`TRUE`);
+    const joined = joinedComponents(
+      components.components,
+      drafted.components,
+      drafted.removed,
+    );
 
-      const shown = [
-        ...saved
-          .filter(
-            ({ pageId }) =>
-              ![...pages, ...drafted.removed].some(({ id }) => id === pageId),
-          )
-          .map(({ page, document }) => ({ name: page, document })),
-        ...pages,
-        ...joined.map(({ name, design }) => ({ name, document: design })),
-      ];
+    const shown = [
+      ...saved
+        .filter(
+          ({ pageId }) =>
+            ![...pages, ...drafted.removed].some(({ id }) => id === pageId),
+        )
+        .map(({ page, document }) => ({ name: page, document })),
+      ...pages,
+      ...joined.map(({ name, design }) => ({ name, document: design })),
+    ];
 
-      return changes.map(([{ variable }], index) =>
-        shownColumns(variable.id, columns[index]!, shown, joined),
-      );
-    },
-    Effect.provideService(Database, database),
-  );
+    return changes.map(([{ variable }], index) =>
+      shownColumns(variable.id, columns[index]!, shown, joined),
+    );
+  }, Effect.provide(reads));
 
   /** Refuses to take a column away that pages of the project show. */
   const requireColumns = Effect.fnUntraced(function* (
@@ -224,17 +226,18 @@ const makeDraftData = Effect.gen(function* () {
   });
 
   /** Whether an app, or a page of it, is offered a variable. */
-  const reachesApp = Effect.fnUntraced(
-    function* (projectId: string, partId: string, item: Variable) {
-      const pages =
-        item.scope.pages.length > 0 ? yield* appPages(projectId, partId) : [];
+  const reachesApp = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    item: Variable,
+  ) {
+    const pages =
+      item.scope.pages.length > 0 ? yield* appPages(projectId, partId) : [];
 
-      return [{ id: partId }, ...pages].some(({ id }) =>
-        variableReaches(item, { id, partId }),
-      );
-    },
-    Effect.provideService(Database, database),
-  );
+    return [{ id: partId }, ...pages].some(({ id }) =>
+      variableReaches(item, { id, partId }),
+    );
+  }, Effect.provide(reads));
 
   /** A variable the draft does not change yet, as the project has it now. */
   const savedVariable = Effect.fnUntraced(function* (

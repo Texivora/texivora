@@ -118,7 +118,7 @@ export function ElementLock({
 }
 
 /** Shows in the layers that others can't change an element. */
-export function ElementMark(about: Target) {
+export function LockMark(about: Target) {
   const { rule } = useLock(about);
 
   return (

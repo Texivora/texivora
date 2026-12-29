@@ -145,6 +145,7 @@ export {
   DraftImageError,
   ElementLimitedError,
   FieldCollectionMissingError,
+  HiddenContentError,
   IconMissingError,
   ImageMissingError,
   InvalidPageLinkError,
@@ -193,6 +194,7 @@ export {
   retireFields,
 } from './field-changes';
 export { formattedWords } from './formatted-text';
+export { keepsHidden, withHidden, withoutHidden } from './hidden-elements';
 export {
   type IconDrawing,
   type IconRef,

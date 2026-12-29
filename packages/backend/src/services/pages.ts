@@ -32,6 +32,7 @@ import {
   rolePageDocument,
   rolePages,
   variableReaches,
+  withoutHidden,
   withPageFrame,
 } from '@texivora/kernel';
 import { and, asc, eq, inArray, isNull, ne, not, sql } from 'drizzle-orm';
@@ -40,12 +41,14 @@ import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
+import { Checkpoint } from './checkpoint';
 import { type ChangedPage, Components } from './components';
 import { Database } from './database';
 import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
+import { readHidden, seesPage, wholePage } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
@@ -67,6 +70,7 @@ function rolePage(
 
 const makePages = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
   const componentsService = yield* Components;
@@ -131,12 +135,19 @@ const makePages = Effect.gen(function* () {
           )
           .pipe(Effect.map((rows) => rows.length > 0));
 
-  /** An app's pages in the order they were made, then its role pages. */
+  const hiddenFor = (projectId: string) =>
+    readHidden(projectId).pipe(Effect.provideService(Checkpoint, checkpoint));
+
+  /**
+   * The pages of an app that someone sees, in the order they were made, then
+   * its role pages.
+   */
   const listPages = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId, pageReaders);
+    const { actor, authorized } = yield* scope(projectId, partId, pageReaders);
+    const hidden = yield* hiddenFor(projectId);
 
     return yield* database.query(() =>
       db
@@ -148,9 +159,37 @@ const makePages = Effect.gen(function* () {
             eq(projectPages.partId, partId),
             isNull(projectPages.deletedAt),
             authorized,
+            seesPage(hidden, sql`${projectPages.id}`),
           ),
         )
         .orderBy(...listedPageOrder),
+    );
+  });
+
+  /**
+   * The pages of an app that others can link to. It has those that the actor
+   * can't see too: a link to one that is there already has to stay valid, and
+   * an ID says nothing about its page.
+   */
+  const listLinkable = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId);
+
+    return yield* database.query(() =>
+      db
+        .select({ id: projectPages.id })
+        .from(projectPages)
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, partId),
+            isNull(projectPages.deletedAt),
+            sql`${pageOrder} = 0`,
+            authorized,
+          ),
+        ),
     );
   });
 
@@ -164,6 +203,7 @@ const makePages = Effect.gen(function* () {
       projectId,
       'editor.editItems',
     );
+    const hidden = yield* hiddenFor(projectId);
 
     return yield* database.query(() =>
       db
@@ -188,6 +228,7 @@ const makePages = Effect.gen(function* () {
             isNull(projectParts.archivedAt),
             sql`${pageOrder} = 0`,
             isInProject(actor.id, projectId),
+            seesPage(hidden, sql`${projectPages.id}`),
           ),
         )
         .orderBy(
@@ -198,12 +239,14 @@ const makePages = Effect.gen(function* () {
     );
   });
 
-  const getPage = Effect.fnUntraced(function* (
+  /** A page with all that is on it, also what the actor can't see. */
+  const readWhole = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     pageId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId);
+    const { actor, authorized } = yield* scope(projectId, partId);
+    const hidden = yield* hiddenFor(projectId);
     const [record] = yield* database.query(() =>
       db
         .select({
@@ -228,6 +271,7 @@ const makePages = Effect.gen(function* () {
             eq(projectPages.id, pageId),
             isNull(projectPages.deletedAt),
             authorized,
+            seesPage(hidden, sql`${pageId}`),
           ),
         ),
     );
@@ -254,6 +298,27 @@ const makePages = Effect.gen(function* () {
       conversionNotes: read.success ? read.notes : [],
       title: record.title ?? '',
       description: record.description ?? '',
+    };
+  });
+
+  /** A page as the actor sees it. */
+  const getPage = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    pageId: string,
+  ) {
+    const page = yield* readWhole(projectId, partId, pageId);
+    const document = withoutHidden(
+      page.document,
+      (yield* hiddenFor(projectId)).elementsOf(pageId),
+    );
+
+    return {
+      ...page,
+      document,
+      conversionNotes: page.conversionNotes.filter(({ nodeId }) =>
+        document.nodes.some(({ id }) => id === nodeId),
+      ),
     };
   });
 
@@ -449,11 +514,16 @@ const makePages = Effect.gen(function* () {
     },
   ) {
     const { project, actor, authorized } = yield* scope(projectId, partId);
-    const current = yield* getPage(projectId, partId, pageId);
+    const current = yield* readWhole(projectId, partId, pageId);
+    const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
     const name = yield* parseInput(pageName, input.name);
     const parsed = yield* parseInput(pageDocument, input.document);
     const { role } = current.document;
-    const document = role ? rolePage(parsed, role) : ordinary(parsed);
+    const document = yield* wholePage(
+      current.document,
+      role ? rolePage(parsed, role) : ordinary(parsed),
+      hidden,
+    );
     const checked = yield* checkContents(projectId, partId, [
       { id: pageId, document, previous: current.document },
     ]);
@@ -490,11 +560,9 @@ const makePages = Effect.gen(function* () {
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
     // Links stay inside the app. Other projects' pages read as missing, so
     // the error reveals nothing about them.
-    const linksValid = listPages(projectId, partId).pipe(
+    const linksValid = listLinkable(projectId, partId).pipe(
       Effect.map((pages) =>
-        targets.every((id) =>
-          pages.some((page) => page.id === id && !pageRoleOf(page.slug)),
-        ),
+        targets.every((id) => pages.some((page) => page.id === id)),
       ),
     );
 
@@ -596,7 +664,7 @@ const makePages = Effect.gen(function* () {
       ...records[0]!,
       slug: own,
       partId,
-      document,
+      document: withoutHidden(document, hidden),
       title,
       description,
       conversionNotes: [],
@@ -610,7 +678,7 @@ const makePages = Effect.gen(function* () {
     expectedRevision: number,
   ) {
     const { project, actor, authorized } = yield* scope(projectId, partId);
-    const current = yield* getPage(projectId, partId, pageId);
+    const current = yield* readWhole(projectId, partId, pageId);
 
     if (current.revision !== expectedRevision) {
       return yield* Effect.fail(new RevisionConflictError(undefined));
@@ -652,8 +720,10 @@ const makePages = Effect.gen(function* () {
 
   return {
     listPages,
+    listLinkable,
     listLinkTargets,
     getPage,
+    readWhole,
     createPage,
     checkContents,
     savePage,

@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-29 — A page or an element can be hidden from a role
+
+An agency can keep pages that are not ready, or parts of one, out of a client's sight.
+
+- **It is a rule in the same table as the locks,** in the Permissions plugin: a role, and the page or element that it can't see. The roles that every workspace has can be named too. Only the owner of the workspace sets one, and they see everything themselves.
+- **The server leaves it out,** rather than refusing to open it. An agent sees what its person sees. Where something has to be said about a hidden page, such as why an image can't be deleted, it has no name.
+- **Pages are stored whole, also in drafts of agents.** What reads one for someone leaves the hidden elements out, and what saves one from them puts those back where they were. Otherwise, they would be lost once a rule is lifted.
+- **A save is refused when a hidden element has no place left,** because what held it was deleted. The message says that something is there, but not what. Losing the element would be worse, and so would one that turns up somewhere else.
+- **A link to a hidden page stays valid.** Otherwise, someone could not save a page that led there before. An ID alone says nothing about its page.
+- **The home page can be hidden too.** Studio then opens the app at the first page that someone sees.
+- **Elements in the design of a component can't be hidden,** but a copy of the component can. The component itself, and the data that a hidden element shows, stay where Studio lists them.
+- **It hides nothing from visitors.** Whoever publishes does so for the whole site. Limited pages of sites are step 7 of the [plan](../plans/plugin-first-studio.md).
+
 ## 2026-12-29 — An owner can lock elements
 
 An agency that hands a site to a client wants the client to change it, but not the footer or the logo.
