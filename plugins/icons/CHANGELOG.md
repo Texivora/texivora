@@ -1,5 +1,31 @@
 # @texivora/icons-plugin
 
+## 0.9.9
+
+### Patch Changes
+
+- b427e99: Notes names each thing that people can do with it, such as writing notes, so that roles can allow them one by one later.
+
+## 0.9.8
+
+### Patch Changes
+
+- Updated dependencies [88821e1]
+  - @texivora/kernel@0.60.0
+
+## 0.9.7
+
+### Patch Changes
+
+- Updated dependencies [fd4a578]
+  - @texivora/kernel@0.59.1
+
+## 0.9.6
+
+### Patch Changes
+
+- b36497c: Let plugins build on each other. Theme toggle now uses the color scheme that the new Theme plugin offers, and the place for actions that the new Editor plugin offers. Projects that have it keep it as it is.
+
 ## 0.9.5
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.60.0
+
+### Minor Changes
+
+- 88821e1: Every operation names the action it is, such as editing pages or publishing a site. What each role can do stays the same.
+
+## 0.59.1
+
+### Patch Changes
+
+- fd4a578: Install a plugin in all projects of a workspace at once, also in those you make later.
+
 ## 0.59.0
 
 ### Minor Changes

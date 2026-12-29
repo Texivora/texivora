@@ -1,5 +1,75 @@
 # @texivora/backend
 
+## 0.86.2
+
+### Patch Changes
+
+- b427e99: Notes names each thing that people can do with it, such as writing notes, so that roles can allow them one by one later.
+- Updated dependencies [b427e99]
+  - @texivora/editor-plugin@0.1.1
+  - @texivora/theme-plugin@0.1.1
+  - @texivora/icons-plugin@0.9.9
+  - @texivora/notes-plugin@0.3.0
+
+## 0.86.1
+
+### Patch Changes
+
+- 88821e1: Every operation names the action it is, such as editing pages or publishing a site. What each role can do stays the same.
+- Updated dependencies [88821e1]
+  - @texivora/kernel@0.60.0
+  - @texivora/page-renderer@0.20.4
+  - @texivora/queries@0.10.18
+  - @texivora/theme-import@0.5.15
+  - @texivora/icons-plugin@0.9.8
+
+## 0.86.0
+
+### Minor Changes
+
+- fd4a578: Install a plugin in all projects of a workspace at once, also in those you make later.
+
+### Patch Changes
+
+- Updated dependencies [fd4a578]
+  - @texivora/database@0.38.0
+  - @texivora/kernel@0.59.1
+  - @texivora/page-renderer@0.20.3
+  - @texivora/queries@0.10.17
+  - @texivora/theme-import@0.5.14
+  - @texivora/icons-plugin@0.9.7
+
+## 0.85.1
+
+### Patch Changes
+
+- d94f1a8: Notes defines its own table, and every query of a plugin's table names the project or workspace that it is for.
+- Updated dependencies [d94f1a8]
+  - @texivora/database@0.37.1
+  - @texivora/notes-plugin@0.2.0
+
+## 0.85.0
+
+### Minor Changes
+
+- a95d6f2: See who belongs to a workspace in its settings, with the projects and roles each person has, and remove someone from all of them at once.
+
+### Patch Changes
+
+- Updated dependencies [a95d6f2]
+  - @texivora/database@0.37.0
+
+## 0.84.2
+
+### Patch Changes
+
+- b36497c: Let plugins build on each other. Theme toggle now uses the color scheme that the new Theme plugin offers, and the place for actions that the new Editor plugin offers. Projects that have it keep it as it is.
+- Updated dependencies [b36497c]
+  - @texivora/editor-plugin@0.1.0
+  - @texivora/theme-plugin@0.1.0
+  - @texivora/icons-plugin@0.9.6
+  - @texivora/notes-plugin@0.1.4
+
 ## 0.84.1
 
 ### Patch Changes

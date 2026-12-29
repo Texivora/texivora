@@ -1,5 +1,23 @@
 # @texivora/notes-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- b427e99: Notes names each thing that people can do with it, such as writing notes, so that roles can allow them one by one later.
+
+## 0.2.0
+
+### Minor Changes
+
+- d94f1a8: Notes defines its own table, and every query of a plugin's table names the project or workspace that it is for.
+
+## 0.1.4
+
+### Patch Changes
+
+- b36497c: Let plugins build on each other. Theme toggle now uses the color scheme that the new Theme plugin offers, and the place for actions that the new Editor plugin offers. Projects that have it keep it as it is.
+
 ## 0.1.3
 
 ### Patch Changes

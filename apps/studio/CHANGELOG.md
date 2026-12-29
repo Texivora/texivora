@@ -1,5 +1,70 @@
 # @texivora/studio
 
+## 0.112.2
+
+### Patch Changes
+
+- b427e99: Notes names each thing that people can do with it, such as writing notes, so that roles can allow them one by one later.
+- Updated dependencies [b427e99]
+  - @texivora/backend@0.86.2
+  - @texivora/icons-plugin@0.9.9
+
+## 0.112.1
+
+### Patch Changes
+
+- 88821e1: Every operation names the action it is, such as editing pages or publishing a site. What each role can do stays the same.
+- Updated dependencies [88821e1]
+  - @texivora/backend@0.86.1
+  - @texivora/kernel@0.60.0
+  - @texivora/page-renderer@0.20.4
+  - @texivora/queries@0.10.18
+  - @texivora/theme-import@0.5.15
+  - @texivora/icons-plugin@0.9.8
+
+## 0.112.0
+
+### Minor Changes
+
+- fd4a578: Install a plugin in all projects of a workspace at once, also in those you make later.
+
+### Patch Changes
+
+- Updated dependencies [fd4a578]
+  - @texivora/backend@0.86.0
+  - @texivora/kernel@0.59.1
+  - @texivora/page-renderer@0.20.3
+  - @texivora/queries@0.10.17
+  - @texivora/theme-import@0.5.14
+  - @texivora/icons-plugin@0.9.7
+
+## 0.111.1
+
+### Patch Changes
+
+- Updated dependencies [d94f1a8]
+  - @texivora/backend@0.85.1
+
+## 0.111.0
+
+### Minor Changes
+
+- a95d6f2: See who belongs to a workspace in its settings, with the projects and roles each person has, and remove someone from all of them at once.
+
+### Patch Changes
+
+- Updated dependencies [a95d6f2]
+  - @texivora/backend@0.85.0
+
+## 0.110.2
+
+### Patch Changes
+
+- b36497c: Let plugins build on each other. Theme toggle now uses the color scheme that the new Theme plugin offers, and the place for actions that the new Editor plugin offers. Projects that have it keep it as it is.
+- Updated dependencies [b36497c]
+  - @texivora/backend@0.84.2
+  - @texivora/icons-plugin@0.9.6
+
 ## 0.110.1
 
 ### Patch Changes
