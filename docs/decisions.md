@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-29 — Permissions waits until it can be a plugin
+
+Roles, locks and hiding were built once in the kernel, the backend and Studio, with only their tables in a plugin's folder. That is what the [plugin-first plan](../plans/plugin-first-studio.md) is there to end.
+
+- **What a plugin needs comes first:** actions, queries, components and views in the SDK, and a checkpoint in the core that a plugin answers.
+- **Permissions is then defined with `definePlugin`,** and its folder has all of it. Nothing imports it, and taking it out needs no other change but the lockfile.
+- **It knows no other feature.** Editor offers seeing and changing an element as actions, and compares pages itself. Permissions only keeps rules about actions and targets.
+- **Roles, locks and hiding share one table of rules,** in place of four tables. None of those tables was merged.
+
 ## 2026-12-29 — Every check names an action
 
 Five broad permissions said what a role can do, such as `design` for pages, the theme, images, data and publishing together. A workspace that makes its own roles needs to tell those apart.
