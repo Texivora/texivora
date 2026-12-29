@@ -8,6 +8,7 @@ Roles, locks and hiding were built once in the kernel, the backend and Studio, w
 - **Permissions is then defined with `definePlugin`,** and its folder has all of it. Nothing imports it, and taking it out needs no other change but the lockfile.
 - **It knows no other feature.** Editor offers seeing and changing an element as actions, and compares pages itself. Permissions only keeps rules about actions and targets.
 - **Roles, locks and hiding share one table of rules,** in place of four tables. None of those tables was merged.
+- **The SDK uses react-layout's validator** for the props of a component, and not react-layout itself, because a definition has to be readable without React.
 
 ## 2026-12-29 — Every check names an action
 

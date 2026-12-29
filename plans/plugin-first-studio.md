@@ -170,7 +170,8 @@ What `contributes` puts in a placeholder says who gives the props:
 - **Either way it is stored as plain data:** which component, and its props if it has them already.
 - **A placeholder says which props it gives,** so a component that needs others is a type error.
 - **Studio draws a placeholder without knowing who is in it.** It leaves out what the person may not do, loads a plugin's views when they are first needed, checks the props, and keeps an error inside the part that failed.
-- **`defineViews` has its own entry,** `@texivora/plugin-sdk/react`, so server code never loads React.
+- **`defineViews` is in the SDK's React package,** `@texivora/plugin-sdk-react`, so server code never loads React.
+- **Props are declared as in react-layout,** with a schema for each one. The SDK uses its validator, `@jfdevelops/react-layout-validator`, which needs no React, and refuses props that a component does not have. The rest of react-layout is for the parts of one app that are known when it is written, so the SDK does not need it until a view wants its render states.
 
 ### Styling a component
 
@@ -261,9 +262,9 @@ export const permissions = definePlugin({
   // For its own use. One for other plugins goes in `offers`.
   components: {
     rolesScreen: component(),
-    roleChoice: component({ props: personProps }),
-    targetRules: component({ props: targetProps }),
-    targetMark: component({ props: targetProps }),
+    roleChoice: component({ props: { person } }),
+    targetRules: component({ props: { target } }),
+    targetMark: component({ props: { target } }),
   },
 
   contributes: ({ core, workspace, editor }, own) => [
