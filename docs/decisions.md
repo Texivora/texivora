@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-29 — Roles come from the Permissions plugin
+
+- **The kernel, the backend and Studio have no roles anymore.** A grant stores the name of one, and only `plugins/permissions` knows what it means. Without its folder, only the owner of a workspace gets in.
+- **A workspace makes its own roles,** in its settings. A role starts with everything or with nothing, apart from the actions it lists, so its maker chooses whether it also allows what comes later.
+- **The checkpoint gives what someone can do,** where it gave what they can't. A plugin that fails or is gone then closes a project instead of opening it. If several plugins decide, all of them have to allow something.
+- **What a role allows is part of its row.** The table of rules comes with locks and hiding, whose rules are about one element or page.
+- **Designer, Editor and Viewer stay, and can't be changed.** They can do what they could before, with one difference: roles now also count for the queries and actions of plugins. Designers can use them all, and editors and viewers can't until a role allows it.
+- **Sharing and managing a project stay with the owner.** No role can allow them, because someone could then give themselves everything.
+- **An invitation needs a chosen role.** Studio doesn't know which ones there are, so it can't pick one.
+- **Every workspace has Permissions, and nobody can remove it.** Its people would lose their access without it.
+- **Each check stands alone in Studio.** Someone may publish and not edit pages, or edit pages and not add variables, so each button asks for its own action.
+
 ## 2026-12-29 — Plugins get their versions by themselves
 
 - **`pnpm plugins:release` works out the next version of a plugin** that projects can install, by what others can see of it, and writes it to `plugins/<name>/releases.json`. The commit hook runs it for changed plugins, and the push hook and CI fail when a file is out of date. It replaces the `releases.ts` that was written by hand.
