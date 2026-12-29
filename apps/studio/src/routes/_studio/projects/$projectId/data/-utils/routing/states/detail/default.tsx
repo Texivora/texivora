@@ -22,7 +22,7 @@ export const detailState = detailFrame.createRenderState({
   state: 'Detail',
   render: function CollectionPage(props, { composables }) {
     const { shown: collection } = useShownCollection();
-    const canDesign = useProjectPermission('design');
+    const canEditData = useProjectPermission('data.edit');
     const environment = useItemEnvironment();
     const canEdit = useCanEditItems(environment);
 
@@ -42,7 +42,7 @@ export const detailState = detailFrame.createRenderState({
             {environment === 'development' && (
               <DevelopmentDataMenu collection={collection} />
             )}
-            {canDesign && (
+            {canEditData && (
               <Button asChild size='sm' variant='outline'>
                 <Link
                   to='.'

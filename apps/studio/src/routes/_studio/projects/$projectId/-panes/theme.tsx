@@ -93,7 +93,7 @@ function ThemeActions() {
 function ThemeFields() {
   const { projectId } = projectRoute.useParams();
   const { form, saving } = useThemeFormContext();
-  const canDesign = useProjectPermission('design');
+  const canEdit = useProjectPermission('theme.edit');
 
   return (
     <ThemeLayout
@@ -106,9 +106,9 @@ function ThemeFields() {
     >
       <ThemeTokens
         // Nothing changes while a save is on its way, so it keeps every edit.
-        disabled={!canDesign || saving}
+        disabled={!canEdit || saving}
       >
-        {canDesign && <ThemeProposalNotices projectId={projectId} />}
+        {canEdit && <ThemeProposalNotices projectId={projectId} />}
         <SiteScheme form={form} />
         <ColorTokens form={form} />
         <NumberTokens form={form} kind='spacing' />
@@ -133,13 +133,13 @@ const themeState = paneState.createRenderState({
   render: function ThemePage(props, { composables }) {
     const { projectId } = projectRoute.useParams();
     const { data: saved } = useSuspenseQuery(themeQueryOptions(projectId));
-    const canDesign = useProjectPermission('design');
+    const canEdit = useProjectPermission('theme.edit');
 
     return (
       // Another project's theme, or a newly saved revision, starts the form
       // again. Projects can share a revision number, so both make the key.
       <ThemeFormProvider key={`${projectId}/${saved.revision}`}>
-        <composables.Ref {...props} actions={canDesign && <ThemeActions />}>
+        <composables.Ref {...props} actions={canEdit && <ThemeActions />}>
           <ThemeFields />
         </composables.Ref>
       </ThemeFormProvider>

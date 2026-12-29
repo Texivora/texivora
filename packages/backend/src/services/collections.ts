@@ -9,7 +9,6 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
-  type ApplicationPermission,
   autofilledValues,
   CollectionConflictError,
   type CollectionField,
@@ -43,6 +42,7 @@ import {
   missingRequiredFields,
   newlyRequiredFields,
   PayloadTooLargeError,
+  type ProjectAction,
   type ReferencedItem,
   type RetiredCollectionFields,
   RevisionConflictError,
@@ -409,7 +409,7 @@ const makeCollections = Effect.gen(function* () {
   const scope = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
-    permission: ApplicationPermission,
+    permission: ProjectAction,
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
@@ -509,7 +509,7 @@ const makeCollections = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId, 'read');
+    const { authorized } = yield* scope(projectId, partId, 'project.view');
 
     return yield* readCollections(projectId, partId, authorized);
   });
@@ -529,7 +529,7 @@ const makeCollections = Effect.gen(function* () {
     const { authorized } = yield* scope(
       projectId,
       partId,
-      environment === 'development' ? 'design' : 'content',
+      environment === 'development' ? 'data.edit' : 'items.edit',
     );
     const [activity] = yield* database.query(() =>
       db
@@ -574,7 +574,7 @@ const makeCollections = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId, 'design');
+    const { authorized } = yield* scope(projectId, partId, 'data.edit');
     const collections = yield* readCollections(projectId, partId, authorized);
 
     return { collections, authorized };
@@ -612,7 +612,7 @@ const makeCollections = Effect.gen(function* () {
       return { backendId: null, collections: [] };
     }
 
-    yield* applicationsService.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'data.edit');
 
     return {
       backendId: first.backendId,
@@ -629,7 +629,7 @@ const makeCollections = Effect.gen(function* () {
     partId: string,
     collectionId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId, 'read');
+    const { authorized } = yield* scope(projectId, partId, 'project.view');
 
     return yield* findCollection(projectId, partId, collectionId, authorized);
   });
@@ -678,7 +678,7 @@ const makeCollections = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(
       projectId,
       partId,
-      'design',
+      'data.edit',
     );
     const id = crypto.randomUUID();
     const name = yield* parseInput(collectionName, input.name);
@@ -871,7 +871,7 @@ const makeCollections = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(
       projectId,
       partId,
-      'design',
+      'data.edit',
     );
     const current = yield* findCollection(
       projectId,
@@ -1022,7 +1022,7 @@ const makeCollections = Effect.gen(function* () {
     collectionId: string,
     input: { fields: unknown },
   ) {
-    const { authorized } = yield* scope(projectId, partId, 'design');
+    const { authorized } = yield* scope(projectId, partId, 'data.edit');
     const current = yield* findCollection(
       projectId,
       partId,
@@ -1061,7 +1061,7 @@ const makeCollections = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(
       projectId,
       partId,
-      'design',
+      'data.edit',
     );
     const current = yield* findCollection(
       projectId,
@@ -1135,7 +1135,7 @@ const makeCollections = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(
       projectId,
       partId,
-      'design',
+      'data.edit',
     );
     const current = yield* findCollection(
       projectId,
@@ -1207,12 +1207,12 @@ const makeCollections = Effect.gen(function* () {
     partId: string,
     collectionId: string,
     environment: ItemEnvironment,
-    permission: ApplicationPermission,
+    permission: ProjectAction,
   ) {
     const context = yield* scope(
       projectId,
       partId,
-      environment === 'development' ? 'design' : permission,
+      environment === 'development' ? 'data.edit' : permission,
     );
     const collection = yield* findCollection(
       projectId,
@@ -1284,7 +1284,7 @@ const makeCollections = Effect.gen(function* () {
   // Whether the actor edits items, which decides whether they see drafts.
   const editsItems = (projectId: string) =>
     Effect.exit(
-      applicationsService.requireApplication(projectId, 'content'),
+      applicationsService.requireApplication(projectId, 'items.edit'),
     ).pipe(Effect.map(Exit.isSuccess));
 
   const listItems = Effect.fnUntraced(function* (
@@ -1299,12 +1299,12 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'read',
+      'project.view',
     );
     const withDrafts = yield* editsItems(projectId);
     // Checked in the query too, so a role lowered meanwhile hides drafts.
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'content')
+      ? hasProjectPermission(actor.id, projectId, 'items.edit')
       : sql`${collectionItems.published} IS NOT NULL`;
     // Editors search and sort by drafts, viewers by what is published.
     const values = withDrafts
@@ -1435,11 +1435,11 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'read',
+      'project.view',
     );
     const withDrafts = yield* editsItems(projectId);
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'content')
+      ? hasProjectPermission(actor.id, projectId, 'items.edit')
       : sql`${collectionItems.published} IS NOT NULL`;
     const record = yield* findItem(
       collectionId,
@@ -1598,7 +1598,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'content',
+      'items.edit',
     );
     const id = crypto.randomUUID();
     const { values: written, referencesValid } = yield* checkValues(
@@ -1677,7 +1677,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'content',
+      'items.edit',
     );
     const current = yield* findItem(
       collectionId,
@@ -1769,7 +1769,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       'live',
-      'content',
+      'items.edit',
     );
     const current = yield* findItem(collectionId, 'live', itemId, authorized);
 
@@ -1867,7 +1867,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       'live',
-      'content',
+      'items.edit',
     );
     yield* findItem(collectionId, 'live', itemId, authorized);
     const [, records] = yield* database.commit(
@@ -1904,7 +1904,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'content',
+      'items.edit',
     );
     const current = yield* findItem(
       collectionId,
@@ -1952,7 +1952,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'content',
+      'items.edit',
     );
     const listed = JSON.stringify(itemIds);
     const present = sql`(SELECT COUNT(DISTINCT value) FROM json_each(${listed})) = ${itemIds.length} AND NOT EXISTS (SELECT 1 FROM json_each(${listed}) listed WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = listed.value AND collection_id = ${collectionId} AND environment = ${environment} AND deleted_at IS NULL))`;
@@ -1996,7 +1996,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       environment,
-      'content',
+      'items.edit',
     );
     const order = JSON.stringify(itemIds);
     const complete = sql`(SELECT COUNT(DISTINCT value) FROM json_each(${order})) = ${itemIds.length} AND (SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND environment = ${environment} AND deleted_at IS NULL) = ${itemIds.length} AND NOT EXISTS (SELECT 1 FROM json_each(${order}) listed WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = listed.value AND collection_id = ${collectionId} AND environment = ${environment} AND deleted_at IS NULL))`;
@@ -2050,7 +2050,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       'development',
-      'design',
+      'data.edit',
     );
     const taken = yield* database.query(() =>
       db
@@ -2236,7 +2236,7 @@ const makeCollections = Effect.gen(function* () {
       partId,
       collectionId,
       'development',
-      'design',
+      'data.edit',
     );
 
     yield* database.commit(authorized, [

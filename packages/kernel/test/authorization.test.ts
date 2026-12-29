@@ -1,26 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   AccessDeniedError,
-  type ApplicationPermission,
   authorizeApplication,
+  draftActions,
+  type ProjectAction,
   type ProjectRole,
+  projectAction,
   rolesWith,
 } from '../src/index';
 
-const permissions: ApplicationPermission[] = [
-  'read',
-  'content',
-  'design',
-  'share',
-  'manage',
-];
-
 function allowed(role: ProjectRole) {
-  return permissions.filter((permission) => {
+  return projectAction.options.filter((action) => {
     try {
       authorizeApplication(
         { isWorkspaceOwner: false, applicationRole: role },
-        permission,
+        action,
       );
 
       return true;
@@ -32,42 +26,43 @@ function allowed(role: ProjectRole) {
 
 describe('project roles', () => {
   it('allows owners everything', () => {
-    for (const permission of permissions) {
-      expect(() =>
-        authorizeApplication(
-          { isWorkspaceOwner: true, applicationRole: null },
-          permission,
-        ),
-      ).not.toThrow();
-    }
+    expect(() =>
+      authorizeApplication(
+        { isWorkspaceOwner: true, applicationRole: null },
+        projectAction.options,
+      ),
+    ).not.toThrow();
   });
 
-  it('lets a designer edit content and design, but not share or manage', () => {
-    expect(allowed('designer')).toEqual(['read', 'content', 'design']);
+  it('lets a designer do all but what belongs to the owner', () => {
+    const owners: ProjectAction[] = [
+      'project.manage',
+      'project.share',
+      'site.address',
+    ];
+
+    expect(allowed('designer')).toEqual(
+      projectAction.options.filter((action) => !owners.includes(action)),
+    );
   });
 
-  it('lets an editor edit content only', () => {
-    expect(allowed('editor')).toEqual(['read', 'content']);
-  });
-
-  it('limits a viewer to reading', () => {
-    expect(allowed('viewer')).toEqual(['read']);
+  it('lets an editor only edit items, and a viewer only look', () => {
+    expect(allowed('editor')).toEqual(['project.view', 'items.edit']);
+    expect(allowed('viewer')).toEqual(['project.view']);
   });
 
   it('denies access without a persisted grant', () => {
     expect(() =>
       authorizeApplication(
         { isWorkspaceOwner: false, applicationRole: null },
-        'read',
+        'project.view',
       ),
     ).toThrow(AccessDeniedError);
   });
 
-  it('lists the roles that give a permission', () => {
-    expect(rolesWith('read')).toEqual(['designer', 'editor', 'viewer']);
-    expect(rolesWith('content')).toEqual(['designer', 'editor']);
-    expect(rolesWith('design')).toEqual(['designer']);
-    expect(rolesWith('share')).toEqual([]);
-    expect(rolesWith('manage')).toEqual([]);
+  it('lists the roles that can do an action, or all of several', () => {
+    expect(rolesWith('items.edit')).toEqual(['designer', 'editor']);
+    expect(rolesWith(draftActions)).toEqual(['designer']);
+    expect(rolesWith('project.manage')).toEqual([]);
   });
 });

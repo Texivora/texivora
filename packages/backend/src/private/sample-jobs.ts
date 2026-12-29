@@ -81,7 +81,7 @@ export async function runSampleJobBatch(
     const applications = yield* Applications;
     const collections = yield* Collections;
     const database = yield* Database;
-    yield* applications.requireApplication(job.projectId, 'design');
+    yield* applications.requireApplication(job.projectId, 'data.edit');
     const collection = yield* collections.getCollection(
       job.projectId,
       job.partId,
@@ -93,7 +93,7 @@ export async function runSampleJobBatch(
     }
 
     yield* database.commit(
-      hasProjectPermission(job.actorId, job.projectId, 'design'),
+      hasProjectPermission(job.actorId, job.projectId, 'data.edit'),
       [
         database.db
           .update(backgroundJobs)

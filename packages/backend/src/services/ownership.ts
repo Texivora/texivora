@@ -1,6 +1,6 @@
 import {
-  type ApplicationPermission,
   type ProjectRole,
+  type RequiredActions,
   rolesWith,
 } from '@texivora/kernel';
 import { type SQL, sql } from 'drizzle-orm';
@@ -24,17 +24,17 @@ export function ownsWorkspace(actorId: string, workspaceId: string) {
 }
 
 /**
- * Whether the actor has `permission` in the project: they own its workspace,
- * or a grant gives them a role with it. Used inside a write batch, so a role
+ * Whether the actor can do `actions` in the project: they own its workspace,
+ * or a grant gives them a role that can. Used inside a write batch, so a role
  * changed or revoked since the operation began still stops the write.
  */
 export function hasProjectPermission(
   actorId: string,
   projectId: string | SQL,
-  permission: ApplicationPermission,
+  actions: RequiredActions,
 ) {
   const owner = sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${projectId} AND w.owner_id = ${actorId} AND w.deleted_at IS NULL)`;
-  const roles: (ProjectRole | 'client')[] = rolesWith(permission);
+  const roles: (ProjectRole | 'client')[] = rolesWith(actions);
 
   if (roles.includes('viewer')) {
     roles.push('client');

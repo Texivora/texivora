@@ -1,5 +1,5 @@
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { draftActions, roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Plus } from 'lucide-react';
@@ -21,8 +21,8 @@ export function ProjectTools({
   preview?: boolean;
 }) {
   // Designers work on pages; only owners change the project's parts.
-  const canDesign = roleAllows(project.role, 'design');
-  const canManage = roleAllows(project.role, 'manage');
+  const canEditPages = roleAllows(project.role, 'pages.edit');
+  const canManage = roleAllows(project.role, 'project.manage');
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const query = explorer?.[project.id] ?? '';
@@ -69,11 +69,13 @@ export function ProjectTools({
             }}
             className='mb-3 h-8 shrink-0'
           />
-          {canDesign && !preview && <DraftInbox projectId={project.id} />}
+          {roleAllows(project.role, draftActions) && !preview && (
+            <DraftInbox projectId={project.id} />
+          )}
           <div className='min-h-0 flex-1 overflow-y-auto'>
             <PartTree
               project={project}
-              open={canDesign}
+              open={canEditPages}
               manage={canManage && !preview}
             >
               {(part) => (

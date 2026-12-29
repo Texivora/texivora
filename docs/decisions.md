@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-29 — Every check names an action
+
+Five broad permissions said what a role can do, such as `design` for pages, the theme, images, data and publishing together. A workspace that makes its own roles needs to tell those apart.
+
+- **Each operation names one of 13 actions,** such as `pages.edit` or `site.publish`. A role is a list of them. Designer, Editor and Viewer can do what they could before.
+- **The address of a site is an action of its own.** A new address breaks the links to the old one, so designers publish and only the owner chooses where.
+- **Opening a draft of an agent needs everything that the draft can change:** pages, components, images, data, items and redirects. Otherwise someone could change through an agent what their role keeps from them.
+- **The kernel has the list for now.** The features it is about are not plugins yet. Each plugin names its own actions once it brings the feature.
+
 ## 2026-12-29 — A plugin can be installed for a whole workspace
 
 Each project installed its own plugins, so something that every project should have, such as roles, had to be installed in each of them and was missing from new ones.

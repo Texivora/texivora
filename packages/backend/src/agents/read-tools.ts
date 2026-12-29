@@ -150,7 +150,7 @@ const noPlace = refuse(
 export async function designedProjects(operations: OperationCalls) {
   const projects = await operations.projects.list();
 
-  return projects.filter(({ role }) => roleAllows(role, 'design'));
+  return projects.filter(({ role }) => roleAllows(role, 'pages.edit'));
 }
 
 async function findProject(operations: OperationCalls, projectId: string) {

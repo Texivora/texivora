@@ -30,7 +30,7 @@ const releasesRoute = getRouteApi(
 export function UnpublishSite() {
   const { projectId, partId } = releasesRoute.useParams();
   const queryClient = useQueryClient();
-  const canDesign = useProjectPermission('design');
+  const canPublish = useProjectPermission('site.publish');
   const releases = useQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );
@@ -43,7 +43,7 @@ export function UnpublishSite() {
     onError: (cause) => notify.error('Unpublish failed', cause.message),
   });
 
-  if (!canDesign || !releases.data?.liveReleaseId) {
+  if (!canPublish || !releases.data?.liveReleaseId) {
     return null;
   }
 

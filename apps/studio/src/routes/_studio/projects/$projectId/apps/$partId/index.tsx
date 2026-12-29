@@ -22,7 +22,7 @@ export const Route = createFileRoute(
     );
 
     // Someone who cannot design never sees the editor, or that it exists.
-    if (project && !roleAllows(project.role, 'design')) {
+    if (project && !roleAllows(project.role, 'pages.edit')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId: params.projectId },
@@ -63,7 +63,7 @@ function App() {
   const project = projects.data?.find((item) => item.id === projectId);
 
   // The loader sends anyone who cannot design back to the project.
-  if (!project || !roleAllows(project.role, 'design')) {
+  if (!project || !roleAllows(project.role, 'pages.edit')) {
     return null;
   }
 

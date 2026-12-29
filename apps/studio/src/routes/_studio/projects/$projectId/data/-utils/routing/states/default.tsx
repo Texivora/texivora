@@ -15,7 +15,7 @@ import { useShownCollection } from '../../../-hooks/shown-collection';
 
 /** The Backend's collections beside the chosen one. */
 function Collections() {
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
   const { collections, shown, named } = useShownCollection();
 
   return (
@@ -29,12 +29,12 @@ function Collections() {
           icon={<Table2 />}
           title='No collections yet'
           description={
-            canDesign
+            canEditData
               ? 'A collection holds content such as blog posts, products or team members, for pages to show.'
               : 'The project’s owners and designers have not added any collections.'
           }
         >
-          {canDesign && (
+          {canEditData && (
             <Button asChild size='sm'>
               <Link
                 to='.'
@@ -65,7 +65,7 @@ export const defaultState = paneState.createRenderState({
   state: 'default',
   render: function DataPage(props, { composables }) {
     const backend = useBackendPart();
-    const canManage = useProjectPermission('manage');
+    const canManage = useProjectPermission('project.manage');
 
     return (
       <composables.Ref {...props}>

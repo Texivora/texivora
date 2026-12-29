@@ -26,7 +26,7 @@ export function PluginViewOptions({
   const { show, sort } = usePluginSearch();
   const navigate = useNavigate();
   // Others only see plugins that are installed.
-  const canDesign = useProjectPermission('design');
+  const canDesign = useProjectPermission('plugins.install');
 
   if (!canDesign) {
     return null;

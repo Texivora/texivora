@@ -64,7 +64,7 @@ const makeDrafts = Effect.gen(function* () {
     projectId: string,
     input: unknown,
   ) {
-    yield* applicationsService.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'theme.edit');
     const theme = yield* parseInput(projectTheme, input);
     const saved = yield* themes.currentTheme(projectId);
 
@@ -87,7 +87,7 @@ const makeDrafts = Effect.gen(function* () {
 
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'design',
+      'theme.edit',
     );
     const theme = yield* parseInput(projectTheme, input);
     const saved = yield* themes.currentTheme(projectId);
@@ -106,7 +106,7 @@ const makeDrafts = Effect.gen(function* () {
     const now = new Date();
 
     yield* commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${revision})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${revision})`,
       [
         ...insertDraft(
           db,
@@ -156,7 +156,7 @@ const makeDrafts = Effect.gen(function* () {
     draftId: string,
   ) {
     const actor = yield* Actor;
-    yield* applicationsService.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'theme.edit');
     const [draft] = yield* query(() =>
       db
         .select({
@@ -274,7 +274,7 @@ const makeDrafts = Effect.gen(function* () {
   /** The newest theme proposed to the person in this project, by its ID. */
   const latestTheme = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
-    yield* applicationsService.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'theme.edit');
     const [latest] = yield* query(() =>
       db
         .select({ id: drafts.id })
@@ -351,7 +351,11 @@ const makeDrafts = Effect.gen(function* () {
           and(
             eq(drafts.ownerId, actor.id),
             gt(drafts.expiresAt, new Date(now)),
-            hasProjectPermission(actor.id, sql`${applications.id}`, 'design'),
+            hasProjectPermission(
+              actor.id,
+              sql`${applications.id}`,
+              'theme.edit',
+            ),
           ),
         )
         .orderBy(desc(drafts.createdAt), desc(sql`${drafts}.rowid`)),
@@ -385,7 +389,7 @@ const makeDrafts = Effect.gen(function* () {
 
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'design',
+      'theme.edit',
     );
     const theme = and(
       eq(drafts.id, draftId),
@@ -400,7 +404,7 @@ const makeDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new ThemeProposalError({ reason: 'missing' }));
     }
 
-    yield* commit(hasProjectPermission(actor.id, projectId, 'design'), [
+    yield* commit(hasProjectPermission(actor.id, projectId, 'theme.edit'), [
       db.delete(drafts).where(theme),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),

@@ -130,7 +130,7 @@ describe('D1 tenant authorization and atomic writes', () => {
       (await clientManagement.listApplications()).map((record) => record.id),
     ).toEqual([first.id]);
     await expect(
-      clientManagement.requireApplication(sibling.id, 'read'),
+      clientManagement.requireApplication(sibling.id, 'project.view'),
     ).rejects.toThrow(AccessDeniedError);
     await expect(
       clientManagement.saveApplication(
@@ -208,9 +208,9 @@ describe('D1 tenant authorization and atomic writes', () => {
           first.id,
         ),
       ).rejects.toThrow();
-      expect((await management.requireApplication(first.id, 'read')).name).toBe(
-        'First',
-      );
+      expect(
+        (await management.requireApplication(first.id, 'project.view')).name,
+      ).toBe('First');
     });
     expect(
       (
@@ -421,7 +421,7 @@ describe('D1 tenant authorization and atomic writes', () => {
     const clientManagement = createManagement(db, client.id);
 
     function read() {
-      return management.requireApplication(first.id, 'manage');
+      return management.requireApplication(first.id, 'project.manage');
     }
 
     async function icon() {
@@ -475,10 +475,10 @@ describe('D1 tenant authorization and atomic writes', () => {
 
     const current = await read();
     await expect(
-      clientManagement.requireApplication(sibling.id, 'read'),
+      clientManagement.requireApplication(sibling.id, 'project.view'),
     ).rejects.toThrow(AccessDeniedError);
     await expect(
-      clientManagement.requireApplication(first.id, 'manage'),
+      clientManagement.requireApplication(first.id, 'project.manage'),
     ).rejects.toThrow(AccessDeniedError);
     await expect(
       clientManagement.setApplicationIconSource(first.id, 'monogram'),

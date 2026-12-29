@@ -37,8 +37,8 @@ export function SortableTokenRow({
   children: ReactNode;
 }) {
   const { form, saving } = useThemeFormContext();
-  const canDesign = useProjectPermission('design');
-  const enabled = canDesign && !saving;
+  const canEdit = useProjectPermission('theme.edit');
+  const enabled = canEdit && !saving;
   const [open, setOpen] = useState(false);
   const handle = useRef<HTMLSpanElement>(null);
   const type = `theme-${list}`;

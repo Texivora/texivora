@@ -1,6 +1,6 @@
 import type { Database } from '@texivora/database';
 import { draftChanges, drafts } from '@texivora/database/schema';
-import type { Component, Variable } from '@texivora/kernel';
+import { type Component, draftActions, type Variable } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, desc, eq, gt, lte, notInArray, type SQL, sql } from 'drizzle-orm';
 import { hasProjectPermission } from './ownership';
@@ -65,7 +65,7 @@ export function openDrafts(ownerId: string, projectId: string): SQL {
  * project, and changes to one that is there for anyone who designs in it.
  */
 export function openAppDrafts(ownerId: string, projectId: string): SQL {
-  return sql`${openDrafts(ownerId, projectId)} AND (${hasProjectPermission(ownerId, projectId, 'manage')} OR (${hasProjectPermission(ownerId, projectId, 'design')} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
+  return sql`${openDrafts(ownerId, projectId)} AND (${hasProjectPermission(ownerId, projectId, 'project.manage')} OR (${hasProjectPermission(ownerId, projectId, draftActions)} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
 }
 
 /**

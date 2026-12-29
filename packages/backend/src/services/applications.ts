@@ -8,13 +8,13 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
-  type ApplicationPermission,
   applicationIconSource,
   applicationInput,
   authorizeApplication,
   monogramColor,
   type PartKind,
   type ProjectAccessRole,
+  type RequiredActions,
   roleAllows,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
@@ -108,7 +108,7 @@ function presentApplication(
     icon: applicationIcon(application).present(),
     parts: (JSON.parse(parts) as PresentedPart[]).map((part) => ({
       ...part,
-      firstPageId: roleAllows(role, 'design') ? part.firstPageId : null,
+      firstPageId: roleAllows(role, 'pages.edit') ? part.firstPageId : null,
     })),
     // What the viewer may do in the project. The server checks every
     // operation again; this only decides what Studio offers.
@@ -123,7 +123,7 @@ const makeApplications = Effect.gen(function* () {
 
   const requireApplication = Effect.fnUntraced(function* (
     applicationId: string,
-    permission: ApplicationPermission,
+    actions: RequiredActions,
   ) {
     const { id: actorId } = yield* Actor;
     const [record] = yield* database.query(() =>
@@ -158,7 +158,7 @@ const makeApplications = Effect.gen(function* () {
             isWorkspaceOwner: record.ownerId === actorId,
             applicationRole: record.role ? grantRole(record.role) : null,
           },
-          permission,
+          actions,
         ),
       catch: () => new AccessDeniedError(undefined),
     });
@@ -315,7 +315,10 @@ const makeApplications = Effect.gen(function* () {
     input: unknown,
   ) {
     const iconSource = yield* parseInput(applicationIconSource, input);
-    const application = yield* requireApplication(applicationId, 'manage');
+    const application = yield* requireApplication(
+      applicationId,
+      'project.manage',
+    );
 
     if (iconSource === 'upload' && !application.iconKey) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
@@ -335,7 +338,10 @@ const makeApplications = Effect.gen(function* () {
     input: unknown,
   ) {
     const color = yield* parseInput(monogramColor, input);
-    const application = yield* requireApplication(applicationId, 'manage');
+    const application = yield* requireApplication(
+      applicationId,
+      'project.manage',
+    );
     yield* changeIcon(
       application,
       { iconSource: 'monogram', monogramColor: color },

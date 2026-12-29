@@ -9,11 +9,11 @@ import {
 import {
   AccessDeniedError,
   AppDraftError,
-  type ApplicationPermission,
   collectionFields,
   collectionName,
   collectionSlug,
   component,
+  draftActions,
   PageEditError,
   pageAddress,
   pageAddressSlug,
@@ -21,6 +21,7 @@ import {
   pageDocument,
   pageName,
   pageTitle,
+  type RequiredActions,
   variable,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
@@ -230,13 +231,10 @@ const makeDraftStore = Effect.gen(function* () {
    */
   const scope = Effect.fnUntraced(function* (
     projectId: string,
-    permission: ApplicationPermission = 'design',
+    actions: RequiredActions = draftActions,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(
-      projectId,
-      permission,
-    );
+    const project = yield* applications.requireApplication(projectId, actions);
     const audit = (operation: string) =>
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
@@ -252,7 +250,7 @@ const makeDraftStore = Effect.gen(function* () {
       actor,
       project,
       audit,
-      authorized: hasProjectPermission(actor.id, projectId, permission),
+      authorized: hasProjectPermission(actor.id, projectId, actions),
     };
   });
 

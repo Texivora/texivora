@@ -77,7 +77,7 @@ const makeThemes = Effect.gen(function* () {
 
   /** The project's saved theme, for anyone who can read the project. */
   const getTheme = Effect.fnUntraced(function* (projectId: string) {
-    yield* applicationsService.requireApplication(projectId, 'read');
+    yield* applicationsService.requireApplication(projectId, 'project.view');
 
     return yield* currentTheme(projectId);
   });
@@ -152,7 +152,7 @@ const makeThemes = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'design',
+      'theme.edit',
     );
     const theme = yield* parseInput(projectTheme, input);
     const current = yield* currentTheme(projectId);
@@ -182,7 +182,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${allowed} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
+        sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND ${allowed} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
         [
           db
             .update(projectThemes)
@@ -230,7 +230,7 @@ const makeThemes = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'design',
+      'theme.edit',
     );
     const address = parseWebAddress(input);
 
@@ -242,7 +242,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${underHourlyLimit(project.workspaceId, operation, websitesPerHour)}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND ${underHourlyLimit(project.workspaceId, operation, websitesPerHour)}`,
         [
           db.insert(auditEvents).values({
             id: crypto.randomUUID(),

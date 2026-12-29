@@ -100,7 +100,11 @@ const makeAgentSaves = Effect.gen(function* () {
           and(
             eq(agentSaves.ownerId, actor.id),
             gt(agentSaves.createdAt, new Date(Date.now() - lifetime)),
-            hasProjectPermission(actor.id, sql`${applications.id}`, 'design'),
+            hasProjectPermission(
+              actor.id,
+              sql`${applications.id}`,
+              'pages.edit',
+            ),
           ),
         )
         .orderBy(desc(agentSaves.createdAt), desc(sql`${agentSaves}.rowid`))

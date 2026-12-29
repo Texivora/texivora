@@ -21,7 +21,7 @@ export const Route = createFileRoute(
     );
     const project = projects.find(({ id }) => id === projectId);
 
-    if (!project || !roleAllows(project.role, 'manage')) {
+    if (!project || !roleAllows(project.role, 'project.manage')) {
       throw redirect({
         to: '/projects/$projectId/plugins',
         params: { projectId },
