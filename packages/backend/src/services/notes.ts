@@ -27,8 +27,9 @@ export const bundledNotesRelease = {
 };
 
 /**
- * The source before its queries and actions had labels. It stores notes the same
- * way, so a project that installed it keeps working.
+ * The source before its queries and actions had labels. The current one takes,
+ * gives and stores the same and needs the same access, so it also runs for a
+ * project that installed that one. One that behaves differently must not.
  */
 export const earlierNotesDigest =
   'sha256:1459e9ce9c8397ba6ed1e48e30edae2e6f5c111423510a58e19b2f8ad77fa3ee';
