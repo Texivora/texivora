@@ -16,6 +16,7 @@ export {
   linkTarget,
 } from './appearance';
 export {
+  agentChangeActions,
   allowsActions,
   canDo,
   draftActions,

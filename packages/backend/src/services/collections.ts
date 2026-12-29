@@ -440,7 +440,9 @@ const makeCollections = Effect.gen(function* () {
     return {
       project,
       actor,
-      authorized: sql`${isInProject(actor.id, projectId)} AND ${activeBackendPart(projectId, partId)}`,
+      authorized: database.stillAllowed(
+        sql`${isInProject(actor.id, projectId)} AND ${activeBackendPart(projectId, partId)}`,
+      ),
     };
   });
 
@@ -595,8 +597,10 @@ const makeCollections = Effect.gen(function* () {
   });
 
   /**
-   * The project's Backend, if it has one, with its collections for designing.
-   * Sites and drafts read it several times a request, so it is one query.
+   * The project's Backend, if it has one, with its collections and their
+   * fields, but none of their items. Everyone in a project sees those, and
+   * publishing needs them without being able to change them. Sites and drafts
+   * read it several times a request, so it is one query.
    */
   const backendCollections = Effect.fnUntraced(function* (projectId: string) {
     const rows = yield* database.query(() =>
@@ -626,7 +630,10 @@ const makeCollections = Effect.gen(function* () {
       return { backendId: null, collections: [] };
     }
 
-    yield* applicationsService.requireApplication(projectId, 'editor.editData');
+    yield* applicationsService.requireApplication(
+      projectId,
+      'workspace.viewProject',
+    );
 
     return {
       backendId: first.backendId,
@@ -1381,7 +1388,7 @@ const makeCollections = Effect.gen(function* () {
         collection.fields,
         items,
         values,
-        visible,
+        sql`${visible} AND ${authorized}`,
       ),
     };
   });

@@ -146,14 +146,36 @@ const makeDomains = Effect.gen(function* () {
   });
 
   /**
-   * The domains of one of the project's sites, oldest first, and whether this
-   * Studio can connect any.
+   * The domains of one of the project's sites, oldest first, whether this
+   * Studio can connect any, and whether the site was and is published. Who
+   * looks after its domains may not see its releases.
    */
   const listDomains = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
   ) {
-    yield* applications.requireApplication(projectId, 'workspace.publishSite');
+    yield* applications.requireApplication(projectId, {
+      anyOf: ['workspace.setSiteAddress', 'workspace.publishSite'],
+    });
+    const [site] = yield* database.query(() =>
+      db
+        .select({
+          slug: partTargets.siteSlug,
+          liveReleaseId: partTargets.liveReleaseId,
+        })
+        .from(partTargets)
+        .where(
+          and(
+            eq(partTargets.applicationId, projectId),
+            eq(partTargets.partId, partId),
+            eq(partTargets.platform, 'site'),
+          ),
+        ),
+    );
+    const published = {
+      hasAddress: Boolean(site?.slug),
+      isLive: Boolean(site?.liveReleaseId),
+    };
     const claims = yield* database.query(() =>
       db
         .select({ claim: siteDomains })
@@ -172,12 +194,13 @@ const makeDomains = Effect.gen(function* () {
     if (!target) {
       execution.logger.domainsUnavailable(missing);
 
-      return { available: false, domains: [] };
+      return { available: false, domains: [], ...published };
     }
 
     return {
       available: true,
       domains: claims.map(({ claim }) => shown(claim, target)),
+      ...published,
     };
   });
 

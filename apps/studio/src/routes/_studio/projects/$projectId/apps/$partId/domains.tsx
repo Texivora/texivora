@@ -2,7 +2,6 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { allowsActions } from '@texivora/kernel';
 import { loadStudioData } from '../../../../-utils/queries';
 import { domainsQueryOptions } from '../../../-utils/domains';
-import { releasesQueryOptions } from '../../../-utils/releases';
 import { renderProjectPane } from '../../-layout';
 
 const renderDomains = renderProjectPane.forResource('domains');
@@ -28,10 +27,9 @@ export const Route = createFileRoute(
       throw redirect(releases);
     }
 
-    const [{ available }] = await Promise.all([
-      queryClient.ensureQueryData(domainsQueryOptions(projectId, partId)),
-      queryClient.ensureQueryData(releasesQueryOptions(projectId, partId)),
-    ]);
+    const { available } = await queryClient.ensureQueryData(
+      domainsQueryOptions(projectId, partId),
+    );
 
     // This Studio can't connect domains; the server logs why.
     if (!available) {

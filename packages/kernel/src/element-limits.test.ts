@@ -124,6 +124,43 @@ describe('an element that has to stay as it is', () => {
     }
   });
 
+  it('tells the same words in one place from those in another', () => {
+    const action = { type: 'openUrl', url: 'https://example.com' };
+    const here = { words: 'here', action };
+    const [old, now] = [
+      [here, ' or here'],
+      ['here or ', here],
+    ].map((parts) =>
+      page(hero, footer, changed(text, { links: { text: parts } })),
+    ) as [PageDocument, PageDocument];
+
+    expect(
+      brokenLimit(old, now, [{ elementId: 'text', groups: ['links'] }]),
+    ).toBeDefined();
+  });
+
+  it('lets a list change how it is laid out when only its data stays', () => {
+    const [old, now, other] = [
+      { variable: 'posts', gap: 8 },
+      { variable: 'posts', gap: 16 },
+      { variable: 'people', gap: 8 },
+    ].map(({ variable, gap }) =>
+      page(
+        hero,
+        footer,
+        changed(text, {
+          type: 'component',
+          component: 'card',
+          fill: { variable, props: {}, list: { direction: 'vertical', gap } },
+        }),
+      ),
+    ) as [PageDocument, PageDocument, PageDocument];
+    const limits = [{ elementId: 'text', groups: ['text'] as const }];
+
+    expect(brokenLimit(old, now, limits)).toBeUndefined();
+    expect(brokenLimit(old, other, limits)).toBeDefined();
+  });
+
   it('tells linked words from where they go', () => {
     const [old, now] = ['https://a.example', 'https://b.example'].map((url) =>
       page(
@@ -206,6 +243,35 @@ describe('a copy in such an element', () => {
     } as Component;
 
     expect(brokenCopy(copy, whole, [inner], [after])).toBeUndefined();
+  });
+
+  it('is kept when its own size hides the new one of its component', () => {
+    const after = {
+      ...inner,
+      design: {
+        ...inner.design,
+        nodes: inner.design.nodes.map((node) =>
+          node.parentId === null
+            ? changed(node, { width: { mode: 'fill' }, layout: { gap: 40 } })
+            : node,
+        ),
+      },
+    } as Component;
+    const copy = page(footer, {
+      ...text,
+      type: 'component',
+      component: 'inner',
+    } as PageNode);
+
+    expect(
+      brokenCopy(
+        copy,
+        [{ elementId: 'footer', groups: ['size'] }],
+        [inner],
+        [after],
+      ),
+    ).toBeUndefined();
+    expect(brokenCopy(copy, whole, [inner], [after])).toBeDefined();
   });
 
   it('keeps a text in its component from a new default, and only that', () => {

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { allowsActions } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
@@ -30,21 +31,43 @@ import { type ComponentProps, useState } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { useThemeProposals } from '../../-utils/agent-drafts';
+import { domainsQueryOptions } from '../-utils/domains';
 import { openWebApps } from '../-utils/parts';
 import type { PaneResource } from '../-utils/split';
 import { SplitLink } from './split/split-link';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
+/** The first screen of a site that someone can open, which leads to others. */
+function useSiteScreen({ id, actions, parts }: Project) {
+  const [app] = openWebApps(parts);
+  const canPublish = allowsActions(actions, 'workspace.publishSite');
+  const domains = useQuery({
+    ...domainsQueryOptions(id, app?.id ?? ''),
+    // Not every Studio can connect domains.
+    enabled:
+      !!app &&
+      !canPublish &&
+      allowsActions(actions, 'workspace.setSiteAddress'),
+  });
+
+  if (canPublish) {
+    return { kind: 'releases', label: 'Releases' } as const;
+  }
+
+  if (domains.data?.available) {
+    return { kind: 'domains', label: 'Domains' } as const;
+  }
+
+  return allowsActions(actions, 'workspace.editRedirects')
+    ? ({ kind: 'redirects', label: 'Redirects' } as const)
+    : undefined;
+}
+
 /** What belongs to the whole project, and the releases of its Web apps. */
 export function ResourcesMenu({ project }: { project: Project }) {
-  const canPublish = allowsActions(project.actions, 'workspace.publishSite');
-  const canRedirect = allowsActions(project.actions, 'workspace.editRedirects');
-  const apps = canPublish || canRedirect ? openWebApps(project.parts) : [];
-  // Releases lead on to redirects, for who can see both.
-  const site = canPublish
-    ? ({ kind: 'releases', label: 'Releases' } as const)
-    : ({ kind: 'redirects', label: 'Redirects' } as const);
+  const site = useSiteScreen(project);
+  const apps = site ? openWebApps(project.parts) : [];
   const { partId } = useParams({ strict: false });
   const proposals = useThemeProposals(project.id);
   const [open, setOpen] = useState(false);
@@ -144,7 +167,7 @@ export function ResourcesMenu({ project }: { project: Project }) {
             </ContextMenuContent>
           </ContextMenu>
         </DropdownMenuGroup>
-        {apps.length > 0 && (
+        {site && apps.length > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

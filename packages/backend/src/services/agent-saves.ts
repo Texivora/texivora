@@ -4,7 +4,7 @@ import {
   applications,
   workspaces,
 } from '@texivora/database/schema';
-import { AccessDeniedError } from '@texivora/kernel';
+import { AccessDeniedError, agentChangeActions } from '@texivora/kernel';
 import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -75,7 +75,7 @@ const makeAgentSaves = Effect.gen(function* () {
   const checkpoint = yield* Checkpoint;
   const execution = yield* Execution;
 
-  /** In any project they can still design in, the newest first. */
+  /** Of what they can still change themselves, the newest first. */
   const list = Effect.fnUntraced(function* () {
     const actor = yield* Actor;
     const access = yield* checkpoint.listAccess();
@@ -109,7 +109,9 @@ const makeAgentSaves = Effect.gen(function* () {
     );
 
     return rows
-      .filter(({ projectId }) => access.get(projectId)?.can('editor.editPages'))
+      .filter(({ projectId, change }) =>
+        access.get(projectId)?.can(agentChangeActions[change]),
+      )
       .map(({ agentId, parts, createdAt, ...row }) => ({
         ...row,
         agent: findApprovedAgent(agentId)?.name ?? agentId,

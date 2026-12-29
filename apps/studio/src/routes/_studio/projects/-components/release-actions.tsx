@@ -10,12 +10,8 @@ import {
 import { Download, ExternalLink, RotateCcw } from 'lucide-react';
 import { restoreRelease } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
-import {
-  type ReleaseSummary,
-  releasesKey,
-  releaseUrl,
-  siteUrl,
-} from '../-utils/releases';
+import { refreshSites } from '../-utils/domains';
+import { type ReleaseSummary, releaseUrl, siteUrl } from '../-utils/releases';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -49,7 +45,7 @@ export function ReleaseActions({
         `Release #${release.number} is live`,
         'Auto publish is off, so saving will not replace it.',
       );
-      await queryClient.invalidateQueries({ queryKey: releasesKey(projectId) });
+      await refreshSites(queryClient, projectId);
     },
     onError: (cause) => notify.error('Rollback failed', cause.message),
   });

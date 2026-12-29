@@ -1,5 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { listDomains } from '../../../../server/functions';
+import { releasesKey } from './releases';
 
 /** A site's domain as its project sees it. */
 export type SiteDomain = Awaited<
@@ -16,6 +17,14 @@ const changingInterval = 15_000;
 
 export function domainsKey(projectId: string, partId: string) {
   return ['domains', projectId, partId];
+}
+
+/** Reads what depends on which release of a site is live again. */
+export function refreshSites(queryClient: QueryClient, projectId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: releasesKey(projectId) }),
+    queryClient.invalidateQueries({ queryKey: ['domains', projectId] }),
+  ]);
 }
 
 /** A Web app's own domains, and whether this Studio can connect any. */

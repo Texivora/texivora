@@ -16,11 +16,8 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { unpublishSite } from '../../../../../server/functions';
 import { notify } from '../../../-utils/notify';
 import { useProjectPermission } from '../../-hooks/project-access';
-import {
-  allReleases,
-  releasesKey,
-  releasesQueryOptions,
-} from '../../-utils/releases';
+import { refreshSites } from '../../-utils/domains';
+import { allReleases, releasesQueryOptions } from '../../-utils/releases';
 
 const releasesRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/releases',
@@ -38,7 +35,7 @@ export function UnpublishSite() {
     mutationFn: () => unpublishSite({ data: { projectId, partId } }),
     onSuccess: async () => {
       notify.success('Site unpublished');
-      await queryClient.invalidateQueries({ queryKey: releasesKey(projectId) });
+      await refreshSites(queryClient, projectId);
     },
     onError: (cause) => notify.error('Unpublish failed', cause.message),
   });

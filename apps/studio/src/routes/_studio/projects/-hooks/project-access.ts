@@ -28,7 +28,15 @@ export function useWorkspaceProjects() {
  * every operation again; this only decides what Studio offers.
  */
 export function useProjectPermission(actions: RequiredActions) {
-  const project = useOpenProject();
+  const { projectId } = projectRoute.useParams();
+
+  return usePermissionIn(projectId, actions);
+}
+
+/** The same in any project, such as one that the sidebar shows. */
+export function usePermissionIn(projectId: string, actions: RequiredActions) {
+  const projects = useQuery(applicationQueryOptions());
+  const project = projects.data?.find((item) => item.id === projectId);
 
   return project ? allowsActions(project.actions, actions) : false;
 }

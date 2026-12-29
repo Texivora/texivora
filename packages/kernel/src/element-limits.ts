@@ -3,10 +3,11 @@ import {
   applyProps,
   type Component,
   copyValues,
+  expandCopies,
   nodeTemplate,
 } from './components';
-import { isWordLink, joinedWords } from './page-links';
-import type { CopyNode, PageDocument, PageNode } from './pages';
+import { isWordLink, joinedWords, type TextTemplate } from './page-links';
+import type { PageDocument, PageNode } from './pages';
 
 /** What of an element can stay as it is. `rest` is all that no other one has. */
 export const propertyGroup = z.enum([
@@ -80,10 +81,15 @@ const element: FieldGroups = {
   action: ['links'],
   links: { alt: ['text'], action: ['links'] },
   bind: { link: ['links'] },
-  // How the canvas draws a text with props, which the text itself says.
-  filled: [],
-  // Data gives a copy its texts and its links.
-  fill: ['text', 'links', 'rest'],
+  // What a copy's data gives what it is drawn as. The text says its own part,
+  // and where the data comes from is up to the copy.
+  filled: { action: ['links'], visible: ['rest'], hidden: ['rest'], '*': [] },
+  // Data gives a copy its texts and its links, and a list how it is laid out.
+  fill: {
+    variable: ['text', 'links', 'rest'],
+    props: ['text', 'links', 'rest'],
+    list: ['rest'],
+  },
   overrides: { '*': version },
   stateOverrides: { '*': version },
 };
@@ -109,6 +115,31 @@ function propGroup(value: unknown): PropertyGroup {
     default:
       return 'links';
   }
+}
+
+/**
+ * The words of a text that open something. The same words can be in it more
+ * than once, so each says how many times they come before it.
+ */
+function linkedWords(parts: TextTemplate) {
+  return parts.flatMap((part, index) => {
+    if (!isWordLink(part)) {
+      return [];
+    }
+
+    const earlier = parts
+      .slice(0, index)
+      .map((item) => {
+        if (isWordLink(item)) {
+          return item.words;
+        }
+
+        return typeof item === 'string' ? item : '\n';
+      })
+      .join('');
+
+    return [{ ...part, earlier: earlier.split(part.words).length - 1 }];
+  });
 }
 
 /** Sorts what an element says about itself by group, as text to compare. */
@@ -166,7 +197,7 @@ function groupedValues(node: PageNode) {
       '/text',
       joinedWords(parts.map((part) => (isWordLink(part) ? part.words : part))),
     );
-    add(['links'], '/links/text', parts.filter(isWordLink));
+    add(['links'], '/links/text', linkedWords(parts));
   }
 
   return Object.fromEntries(
@@ -295,9 +326,9 @@ export function brokenLimit(
     })?.node;
 }
 
-/** A component's design as a copy draws it, or with its own values. */
-function drawnDesign(item: Component, copy: Pick<CopyNode, 'props'> = {}) {
-  return applyProps(item, copyValues(item, copy));
+/** A component's design with the defaults of its props. */
+function drawnDesign(item: Component) {
+  return applyProps(item, copyValues(item, {}));
 }
 
 /**
@@ -309,18 +340,17 @@ export function brokenDesign(
   before: Component,
   after: Component | undefined,
   limits: readonly ElementLimit[],
-  copy?: Pick<CopyNode, 'props'>,
 ): PageNode | undefined {
   return (
     brokenLimit(before.design, after?.design, limits) ??
-    (after &&
-      brokenLimit(drawnDesign(before, copy), drawnDesign(after, copy), limits))
+    (after && brokenLimit(drawnDesign(before), drawnDesign(after), limits))
   );
 }
 
 /**
  * The first such element with a copy of a component in it that would look
- * different, because the component changes or is deleted.
+ * different, because the component changes or is deleted. What a copy says
+ * itself, such as its size, hides what its component says of that.
  */
 export function brokenCopy(
   document: PageDocument,
@@ -328,46 +358,38 @@ export function brokenCopy(
   before: readonly Component[],
   after: readonly Component[],
 ): PageNode | undefined {
-  /** Whether the copies among `nodes`, and those inside them, stay the same. */
-  function keepsCopies(
-    nodes: readonly PageNode[],
-    groups: readonly PropertyGroup[],
-  ): boolean {
-    return nodes.every((node) => {
-      const old =
+  if (limits.length === 0) {
+    return undefined;
+  }
+
+  /** Whether a component of a copy among `nodes`, or inside it, is deleted. */
+  function losesComponent(nodes: readonly PageNode[]): boolean {
+    return nodes.some((node) => {
+      const item =
         node.type === 'component'
           ? before.find(({ id }) => id === node.component)
           : undefined;
 
-      if (!old) {
-        return true;
-      }
-
-      const current = after.find(({ id }) => id === old.id);
-      const [elementId] = childrenOf(old.design, null);
-
       return (
-        current !== undefined &&
-        elementId !== undefined &&
-        !brokenDesign(
-          old,
-          current,
-          [{ elementId, groups }],
-          node.type === 'component' ? node : undefined,
-        ) &&
-        keepsCopies(old.design.nodes, groups)
+        item !== undefined &&
+        (after.every(({ id }) => id !== item.id) ||
+          losesComponent(item.design.nodes))
       );
     });
   }
+
+  const drawn = expandCopies(document, before);
+  const redrawn = expandCopies(document, after);
 
   return limits
     .flatMap((limit) => {
       const node = limitedNode(document, limit);
 
-      return node ? [{ node, groups: limit.groups }] : [];
+      return node ? [{ node, limit }] : [];
     })
     .find(
-      ({ node, groups }) =>
-        !keepsCopies(withContents(document, node.id), groups),
+      ({ node, limit }) =>
+        losesComponent(withContents(document, node.id)) ||
+        brokenLimit(drawn, redrawn, [limit]),
     )?.node;
 }

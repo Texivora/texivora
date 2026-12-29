@@ -40,7 +40,11 @@ function makeDatabase(db: DatabaseClient) {
   // database lives as long as one request.
   const expected = new Map<string, number>();
 
-  /** What a write needs, and that no rule changed since the request began. */
+  /**
+   * What the request needs, and that no rule changed since it was checked.
+   * Writes ask for it by themselves. A read of what not everyone in a project
+   * can see asks for it in its own statement.
+   */
   function stillAllowed(authorized: SQL) {
     return sql.join(
       [
@@ -56,6 +60,7 @@ function makeDatabase(db: DatabaseClient) {
 
   return {
     db,
+    stillAllowed,
     /** Stops every later write of the request once a rule changes. */
     expectRules: (workspaceId: string, revision: number) => {
       expected.set(workspaceId, expected.get(workspaceId) ?? revision);
