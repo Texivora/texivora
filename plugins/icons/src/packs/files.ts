@@ -24,9 +24,9 @@ export function countFiles(icons: number) {
 }
 
 /** The files a pack is kept in, in order. */
-export function splitIcons(icons: Readonly<Record<string, IconDrawing>>) {
-  const entries = Object.entries(icons);
-
+export function splitIcons(
+  entries: ReadonlyArray<readonly [string, IconDrawing]>,
+) {
   return Array.from({ length: countFiles(entries.length) }, (_, file) =>
     Object.fromEntries(
       entries.slice(file * iconsPerFile, (file + 1) * iconsPerFile),

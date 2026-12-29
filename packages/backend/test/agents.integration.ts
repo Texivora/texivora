@@ -3538,6 +3538,14 @@ it('adds an open icon pack to a project', async () => {
         names: shapeNames.filter((name) => name !== 'icon-100'),
         aliases: { 'other-name': 'icon-449' },
       });
+      // The second file was not full until the last icons came.
+      const second = await icons.read({
+        projectId,
+        pack: pack!.id,
+        digest: pack!.digest,
+        file: 1,
+      });
+      expect(Object.keys(second ?? {})).toEqual(shapeNames.slice(201, 401));
       // The last file starts one icon later than it does in the registry.
       expect(
         await icons.read({

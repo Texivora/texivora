@@ -34,6 +34,7 @@ it('leaves out the icons of an open pack that do more than draw', () => {
       good: { body: '<path d="M0 0"/>' },
       linked: { body: '<use href="#a"/>' },
       'Bad Name': { body: '<path d="M0 0"/>' },
+      large: { body: `<path d="${'M0 0'.repeat(30_000)}"/>` },
     },
     aliases: { fine: { parent: 'good' }, gone: { parent: 'linked' } },
     width: 24,
@@ -42,7 +43,11 @@ it('leaves out the icons of an open pack that do more than draw', () => {
 
   expect(Object.keys(usable.icons)).toEqual(['good']);
   expect(usable.aliases).toEqual({ fine: 'good' });
-  expect(refused.map(({ icon }) => icon)).toEqual(['linked', 'Bad Name']);
+  expect(refused.map(({ icon }) => icon)).toEqual([
+    'linked',
+    'Bad Name',
+    'large',
+  ]);
 });
 
 it('keeps a drawing', () => {

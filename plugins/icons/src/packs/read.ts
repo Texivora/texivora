@@ -13,7 +13,7 @@ const iconSet = z.object({
   icons: z.record(
     z.string(),
     z.object({
-      body: z.string().max(maximumBody),
+      body: z.string(),
       width: size.optional(),
       height: size.optional(),
       left: z.number().optional(),
@@ -73,6 +73,11 @@ function readIcon(
 ): IconDrawing | IconPackError {
   if (!iconName.safeParse(name).success) {
     return new IconPackError('An icon has a name that can’t be used.', name);
+  }
+
+  // Checked for each icon, so that one large drawing doesn't cost the pack.
+  if (icon.body.length > maximumBody) {
+    return new IconPackError(`“${name}” is too large.`, name);
   }
 
   const body = drawingMarkup(icon.body);
