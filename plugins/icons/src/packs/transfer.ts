@@ -82,7 +82,7 @@ export async function sendIcons(
   }: { icons: Icons; aliases?: Record<string, string>; license?: string },
   { onProgress, signal }: Following = {},
 ) {
-  const files = splitIcons(icons);
+  const files = splitIcons(Object.entries(icons));
   let stored = 0;
 
   await forEachFile(
