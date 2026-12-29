@@ -29,7 +29,12 @@ import {
   listApplicationAccess,
   revokeApplicationAccess,
 } from '../../../../server/functions';
-import { projectRoles } from './roles';
+import {
+  describeRole,
+  projectRoles,
+  useProjectWorkspaceRoles,
+  type WorkspaceRole,
+} from './roles';
 
 /** The people with access, while they load. */
 function AccessSkeleton() {
@@ -57,36 +62,65 @@ function AccessSkeleton() {
   );
 }
 
-/** Chooses a project role, describing what each one allows. */
+type Assigned = {
+  role: ProjectRole;
+  ownRole: { id: string; name: string } | null;
+};
+
+/** The role that a grant or invitation gives, as the choice names it. */
+function assignedRole({ role, ownRole }: Assigned) {
+  return ownRole?.id ?? role;
+}
+
+/** What the role of someone allows; nothing while its own roles load. */
+function describeAssigned(assigned: Assigned, ownRoles: WorkspaceRole[]) {
+  if (!assigned.ownRole) {
+    return projectRoles[assigned.role].description;
+  }
+
+  const role = ownRoles.find(({ id }) => id === assigned.ownRole?.id);
+
+  return role ? describeRole(role) : '';
+}
+
+/** Chooses a role in a project, describing what each one allows. */
 function RoleSelect({
-  id,
   label,
   value,
+  ownRoles,
   disabled,
   onChange,
 }: {
-  id?: string;
   label: string;
-  value: ProjectRole;
+  /** A role that every workspace has, or the ID of one of its own. */
+  value: string;
+  ownRoles: WorkspaceRole[];
   disabled?: boolean;
-  onChange: (role: ProjectRole) => void;
+  onChange: (role: string) => void;
 }) {
+  const options = [
+    ...projectRole.options.map((id) => ({ id, ...projectRoles[id] })),
+    ...ownRoles.map((role) => ({
+      id: role.id,
+      label: role.name,
+      description: describeRole(role),
+    })),
+  ];
+
   return (
-    <Select
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => onChange(projectRole.parse(next))}
-    >
-      <SelectTrigger id={id} aria-label={label} className='w-32'>
-        <SelectValue>{projectRoles[value].label}</SelectValue>
+    <Select value={value} disabled={disabled} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className='w-32'>
+        <SelectValue>
+          {options.find(({ id }) => id === value)?.label}
+        </SelectValue>
       </SelectTrigger>
-      <SelectContent align='end'>
-        {projectRole.options.map((role) => (
-          <SelectItem key={role} value={role}>
+      <SelectContent align='end' className='max-w-80'>
+        {options.map((option) => (
+          <SelectItem key={option.id} value={option.id}>
             <div>
-              <p>{projectRoles[role].label}</p>
+              <p>{option.label}</p>
               <p className='text-xs text-muted-foreground'>
-                {projectRoles[role].description}
+                {option.description}
               </p>
             </div>
           </SelectItem>
@@ -115,11 +149,12 @@ export function SharingPanel({
     queryKey,
     queryFn: () => listApplicationAccess({ data: { applicationId } }),
   });
+  const ownRoles = useProjectWorkspaceRoles(applicationId);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
   const changeRole = useMutation({
-    mutationFn: (change: { userId: string; role: ProjectRole }) =>
+    mutationFn: (change: { userId: string; role: string }) =>
       changeApplicationRole({ data: { applicationId, ...change } }),
     onMutate: () => {
       setError('');
@@ -132,9 +167,9 @@ export function SharingPanel({
     onError: () => setError('Unable to change the role. Please try again.'),
   });
   const form = useForm({
-    defaultValues: { email: '', role: 'viewer' as ProjectRole },
+    defaultValues: { email: '', role: 'viewer' },
     validators: {
-      onSubmit: z.object({ email: z.email(), role: projectRole }),
+      onSubmit: z.object({ email: z.email(), role: z.string() }),
     },
     onSubmit: async ({ value }) => {
       setError('');
@@ -226,6 +261,7 @@ export function SharingPanel({
                       {(role) => (
                         <RoleSelect
                           label='Invitation role'
+                          ownRoles={ownRoles}
                           value={role.state.value}
                           onChange={role.handleChange}
                         />
@@ -263,13 +299,14 @@ export function SharingPanel({
                 <div className='min-w-0'>
                   <p className='truncate text-sm'>{grant.email}</p>
                   <p className='text-xs text-muted-foreground'>
-                    {projectRoles[grant.role].description}
+                    {describeAssigned(grant, ownRoles)}
                   </p>
                 </div>
                 <div className='flex flex-wrap gap-2 sm:justify-end'>
                   <RoleSelect
                     label={`Role of ${grant.email}`}
-                    value={grant.role}
+                    value={assignedRole(grant)}
+                    ownRoles={ownRoles}
                     disabled={changeRole.isPending || isRevoking}
                     onChange={(role) =>
                       changeRole.mutate({ userId: grant.userId, role })
@@ -294,7 +331,7 @@ export function SharingPanel({
                     {new Date(invitation.expiresAt) <= new Date()
                       ? 'Expired invitation'
                       : 'Invitation pending'}
-                    {` · ${projectRoles[invitation.role].label}`}
+                    {` · ${invitation.ownRole?.name ?? projectRoles[invitation.role].label}`}
                   </p>
                 </div>
                 <div className='flex sm:justify-end'>

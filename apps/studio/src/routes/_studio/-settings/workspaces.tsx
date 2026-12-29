@@ -34,6 +34,7 @@ import {
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { WorkspaceMembers } from '../workspaces/-components/members';
+import { WorkspaceRoles } from '../workspaces/-components/roles';
 import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
@@ -225,6 +226,14 @@ export function WorkspaceDetailSettings() {
           to add someone.
         </p>
         <WorkspaceMembers />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-roles'>
+        <SettingsTitle id='workspace-roles'>Roles</SettingsTitle>
+        <p className='px-4 text-sm text-muted-foreground'>
+          What someone can do in a project you share. Choose their role in the
+          settings of the project.
+        </p>
+        <WorkspaceRoles />
       </SettingsSection>
       <SettingsSection aria-labelledby='workspace-danger'>
         <SettingsTitle id='workspace-danger'>Access and deletion</SettingsTitle>

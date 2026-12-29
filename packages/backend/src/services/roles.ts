@@ -1,6 +1,11 @@
 import { auditEvents } from '@texivora/database/schema';
-import { AccessDeniedError, projectRole, RoleError } from '@texivora/kernel';
-import type { RoleStart } from '@texivora/permissions-plugin';
+import {
+  AccessDeniedError,
+  grantableAction,
+  projectRole,
+  RoleError,
+} from '@texivora/kernel';
+import { allowedActions, type RoleStart } from '@texivora/permissions-plugin';
 import { roleRules, roles } from '@texivora/permissions-plugin/tables';
 import { asc, eq, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -65,9 +70,10 @@ const makeRoles = Effect.gen(function* () {
       id,
       name,
       startsWith,
-      rules: rules
-        .filter(({ roleId }) => roleId === id)
-        .map(({ action, allows }) => ({ action, allows })),
+      actions: allowedActions(
+        { startsWith, rules: rules.filter(({ roleId }) => roleId === id) },
+        grantableAction.options,
+      ),
     }));
   });
 

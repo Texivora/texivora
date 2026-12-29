@@ -709,6 +709,14 @@ describe('private backend', () => {
     ).rejects.toThrow('Invalid request input.');
   });
 
+  it('refuses a role with an action that it cannot use', async () => {
+    const rules = [{ action: 'site.address' as const, allows: true }];
+
+    await expect(
+      operations.roles.create({ workspaceId: id, role: { ...role, rules } }),
+    ).rejects.toThrow('Invalid request input.');
+  });
+
   it('accepts the hex IDs of database-made parts, and only those', async () => {
     // Starter and backfilled Backends get 32-character hex IDs, not UUIDs.
     const hexId = crypto.randomUUID().replaceAll('-', '');

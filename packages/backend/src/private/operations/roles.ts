@@ -1,11 +1,19 @@
-import { grantableAction } from '@texivora/kernel';
-import { roleInput } from '@texivora/permissions-plugin';
+import { actionNeeds, grantableAction } from '@texivora/kernel';
+import { allowedActions, roleInput } from '@texivora/permissions-plugin';
 import { z } from 'zod';
 import { Roles } from '../../services/roles';
 import { define } from './define';
 
 const listInput = z.strictObject({ workspaceId: z.string().min(1) });
-const roleValues = roleInput(grantableAction);
+const roleValues = roleInput(grantableAction).refine((role) => {
+  const actions = allowedActions(role, grantableAction.options);
+
+  return actions.every((action) => {
+    const needed = actionNeeds[action];
+
+    return !needed || actions.includes(needed);
+  });
+}, 'An action needs another one that the role cannot do.');
 const createInput = listInput.extend({ role: roleValues });
 const deleteInput = listInput.extend({ roleId: z.uuid() });
 const updateInput = deleteInput.extend({ role: roleValues });

@@ -11,7 +11,9 @@ Designer, Editor and Viewer cover what most need, but not a client who may chang
 - **A role that someone has cannot be deleted,** and neither can one that an open invitation gives. A changed role counts at once, also for a save that is under way.
 - **While a new version of Studio is deployed, the old one takes such a person for a viewer.** They never get more than their role gives.
 - **The Permissions plugin has the tables and works out what a role can do.** It names no action itself. The core asks it, and checks every operation in the database as before.
-- **There is no screen for it yet.** It comes next.
+- **The owner makes roles in the settings of the workspace,** as a list of what someone can do, and gives them where a project is shared. Whether a role gets what Texivora adds later is one switch, which is what it starts with.
+- **Choosing an address needs publishing,** because a new address is where the site is published from then on. The server refuses a role with only the first.
+- **Who publishes a site or edits its redirects can read the list of its pages,** with their names and addresses. Changing a page stays an action of its own.
 
 ## 2026-12-29 — Every check names an action
 

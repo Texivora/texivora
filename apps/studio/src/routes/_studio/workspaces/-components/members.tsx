@@ -45,7 +45,10 @@ function describeAccess({ isOwner, projects }: Member) {
   }
 
   return projects
-    .map(({ name, role }) => `${name} (${projectRoles[role].label})`)
+    .map(
+      ({ name, role, ownRole }) =>
+        `${name} (${ownRole?.name ?? projectRoles[role].label})`,
+    )
     .join(', ');
 }
 

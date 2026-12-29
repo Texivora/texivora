@@ -634,6 +634,41 @@ describe('roles of a workspace', () => {
     expect(await roles.listRoles(workspace.id)).toEqual([]);
   });
 
+  it('lets who publishes read the pages, and not change them', async () => {
+    const { ids, workspace, project } = await fixture();
+    const { id: roleId } = await createRoles(db, ids.owner).createRole(
+      workspace.id,
+      {
+        name: 'Publisher',
+        startsWith: 'nothing',
+        rules: [{ action: 'site.publish', allows: true }],
+      },
+    );
+    await createSharing(db, { id: ids.owner, email: 'owner' }).changeRole(
+      project.id,
+      ids.viewer,
+      roleId,
+    );
+    const page = await createPages(db, ids.owner).getPage(
+      project.id,
+      project.id,
+      project.id,
+    );
+    const pages = createPages(db, ids.viewer);
+    const [home] = await pages.listPages(project.id, project.id);
+
+    expect(home).toMatchObject({ name: 'Home', revision: 1 });
+    await expect(
+      pages.savePage(project.id, project.id, project.id, 1, {
+        name: 'Taken over',
+        document: page.document,
+      }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      createPages(db, ids.editor).listPages(project.id, project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
   it('refuses a name that is taken', async () => {
     const { ids, workspace } = await fixture();
     const roles = createRoles(db, ids.owner);

@@ -24,9 +24,10 @@ import {
   Variable as VariableIcon,
   Workflow,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type DragEvent, useState } from 'react';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useEditedPage } from '../../../-hooks/edited-page';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
 import { scopeSummary } from '../../../-utils/variables';
 import { variableDragType } from '../canvas/content-drop';
@@ -46,7 +47,17 @@ function VariableRow({ variable }: { variable: Variable }) {
   const page = useEditedPage();
   const unsaved =
     useProjectSession(projectId, 'variables')?.[variable.id] !== undefined;
+  const canEditData = useProjectPermission('data.edit');
   const Icon = sourceIcons[variable.source.type];
+
+  const draggable = {
+    draggable: true,
+    onDragStart: (event: DragEvent) => {
+      event.dataTransfer.setData(variableDragType, variable.id);
+      event.dataTransfer.effectAllowed = 'copy';
+    },
+    className: 'min-w-0 flex-1 truncate font-mono',
+  };
 
   return (
     <li
@@ -54,20 +65,19 @@ function VariableRow({ variable }: { variable: Variable }) {
       className='flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60'
     >
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
-      <Link
-        to='.'
-        resetScroll={false}
-        search={(previous) => ({ ...previous, variable: variable.id })}
-        aria-label={`${variable.name} settings`}
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.setData(variableDragType, variable.id);
-          event.dataTransfer.effectAllowed = 'copy';
-        }}
-        className='min-w-0 flex-1 truncate font-mono'
-      >
-        {variable.name}
-      </Link>
+      {canEditData ? (
+        <Link
+          to='.'
+          resetScroll={false}
+          search={(previous) => ({ ...previous, variable: variable.id })}
+          aria-label={`${variable.name} settings`}
+          {...draggable}
+        >
+          {variable.name}
+        </Link>
+      ) : (
+        <span {...draggable}>{variable.name}</span>
+      )}
       {unsaved && (
         <span
           role='img'
@@ -78,7 +88,7 @@ function VariableRow({ variable }: { variable: Variable }) {
       <span className='shrink-0 text-muted-foreground'>
         {scopeSummary(variable.scope, page)}
       </span>
-      {variable.source.type === 'query' && (
+      {canEditData && variable.source.type === 'query' && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -188,6 +198,7 @@ function OtherVariables({ variables }: { variables: Variable[] }) {
  */
 export function EditorVariables() {
   const page = useEditedPage();
+  const canEditData = useProjectPermission('data.edit');
   const { document, loaded } = useVariables();
   const shown = pageVariables(document, page);
   const others = document.variables.filter(
@@ -199,21 +210,23 @@ export function EditorVariables() {
       <h2 className='mb-2 flex items-center gap-2 text-xs font-semibold'>
         <VariableIcon className='size-3.5' />
         Variables
-        <Button
-          asChild
-          variant='ghost'
-          size='icon-xs'
-          className='ml-auto cursor-pointer'
-        >
-          <Link
-            to='.'
-            resetScroll={false}
-            search={(previous) => ({ ...previous, variable: 'new' })}
-            aria-label='New variable'
+        {canEditData && (
+          <Button
+            asChild
+            variant='ghost'
+            size='icon-xs'
+            className='ml-auto cursor-pointer'
           >
-            <Plus />
-          </Link>
-        </Button>
+            <Link
+              to='.'
+              resetScroll={false}
+              search={(previous) => ({ ...previous, variable: 'new' })}
+              aria-label='New variable'
+            >
+              <Plus />
+            </Link>
+          </Button>
+        )}
       </h2>
       <ul aria-label='Page variables'>
         {shown.map((item) => (
@@ -222,11 +235,15 @@ export function EditorVariables() {
       </ul>
       {loaded && shown.length === 0 && (
         <p className='py-2 text-xs text-muted-foreground'>
-          Add a variable to show data on this page.
+          {canEditData
+            ? 'Add a variable to show data on this page.'
+            : 'This page shows no data yet.'}
         </p>
       )}
-      {others.length > 0 && <OtherVariables variables={others} />}
-      <VariableDialog />
+      {canEditData && others.length > 0 && (
+        <OtherVariables variables={others} />
+      )}
+      {canEditData && <VariableDialog />}
     </section>
   );
 }

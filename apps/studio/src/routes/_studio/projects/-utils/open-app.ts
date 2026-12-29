@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { allowsActions } from '@texivora/kernel';
 import type { listProjects } from '../../../../server/functions';
 import { collectionsQueryOptions } from './collections';
 import { componentsQueryOptions } from './components';
@@ -95,13 +96,16 @@ export function prefetchEditor(
     queryClient.ensureQueryData(componentsQueryOptions(project.id)),
     queryClient.ensureQueryData(themeQueryOptions(project.id)),
     queryClient.ensureQueryData(variablesQueryOptions(project.id)),
-    queryClient.ensureQueryData(releasesQueryOptions(project.id, partId)),
+    allowsActions(project.actions, 'site.publish') &&
+      queryClient.ensureQueryData(releasesQueryOptions(project.id, partId)),
     backend &&
       queryClient.ensureQueryData(
         collectionsQueryOptions(project.id, backend.id),
       ),
   ]) {
     // The editor loads it again and shows what failed.
-    loading?.catch(() => undefined);
+    if (loading) {
+      loading.catch(() => undefined);
+    }
   }
 }

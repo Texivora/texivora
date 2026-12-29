@@ -38,6 +38,7 @@ import {
   getProjectInput,
   getQueryInput,
   getRedirectInput,
+  getRoleInput,
   getSiteInput,
   getThemeInput,
   getVariablesInput,
@@ -396,6 +397,22 @@ export const listWorkspaceMembers = createServerFn({ method: 'GET' })
 export const removeWorkspaceMember = createServerFn({ method: 'POST' })
   .validator(getMemberInput('remove'))
   .handler(({ data }) => getOperations().members.remove(data));
+
+export const listWorkspaceRoles = createServerFn({ method: 'GET' })
+  .validator(getRoleInput('list'))
+  .handler(({ data }) => getOperations().roles.list(data));
+
+export const createWorkspaceRole = createServerFn({ method: 'POST' })
+  .validator(getRoleInput('create'))
+  .handler(({ data }) => getOperations().roles.create(data));
+
+export const updateWorkspaceRole = createServerFn({ method: 'POST' })
+  .validator(getRoleInput('update'))
+  .handler(({ data }) => getOperations().roles.update(data));
+
+export const deleteWorkspaceRole = createServerFn({ method: 'POST' })
+  .validator(getRoleInput('delete'))
+  .handler(({ data }) => getOperations().roles.delete(data));
 
 export const listApplicationAccess = createServerFn({ method: 'GET' })
   .validator(getApplicationAccessInput('list'))

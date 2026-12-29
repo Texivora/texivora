@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { maximumPageNodes } from '@texivora/kernel';
 import { useStudioTabs } from '../../../../-components/tabs/state';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { canCombine } from '../../../-utils/shapes';
 import { splitSearch } from '../../../-utils/split';
 import { CanvasBoundary } from '../canvas/boundary';
@@ -41,6 +42,7 @@ export function EditorCanvas({
   onToggleInspector: () => void;
   onQuickInspector: (open: boolean) => void;
 }) {
+  const canEditData = useProjectPermission('data.edit');
   const editor = useEditor();
   const {
     initialPage,
@@ -146,7 +148,7 @@ export function EditorCanvas({
         onIcon={placement.placeIcon}
         onComponent={placement.placeComponent}
         onCollection={
-          isComponent
+          isComponent || !canEditData
             ? undefined
             : (collection) => void placement.placeCollection(collection)
         }

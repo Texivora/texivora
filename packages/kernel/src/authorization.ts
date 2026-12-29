@@ -34,8 +34,19 @@ export const projectAction = z.enum([
 ]);
 export type ProjectAction = z.infer<typeof projectAction>;
 
-/** What an operation needs: one action, or all of several. */
-export type RequiredActions = ProjectAction | readonly ProjectAction[];
+/** What an operation needs: one action, all of several, or any of several. */
+export type RequiredActions =
+  | ProjectAction
+  | readonly ProjectAction[]
+  | { anyOf: readonly ProjectAction[] };
+
+/**
+ * Who can read the pages of an app as they were last saved: who edits them,
+ * and who has to know them to publish the site or to redirect to them.
+ */
+export const pageReaders = {
+  anyOf: ['pages.edit', 'site.publish', 'redirects.edit'],
+} as const satisfies RequiredActions;
 
 /** What a draft of an app can change, so whoever opens one can do all of it. */
 export const draftActions = [
@@ -56,6 +67,13 @@ export const grantableAction = projectAction.exclude([
   'project.manage',
   'project.share',
 ]);
+export type GrantableAction = z.infer<typeof grantableAction>;
+
+/** Actions that are of no use without another one, which a role needs too. */
+export const actionNeeds: Partial<Record<GrantableAction, GrantableAction>> = {
+  // A new address is where the site is published from then on.
+  'site.address': 'site.publish',
+};
 
 /** What each role that every workspace has can do. */
 const roleActions: Record<ProjectRole, readonly ProjectAction[]> = {
@@ -85,6 +103,10 @@ export function allowsActions(
   granted: readonly ProjectAction[],
   actions: RequiredActions,
 ) {
+  if (typeof actions === 'object' && 'anyOf' in actions) {
+    return actions.anyOf.some((action) => granted.includes(action));
+  }
+
   return [actions].flat().every((action) => granted.includes(action));
 }
 

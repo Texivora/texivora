@@ -16,13 +16,16 @@ export {
   linkTarget,
 } from './appearance';
 export {
+  actionNeeds,
   actionsOf,
   allowsActions,
   draftActions,
+  type GrantableAction,
   grantableAction,
   type ProjectAccessRole,
   type ProjectAction,
   type ProjectRole,
+  pageReaders,
   projectAction,
   projectRole,
   type RequiredActions,

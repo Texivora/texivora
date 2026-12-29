@@ -16,6 +16,7 @@ import { Component as ComponentIcon, Plus } from 'lucide-react';
 import { Fragment } from 'react';
 import { StudioLayersTarget } from '../../../../-components/shell/header';
 import { useComponents, useSaveComponents } from '../../../-hooks/components';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { pagesQueryOptions } from '../../../-utils/pages';
 import {
   ExplorerGroup,
@@ -37,6 +38,7 @@ export function ComponentNavigation({ appId }: { appId: string }) {
   const partId = appId;
   const search = useSearch({ strict: false });
   const { document, loaded } = useComponents();
+  const canEdit = useProjectPermission('components.edit');
   const pages = useQuery({
     ...pagesQueryOptions(projectId, partId ?? ''),
     enabled: !!partId,
@@ -48,6 +50,10 @@ export function ComponentNavigation({ appId }: { appId: string }) {
   const components = appComponents(document, partId).filter((item) =>
     item.name.toLocaleLowerCase().includes(query),
   );
+
+  if (!canEdit) {
+    return null;
+  }
 
   return (
     <section aria-label='Components'>

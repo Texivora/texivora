@@ -70,7 +70,15 @@ export function hasProjectPermission(
   actorId: string,
   projectId: string | SQL,
   actions: RequiredActions,
-) {
+): SQL {
+  if (typeof actions === 'object' && 'anyOf' in actions) {
+    const any: SQL[] = actions.anyOf.map((action) =>
+      hasProjectPermission(actorId, projectId, action),
+    );
+
+    return sql`(${sql.join(any, sql` OR `)})`;
+  }
+
   const required = [...new Set([actions].flat())];
   const owner = sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${projectId} AND w.owner_id = ${actorId} AND w.deleted_at IS NULL)`;
   const allowed: (ProjectRole | 'client')[] = rolesWith(required);

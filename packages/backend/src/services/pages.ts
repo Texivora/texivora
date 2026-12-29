@@ -23,8 +23,10 @@ import {
   pageDescription,
   pageDocument,
   pageName,
+  pageReaders,
   pageRoleOf,
   pageTitle,
+  type RequiredActions,
   RevisionConflictError,
   readPageDocument,
   rolePageDocument,
@@ -73,11 +75,12 @@ const makePages = Effect.gen(function* () {
   const scope = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
+    actions: RequiredActions = 'pages.edit',
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'pages.edit',
+      actions,
     );
     const [part] = yield* database.query(() =>
       db
@@ -101,7 +104,7 @@ const makePages = Effect.gen(function* () {
       project,
       actor,
       kind: part.kind,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, 'pages.edit')} AND ${activeAppPart(projectId, partId)}`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, actions)} AND ${activeAppPart(projectId, partId)}`,
     };
   });
 
@@ -130,7 +133,7 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId);
+    const { authorized } = yield* scope(projectId, partId, pageReaders);
 
     return yield* database.query(() =>
       db
