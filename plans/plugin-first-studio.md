@@ -145,6 +145,34 @@ export const openProject = definePlugin({
 - **A plugin's code has up to two parts** beside its definition: what runs on the server (`defineServer`, which the SDK has) and how its components are drawn in the browser (`defineViews`, which is new). A feature needs neither.
 - **Many small plugins are fine.** Installing one also installs what it uses, and the Plugins page shows features first, with the plugins they build on out of the way.
 
+### Drawing a component
+
+`component` draws nothing. It says that a component exists and which props it takes, so the server, the Plugins page and agents can read a definition without loading React. One without props is `component()`. It goes in `offers` when other plugins can use it, and in `components` when only its own plugin does.
+
+The plugin's `views.tsx` has the React for each one, and a missing or unknown view is a type error:
+
+```tsx
+export const permissionsViews = defineViews(permissions, {
+  rolesScreen: RolesScreen,
+  roleChoice: ({ person }) => <RoleChoice person={person} />,
+  targetRules: ({ target }) => <TargetRules target={target} />,
+  targetMark: ({ target }) => <TargetMark target={target} />,
+});
+```
+
+What `contributes` puts in a placeholder says who gives the props:
+
+| Written as          | Who gives the props                                            |
+| ------------------- | -------------------------------------------------------------- |
+| `own.rolesScreen()` | The plugin, there and then. One with props is called with them |
+| `own.roleChoice`    | The placeholder, when it draws it: Workspace passes the person |
+
+- **Either way it is stored as plain data:** which component, and its props if it has them already.
+- **A placeholder says which props it gives,** so a component that needs others is a type error.
+- **Studio draws a placeholder without knowing who is in it.** It leaves out what the person may not do, loads a plugin's views when they are first needed, checks the props, and keeps an error inside the part that failed.
+- **`defineViews` is in the SDK's React package,** `@texivora/plugin-sdk-react`, so server code never loads React.
+- **Props are declared as in react-layout,** with a schema for each one. The SDK uses its validator, `@jfdevelops/react-layout-validator`, which needs no React, and refuses props that a component does not have. The rest of react-layout is for the parts of one app that are known when it is written, so the SDK does not need it until a view wants its render states.
+
 ### Styling a component
 
 UI plugins are kept together in `plugins/ui`, such as `plugins/ui/card`. Each names the parts that a component is made of, and whoever uses it styles them with CSS:
@@ -202,6 +230,103 @@ A rule has a role, an action, a target, and whether it allows or forbids. Permis
 - **The owner cannot be removed or limited by a role,** so nobody can lock everyone out.
 - **An agent never gets more than the person it works for,** and can never change roles, rules or locks. What a person lets agents do by themselves stays a separate choice.
 
+### The Permissions plugin
+
+It is defined like every other plugin, and all of the feature is in its folder: tables, server code, screens and tests.
+
+- **Taking it out needs no other change,** apart from the lockfile. Without its folder, there are no roles, locks or hidden elements, and everything else still builds. Only the owner of a workspace gets in then.
+- **Nothing imports it.** The core asks whichever plugin answers its checkpoint. The backend and Studio have no code for roles, locks or hiding.
+- **It knows no other feature.** It never says "page" or "text". A plugin says what can be done to what, and Permissions stores and shows rules about that.
+- **There is one table of rules.** A role that can't publish, a locked footer and a hidden page are the same kind of row, with another action and target.
+
+```ts
+export const permissions = definePlugin({
+  type: 'feature',
+  name: 'Permissions',
+  author: 'Texivora',
+  about: {
+    description: 'Decides what each person in a workspace can see and do.',
+  },
+  uses: { core, workspace, editor },
+
+  offers: {
+    roles: query({ input: z.strictObject({}), output: z.array(role) }),
+    saveRole: action({ label: 'Make and change roles', input: roleInput }),
+    deleteRole: action({ label: 'Delete roles', input: roleId }),
+    giveRole: action({ label: 'Give people a role', input: assignment }),
+
+    rules: query({ input: target, output: z.array(rule) }),
+    setRules: action({ label: 'Lock and hide things', input: targetRules }),
+  },
+
+  // For its own use. One for other plugins goes in `offers`.
+  components: {
+    rolesScreen: component(),
+    roleChoice: component({ props: { person } }),
+    targetRules: component({ props: { target } }),
+    targetMark: component({ props: { target } }),
+  },
+
+  contributes: ({ core, workspace, editor }, own) => [
+    // The core asks this before every read and every change.
+    core.checkpoint.add({ key: 'rules', decides: 'rulesOf' }),
+
+    workspace.settings.add({
+      key: 'roles',
+      label: 'Roles',
+      view: own.rolesScreen(),
+      needs: own.saveRole,
+    }),
+    workspace.personAccess.add({ key: 'role', view: own.roleChoice }),
+
+    // Locking and hiding are one control, for an element or a whole page.
+    editor.elementControls.add({
+      key: 'rules',
+      view: own.targetRules,
+      needs: own.setRules,
+    }),
+    editor.pageSettings.add({
+      key: 'rules',
+      view: own.targetRules,
+      needs: own.setRules,
+    }),
+    editor.layerMarks.add({ key: 'rules', view: own.targetMark }),
+  ],
+});
+```
+
+Its server code answers the checkpoint and its own actions:
+
+```ts
+export const permissionsServer = defineServer(permissions, {
+  tables: { roles, rules, assignments },
+  checkpoints: {
+    /** Every rule that counts for someone. The core reads it once a request. */
+    rulesOf: ({ tables, scope }, { actorId }) => …,
+  },
+  queries: { roles: …, rules: … },
+  actions: { saveRole: …, deleteRole: …, giveRole: …, setRules: … },
+});
+```
+
+A rule names an action that some plugin offers, and what it is about:
+
+| Rule                     | `action`        | `target`   | `parts`    | `allows` |
+| ------------------------ | --------------- | ---------- | ---------- | -------- |
+| Clients can't publish    | `site.publish`  | Everything |            | No       |
+| The footer is locked     | `editor.change` | An element | All        | No       |
+| Only its text can change | `editor.change` | An element | All others | No       |
+| A page is hidden         | `editor.view`   | A page     |            | No       |
+
+**Who does what:**
+
+| Part            | Job                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Core**        | Asks the checkpoint, refuses what it does not allow, and checks in the same write that the rules are still the ones it read. The owner always gets in.           |
+| **Editor**      | Offers `view` and `change` with their targets and parts. It compares the page before and after to know what changed, leaves out what is hidden and puts it back. |
+| **Permissions** | Keeps roles and rules, answers what counts for someone, and has the screens for them.                                                                            |
+| **Workspace**   | Has the people, and the placeholders for sections of the settings and for what a person can do.                                                                  |
+
 ### Locks
 
 - **A lock covers an element and everything inside it,** or some groups of properties: text, colors, size, position, links. One definition does both, and can leave out a group, such as "everything but the text".
@@ -220,12 +345,12 @@ A rule has a role, an action, a target, and whether it allows or forbids. Permis
 
 Roles belong to the workspace, so "Client" is made once and given to different people in different projects.
 
-| Table               | Plugin      | Holds                                                                          |
-| ------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `workspace_members` | Accounts    | Who belongs to a workspace                                                     |
-| `roles`             | Permissions | A role's name, its workspace, and whether it starts with everything or nothing |
-| `role_rules`        | Permissions | A role's rules, and who set each one                                           |
-| `role_assignments`  | Permissions | A person, a role, and a project, or no project for the whole workspace         |
+| Table               | Plugin      | Holds                                                                                    |
+| ------------------- | ----------- | ---------------------------------------------------------------------------------------- |
+| `workspace_members` | Accounts    | Who belongs to a workspace                                                               |
+| `roles`             | Permissions | A role's name, its workspace, and whether it starts with everything or nothing           |
+| `rules`             | Permissions | A role or everyone, an action, a target and its parts, whether it allows, and who set it |
+| `role_assignments`  | Permissions | A person, a role, and a project, or no project for the whole workspace                   |
 
 - **One table for all tenants.** It is made when the plugin ships, not when someone installs it. Each row names its workspace, and foreign keys keep a role and its assignments in the same one.
 - **The core adds the tenant to every query.** D1 has no row-level security, so a plugin must not be able to forget it.
@@ -258,21 +383,25 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
 2. **Members, workspace plugins and tables of plugins**
    - Workspace members, and plugins that work for a workspace.
    - Queries that always name the tenant, and Notes' table moved into its plugin.
-3. **Permissions**
-   - Roles, rules and assignments. Designer, Editor and Viewer become roles that every workspace starts with, and grants and invitations move over without changing what anyone can do.
-   - Every operation names its action and target, in place of the five permissions.
-   - A screen to make roles and give them to people.
-   - Locks, for whole elements and groups of properties together.
-4. **Can't view, in Studio:** pages first, then elements, then Studio's own screens.
+3. **What a plugin needs to bring a whole feature**
+   - In the SDK: actions, queries and components that a plugin offers, `defineViews` to draw them, and server code that can work for a workspace and has the plugin's tables.
+   - In the core: the checkpoint, the list of actions made from what plugins offer in place of the one in the kernel, and drawing the views of a plugin in a placeholder.
+   - Workspace and Editor become plugins that offer the placeholders and actions that Permissions uses. Their screens stay where they are until step 5.
+   - **Done when** a trial plugin with an action, a table and a screen works, with only its own folder and the lockfile changed.
+4. **Permissions, as a plugin**
+   - Roles and giving them to people first, then locks, then hiding. Each is a rule in the same table.
+   - The rules, screens and tests from the first attempt move into the plugin's folder, and out of the kernel, the backend and Studio.
+   - Studio's own screens follow the action that a contribution needs.
+   - **Done when** taking out the plugin's folder removes all of it without another change but the lockfile, and only the owner gets in.
 5. **Studio's screens as plugins**
-   - First the empty screen, Studio's layout plugin and the recovery screen, with components in the SDK and installing what a plugin uses.
+   - First the empty screen, Studio's layout plugin and the recovery screen, with UI plugins and installing what a plugin uses.
    - The home screen is the first to move. It is small, and has UI, functionality and features in it.
    - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
 6. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
-Steps 1 to 3 give the client example without hiding. Step 6 is the largest and needs a plan of its own.
+Steps 1 to 4 give the client example. Step 6 is the largest and needs a plan of its own.
 
-"Made with Texivora" is not a step. It is a rule set by Texivora, so it needs step 3, and also a paid plan to lift it. Publishing should add it, because an element on the page could be covered or shrunk.
+"Made with Texivora" is not a step. It is a rule set by Texivora, so it needs step 4, and also a paid plan to lift it. Publishing should add it, because an element on the page could be covered or shrunk.
 
 ## Tests
 
@@ -307,7 +436,8 @@ The [decision register](../docs/decisions.md#2026-12-28--studio-is-built-from-pl
 Agreed on 2026-12-28.
 
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
-- **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
+- **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes in step 3.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is under way.** Every operation names its action. Roles that a workspace makes itself are next, then giving them to people, and then locks.
+- **Step 3 is next.** Every operation names its action already, but the kernel has the list of them.
+- **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests move into the plugin in step 4.
