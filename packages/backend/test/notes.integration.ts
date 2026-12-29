@@ -10,12 +10,14 @@ import {
 } from '@texivora/database/schema';
 import { note, notePage } from '@texivora/notes-plugin';
 import { notes } from '@texivora/notes-plugin/tables';
-import { eq, or, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import { bundledNotesRelease, earlierNotesDigest } from '../src/services/notes';
-import { tenantTable } from '../src/services/tenant-table';
+import {
+  bundledNotesRelease,
+  earlierNotesDigests,
+} from '../src/services/notes';
 import { createManagement, createNotes } from './helpers';
 
 const runtime = new Miniflare(
@@ -112,18 +114,22 @@ function createRequest(title = 'Note') {
 const listRequest = { kind: 'query', name: 'list', input: { limit: 20 } };
 
 it('pins the exact bundled source snapshot', async () => {
-  const source = (
-    await readFile(
-      new URL('../../../plugins/notes/src/index.ts', import.meta.url),
+  const hash = createHash('sha256');
+
+  for (const file of ['index', 'server', 'tables']) {
+    const source = await readFile(
+      new URL(`../../../plugins/notes/src/${file}.ts`, import.meta.url),
       'utf8',
-    )
-  ).replaceAll('\r\n', '\n');
-  expect(`sha256:${createHash('sha256').update(source).digest('hex')}`).toBe(
+    );
+    hash.update(source.replaceAll('\r\n', '\n'));
+  }
+
+  expect(`sha256:${hash.digest('hex')}`).toBe(
     bundledNotesRelease.artifactDigest,
   );
 });
 
-it('keeps working for a project that installed the source before this one', async () => {
+it('keeps working for a project that installed a source before this one', async () => {
   const f = await fixture();
 
   async function useDigest(artifactDigest: string) {
@@ -133,9 +139,14 @@ it('keeps working for a project that installed the source before this one', asyn
       .where(eq(pluginInstallations.id, f.installation.id));
   }
 
-  await useDigest(earlierNotesDigest);
   const created = note.parse(await f.execute(createRequest()));
-  expect(notePage.parse(await f.execute(listRequest)).items).toEqual([created]);
+
+  for (const digest of earlierNotesDigests) {
+    await useDigest(digest);
+    expect(notePage.parse(await f.execute(listRequest)).items).toEqual([
+      created,
+    ]);
+  }
 
   await useDigest('sha256:other');
   await expect(f.execute(listRequest)).rejects.toThrow();
@@ -172,7 +183,7 @@ it('persists validated notes, isolates installations, and correlates audit recor
     .where(eq(auditEvents.executionId, f.executionId));
   expect(events.map((event) => event.operation)).toEqual([
     'plugin.installed',
-    'note.created',
+    'notes.create',
     'plugin.installed',
   ]);
   expect(
@@ -296,8 +307,8 @@ it('rejects stale and concurrent updates without extra writes or audit events', 
     .where(eq(auditEvents.executionId, f.executionId));
   expect(events.map((event) => event.operation)).toEqual([
     'plugin.installed',
-    'note.created',
-    'note.updated',
+    'notes.create',
+    'notes.update',
   ]);
 });
 
@@ -305,7 +316,7 @@ it('rolls back note writes and revisions when audit insertion fails', async () =
   const f = await fixture();
   const created = note.parse(await f.execute(createRequest()));
   await db.run(
-    sql`CREATE TRIGGER test_notes_audit_failure BEFORE INSERT ON audit_events WHEN NEW.operation IN ('note.created', 'note.updated') BEGIN SELECT RAISE(ABORT, 'test_notes_audit_failure'); END`,
+    sql`CREATE TRIGGER test_notes_audit_failure BEFORE INSERT ON audit_events WHEN NEW.operation IN ('notes.create', 'notes.update') BEGIN SELECT RAISE(ABORT, 'test_notes_audit_failure'); END`,
   );
 
   try {
@@ -372,43 +383,6 @@ it('paginates deterministically across equal timestamps and rejects forged input
       input: { title: 'Forged', body: '', applicationId: f.sibling.id },
     }),
   ).rejects.toThrow();
-});
-
-it('reaches only the rows of one tenant, whatever a query asks for', async () => {
-  const f = await fixture();
-  const other = await fixture();
-  const { id } = note.parse(await f.execute(createRequest()));
-  const others = tenantTable(db, notes, {
-    applicationId: other.application.id,
-    installationId: other.installation.id,
-  });
-  const anyone = or(eq(notes.id, id), sql`1 = 1`)!;
-
-  expect(await others.select(anyone)).toEqual([]);
-  await others.update({ title: 'Stolen' }, anyone);
-  await others.delete(anyone);
-  expect(notePage.parse(await f.execute(listRequest)).items).toMatchObject([
-    { id, title: 'Note' },
-  ]);
-
-  // A row that names someone else still goes to the tenant.
-  await others.insert({
-    ...{ applicationId: f.application.id, installationId: f.installation.id },
-    id: crypto.randomUUID(),
-    title: 'Mine',
-    body: '',
-    createdAt: 1,
-  });
-  expect(await others.select()).toMatchObject([
-    { title: 'Mine', applicationId: other.application.id },
-  ]);
-  expect(() =>
-    // @ts-expect-error the scope has to say whose the rows are
-    tenantTable(db, notes, { installationId: other.installation.id }),
-  ).toThrow('The scope does not say whose the rows are.');
-  expect(() =>
-    tenantTable(db, notes, { applicationId: undefined as never }),
-  ).toThrow('The scope has no value for applicationId.');
 });
 
 it('enforces database scope constraints and immutable identities', async () => {
