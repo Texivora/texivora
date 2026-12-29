@@ -1,5 +1,45 @@
 # @texivora/icons-plugin
 
+## 0.9.2
+
+### Patch Changes
+
+- d6a6726: Let visitors switch your site between light and dark. Install the Theme toggle plugin, then choose "Toggle theme" as the action of any element.
+- Updated dependencies [d6a6726]
+  - @texivora/kernel@0.57.0
+
+## 0.9.1
+
+### Patch Changes
+
+- 89dfb62: See everything an agent's app adds before you accept it. A deletion that shows up while you review starts unchecked, and redirects can no longer lead visitors in circles until you publish.
+- Updated dependencies [89dfb62]
+  - @texivora/kernel@0.56.6
+
+## 0.9.0
+
+### Minor Changes
+
+- 2114d34: Find icons in one list across all your packs. More of them load as you scroll, you can choose which packs to look in, and a button clears the search.
+
+## 0.8.0
+
+### Minor Changes
+
+- 0b8f9eb: An agent can find plugins and add them to a project, such as the icon pack it needs for your site.
+
+### Patch Changes
+
+- Updated dependencies [0b8f9eb]
+  - @texivora/kernel@0.56.5
+
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [290a262]
+  - @texivora/kernel@0.56.4
+
 ## 0.7.0
 
 ### Minor Changes

@@ -1,5 +1,29 @@
 # @texivora/kernel
 
+## 0.57.0
+
+### Minor Changes
+
+- d6a6726: Let visitors switch your site between light and dark. Install the Theme toggle plugin, then choose "Toggle theme" as the action of any element.
+
+## 0.56.6
+
+### Patch Changes
+
+- 89dfb62: See everything an agent's app adds before you accept it. A deletion that shows up while you review starts unchecked, and redirects can no longer lead visitors in circles until you publish.
+
+## 0.56.5
+
+### Patch Changes
+
+- 0b8f9eb: An agent can find plugins and add them to a project, such as the icon pack it needs for your site.
+
+## 0.56.4
+
+### Patch Changes
+
+- 290a262: Accepting an agent's changes holds back redirects that lead to a page that is not live yet through other redirects, and no longer warns about values of items that are deleted too.
+
 ## 0.56.3
 
 ### Patch Changes

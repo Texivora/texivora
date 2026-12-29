@@ -1,5 +1,44 @@
 # @texivora/page-renderer
 
+## 0.20.0
+
+### Minor Changes
+
+- d6a6726: Let visitors switch your site between light and dark. Install the Theme toggle plugin, then choose "Toggle theme" as the action of any element.
+
+### Patch Changes
+
+- Updated dependencies [d6a6726]
+  - @texivora/kernel@0.57.0
+
+## 0.19.13
+
+### Patch Changes
+
+- 89dfb62: See everything an agent's app adds before you accept it. A deletion that shows up while you review starts unchecked, and redirects can no longer lead visitors in circles until you publish.
+- Updated dependencies [89dfb62]
+  - @texivora/kernel@0.56.6
+
+## 0.19.12
+
+### Patch Changes
+
+- Updated dependencies [0b8f9eb]
+  - @texivora/kernel@0.56.5
+
+## 0.19.11
+
+### Patch Changes
+
+- Updated dependencies [290a262]
+  - @texivora/kernel@0.56.4
+
+## 0.19.10
+
+### Patch Changes
+
+- 9ea3c47: Show what an agent changes in an open draft as it happens, underline a link only up to its last word on each line, and center what is in a row with a minimum height.
+
 ## 0.19.9
 
 ### Patch Changes

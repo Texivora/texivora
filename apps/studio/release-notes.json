@@ -1,5 +1,64 @@
 [
   {
+    "version": "0.107.0",
+    "changes": [
+      "Visitors can now toggle the site between light and dark modes.",
+      "Install the Theme toggle plugin to enable theme switching.",
+      "Select the Toggle theme action for any element to add the toggle."
+    ]
+  },
+  {
+    "version": "0.106.1",
+    "changes": [
+      "You can now preview every addition an agent's app makes before accepting it.",
+      "Deletions show up unchecked while you review.",
+      "Redirects can no longer create visitor loops until you publish."
+    ]
+  },
+  {
+    "version": "0.106.0",
+    "changes": [
+      "Search icons across all your packs in one list.",
+      "More icons load as you scroll.",
+      "Choose which packs to search in.",
+      "Clear your search with a button."
+    ]
+  },
+  {
+    "version": "0.105.0",
+    "changes": [
+      "You can now let an agent search for plugins and add them to your project, such as an icon pack."
+    ]
+  },
+  {
+    "version": "0.104.0",
+    "changes": [
+      "You can now add only the pages you want from an app that an agent built.",
+      "The other pages stay in the agent's draft, where your agent can keep working on them."
+    ]
+  },
+  {
+    "version": "0.103.1",
+    "changes": [
+      "Accepting an agent’s changes now blocks redirects that point to a page that isn’t live yet.",
+      "It also stops warning about values of items that have been deleted."
+    ]
+  },
+  {
+    "version": "0.103.0",
+    "changes": [
+      "Agents now display a wait indicator at the top of the project sidebar, showing who is working on it and their completion status, and let you accept or discard items directly."
+    ]
+  },
+  {
+    "version": "0.102.4",
+    "changes": [
+      "You can now see what an agent changes in an open draft as it happens.",
+      "Links are now underlined only up to their last word on each line.",
+      "Content in a row with a minimum height is now centered."
+    ]
+  },
+  {
     "version": "0.102.3",
     "changes": [
       "Icon packs now describe what can be changed about them, including their icons.",
