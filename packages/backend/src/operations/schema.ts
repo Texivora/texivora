@@ -5,7 +5,7 @@ import { registerOperations } from './register';
 export const operations = [
   ...registerOperations('sample_job', 'create', 'control'),
   ...registerOperations('notifications', 'list'),
-  ...registerOperations('pages', 'list', 'targets'),
+  ...registerOperations('pages', 'list', 'targets', 'hidden'),
   ...registerOperations(
     'page',
     'read',
@@ -13,6 +13,7 @@ export const operations = [
     'save',
     'delete',
     'photograph',
+    'hide',
   ),
   ...registerOperations('projects', 'list'),
   ...registerOperations(

@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-29 — A page can be hidden from a role
+
+- **It is a choice for each page, and the roles that it names can't see it.** Everything else about a role is the same in all projects of a workspace, but pages belong to one. The usual roles can be named too, without making one first.
+- **Whoever can share the project chooses,** which only the owner can for now. It is about what other people get, like their roles.
+- **The server leaves the page out,** rather than refusing to open it. Where something has to be said about it, such as why an image can't be deleted, it has no name.
+- **A link to a hidden page stays valid.** Otherwise, someone could not save a page that led there before. An ID alone says nothing about its page.
+- **The home page can't be hidden,** because an app opens there, and it is the first page of a site anyway.
+- **It does not hide a page from visitors.** Whoever publishes does so for the whole site. Limited pages of sites are step 6 of the [plan](../plans/plugin-first-studio.md).
+- **An address in Studio that leads to no page opens the app instead,** whether the page is hidden or deleted.
+
 ## 2026-12-29 — An owner can lock elements
 
 An agency that hands a site to a client wants the client to change it, but not the footer or the logo.

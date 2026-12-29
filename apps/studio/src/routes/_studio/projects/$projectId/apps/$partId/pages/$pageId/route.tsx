@@ -42,9 +42,8 @@ import {
   componentsQueryOptions,
 } from '../../../../../-utils/components';
 import {
-  firstPageId,
-  isListedFirst,
   loadPage,
+  pageInstead,
   prefetchEditor,
 } from '../../../../../-utils/open-app';
 import {
@@ -161,12 +160,9 @@ export const Route = createFileRoute(
           .catch(() => undefined),
       ]);
 
-      // Links to a project name the first page it had when they were drawn.
-      // When that one was deleted since, the app opens at its first page now.
-      const first =
-        !shown && isListedFirst(project, params)
-          ? await firstPageId(context.queryClient, project, params.partId)
-          : undefined;
+      const first = shown
+        ? undefined
+        : await pageInstead(context.queryClient, project, params);
 
       if (first && first !== params.pageId) {
         throw redirect({

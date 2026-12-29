@@ -39,7 +39,7 @@ import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
-import { appPages } from './saved-pages';
+import { appPages, isHidden, shownPageName } from './saved-pages';
 import { SiteData, variableHashes } from './site-data';
 import {
   dataKey,
@@ -258,7 +258,7 @@ const makeSites = Effect.gen(function* () {
 
     if (imageless.length > 0) {
       return yield* Effect.fail(
-        new ImageMissingError({ pages: imageless.map((page) => page.name) }),
+        new ImageMissingError({ pages: imageless.map(shownPageName) }),
       );
     }
 
@@ -650,24 +650,28 @@ const makeSites = Effect.gen(function* () {
   };
 
   // Each release lists the page revisions it contains, so Studio can tell
-  // when saved pages differ from the live site.
-  function presentRelease({
-    pages,
-    collections,
-    variables: _,
-    ...release
-  }: {
-    pages: string;
-    collections: string | null;
-    variables: string | null;
-    id: string;
-    number: number;
-    actorId: string;
-    actorName: string;
-    size: number;
-    themeRevision: number | null;
-    createdAt: Date;
-  }) {
+  // when saved pages differ from the live site. It leaves out those that who
+  // asks can't see.
+  function presentRelease(
+    {
+      pages,
+      collections,
+      variables: _,
+      ...release
+    }: {
+      pages: string;
+      collections: string | null;
+      variables: string | null;
+      id: string;
+      number: number;
+      actorId: string;
+      actorName: string;
+      size: number;
+      themeRevision: number | null;
+      createdAt: Date;
+    },
+    hidden: readonly string[],
+  ) {
     const contents = JSON.parse(pages) as {
       pageId: string;
       revision: number;
@@ -676,7 +680,7 @@ const makeSites = Effect.gen(function* () {
 
     return {
       ...release,
-      pages: contents,
+      pages: contents.filter(({ pageId }) => !hidden.includes(pageId)),
       pageCount: contents.length,
       /** Whether it shows live data, as it is now rather than as published. */
       liveData: collections !== null,
@@ -706,7 +710,13 @@ const makeSites = Effect.gen(function* () {
     partId: string,
     limit = 10,
   ) {
-    const { target, authorized } = yield* scope(projectId, partId);
+    const { actor, target, authorized } = yield* scope(projectId, partId);
+    const hidden = (yield* database.query(() =>
+      db
+        .select({ id: projectPages.id })
+        .from(projectPages)
+        .where(and(eq(projectPages.partId, target.partId), isHidden(actor.id))),
+    )).map(({ id }) => id);
     const [releases, counts, live] = yield* Effect.all([
       database.query(() =>
         db
@@ -751,8 +761,8 @@ const makeSites = Effect.gen(function* () {
         projectId,
         live[0]?.variables ?? null,
       ),
-      live: live[0] ? presentRelease(live[0]) : null,
-      releases: releases.map(presentRelease),
+      live: live[0] ? presentRelease(live[0], hidden) : null,
+      releases: releases.map((release) => presentRelease(release, hidden)),
     };
   });
 

@@ -8,12 +8,14 @@ import {
 } from '@texivora/ui/components/context-menu';
 import {
   Columns2,
+  EyeOff,
   FileText,
   SquareArrowOutUpRight,
   Trash2,
 } from 'lucide-react';
 import { StudioLayersTarget } from '../../../-components/shell/header';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
+import { useHiddenFrom } from '../../-hooks/hidden-pages';
 import { SplitLink } from '../split/split-link';
 
 /** A page in the project sidebar, with its layers beneath it while it is open. */
@@ -33,6 +35,7 @@ export function PageRow({
 }) {
   const { pageId } = useParams({ strict: false });
   const { component } = useSearch({ strict: false });
+  const hiddenFrom = useHiddenFrom(page.id).roles;
 
   return (
     <ContextMenu>
@@ -53,6 +56,13 @@ export function PageRow({
             >
               <FileText className='size-3.5 shrink-0' />
               <span className='truncate'>{page.name}</span>
+              {hiddenFrom.length > 0 && (
+                <EyeOff
+                  role='img'
+                  aria-label='Hidden from some roles'
+                  className='ml-auto size-3.5 shrink-0 text-muted-foreground'
+                />
+              )}
             </Link>
           </Button>
           {onDelete && (

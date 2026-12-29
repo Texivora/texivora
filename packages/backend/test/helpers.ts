@@ -23,6 +23,7 @@ import { DraftRemovals } from '../src/services/draft-removals';
 import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
+import { HiddenPages } from '../src/services/hidden-pages';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
@@ -133,7 +134,9 @@ function servicesFor(
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
-    Layer.provideMerge(Layer.mergeAll(Variables.layer, Locks.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(Variables.layer, Locks.layer, HiddenPages.layer),
+    ),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -210,6 +213,15 @@ export function createRoles(db: DatabaseClient, actorId: string) {
 export function createLocks(db: DatabaseClient, actorId: string) {
   return promised(
     Locks.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
+}
+
+export function createHiddenPages(db: DatabaseClient, actorId: string) {
+  return promised(
+    HiddenPages.use(Effect.succeed),
     db,
     { id: actorId },
     crypto.randomUUID(),

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   foreignKey,
+  index,
   integer,
   primaryKey,
   sqliteTable,
@@ -79,5 +80,24 @@ export const locks = sqliteTable(
       table.resourceId,
       table.elementId,
     ),
+  ],
+);
+
+/**
+ * The pages that a role can't see. The migration also ties each one to its
+ * page, its project and who set it.
+ */
+export const hiddenPages = sqliteTable(
+  'hidden_pages',
+  {
+    pageId: text('page_id').notNull(),
+    /** A role that every workspace has, or the ID of one of its own. */
+    role: text().notNull(),
+    applicationId: text('application_id').notNull(),
+    setBy: text('set_by').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.role] }),
+    index('hidden_pages_application_idx').on(table.applicationId),
   ],
 );

@@ -493,6 +493,9 @@ const memberCalls = {
         pageId: id,
       }),
     targets: () => operations.pages.targets({ projectId: id }),
+    hidden: () => operations.pages.hidden({ projectId: id }),
+    hide: () =>
+      operations.pages.hide({ projectId: id, pageId: id, roles: ['designer'] }),
     create: () =>
       operations.pages.create({ projectId: id, partId: id, name: 'Page' }),
     save: () =>

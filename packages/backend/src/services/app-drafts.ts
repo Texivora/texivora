@@ -381,7 +381,7 @@ const makeAppDrafts = Effect.gen(function* () {
       return pages;
     }
 
-    const saved = yield* pagesService.listPages(projectId, app.id).pipe(
+    const saved = yield* pagesService.listLinkable(projectId, app.id).pipe(
       Effect.catchIf(
         (error) => error instanceof AccessDeniedError,
         () => Effect.fail(new AppDraftError({ reason: 'app' })),
@@ -389,7 +389,7 @@ const makeAppDrafts = Effect.gen(function* () {
     );
 
     return [
-      ...withoutRemoved(saved, removed).filter(({ slug }) => !pageRoleOf(slug)),
+      ...withoutRemoved(saved, removed),
       ...pages.filter(({ isNew }) => isNew),
     ];
   });

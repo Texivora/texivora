@@ -463,7 +463,7 @@ const makeDraftRemovals = Effect.gen(function* () {
       switch (kind) {
         case 'page': {
           const page = (yield* appPages(projectId, app.id)).find(
-            (item) => item.id === id,
+            (item) => item.id === id && !item.hidden,
           );
 
           return page

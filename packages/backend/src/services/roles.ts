@@ -6,7 +6,11 @@ import {
   RoleError,
 } from '@texivora/kernel';
 import { allowedActions, type RoleStart } from '@texivora/permissions-plugin';
-import { roleRules, roles } from '@texivora/permissions-plugin/tables';
+import {
+  hiddenPages,
+  roleRules,
+  roles,
+} from '@texivora/permissions-plugin/tables';
 import { asc, eq, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -161,6 +165,7 @@ const makeRoles = Effect.gen(function* () {
       sql`${ownsWorkspace(actorId, workspaceId)} AND ${stored.roles.has(eq(roles.id, roleId))} AND NOT ${isUsed(roleId)}`,
       [
         stored.rules.delete(eq(roleRules.roleId, roleId)),
+        db.delete(hiddenPages).where(eq(hiddenPages.role, roleId)),
         stored.roles.delete(eq(roles.id, roleId)),
         yield* record(workspaceId, 'role.deleted'),
       ],

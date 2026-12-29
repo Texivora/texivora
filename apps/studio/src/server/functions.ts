@@ -80,6 +80,13 @@ export const listPages = createServerFn({ method: 'GET' })
 export const listPageTargets = createServerFn({ method: 'GET' })
   .validator(getPageInput('targets'))
   .handler(({ data }) => getOperations().pages.targets(data));
+/** Which roles can't see which pages. */
+export const listHiddenPages = createServerFn({ method: 'GET' })
+  .validator(getPageInput('hidden'))
+  .handler(({ data }) => getOperations().pages.hidden(data));
+export const hidePage = createServerFn({ method: 'POST' })
+  .validator(getPageInput('hide'))
+  .handler(({ data }) => getOperations().pages.hide(data));
 export const getPage = createServerFn({ method: 'GET' })
   .validator(getPageInput('get'))
   .handler(({ data }) => getOperations().pages.get(data));

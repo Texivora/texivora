@@ -149,11 +149,11 @@ const makeAssets = Effect.gen(function* () {
       pageImages(projectId),
     ]);
 
-    // Each image with the saved pages that show it.
+    // Each image with the saved pages that show it, as far as they see those.
     return assets.map((asset) => ({
       ...asset,
-      usedOn: pages.flatMap(({ assetIds, ...page }) =>
-        assetIds.includes(asset.id) ? [page] : [],
+      usedOn: pages.flatMap(({ assetIds, hidden, ...page }) =>
+        !hidden && assetIds.includes(asset.id) ? [page] : [],
       ),
     }));
   });

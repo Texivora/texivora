@@ -31,7 +31,7 @@ import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { grantRole, ownsWorkspace } from './ownership';
+import { grantRole, ownsWorkspace, seesPage } from './ownership';
 import { listedPageOrder } from './page-order';
 
 type Application = typeof applications.$inferSelect;
@@ -48,42 +48,46 @@ type PresentedPart = {
 
 const builder = new QueryBuilder();
 
-// The first page Pages lists for an app, so opening a project needs no list
-// of its pages first.
-const firstPage = builder
-  .select({ id: projectPages.id })
-  .from(projectPages)
-  .where(
-    and(
-      eq(projectPages.applicationId, projectParts.applicationId),
-      eq(projectPages.partId, projectParts.id),
-      isNull(projectPages.deletedAt),
-    ),
-  )
-  .orderBy(...listedPageOrder)
-  .limit(1);
+/**
+ * A project's parts as JSON, oldest first, read alongside the project. Each app
+ * has the first page that Pages lists for the actor, so opening a project needs
+ * no list of its pages first.
+ */
+function partsJson(actorId: string) {
+  const firstPage = builder
+    .select({ id: projectPages.id })
+    .from(projectPages)
+    .where(
+      and(
+        eq(projectPages.applicationId, projectParts.applicationId),
+        eq(projectPages.partId, projectParts.id),
+        isNull(projectPages.deletedAt),
+        seesPage(actorId, sql`${projectPages.id}`),
+      ),
+    )
+    .orderBy(...listedPageOrder)
+    .limit(1);
+  const listedParts = builder
+    .select({
+      id: projectParts.id,
+      kind: projectParts.kind,
+      name: projectParts.name,
+      revision: projectParts.revision,
+      archivedAt: projectParts.archivedAt,
+      firstPageId: sql<string | null>`(${firstPage})`.as('first_page_id'),
+    })
+    .from(projectParts)
+    .where(eq(projectParts.applicationId, applications.id))
+    .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
+    .as('parts');
 
-const listedParts = builder
-  .select({
-    id: projectParts.id,
-    kind: projectParts.kind,
-    name: projectParts.name,
-    revision: projectParts.revision,
-    archivedAt: projectParts.archivedAt,
-    firstPageId: sql<string | null>`(${firstPage})`.as('first_page_id'),
-  })
-  .from(projectParts)
-  .where(eq(projectParts.applicationId, applications.id))
-  .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
-  .as('parts');
-
-// A project's parts as JSON, oldest first, read alongside the project.
-// Drizzle has no helpers for SQLite's JSON functions.
-const partsJson = sql<string>`(${builder
-  .select({
-    parts: sql`json_group_array(json_object('id', ${listedParts.id}, 'kind', ${listedParts.kind}, 'name', ${listedParts.name}, 'revision', ${listedParts.revision}, 'archived', json(iif(${isNull(listedParts.archivedAt)}, 'false', 'true')), 'firstPageId', ${listedParts.firstPageId}))`,
-  })
-  .from(listedParts)})`;
+  // Drizzle has no helpers for SQLite's JSON functions.
+  return sql<string>`(${builder
+    .select({
+      parts: sql`json_group_array(json_object('id', ${listedParts.id}, 'kind', ${listedParts.kind}, 'name', ${listedParts.name}, 'revision', ${listedParts.revision}, 'archived', json(iif(${isNull(listedParts.archivedAt)}, 'false', 'true')), 'firstPageId', ${listedParts.firstPageId}))`,
+    })
+    .from(listedParts)})`;
+}
 
 /** The columns that say what a grant lets someone do. */
 const grantFields = {
@@ -239,7 +243,7 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: partsJson,
+          parts: partsJson(actorId),
           workspaceLinkTarget: workspaces.linkTarget,
           ownerId: workspaces.ownerId,
           ...grantFields,
@@ -288,7 +292,7 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: partsJson,
+          parts: partsJson(actorId),
           workspaceLinkTarget: workspaces.linkTarget,
         })
         .from(applications)

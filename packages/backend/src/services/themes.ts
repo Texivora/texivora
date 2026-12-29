@@ -30,6 +30,7 @@ import { underHourlyLimit } from './hourly-limit';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { savedComponents } from './saved-components';
+import { isHidden, shownPageName } from './saved-pages';
 
 /** How many websites can be read in an hour, in all workspaces of an owner. */
 const websitesPerHour = 30;
@@ -84,10 +85,12 @@ const makeThemes = Effect.gen(function* () {
 
   // The tokens each saved page of the project uses, in any of its apps.
   const usedTokens = Effect.fnUntraced(function* (projectId: string) {
+    const { id: actorId } = yield* Actor;
     const rows = yield* database.query(() =>
       db
         .select({
           name: projectPages.name,
+          hidden: isHidden(actorId),
           app: projectParts.name,
           partId: projectPages.partId,
           document: pageRevisions.document,
@@ -125,7 +128,10 @@ const makeThemes = Effect.gen(function* () {
     // uses its own even before it is placed.
     return [
       ...rows.map((row, index) => ({
-        name: apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
+        name:
+          apps.size > 1 && row.app
+            ? `${row.app} / ${shownPageName(row)}`
+            : shownPageName(row),
         tokens: tokenUses(expandCopies(documents[index]!, components)),
       })),
       ...components.map((item) => ({

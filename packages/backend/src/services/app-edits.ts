@@ -99,6 +99,7 @@ import {
 } from './draft-variables';
 import { addressedPages, DrawnSites, type UndrawnPage } from './drawn-sites';
 import { knownFields } from './field-conversions';
+import { seesPage } from './ownership';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
@@ -681,6 +682,8 @@ const makeAppEdits = Effect.gen(function* () {
     const saved = yield* appPages(projectId, draft.app.id).pipe(
       Effect.provideService(Database, database),
     );
+    // To whom a page is hidden since, it is as if someone had deleted it.
+    const visible = saved.filter(({ hidden }) => !hidden);
     const {
       revision: componentsRevision,
       components: { components },
@@ -715,7 +718,12 @@ const makeAppEdits = Effect.gen(function* () {
     const removals = yield* draftRemovals.readRemovals(
       projectId,
       drafted.removed,
-      { pages: saved, components, variables, collections: savedCollections },
+      {
+        pages: visible,
+        components,
+        variables,
+        collections: savedCollections,
+      },
       states,
     );
     const settings: Settings = {
@@ -745,7 +753,7 @@ const makeAppEdits = Effect.gen(function* () {
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
-        ...saved.flatMap((own) =>
+        ...visible.flatMap((own) =>
           pages
             .filter((page) => page.id === own.id && isChange(page))
             .map((page) => addressedPage(page, own)),
@@ -791,15 +799,23 @@ const makeAppEdits = Effect.gen(function* () {
     pages: readonly UndrawnPage[],
     drafted?: DraftContents,
   ) {
-    const { site, drawn } = yield* drawnSites.drawSite(
+    const { site, drawn: all } = yield* drawnSites.drawSite(
       project,
       partId,
       pages,
       drafted,
     );
+    const hidden = new Set(
+      pages.filter((page) => page.hidden).map(({ id }) => id),
+    );
+    // Others can link to a page that the person can't see, so it is left out
+    // only once all are drawn.
+    const drawn = all.map((page) =>
+      hidden.has(page.pageId) ? { ...page, missing: true } : page,
+    );
     const images = yield* sitePages.libraryImages(
       project.id,
-      shownImages(drawn),
+      shownImages(drawn.filter(({ missing }) => !missing)),
       drafted?.draftId,
     );
 
@@ -918,7 +934,8 @@ const makeAppEdits = Effect.gen(function* () {
       version,
     } = yield* open(projectId, draftId);
     const { app } = draft;
-    const after = withChanges(saved, pages, removals);
+    const all = withChanges(saved, pages, removals);
+    const after = all.filter(({ hidden }) => !hidden);
     const joined = joinedComponents(components, drafted.components, removals);
     const reading = {
       components: joined,
@@ -970,7 +987,7 @@ const makeAppEdits = Effect.gen(function* () {
     const { files, fileOf } = yield* draw(
       project,
       app.id,
-      [...after, ...changed.map((item) => componentPage(item, after))],
+      [...all, ...changed.map((item) => componentPage(item, all))],
       drafted,
     );
 
@@ -1211,6 +1228,7 @@ const makeAppEdits = Effect.gen(function* () {
       removals,
     } = yield* open(projectId, draftId);
     const reading = { components, variables, collections: savedCollections };
+    const visible = saved.filter(({ hidden }) => !hidden);
 
     function inDraft({ id }: { id: string }) {
       return draft.changes.some((change) => change.id === id);
@@ -1229,16 +1247,16 @@ const makeAppEdits = Effect.gen(function* () {
     return {
       files,
       pages: [
-        ...[...saved, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
+        ...[...visible, ...changed].map(({ id }) => ({ id, file: fileOf(id) })),
         ...variables.filter(inDraft).map(({ id }) => ({
           id,
-          file: pagesOfVariable(id, saved, components)
+          file: pagesOfVariable(id, visible, components)
             .map((page) => fileOf(page.id))
             .find(Boolean),
         })),
         ...savedCollections.filter(inDraft).map(({ id }) => ({
           id,
-          file: pagesOfCollection(id, saved, reading)
+          file: pagesOfCollection(id, visible, reading)
             .map((page) => fileOf(page.id))
             .find(Boolean),
         })),
@@ -1249,7 +1267,7 @@ const makeAppEdits = Effect.gen(function* () {
           id,
           file: before?.published
             ? itemFile(
-                pagesOfCollection(collectionId, saved, reading),
+                pagesOfCollection(collectionId, visible, reading),
                 collectionId,
                 before.slug,
                 fileOf,
@@ -1438,9 +1456,10 @@ const makeAppEdits = Effect.gen(function* () {
     );
     const collectionsUnchanged = sql`NOT EXISTS (SELECT 1 FROM json_each(${edited}) seen JOIN project_collections ON project_collections.id = seen.value ->> '$.id' WHERE project_collections.revision <> seen.value ->> '$.revision')`;
     const kept = JSON.stringify(leftIds);
+    const touched = JSON.stringify(ids);
 
     yield* commit(
-      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
+      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND NOT EXISTS (SELECT 1 FROM json_each(${touched}) page WHERE NOT ${seesPage(actor.id, sql`page.value`)}) AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.

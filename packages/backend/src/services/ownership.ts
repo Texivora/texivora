@@ -31,6 +31,15 @@ export function ownRoleOf(table: 'application_grants' | 'invitations') {
     .as('own_role');
 }
 
+/**
+ * Whether no rule hides a page from the actor's role in its project. Nothing is
+ * hidden from the workspace's owner. It says nothing about what else they need
+ * to open it.
+ */
+export function seesPage(actorId: string, pageId: string | SQL) {
+  return sql<boolean>`NOT EXISTS (SELECT 1 FROM hidden_pages h JOIN application_grants g ON g.application_id = h.application_id AND g.user_id = ${actorId} JOIN applications a ON a.id = h.application_id JOIN workspaces w ON w.id = a.workspace_id WHERE h.page_id = ${pageId} AND w.owner_id <> ${actorId} AND h.role = coalesce(g.role_id, ${grantRoleSql(sql`g.role`)}))`;
+}
+
 export function ownsWorkspace(actorId: string, workspaceId: string) {
   return sql`EXISTS (SELECT 1 FROM workspaces WHERE id = ${workspaceId} AND owner_id = ${actorId} AND deleted_at IS NULL)`;
 }

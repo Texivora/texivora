@@ -6,11 +6,13 @@ import {
   pageRole,
   pageSlug,
   pageTitle,
+  projectRole,
   projectTheme,
   sizeClass,
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
+import { HiddenPages } from '../../services/hidden-pages';
 import { Pages } from '../../services/pages';
 import { Screenshots } from '../../services/screenshots';
 import { Sites } from '../../services/sites';
@@ -38,6 +40,12 @@ const saveInput = pageInput.extend({
   description: pageDescription.optional(),
   // Saved by Studio on its own rather than by hand; never publishes.
   autosave: z.boolean().optional(),
+});
+const hideInput = z.strictObject({
+  projectId: z.uuid(),
+  pageId: z.uuid(),
+  /** The roles that can't see it: the usual ones, or IDs of the workspace's. */
+  roles: z.array(projectRole.or(z.uuid())).max(100),
 });
 /** How to take pictures of a page, saved or in a draft. */
 export const photographOptions = z.strictObject({
@@ -70,6 +78,18 @@ export const pages = {
     .input(z.object({ projectId: z.uuid() }).strict())
     .run(({ projectId }) =>
       Pages.use((service) => service.listLinkTargets(projectId)),
+    ),
+  hidden: define
+    .member('pages.hidden')
+    .input(z.strictObject({ projectId: z.uuid() }))
+    .run(({ projectId }) =>
+      HiddenPages.use((service) => service.listHidden(projectId)),
+    ),
+  hide: define
+    .member('page.hide')
+    .input(hideInput)
+    .run(({ projectId, pageId, roles }) =>
+      HiddenPages.use((service) => service.hidePage(projectId, pageId, roles)),
     ),
   get: define
     .member('page.read')

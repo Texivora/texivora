@@ -67,6 +67,17 @@ Locks are rows of their own, so no saved page can carry or drop one. `Locks.requ
 
 A lock does not cover the theme, the data that an element shows, or what surrounds the element: a parent can still be hidden, or something else placed on top.
 
+## Hidden pages
+
+Whoever can share a project can hide a page of it from a role (migration `0061`). It is not there for people with that role, or for their agents: `seesPage` in `packages/backend/src/services/ownership.ts` is part of every query that lists or opens pages for someone, and of the writes that save or delete one. Nothing is hidden from the workspace's owner.
+
+- What reads pages for the project as a whole, such as publishing or deleting an image, still reads all of them. `savedPages` and `appPages` mark those that the person can't see, and a message calls each `A page you can’t see`.
+- A page can link to one that is hidden from who edits it. The link stays, and Studio shows it as not available.
+- A draft of an agent leaves out what it changes of a page that was hidden since, in its preview and when it is accepted.
+- An app opens at its home page, and a site has one Not found and one Error page, so these can't be hidden.
+
+Hiding a page counts in Studio only. Whoever can publish a site publishes all its pages, and then everyone can visit them. An address that a hidden page has is still taken.
+
 ## Agents
 
 Someone can let an approved agent, which is Claude, Claude Code or Codex, work in Texivora for them. The agent calls tools at `/mcp`, and each tool calls an operation Studio uses.

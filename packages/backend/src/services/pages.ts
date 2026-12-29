@@ -47,7 +47,7 @@ import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { Locks } from './locks';
-import { hasProjectPermission } from './ownership';
+import { hasProjectPermission, seesPage } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
 import { activeAppPart } from './parts';
 import { Variables } from './variables';
@@ -131,12 +131,15 @@ const makePages = Effect.gen(function* () {
           )
           .pipe(Effect.map((rows) => rows.length > 0));
 
-  /** An app's pages in the order they were made, then its role pages. */
+  /**
+   * The pages of an app that someone sees, in the order they were made, then
+   * its role pages.
+   */
   const listPages = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId, pageReaders);
+    const { actor, authorized } = yield* scope(projectId, partId, pageReaders);
 
     return yield* database.query(() =>
       db
@@ -148,9 +151,37 @@ const makePages = Effect.gen(function* () {
             eq(projectPages.partId, partId),
             isNull(projectPages.deletedAt),
             authorized,
+            seesPage(actor.id, sql`${projectPages.id}`),
           ),
         )
         .orderBy(...listedPageOrder),
+    );
+  });
+
+  /**
+   * The pages of an app that others can link to. It has those that the actor
+   * can't see too: a link to one that is there already has to stay valid, and
+   * an ID says nothing about its page.
+   */
+  const listLinkable = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId);
+
+    return yield* database.query(() =>
+      db
+        .select({ id: projectPages.id })
+        .from(projectPages)
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, partId),
+            isNull(projectPages.deletedAt),
+            sql`${pageOrder} = 0`,
+            authorized,
+          ),
+        ),
     );
   });
 
@@ -185,6 +216,7 @@ const makePages = Effect.gen(function* () {
             isNull(projectParts.archivedAt),
             sql`${pageOrder} = 0`,
             hasProjectPermission(actor.id, projectId, 'items.edit'),
+            seesPage(actor.id, sql`${projectPages.id}`),
           ),
         )
         .orderBy(
@@ -200,7 +232,7 @@ const makePages = Effect.gen(function* () {
     partId: string,
     pageId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId);
+    const { actor, authorized } = yield* scope(projectId, partId);
     const [record] = yield* database.query(() =>
       db
         .select({
@@ -225,6 +257,7 @@ const makePages = Effect.gen(function* () {
             eq(projectPages.id, pageId),
             isNull(projectPages.deletedAt),
             authorized,
+            seesPage(actor.id, pageId),
           ),
         ),
     );
@@ -487,11 +520,9 @@ const makePages = Effect.gen(function* () {
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
     // Links stay inside the app. Other projects' pages read as missing, so
     // the error reveals nothing about them.
-    const linksValid = listPages(projectId, partId).pipe(
+    const linksValid = listLinkable(projectId, partId).pipe(
       Effect.map((pages) =>
-        targets.every((id) =>
-          pages.some((page) => page.id === id && !pageRoleOf(page.slug)),
-        ),
+        targets.every((id) => pages.some((page) => page.id === id)),
       ),
     );
 
@@ -523,7 +554,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${checked.guard} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${seesPage(actor.id, pageId)} AND ${checked.guard} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)
@@ -625,7 +656,7 @@ const makePages = Effect.gen(function* () {
         : sql`TRUE`;
 
     yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest} AND ${locksKept}`,
+      sql`${authorized} AND ${seesPage(actor.id, pageId)} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest} AND ${locksKept}`,
       [
         db
           .update(projectPages)
@@ -651,6 +682,7 @@ const makePages = Effect.gen(function* () {
 
   return {
     listPages,
+    listLinkable,
     listLinkTargets,
     getPage,
     createPage,

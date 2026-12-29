@@ -6,8 +6,31 @@ import {
 import { pageDocument } from '@texivora/kernel';
 import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
+import { Actor } from './actor';
 import { Database } from './database';
 import { parseInput } from './input';
+import { seesPage } from './ownership';
+
+/** Stands for the name of a page that someone can't see. */
+export const hiddenPageName = 'A page you can’t see';
+
+/** What someone may know a page as. */
+export function shownPageName({
+  name,
+  hidden,
+}: {
+  name: string;
+  hidden?: boolean | undefined;
+}) {
+  return hidden ? hiddenPageName : name;
+}
+
+/** Whether the actor can't see a page that is read. */
+export function isHidden(actorId: string) {
+  return sql<boolean>`NOT ${seesPage(actorId, sql`${projectPages.id}`)}`.mapWith(
+    Boolean,
+  );
+}
 
 /** Matches pages whose saved document has this text anywhere in it. */
 export function mentions(text: string) {
@@ -17,13 +40,14 @@ export function mentions(text: string) {
 /**
  * The saved pages of a project, in any of its apps, that match `filter`,
  * without checking who asks. Deleting something that pages use reads it to
- * find them.
+ * find them. Those that the actor can't see are `hidden`, and have no name.
  */
 export const savedPages = Effect.fnUntraced(function* (
   projectId: string,
   filter: SQL,
 ) {
   const { db, query } = yield* Database;
+  const { id: actorId } = yield* Actor;
   const rows = yield* query(() =>
     db
       .select({
@@ -35,6 +59,7 @@ export const savedPages = Effect.fnUntraced(function* (
         archived: sql<boolean>`${projectParts.archivedAt} IS NOT NULL`.mapWith(
           Boolean,
         ),
+        hidden: isHidden(actorId),
         document: pageRevisions.document,
       })
       .from(projectPages)
@@ -61,6 +86,7 @@ export const savedPages = Effect.fnUntraced(function* (
     parseInput(pageDocument, JSON.parse(document)).pipe(
       Effect.map((parsed) => ({
         ...row,
+        page: shownPageName({ name: row.page, hidden: row.hidden }),
         // Pages from before projects had apps belong to its first Web app,
         // which shares the project's ID.
         partId: partId ?? projectId,
@@ -72,13 +98,15 @@ export const savedPages = Effect.fnUntraced(function* (
 
 /**
  * An app's saved pages in the order they were made, without checking who asks.
- * Edits that were not saved yet are not in them.
+ * Edits that were not saved yet are not in them. Those that the actor can't see
+ * are `hidden`, for whoever shows them.
  */
 export const appPages = Effect.fnUntraced(function* (
   projectId: string,
   partId: string,
 ) {
   const { db, query } = yield* Database;
+  const { id: actorId } = yield* Actor;
   const rows = yield* query(() =>
     db
       .select({
@@ -89,6 +117,7 @@ export const appPages = Effect.fnUntraced(function* (
         document: pageRevisions.document,
         title: pageRevisions.title,
         description: pageRevisions.description,
+        hidden: isHidden(actorId),
       })
       .from(projectPages)
       .innerJoin(

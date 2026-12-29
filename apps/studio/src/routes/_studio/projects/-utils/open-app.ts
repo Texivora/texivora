@@ -40,7 +40,7 @@ export function loadPage(
 }
 
 /** Whether the project list names this page as the one its app opens at. */
-export function isListedFirst(
+function isListedFirst(
   project: Project,
   { partId, pageId }: Pick<PageParams, 'partId' | 'pageId'>,
 ) {
@@ -78,6 +78,27 @@ export async function firstPageId(
   const pages = await queryClient.ensureQueryData(options).catch(() => []);
 
   return pages.at(0)?.id;
+}
+
+/**
+ * The page to open instead of one that did not load, or undefined when that one
+ * is there and only failed. Someone may have deleted it, or it is hidden from
+ * you. Links to a project name the first page it had when they were drawn.
+ */
+export async function pageInstead(
+  queryClient: QueryClient,
+  project: Project,
+  { partId, pageId }: Pick<PageParams, 'partId' | 'pageId'>,
+) {
+  if (isListedFirst(project, { partId, pageId })) {
+    return firstPageId(queryClient, project, partId);
+  }
+
+  const pages = await queryClient
+    .ensureQueryData(pagesQueryOptions(project.id, partId))
+    .catch(() => []);
+
+  return pages.some(({ id }) => id === pageId) ? undefined : pages.at(0)?.id;
 }
 
 /**
