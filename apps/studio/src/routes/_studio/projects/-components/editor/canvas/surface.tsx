@@ -2,6 +2,7 @@ import type {
   CopyNode,
   PageDocument,
   PageNode,
+  PropertyGroup,
   ScopedPage,
 } from '@texivora/kernel';
 import {
@@ -63,7 +64,7 @@ export function PageCanvas({
   interactive = true,
   surfaceRef,
   dataPage,
-  isTextLocked,
+  isLocked,
   propsEditor,
   elementPanel,
   onElementPanel,
@@ -78,7 +79,7 @@ export function PageCanvas({
   openCopy?: CopyNode | undefined;
   dataPage?: ScopedPage | undefined;
   /** Whether the words of an element cannot be edited. */
-  isTextLocked?: ((id: string) => boolean) | undefined;
+  isLocked?: ((id: string, group: PropertyGroup) => boolean) | undefined;
   selectedId: string;
   preview: boolean;
   onSelect: (id: string, additive?: boolean) => void;
@@ -273,7 +274,8 @@ export function PageCanvas({
             if (node?.type === 'text') {
               choose(node.id);
 
-              if (!isTextLocked?.(node.id)) {
+              // Its words can still be made links when only they are locked.
+              if (!isLocked?.(node.id, 'text') || !isLocked(node.id, 'links')) {
                 setEditingId(node.id);
               }
 
@@ -375,6 +377,7 @@ export function PageCanvas({
                 onFollow={onFollow}
                 onSelect={choose}
                 editingId={editingId}
+                keepsWords={editingId !== null && isLocked?.(editingId, 'text')}
                 onEditDone={(node, next) => {
                   setEditingId(null);
 

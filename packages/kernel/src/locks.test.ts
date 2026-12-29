@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Component } from './components';
-import { brokenCopy, brokenLock, propertyGroup } from './locks';
+import { brokenCopy, brokenDesign, brokenLock, propertyGroup } from './locks';
 import { createPageDocument, type PageDocument, type PageNode } from './pages';
 
 const everything = propertyGroup.options;
@@ -82,6 +82,43 @@ describe('a locked element', () => {
     ).toBeUndefined();
   });
 
+  it.each(everything)(
+    'keeps what is inside it when it keeps its %s',
+    (group) => {
+      const lock = [{ elementId: 'footer', groups: [group] }];
+
+      expect(brokenLock(before, page(hero, footer), lock)).toBeDefined();
+      expect(
+        brokenLock(
+          before,
+          page(hero, footer, changed(text, { parentId: root.id })),
+          lock,
+        ),
+      ).toBeDefined();
+    },
+  );
+
+  it('tells words from which of them are links', () => {
+    const action = { type: 'openUrl', url: 'https://example.com' };
+    const linked = (...parts: unknown[]) =>
+      page(hero, footer, changed(text, { links: { text: parts } }));
+    const all = linked({ words: 'All', action }, ' rights reserved');
+    const rights = linked('All ', { words: 'rights', action }, ' reserved');
+
+    for (const [old, now] of [
+      [before, all],
+      [all, rights],
+      [all, before],
+    ] as const) {
+      expect(
+        brokenLock(old, now, [{ elementId: 'text', groups: ['text'] }]),
+      ).toBeUndefined();
+      expect(
+        brokenLock(old, now, [{ elementId: 'text', groups: ['links'] }]),
+      ).toBeDefined();
+    }
+  });
+
   it('tells linked words from where they go', () => {
     const [old, now] = ['https://a.example', 'https://b.example'].map((url) =>
       page(
@@ -109,7 +146,7 @@ describe('a copy in a locked element', () => {
     id: 'inner',
     name: 'Badge',
     scope: { apps: ['app'] },
-    design: page(hero),
+    design: page(changed(hero, { links: { text: [{ prop: 'label' }] } })),
     props: [{ id: 'label', name: 'Label', kind: 'text', default: 'Made here' }],
   };
   const outer: Component = {
@@ -151,10 +188,44 @@ describe('a copy in a locked element', () => {
     );
   });
 
+  it('is kept when the text it gives itself hides the new default', () => {
+    const copy = page(footer, {
+      ...text,
+      type: 'component',
+      component: 'inner',
+      props: { label: 'Ours' },
+    } as PageNode);
+    const after = {
+      ...inner,
+      props: [{ ...inner.props[0]!, default: 'x' }],
+    } as Component;
+
+    expect(brokenCopy(copy, whole, [inner], [after])).toBeUndefined();
+  });
+
+  it('keeps a text in its component from a new default, and only that', () => {
+    const labelled = {
+      ...inner,
+      design: page(...inner.design.nodes.slice(1), footer, text),
+    };
+    const after = {
+      ...labelled,
+      props: [{ ...inner.props[0]!, default: 'x' }],
+    } as Component;
+
+    expect(
+      brokenDesign(labelled, after, [{ elementId: 'hero', groups: ['text'] }]),
+    ).toBeDefined();
+    expect(brokenDesign(labelled, after, whole)).toBeUndefined();
+  });
+
   it('lets its component change what the lock is not for', () => {
     const after = [
       outer,
-      { ...inner, design: page(changed(hero, { rotation: 4 })) },
+      {
+        ...inner,
+        design: page(changed(inner.design.nodes[1]!, { rotation: 4 })),
+      },
     ];
 
     expect(

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import {
   brokenCopy,
+  brokenDesign,
   brokenLock,
   type Component,
   LockedError,
@@ -58,9 +59,9 @@ export function useLocks(resourceId: string) {
         canEdit ||
         !before ||
         refuse(
-          brokenLock(
-            before.design,
-            changed.design,
+          brokenDesign(
+            before,
+            changed,
             data.filter((lock) => lock.resourceId === changed.id),
           ) ??
             brokenCopy(

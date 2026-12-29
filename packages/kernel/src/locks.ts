@@ -1,7 +1,12 @@
 import { z } from 'zod';
-import type { Component } from './components';
-import { isWordLink } from './page-links';
-import type { PageDocument, PageNode } from './pages';
+import {
+  applyProps,
+  type Component,
+  copyValues,
+  nodeTemplate,
+} from './components';
+import { isWordLink, joinedWords } from './page-links';
+import type { CopyNode, PageDocument, PageNode } from './pages';
 
 /** What a lock can keep of an element. `rest` is all that no other one has. */
 export const propertyGroup = z.enum([
@@ -56,6 +61,8 @@ const element: FieldGroups = {
   action: ['links'],
   links: { alt: ['text'], action: ['links'] },
   bind: { link: ['links'] },
+  // How the canvas draws a text with props, which the text itself says.
+  filled: [],
   // Data gives a copy its texts and its links.
   fill: ['text', 'links', 'rest'],
   overrides: { '*': version },
@@ -127,22 +134,20 @@ function groupedValues(node: PageNode) {
     for (const [prop, value] of Object.entries(props)) {
       add([propGroup(value)], `/props/${prop}`, value);
     }
-  } else if ('links' in fields && fields.links && 'text' in fields.links) {
-    const { text = [], ...links } = fields.links;
-    sort({ ...fields, links }, element, '');
-    // Words that open something are text, and what they open is a link.
+  } else {
+    const { text: own, ...others } = { text: undefined, ...fields };
+    const links = 'links' in fields ? fields.links : undefined;
+    const { text: _text, ...otherLinks } = { text: undefined, ...links };
+    const parts = nodeTemplate(node) ?? (own ? [own] : []);
+    sort({ ...others, links: otherLinks }, element, '');
+    // What a text says is the same whether or not some of its words open
+    // something. Which words do, and what they open, are links.
     add(
       ['text'],
-      '/links/text',
-      text.map((part) => (isWordLink(part) ? part.words : part)),
+      '/text',
+      joinedWords(parts.map((part) => (isWordLink(part) ? part.words : part))),
     );
-    add(
-      ['links'],
-      '/links/text',
-      text.flatMap((part) => (isWordLink(part) ? [part.action] : [])),
-    );
-  } else {
-    sort(fields, element, '');
+    add(['links'], '/links/text', parts.filter(isWordLink));
   }
 
   return Object.fromEntries(
@@ -200,6 +205,10 @@ function keepsElement(
 ) {
   const current = after.nodes.find(({ id }) => id === node.id);
 
+  if (!current) {
+    return false;
+  }
+
   if (groups.includes('position') && !keepsPlace(before, after, node)) {
     return false;
   }
@@ -210,16 +219,11 @@ function keepsElement(
       childrenOf(after, node.id).sort().join();
 
     if (
-      !current ||
       !keepsContents ||
       (node.parentId === null && pageValues(before) !== pageValues(after))
     ) {
       return false;
     }
-  }
-
-  if (!current) {
-    return true;
   }
 
   const old = groupedValues(node);
@@ -230,8 +234,8 @@ function keepsElement(
 
 /**
  * The first locked element that a page would no longer keep as it was. It
- * stays where it is among what holds it, whatever the lock is for, since the
- * lock would end with it. Without `after`, the page is deleted.
+ * stays in what holds it, and what is inside it stays there, whatever the lock
+ * is for, since the lock would end with that. Without `after`, the page is deleted.
  */
 export function brokenLock(
   before: PageDocument,
@@ -246,6 +250,9 @@ export function brokenLock(
     )
     .find(({ node, groups }) => {
       const current = after?.nodes.find(({ id }) => id === node.id);
+      const contents = new Set(
+        (after ? withContents(after, node.id) : []).map(({ id }) => id),
+      );
 
       return (
         !after ||
@@ -254,20 +261,34 @@ export function brokenLock(
         (node.type === 'component' &&
           current.type === 'component' &&
           node.component !== current.component) ||
-        !withContents(before, node.id).every((item) =>
-          keepsElement(before, after, item, groups),
+        !withContents(before, node.id).every(
+          (item) =>
+            contents.has(item.id) && keepsElement(before, after, item, groups),
         )
       );
     })?.node;
 }
 
-/** What a component gives a copy that does not say it itself. */
-function defaultValues({ props }: Component, groups: readonly PropertyGroup[]) {
-  return stable(
-    props
-      .filter((prop) => groups.includes(propGroup(prop.default)))
-      .map((prop) => [prop.id, prop.default])
-      .sort(),
+/** A component's design as a copy draws it, or with its own values. */
+function drawnDesign(item: Component, copy: Pick<CopyNode, 'props'> = {}) {
+  return applyProps(item, copyValues(item, copy));
+}
+
+/**
+ * The first locked element of a component that would no longer be as it was,
+ * in its design or in what the defaults of its props make of it. Without
+ * `after`, the component is deleted.
+ */
+export function brokenDesign(
+  before: Component,
+  after: Component | undefined,
+  locks: readonly ElementLock[],
+  copy?: Pick<CopyNode, 'props'>,
+): PageNode | undefined {
+  return (
+    brokenLock(before.design, after?.design, locks) ??
+    (after &&
+      brokenLock(drawnDesign(before, copy), drawnDesign(after, copy), locks))
   );
 }
 
@@ -302,8 +323,12 @@ export function brokenCopy(
       return (
         current !== undefined &&
         elementId !== undefined &&
-        defaultValues(old, groups) === defaultValues(current, groups) &&
-        !brokenLock(old.design, current.design, [{ elementId, groups }]) &&
+        !brokenDesign(
+          old,
+          current,
+          [{ elementId, groups }],
+          node.type === 'component' ? node : undefined,
+        ) &&
         keepsCopies(old.design.nodes, groups)
       );
     });

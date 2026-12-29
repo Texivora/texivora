@@ -5,6 +5,7 @@ import {
 } from '@texivora/database/schema';
 import {
   brokenCopy,
+  brokenDesign,
   brokenLock,
   type Component,
   LockError,
@@ -270,11 +271,11 @@ const makeLocks = Effect.gen(function* () {
         .map(({ id, document }) =>
           brokenLock(document, undefined, locksOf(id)),
         ),
-      ...before.map(({ id, design }) =>
-        brokenLock(
-          design,
-          after.find((item) => item.id === id)?.design,
-          locksOf(id),
+      ...before.map((component) =>
+        brokenDesign(
+          component,
+          after.find(({ id }) => id === component.id),
+          locksOf(component.id),
         ),
       ),
       ...(changed

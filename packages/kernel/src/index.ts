@@ -209,6 +209,7 @@ export {
 } from './linked-nodes';
 export {
   brokenCopy,
+  brokenDesign,
   brokenLock,
   type ElementLock,
   lockedGroups,

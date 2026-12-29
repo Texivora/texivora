@@ -42,9 +42,12 @@ type SelectedWords = {
  */
 export function TextEditor({
   node,
+  keepsWords = false,
   onDone,
 }: {
   node: Extract<WordedNode, { type: 'text' }>;
+  /** Only lets words be made links. */
+  keepsWords?: boolean | undefined;
   onDone: (node: WordedNode) => void;
 }) {
   const field = useRef<HTMLDivElement>(null);
@@ -127,6 +130,23 @@ export function TextEditor({
       window.getSelection()?.selectAllChildren(element);
     }
   }, [linked]);
+
+  // React's own event for this tells only of typed characters.
+  useEffect(() => {
+    const element = field.current;
+
+    if (!element || !keepsWords) {
+      return;
+    }
+
+    function keep(event: InputEvent) {
+      event.preventDefault();
+    }
+
+    element.addEventListener('beforeinput', keep);
+
+    return () => element.removeEventListener('beforeinput', keep);
+  }, [keepsWords]);
 
   function finish(element: HTMLElement) {
     const selection = window.getSelection();

@@ -9,7 +9,7 @@ An agency that hands a site to a client wants the client to change it, but not t
 - **The owner's own agent is not held by them,** because an agent can do what its person can. It still has no tool to set or lift one.
 - **The kernel compares pages, and the Permissions plugin has the table.** What a property group is belongs to the page format, and Studio uses the same comparison to refuse an edit at once.
 - **The element stays where it is among those beside it,** if its position is locked. Others can be added around it, but not moved past it.
-- **A component is checked by its copies.** A change is refused when a locked element would look different by it, also through a component inside that one.
+- **A component is checked by its copies.** A change is refused when a locked element would look different by it, also through a component inside that one or the default of a prop.
 - **What surrounds an element is not locked with it.** Its parent can still be hidden, or something be placed over it. "Made with Texivora" therefore needs publishing to add it, as the plan says.
 
 ## 2026-12-29 — A workspace can make its own roles
