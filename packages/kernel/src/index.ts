@@ -1,5 +1,11 @@
 export { adaptDocument, adapts, adaptTheme, widens } from './adapt';
 export {
+  type AgentAccess,
+  agentAccess,
+  agentAccessIn,
+  defaultAgentAccess,
+} from './agent-access';
+export {
   appearanceInput,
   applicationIconShape,
   type CanvasView,
@@ -113,6 +119,7 @@ export {
 } from './data-pages';
 export {
   AccessDeniedError,
+  AgentAccessError,
   AlreadySharedError,
   AppDraftError,
   AssetInUseError,

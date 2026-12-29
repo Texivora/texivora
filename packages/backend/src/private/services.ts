@@ -80,7 +80,6 @@ export function createServices(
 
   return Layer.mergeAll(
     Jobs.layer(environment.SAMPLE_JOBS),
-    Agents.layer,
     Workspaces.layer,
     Sharing.layer,
     Feedback.layer,
@@ -96,7 +95,9 @@ export function createServices(
     Assets.layer,
     OpenPacks.layer(environment.ICON_PACKS),
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(Plugins.layer, IconPacks.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(Agents.layer, Plugins.layer, IconPacks.layer),
+    ),
     Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),

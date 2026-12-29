@@ -101,6 +101,7 @@ function presentApplication(
     externalUrl: application.externalUrl,
     canvasView: application.canvasView,
     linkTarget: application.linkTarget,
+    agentAccess: application.agentAccess,
     // Its workspace's choice, which people the project is shared with can
     // inherit without seeing the workspace itself.
     workspaceLinkTarget,

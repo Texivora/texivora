@@ -10,6 +10,7 @@ import {
 } from '@texivora/ui/components/settings';
 import { ChevronRight, Plus } from 'lucide-react';
 import {
+  setProjectAgentAccess,
   setProjectCanvasView,
   setProjectLinkTarget,
 } from '../../../server/functions';
@@ -19,6 +20,7 @@ import { ApplicationIcon } from '../-components/projects/icon';
 import { applicationQueryOptions } from '../-utils/queries';
 import { ApplicationIconPicker } from '../applications/-components/icon-picker';
 import { SharingPanel } from '../applications/-components/sharing';
+import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
@@ -41,6 +43,26 @@ export function ApplicationDetailSettings() {
       <SettingsSection aria-labelledby='application-general'>
         <SettingsTitle id='application-general'>General</SettingsTitle>
         <ApplicationForm key={application.id} />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='project-agents-title'>
+        <SettingsTitle id='project-agents-title'>Agents</SettingsTitle>
+        <AgentAccessSetting
+          id='project-agent-access'
+          value={application.agentAccess}
+          inherited={{
+            label: 'Workspace default',
+            about:
+              'Agents work here as in the rest of the workspace. A choice here is for all agents in this project.',
+          }}
+          onSave={async (access) => {
+            await setProjectAgentAccess({
+              data: { id: application.id, access },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: applicationQueryOptions().queryKey,
+            });
+          }}
+        />
       </SettingsSection>
       <SettingsSection aria-labelledby='project-canvas-title'>
         <SettingsTitle id='project-canvas-title'>Canvas</SettingsTitle>

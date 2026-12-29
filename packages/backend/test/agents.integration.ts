@@ -3583,6 +3583,55 @@ it('adds an open icon pack to a project', async () => {
   );
 });
 
+it('lets a person decide what agents do by themselves, for a workspace and a project too', async () => {
+  const person = await signUp();
+  const colleague = await signUp();
+  const { id: projectId, workspaceId } = await project(person.id, 'Mine');
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  const tokens = await connect(person.cookie);
+  const { agents } = operationsOf(person.cookie);
+  const own = await useTool(tokens, 'find_plugins', {
+    projectId,
+    search: 'theme toggle',
+  });
+  const [{ id: pluginId }] = own.value.plugins;
+  const add = () => useTool(tokens, 'add_plugin', { projectId, pluginId });
+  const refused = { error: expect.stringContaining('only make drafts') };
+
+  expect((await agents.list()).access).toBe('ask');
+  await agents.setAccess({ access: 'direct' });
+  expect((await agents.list()).access).toBe('direct');
+
+  // The workspace's choice goes before the person's, and the project's first.
+  await agents.setWorkspaceAccess({ id: workspaceId, access: 'draft' });
+  expect(await add()).toEqual(refused);
+  await agents.setProjectAccess({ id: projectId, access: 'ask' });
+  await agents.setWorkspaceAccess({ id: workspaceId, access: null });
+  await agents.setProjectAccess({ id: projectId, access: 'draft' });
+  expect(await add()).toEqual(refused);
+
+  // Someone who only designs there has no say in it.
+  const others = operationsOf(colleague.cookie).agents;
+  await expect(
+    others.setProjectAccess({ id: projectId, access: 'direct' }),
+  ).rejects.toThrow('You do not have access');
+  await expect(
+    others.setWorkspaceAccess({ id: workspaceId, access: 'direct' }),
+  ).rejects.toThrow('You do not have access');
+  expect(await add()).toEqual(refused);
+
+  await agents.setProjectAccess({ id: projectId, access: null });
+  expect(await add()).toEqual({ value: { pluginId, installed: true } });
+
+  // What is there already needs no permission.
+  await agents.setProjectAccess({ id: projectId, access: 'draft' });
+  expect(await add()).toEqual({ value: { pluginId, installed: true } });
+});
+
 it('keeps nothing of an icon pack that could not be copied', async () => {
   const person = await signUp();
   const { id: projectId, workspaceId } = await project(person.id, 'Mine');

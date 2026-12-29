@@ -59,6 +59,7 @@ const makeWorkspaces = Effect.gen(function* () {
           imageKey: workspaces.imageKey,
           canvasView: workspaces.canvasView,
           linkTarget: workspaces.linkTarget,
+          agentAccess: workspaces.agentAccess,
         })
         .from(workspaces)
         .where(
@@ -73,13 +74,10 @@ const makeWorkspaces = Effect.gen(function* () {
         .orderBy(asc(workspaces.name), asc(workspaces.id)),
     );
 
-    return records.map(({ id, name, imageKey, canvasView, linkTarget }) => ({
-      id,
-      name,
-      canvasView,
-      linkTarget,
+    return records.map(({ imageKey, ...workspace }) => ({
+      ...workspace,
       imageUrl: imageKey
-        ? `/api/workspaces/${encodeURIComponent(id)}/image?v=${encodeURIComponent(imageKey.split('/').at(-1) ?? '')}`
+        ? `/api/workspaces/${encodeURIComponent(workspace.id)}/image?v=${encodeURIComponent(imageKey.split('/').at(-1) ?? '')}`
         : null,
     }));
   });

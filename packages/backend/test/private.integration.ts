@@ -46,6 +46,11 @@ const memberCalls = {
     describe: () =>
       operations.agents.describe({ id: 'agent', scope: 'projects:read' }),
     disconnect: () => operations.agents.disconnect({ id: 'agent' }),
+    setAccess: () => operations.agents.setAccess({ access: 'draft' }),
+    setWorkspaceAccess: () =>
+      operations.agents.setWorkspaceAccess({ id, access: 'draft' }),
+    setProjectAccess: () =>
+      operations.agents.setProjectAccess({ id, access: 'draft' }),
   },
   appearance: {
     get: () => operations.appearance.get(),

@@ -190,6 +190,8 @@ export const workspaces = sqliteTable(
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
     // The tab its links open in; null uses each person's own default.
     linkTarget: text('link_target', { enum: ['current', 'new'] }),
+    // How much agents may do by themselves; null uses each person's own choice.
+    agentAccess: text('agent_access', { enum: ['draft', 'ask', 'direct'] }),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
@@ -230,6 +232,8 @@ export const applications = sqliteTable(
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
     // The tab its links open in; null uses the workspace's default.
     linkTarget: text('link_target', { enum: ['current', 'new'] }),
+    // How much agents may do by themselves; null uses the workspace's choice.
+    agentAccess: text('agent_access', { enum: ['draft', 'ask', 'direct'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -1336,6 +1340,32 @@ export const agentEvents = sqliteTable(
     check(
       'agent_events_event',
       sql`${table.event} in ('connected', 'disconnected')`,
+    ),
+  ],
+);
+
+/**
+ * How much a person lets their agents do by themselves. Append-only: the last
+ * choice is the one that counts.
+ */
+export const agentAccessChoices = sqliteTable(
+  'agent_access_choices',
+  {
+    id: text().primaryKey(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    access: text({ enum: ['draft', 'ask', 'direct'] }).notNull(),
+    executionId: text('execution_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index('agent_access_choices_actor_idx').on(table.actorId, table.createdAt),
+    check(
+      'agent_access_choices_access',
+      sql`${table.access} in ('draft', 'ask', 'direct')`,
     ),
   ],
 );
