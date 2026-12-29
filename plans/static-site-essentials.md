@@ -150,7 +150,7 @@ Tests cover: refused names and suffixes; another project's code; two projects pr
 
 ## Themes through an agent (MCP)
 
-An MCP server lets someone's own agent read a theme and propose a new one, and the import wizard gets a **For your agent** source with a prompt to copy. A proposal opens as a draft that the person saves. This is step 1 of the [agents and chat plan](agents-and-chat.md), which has the design and what comes after it.
+An MCP server lets someone's own agent read a theme and propose a new one, and the import wizard gets a **For your agent** source with a prompt to copy. A proposal opens as a draft that the person saves, or lets the agent save. This is step 1 of the [agents and chat plan](agents-and-chat.md), which has the design and what comes after it.
 
 ## Done when
 

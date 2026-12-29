@@ -2,7 +2,6 @@ export { adaptDocument, adapts, adaptTheme, widens } from './adapt';
 export {
   type AgentAccess,
   agentAccess,
-  agentAccessIn,
   defaultAgentAccess,
 } from './agent-access';
 export {

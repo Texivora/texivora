@@ -8,10 +8,9 @@ import {
 import {
   AccessDeniedError,
   type AgentAccess,
-  agentAccessIn,
   defaultAgentAccess,
 } from '@texivora/kernel';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -23,6 +22,7 @@ import { disconnectStatements, isRecorded } from '../agents/connections';
 import { agentPermissions } from '../agents/permissions';
 import { Config } from '../config/config';
 import { Actor } from './actor';
+import { chosenAccess } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -40,19 +40,6 @@ const makeAgents = Effect.gen(function* () {
       ? Effect.fail(new AccessDeniedError(undefined))
       : Effect.void,
   );
-
-  /** What a person chose for their own agents, or nothing yet. */
-  function chosenAccess(actorId: string) {
-    return db
-      .select({ access: agentAccessChoices.access })
-      .from(agentAccessChoices)
-      .where(eq(agentAccessChoices.actorId, actorId))
-      .orderBy(
-        desc(agentAccessChoices.createdAt),
-        desc(sql`${agentAccessChoices}.rowid`),
-      )
-      .limit(1);
-  }
 
   /** What the consent screen says about the agent that asks. */
   const describe = Effect.fnUntraced(function* (id: string, scope: string) {
@@ -82,7 +69,11 @@ const makeAgents = Effect.gen(function* () {
         .orderBy(asc(oauthConsent.createdAt), asc(sql`${oauthConsent}.rowid`)),
     );
 
-    const [chosen] = yield* query(() => chosenAccess(actor.id));
+    const chosen = yield* query(() =>
+      db.get<{ access: AgentAccess | null }>(
+        sql`SELECT ${chosenAccess(actor.id)} AS access`,
+      ),
+    );
     const address = agentAddress(new URL(BETTER_AUTH_URL).origin);
 
     return {
@@ -109,28 +100,6 @@ const makeAgents = Effect.gen(function* () {
         executionId: execution.id,
       }),
     );
-  });
-
-  /** How the person's agents work in a project. */
-  const accessIn = Effect.fnUntraced(function* (projectId: string) {
-    const actor = yield* Actor;
-    const [choices] = yield* query(() =>
-      db
-        .select({
-          project: applications.agentAccess,
-          workspace: workspaces.agentAccess,
-          person: sql<AgentAccess | null>`(${chosenAccess(actor.id)})`,
-        })
-        .from(applications)
-        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
-        .where(eq(applications.id, projectId)),
-    );
-
-    if (!choices) {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
-    }
-
-    return agentAccessIn(choices);
   });
 
   const setAccess = Effect.fnUntraced(function* (access: AgentAccess) {
@@ -203,7 +172,6 @@ const makeAgents = Effect.gen(function* () {
     describe,
     list,
     disconnect,
-    accessIn,
     setAccess,
     setWorkspaceAccess,
     setProjectAccess,

@@ -213,6 +213,7 @@ const memberCalls = {
     discard: () => operations.appDrafts.discard({ projectId: id, draftId: id }),
   },
   drafts: {
+    apply: () => operations.drafts.apply({ projectId: id, draftId: id }),
     checkTheme: () =>
       operations.drafts.checkTheme({ projectId: id, theme: starterTheme() }),
     proposeTheme: () =>

@@ -1,3 +1,4 @@
+import type { AgentAccess } from '@texivora/kernel';
 import { z } from 'zod';
 
 export const projectInput = z.strictObject({
@@ -27,6 +28,25 @@ export function answer(value: unknown, ...texts: string[]) {
       text,
     })),
   };
+}
+
+const whenDone: Record<AgentAccess, string> = {
+  draft:
+    'Give the person the address in reviewAt. They decide what is saved, and apply_draft is refused.',
+  ask: 'Give the person the address in reviewAt. Only if they asked you to save it yourself, call apply_draft instead.',
+  direct:
+    'The person lets you save your work, so call apply_draft. Then tell them what you saved and what waits for them at the address in reviewAt.',
+};
+
+/** A new draft, with what becomes of it once the agent is done. */
+export function startedDraft({
+  access,
+  ...draft
+}: {
+  access: AgentAccess;
+  reviewAt: string;
+}) {
+  return answer({ ...draft, whenDone: whenDone[access] });
 }
 
 /** Says whether something only left the draft, or is deleted later. */

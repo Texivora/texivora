@@ -1,4 +1,8 @@
-import { type ProjectTheme, starterTheme } from '@texivora/kernel';
+import {
+  type ProjectTheme,
+  projectTheme,
+  starterTheme,
+} from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import {
   acceptChanges,
@@ -50,6 +54,18 @@ it('takes only what a proposal changes or adds', () => {
     changes: true,
     warnings: [],
   });
+});
+
+it('makes a theme that can be saved, also from tokens without a role', () => {
+  const proposed = {
+    ...saved,
+    spacing: saved.spacing.map((token) => ({
+      ...token,
+      value: token.value + 1,
+    })),
+  };
+
+  expect(projectTheme.parse(accept(saved, proposed))).toEqual(proposed);
 });
 
 it('finds a token by what it is for when its ID differs', () => {

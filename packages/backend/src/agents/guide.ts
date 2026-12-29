@@ -94,7 +94,7 @@ root stack: width 1440, height hug (min 1024), align stretch
 export const buildingGuide = `
 ## Building a new app
 
-1. Read the theme with read_theme, and use its tokens. If the app needs other colors or text styles, propose the theme first with propose_theme: pages can only use its new tokens once the person has saved it.
+1. Read the theme with read_theme, and use its tokens. If the app needs other colors or text styles, propose the theme first with propose_theme: pages can only use its new tokens once it is saved, by the person or, where \`whenDone\` lets you, with apply_draft.
 2. Start the app with create_app, and create its other pages with create_page. Pages link to each other by ID, so create all of them before the links.
 3. Make a component with create_component for what is on more than one page, such as the header and the footer, and for what repeats on a page, such as a card. Then pages hold copies of it.
 4. Put content that there is more than one of and that people keep editing, such as posts, projects or team members, in a collection with create_collection and create_items. Make the variables that read it with create_variable. What is written once stays on its page.
@@ -102,6 +102,7 @@ export const buildingGuide = `
 6. Build each page section by section with edit_page. Keep the edits of one section together in one call.
 7. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
 8. Give the person the address in reviewAt. They look through the app there and add it to the project, all of its pages or some. They publish it themselves later. You can keep editing until they decide. Pages they leave out stay in the draft, which then changes the app that is there.
+9. Where \`whenDone\` of create_app lets you, save the app yourself with apply_draft instead. Finish it and look at every page first. The person still publishes it.
 
 To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words and images. Say what you left out. Keep the addresses of its pages where you can, and send the others to their new ones with edit_redirects.
 
@@ -188,11 +189,12 @@ For example, a section with a heading, two cards beside each other and a button:
 1. Start with edit_app and the ID of the app from read_project. If read_project lists a draft with that \`appId\` that you started before and the person still wants, go on with that one instead.
 2. Look at a page with read_page and take_screenshot before you change it, and a component with read_component. Give them the draft's ID.
 3. Change a page with edit_page. What is on several pages, such as a header, is a component: change it once with edit_component, and every copy follows. Change only what the person asked for: they compare everything before and after, and whatever else moved is in their way. Keep the IDs of elements, so the comparison can say what changed. So change an element rather than remove it and add another.
-4. A draft can also have new pages, components, collections and images. The app gets them when the person accepts.
+4. A draft can also have new pages, components, collections and images. The app gets them when the draft is saved.
 5. What a page shows of a variable is changed with edit_variable, such as how many posts, which ones and in what order. It changes on every page that shows it. To show something else on one page only, make a variable of its own with create_variable.
 6. edit_collection changes a collection the project has, with its fields. Every app of the project and every item gets that, so say what it empties, which the answer warns you about. To add a required field, add it without \`required\`, fill it in for every live item with edit_item, and then make it required.
 7. Content comes from collections. edit_item changes an item, create_items adds to a collection, and both are about live items. A published site shows them as soon as the person accepts, so tell them.
 8. Look at every page you changed with take_screenshot, and after a change to a component, a variable or a collection at the pages that show it. Give the person the address in reviewAt with a line about each change. They accept all of them or some. The others stay in the draft for you to change, and undo_change takes one of them back.
 9. When a page gets another address or goes, send its old one to a new one with edit_redirects. rename_app changes what the app is called in Texivora.
 10. remove_page, remove_component, remove_variable, remove_collection, remove_item and remove_image delete what the project has, once the person accepts that. Studio cannot bring it back, so delete only what they asked you to. What still uses it has to change first, in the same draft, and the answer says what that is.
+11. Where \`whenDone\` of edit_app lets you, save your changes yourself with apply_draft once you looked at them. What deletes something the project has, what a published site has at once, such as items and redirects, and what someone saved again since you started stays in the draft. Tell the person what you saved, and give them the address in reviewAt for what waits.
 `;

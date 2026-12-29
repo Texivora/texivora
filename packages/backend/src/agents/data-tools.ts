@@ -59,7 +59,7 @@ const itemEditInput = itemInput.extend({
     .boolean()
     .optional()
     .describe(
-      'Whether sites show it once the person accepts it. Left out, that stays as it is.',
+      'Whether sites show it once it is saved. Left out, that stays as it is.',
     ),
 });
 const source = writtenSource.describe(
@@ -164,7 +164,7 @@ export function registerDataTools(
     {
       title: 'Add items to a collection',
       description:
-        'Adds items to a collection, all of them or none. In a draft from edit_app, that can also be a collection the project has already. A draft holds up to 200 new and changed items. Use the real content the person gave you. They are published when the person accepts them.',
+        'Adds items to a collection, all of them or none. In a draft from edit_app, that can also be a collection the project has already. A draft holds up to 200 new and changed items. Use the real content the person gave you. They are published when they are saved.',
       inputSchema: newItemsInput,
       annotations: writes,
     },

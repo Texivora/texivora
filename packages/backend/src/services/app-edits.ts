@@ -24,11 +24,12 @@ import {
   type Variable,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
+import { readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
@@ -119,7 +120,15 @@ function addressedPage(page: DraftPage, saved: SavedPage) {
 
 /** What a draft changes about the app itself, with what it has now. */
 type Settings = {
-  name: { id: string; name: string; before: string } | undefined;
+  name:
+    | {
+        id: string;
+        name: string;
+        /** What the app was called when the agent named it. */
+        base: string | number | null;
+        before: string;
+      }
+    | undefined;
   redirects:
     | {
         id: string;
@@ -128,6 +137,24 @@ type Settings = {
         before: readonly SiteRedirect[];
       }
     | undefined;
+};
+
+/** What an open draft changes beside the pages of its app. */
+type OpenedChanges = {
+  drafted: Pick<DraftContents, 'components' | 'variables' | 'collections'>;
+  items: ItemEdits;
+  removals: readonly Removal[];
+  settings: Settings;
+  savedCollections: readonly SavedCollection[];
+};
+
+/** The same with its pages, beside all of it that the project has now. */
+type OpenedDraft = OpenedChanges & {
+  draft: Draft;
+  pages: readonly DraftPage[];
+  saved: readonly SavedPage[];
+  components: readonly Component[];
+  variables: readonly Variable[];
 };
 
 /** Each redirect that a draft adds, changes or takes out. */
@@ -164,6 +191,128 @@ function changesItems(before: SavedCollection, fields: CollectionFields) {
 /** Whether something in a draft changes what the project has already. */
 function isChange({ base }: { base?: string | number | undefined }) {
   return base !== undefined;
+}
+
+/** What a draft changes beside pages, each to accept or leave out. */
+function changesBeside({
+  drafted,
+  items,
+  removals,
+  settings: { name, redirects },
+}: OpenedChanges) {
+  return [
+    ...[
+      ...drafted.components,
+      ...drafted.variables,
+      ...drafted.collections,
+    ].filter(isChange),
+    ...items.items.map((item) => ({
+      id: item.id,
+      name: itemName(
+        items.collections.find(({ id }) => id === item.collectionId)!.fields,
+        item,
+      ),
+    })),
+    ...removals,
+    ...(name ? [name] : []),
+    ...(redirects ? [{ id: redirects.id, name: settingNames.redirects }] : []),
+  ].map((change) => ({ id: change.id, name: change.name }));
+}
+
+/** What is new in a draft beside pages, which is saved with the first of it. */
+function addedBeside({
+  draft,
+  drafted: { components, variables, collections },
+}: Pick<OpenedDraft, 'draft' | 'drafted'>) {
+  return [
+    ...[...components, ...variables, ...collections].filter(
+      (item) => !isChange(item),
+    ),
+    ...draft.images,
+  ];
+}
+
+/** Whether saving a changed collection takes something from it or from sites. */
+function takesAway(before: SavedCollection, after: DraftCollection) {
+  return (
+    before.slug !== after.slug ||
+    before.fields.some(
+      ({ id }) => !after.fields.some((field) => field.id === id),
+    ) ||
+    changesItems(before, [...after.fields])
+  );
+}
+
+/**
+ * The IDs of what was saved again since an agent started from it. A person
+ * sees that in the review, and can still choose what the agent made.
+ */
+function outdatedChanges({
+  pages,
+  saved,
+  components,
+  variables,
+  savedCollections,
+  drafted,
+  items,
+  settings: { name },
+}: OpenedDraft) {
+  const versions = new Map<string, string | number>([
+    ...saved.map(({ id, revision }) => [id, revision] as const),
+    ...components.map((item) => [item.id, componentVersion(item)] as const),
+    ...variables.map((item) => [item.id, variableVersion(item)] as const),
+    ...savedCollections.map(({ id, revision }) => [id, revision] as const),
+    ...items.items.flatMap(({ before }) =>
+      before ? [[before.id, before.revision] as const] : [],
+    ),
+    ...(name ? [[name.id, name.before] as const] : []),
+  ]);
+
+  return [
+    ...pages,
+    ...drafted.components,
+    ...drafted.variables,
+    ...drafted.collections,
+    ...items.items,
+    ...(name ? [{ id: name.id, base: name.base ?? '' }] : []),
+  ]
+    .filter((item) => isChange(item) && item.base !== versions.get(item.id))
+    .map(({ id }) => id);
+}
+
+/**
+ * What an agent cannot save by itself, wherever it works, and why: what
+ * replaces newer work, what deletes something, and what a published site
+ * shows at once.
+ */
+function waitingChanges(opened: OpenedDraft) {
+  const { drafted, items, removals, settings, savedCollections } = opened;
+  const collections = drafted.collections.filter((item) => {
+    const before = savedCollections.find(({ id }) => id === item.id);
+
+    return before && takesAway(before, item);
+  });
+  const shown = items.items.filter(
+    ({ published, before }) => published || before?.published,
+  );
+
+  return new Map([
+    ...outdatedChanges(opened).map(
+      (id) =>
+        [
+          id,
+          'Someone saved it again since you started, and this would replace that.',
+        ] as const,
+    ),
+    ...removals.map(({ id }) => [id, 'It deletes something.'] as const),
+    ...collections.map(
+      ({ id }) =>
+        [id, 'It can take values or an address away from items.'] as const,
+    ),
+    ...[...shown, ...(settings.redirects ? [settings.redirects] : [])].map(
+      ({ id }) => [id, 'A published site has it at once.'] as const,
+    ),
+  ]);
 }
 
 /**
@@ -572,6 +721,7 @@ const makeAppEdits = Effect.gen(function* () {
       name: draft.renamed && {
         id: draft.renamed.id,
         name: draft.renamed.name,
+        base: draft.renamed.base,
         before: name,
       },
       redirects: yield* readRedirects(draft),
@@ -737,6 +887,9 @@ const makeAppEdits = Effect.gen(function* () {
 
     return {
       draftId: id,
+      access: yield* readAgentAccess(projectId).pipe(
+        Effect.provideService(Database, database),
+      ),
       reviewAt: `${origin}/projects/${projectId}/drafts/${id}`,
       expiresAt: draftExpiry(now).toISOString(),
     };
@@ -1110,13 +1263,13 @@ const makeAppEdits = Effect.gen(function* () {
    * Saves what is chosen of the changes in a draft, with everything new that
    * the draft has for them to use. The others stay in the draft.
    */
-  const acceptEdits = Effect.fnUntraced(function* (
+  const accept = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    version: string,
+    opened: Effect.Success<ReturnType<typeof open>>,
     ids: readonly string[],
+    allowed: SQL = sql`TRUE`,
   ) {
-    yield* store.requirePerson;
     const { actor, audit, authorized } = yield* scope(projectId);
     const {
       draft,
@@ -1131,19 +1284,9 @@ const makeAppEdits = Effect.gen(function* () {
       states,
       pages,
       drafted: contained,
-      version: current,
-    } = yield* open(projectId, draftId);
+    } = opened;
     const partId = draft.app.id;
-    const changed = [
-      ...[
-        ...contained.components,
-        ...contained.variables,
-        ...contained.collections,
-      ].filter(isChange),
-      ...items.items,
-      ...removals,
-      ...[settings.name, settings.redirects].flatMap((item) => item ?? []),
-    ];
+    const changed = changesBeside(opened);
 
     function isChosen({ id }: { id: string }) {
       return ids.includes(id);
@@ -1153,11 +1296,7 @@ const makeAppEdits = Effect.gen(function* () {
     const left = [...pages, ...changed].filter((item) => !isChosen(item));
     const count = pages.length + changed.length - left.length;
 
-    if (
-      current !== version ||
-      count !== new Set(ids).size ||
-      (count === 0 && left.length > 0)
-    ) {
+    if (count !== new Set(ids).size || (count === 0 && left.length > 0)) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
@@ -1287,7 +1426,7 @@ const makeAppEdits = Effect.gen(function* () {
     const kept = JSON.stringify(leftIds);
 
     yield* commit(
-      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
+      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.
@@ -1351,7 +1490,69 @@ const makeAppEdits = Effect.gen(function* () {
     };
   });
 
-  return { startEdits, reviewEdits, previewSaved, acceptEdits };
+  const acceptEdits = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    version: string,
+    ids: readonly string[],
+  ) {
+    yield* store.requirePerson;
+    const opened = yield* open(projectId, draftId);
+
+    if (opened.version !== version) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
+    }
+
+    return yield* accept(projectId, draftId, opened, ids);
+  });
+
+  /**
+   * Lets the agent save what it changed, where the person allows that, except
+   * for what has to wait for them.
+   */
+  const applyEdits = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    allowed: SQL,
+  ) {
+    const opened = yield* open(projectId, draftId);
+    const waiting = waitingChanges(opened);
+    const changes = [...opened.pages, ...changesBeside(opened)];
+    const chosen = changes.filter(({ id }) => !waiting.has(id));
+    const isSaved = chosen.length > 0 || waiting.size === 0;
+
+    if (isSaved) {
+      yield* accept(
+        projectId,
+        draftId,
+        opened,
+        chosen.map(({ id }) => id),
+        allowed,
+      ).pipe(
+        Effect.catchIf(
+          (error) => error instanceof PageEditError && waiting.size > 0,
+          (error) =>
+            refuse(
+              `Nothing was saved. Some of the draft has to wait for the person, and the rest depends on it: ${error.message}`,
+            ),
+        ),
+      );
+    }
+
+    return {
+      appId: opened.draft.app.id,
+      saved: isSaved
+        ? [...chosen, ...addedBeside(opened)].map(({ name }) => name)
+        : [],
+      waiting: changes.flatMap(({ id, name }) => {
+        const why = waiting.get(id);
+
+        return why ? [{ id, name, why }] : [];
+      }),
+    };
+  });
+
+  return { startEdits, reviewEdits, previewSaved, acceptEdits, applyEdits };
 });
 
 export class AppEdits extends Context.Service<AppEdits>()(

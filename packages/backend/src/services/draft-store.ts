@@ -281,6 +281,10 @@ const makeDraftStore = Effect.gen(function* () {
           id: draftChanges.resourceId,
           revision: draftChanges.revision,
           name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
+          /** What it was made from, unless it is new. */
+          base: sql<
+            string | number | null
+          >`json_extract(${draftChanges.document}, '$.base')`,
           isNew:
             sql<boolean>`json_extract(${draftChanges.document}, '$.base') IS NULL`.mapWith(
               Boolean,

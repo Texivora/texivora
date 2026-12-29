@@ -17,6 +17,7 @@ import {
   projectInput,
   readOnly,
   removed,
+  startedDraft,
   writes,
 } from './tool';
 
@@ -224,11 +225,11 @@ export function registerBuildTools(
     {
       title: 'Start a new app',
       description:
-        'Starts a draft of a new web app with an empty Home page. Nothing in the project changes: the person looks through the draft at the address in reviewAt, which only they can open, and adds the app or discards it. Read the guide before you build.',
+        'Starts a draft of a new web app with an empty Home page. Nothing in the project changes: the person looks through the draft at the address in reviewAt, which only they can open, and adds the app or discards it. whenDone says whether you can add it yourself. Read the guide before you build.',
       inputSchema: appInput,
       annotations: writes,
     },
-    async (input) => answer(await operations.appDrafts.start(input)),
+    async (input) => startedDraft(await operations.appDrafts.start(input)),
   );
 
   server.registerTool(
@@ -236,12 +237,12 @@ export function registerBuildTools(
     {
       title: 'Start changing an app',
       description:
-        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, edit_component any component and edit_variable any variable it offers, and create_page adds a page. The app itself stays as it is: the person compares each of them before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
+        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, edit_component any component and edit_variable any variable it offers, and create_page adds a page. The app itself stays as it is: the person compares each of them before and after at the address in reviewAt, which only they can open, and accepts all of them or some. whenDone says whether you can save them yourself. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
       inputSchema: changedAppInput,
       annotations: writes,
     },
     async ({ projectId, appId }) =>
-      answer(
+      startedDraft(
         await operations.appDrafts.startEdits({ projectId, partId: appId }),
       ),
   );
@@ -304,7 +305,7 @@ export function registerBuildTools(
     {
       title: 'Edit a component of a draft',
       description:
-        'Changes a component, and with it every copy. Its edits are those of edit_page. In a draft from edit_app, that is any component the app offers: the draft has it from its first edit on. Its copies in other apps of the project change too, once the person accepts.',
+        'Changes a component, and with it every copy. Its edits are those of edit_page. In a draft from edit_app, that is any component the app offers: the draft has it from its first edit on. Its copies in other apps of the project change too, once the draft is saved.',
       inputSchema: componentEditInput,
       annotations: writes,
     },
@@ -329,7 +330,7 @@ export function registerBuildTools(
     {
       title: 'Rename an app',
       description:
-        'Changes what an app is called in Texivora. In a draft from edit_app, the app gets the name once the person accepts it, and its present name takes that back. Visitors do not see it: the texts and titles of pages are changed with edit_page. Only the owner of the workspace can rename apps.',
+        'Changes what an app is called in Texivora. In a draft from edit_app, the app gets the name once the draft is saved, and its present name takes that back. Visitors do not see it: the texts and titles of pages are changed with edit_page. Only the owner of the workspace can rename apps.',
       inputSchema: renameInput,
       annotations: writes,
     },

@@ -37,6 +37,7 @@ export const operations = [
     'read',
     'discard',
   ),
+  ...registerOperations('draft', 'apply'),
   ...registerOperations('app_drafts', 'list', 'clear'),
   ...registerOperations(
     'app_draft',

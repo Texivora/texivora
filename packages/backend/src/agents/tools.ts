@@ -8,7 +8,14 @@ import { registerDataTools } from './data-tools';
 import { agentInstructions } from './guide';
 import type { AgentPermission } from './permissions';
 import { designedProjects, registerReadTools } from './read-tools';
-import { answer, projectInput, readOnly } from './tool';
+import {
+  answer,
+  draftInput,
+  projectInput,
+  readOnly,
+  startedDraft,
+  writes,
+} from './tool';
 
 const noInput = z.strictObject({});
 const checkInput = projectInput.extend({
@@ -27,6 +34,21 @@ const proposeInput = checkInput.extend({
     .int()
     .positive()
     .describe('The revision read_theme gave, which the changes start from.'),
+});
+
+const applyInput = draftInput.extend({
+  draftId: z
+    .uuid()
+    .describe('The draft’s ID, from create_app, edit_app or propose_theme.'),
+  requested: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe(
+      'What the person wrote that asks you to save it yourself, in their own words. Leave it out if they did not.',
+    ),
 });
 
 /** How many values of one kind an agent gets from a website. */
@@ -161,7 +183,7 @@ function createAgentServer(
       {
         title: 'Propose a theme',
         description:
-          'Proposes a theme for this person to review. It changes nothing by itself: they choose in Texivora what to take, and save it. Start from read_theme and send the whole theme with your changes. Tokens keep their ID, name and role and are never removed, because pages use them. A new token needs a name and ID of its own, such as tok_color_gold, and no role. If the project has pages, look at one with your theme first, with take_screenshot. Then give the person the address in reviewAt, which only they can open.',
+          'Proposes a theme. It changes nothing by itself: the person chooses in Texivora what to take, and saves it, unless whenDone says that you can. Start from read_theme and send the whole theme with your changes. Tokens keep their ID, name and role and are never removed, because pages use them. A new token needs a name and ID of its own, such as tok_color_gold, and no role. If the project has pages, look at one with your theme first, with take_screenshot. Only the person can open the address in reviewAt.',
         inputSchema: proposeInput,
         annotations: {
           readOnlyHint: false,
@@ -171,9 +193,21 @@ function createAgentServer(
         },
       },
       async ({ projectId, revision, theme }) =>
-        answer(
+        startedDraft(
           await operations.drafts.proposeTheme({ projectId, revision, theme }),
         ),
+    );
+
+    server.registerTool(
+      'apply_draft',
+      {
+        title: 'Save a draft',
+        description:
+          'Saves a draft that you made in the project, where the person lets you: a new app, your changes to one, or a theme. Whether they do is in whenDone, which you got with the draft, and is checked again now. Finish the draft and look at it first. It publishes no site. Of your changes to an app, some stay in the draft for the person: what deletes something the project has, what a published site has at once, such as items and redirects, and what someone saved again since you started. They are in `waiting`, with why. Tell the person what you saved, and give them the address in reviewAt if anything waits. If the rest depends on what has to wait, nothing is saved. If the theme was saved again, propose it again.',
+        inputSchema: applyInput,
+        annotations: { ...writes, destructiveHint: true },
+      },
+      async (input) => answer(await operations.drafts.apply(input)),
     );
   }
 

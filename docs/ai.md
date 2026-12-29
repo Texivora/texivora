@@ -8,7 +8,7 @@ Capability engine is the single source for typed queries/actions/events used by 
 
 Modes: Ask (read), Plan (propose), Assist (approval), Agent (bounded permitted autonomy). Operation policy independent of mode: draft changes may be automatic; publish, delete, refunds, permissions, external side effects and sensitive operations require appropriate approval. Changesets provide diff, validation, preview, approval, apply/publish and restore. Irreversible operations separate from configuration rollback. Persist execution/tool traces with redaction; user opt-in to AI and separate memory controls. Limit tokens, cost, steps, retries and tool timeouts. Cancel/stop and human escalation.
 
-MVP: theme tools over MCP for approved agents, then tools to build an app's pages, components and data, then an opt-in chat through OpenRouter. Every change is a draft the person accepts, with audit and budget controls. No autonomous arbitrary code execution. Later AI plugin creation via declarative draft/test/publish workflow, and advanced agents. Vercel AI SDK is a candidate, not evaluated. Sensitive health data requires explicit policy/vendor review before use.
+MVP: theme tools over MCP for approved agents, then tools to build an app's pages, components and data, then an opt-in chat through OpenRouter. Every change starts as a draft, which the person accepts or lets their agent save, with audit and budget controls. No autonomous arbitrary code execution. Later AI plugin creation via declarative draft/test/publish workflow, and advanced agents. Vercel AI SDK is a candidate, not evaluated. Sensitive health data requires explicit policy/vendor review before use.
 
 ## Development sample generation
 
