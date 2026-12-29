@@ -132,7 +132,7 @@ const makeAssets = Effect.gen(function* () {
    * it, for anyone who can read the project.
    */
   const listAssets = Effect.fnUntraced(function* (projectId: string) {
-    yield* applications.requireApplication(projectId, 'read');
+    yield* applications.requireApplication(projectId, 'project.view');
     const [assets, pages] = yield* Effect.all([
       database.query(() =>
         db
@@ -167,7 +167,7 @@ const makeAssets = Effect.gen(function* () {
     assetId: string,
   ) {
     const actor = yield* Actor;
-    yield* applications.requireApplication(projectId, 'read');
+    yield* applications.requireApplication(projectId, 'project.view');
     const [asset] = yield* database.query(() =>
       db
         .select({ key: projectAssets.key })
@@ -196,7 +196,10 @@ const makeAssets = Effect.gen(function* () {
     upload: AssetUpload,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'images.edit',
+    );
 
     if ((yield* activeCount(projectId)) >= maximumAssets) {
       return yield* Effect.fail(new AssetLimitError({ limit: maximumAssets }));
@@ -220,7 +223,7 @@ const makeAssets = Effect.gen(function* () {
     yield* storage.put(key, upload.bytes, upload.contentType);
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'images.edit')} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
         [
           db.insert(projectAssets).values(record),
           db.insert(auditEvents).values({
@@ -271,7 +274,10 @@ const makeAssets = Effect.gen(function* () {
     assetId: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'images.edit',
+    );
     const [asset] = yield* database.query(() =>
       db
         .select({ key: projectAssets.key })
@@ -290,7 +296,7 @@ const makeAssets = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
+      sql`${hasProjectPermission(actor.id, projectId, 'images.edit')} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
       [
         db
           .update(projectAssets)

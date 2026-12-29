@@ -148,7 +148,7 @@ const makeAgents = Effect.gen(function* () {
     const actor = yield* Actor;
     const { workspaceId } = yield* applicationsService.requireApplication(
       projectId,
-      'manage',
+      'project.manage',
     );
     yield* commit(ownsWorkspace(actor.id, workspaceId), [
       db

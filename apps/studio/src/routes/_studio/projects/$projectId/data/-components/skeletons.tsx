@@ -159,7 +159,7 @@ export function CollectionSkeleton() {
 
 /** The Data screen's shape while its collections load. */
 export function DataSkeleton() {
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
 
   return (
     <DataLayout role='status' aria-label='Loading collections'>
@@ -178,7 +178,7 @@ export function DataSkeleton() {
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
-            {canDesign && (
+            {canEditData && (
               <Button
                 disabled
                 size='sm'
@@ -191,7 +191,7 @@ export function DataSkeleton() {
             )}
           </SidebarGroup>
         </SidebarContent>
-        {canDesign && (
+        {canEditData && (
           <SidebarFooter className='h-14 shrink-0 justify-center border-t'>
             <SidebarMenuButton disabled>
               <Workflow />

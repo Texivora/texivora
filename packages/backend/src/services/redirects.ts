@@ -94,7 +94,7 @@ const makeRedirects = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    yield* applications.requireApplication(projectId, 'design');
+    yield* applications.requireApplication(projectId, 'redirects.edit');
     const site = yield* requireSite(projectId, partId);
 
     return yield* redirectsOf(site.id);
@@ -110,7 +110,10 @@ const makeRedirects = Effect.gen(function* () {
     input: unknown,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'redirects.edit',
+    );
     const redirect = yield* readRedirect(input);
     const site = yield* requireSite(projectId, partId);
     const [saved, pages] = yield* Effect.all(
@@ -144,7 +147,7 @@ const makeRedirects = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND (SELECT count(*) FROM site_redirects WHERE target_id = ${site.id} AND source <> ${redirect.source}) < ${maximumRedirects}`,
+      sql`${hasProjectPermission(actor.id, projectId, 'redirects.edit')} AND (SELECT count(*) FROM site_redirects WHERE target_id = ${site.id} AND source <> ${redirect.source}) < ${maximumRedirects}`,
       [
         db
           .insert(siteRedirects)
@@ -166,11 +169,14 @@ const makeRedirects = Effect.gen(function* () {
     source: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'redirects.edit',
+    );
     const site = yield* requireSite(projectId, partId);
 
     yield* database.commit(
-      hasProjectPermission(actor.id, projectId, 'design'),
+      hasProjectPermission(actor.id, projectId, 'redirects.edit'),
       [
         db
           .delete(siteRedirects)

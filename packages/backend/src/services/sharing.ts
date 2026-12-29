@@ -73,7 +73,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'share',
+      'project.share',
     );
     const recipient = email.toLowerCase();
     // Someone with access changes role from the access list; a second
@@ -190,7 +190,10 @@ const makeSharing = Effect.gen(function* () {
 
   const listAccess = Effect.fnUntraced(function* (applicationId: string) {
     const { id: actorId } = yield* Actor;
-    yield* applicationsService.requireApplication(applicationId, 'share');
+    yield* applicationsService.requireApplication(
+      applicationId,
+      'project.share',
+    );
     const grants = yield* database.query(() =>
       db
         .select({
@@ -237,7 +240,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'share',
+      'project.share',
     );
     const recipient = sql`SELECT lower(email) FROM users WHERE id = ${target.userId ?? ''}`;
     yield* database.commit(ownsApplication(actorId, applicationId), [
@@ -279,7 +282,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'share',
+      'project.share',
     );
     yield* database.commit(
       sql`${ownsApplication(actorId, applicationId)} AND EXISTS (SELECT 1 FROM application_grants WHERE application_id = ${applicationId} AND user_id = ${userId})`,

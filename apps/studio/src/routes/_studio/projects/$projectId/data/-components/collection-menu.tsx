@@ -129,7 +129,7 @@ function CollectionEntry({
   const backend = useBackendPart();
   const navigate = useNavigate();
   const { env } = dataRoute.useSearch();
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
   const [confirming, setConfirming] = useState(false);
   // Rename starts once the menu has closed and given focus back.
   const renameNext = useRef(false);
@@ -186,7 +186,7 @@ function CollectionEntry({
             Open in new tab
           </NewTabLink>
         </ContextMenuItem>
-        {canDesign && (
+        {canEditData && (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem
@@ -261,9 +261,9 @@ function CollectionEntry({
 /** The query editor, for those who can read development data. */
 function QueryEntry() {
   const dock = useQueryDock();
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
 
-  if (!canDesign) {
+  if (!canEditData) {
     return null;
   }
 
@@ -306,7 +306,7 @@ export function CollectionMenu({
   collections: ProjectCollection[];
   shown: ProjectCollection | undefined;
 }) {
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
   const [renaming, setRenaming] = useState<string>();
 
   return (
@@ -331,7 +331,7 @@ export function CollectionMenu({
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
-          {canDesign && (
+          {canEditData && (
             <SidebarMenuButton
               asChild
               className='justify-start text-muted-foreground'

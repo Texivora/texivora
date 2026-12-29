@@ -137,7 +137,7 @@ export const Route = createFileRoute(
     );
 
     // Someone who cannot design never sees the editor, or that it exists.
-    if (project && !roleAllows(project.role, 'design')) {
+    if (project && !roleAllows(project.role, 'pages.edit')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId: params.projectId },
@@ -148,7 +148,7 @@ export const Route = createFileRoute(
     if (
       project &&
       isOpenApp(project.parts, params.partId) &&
-      roleAllows(project.role, 'design')
+      roleAllows(project.role, 'pages.edit')
     ) {
       // The page itself is asked for first, before what surrounds it.
       const page = loadPage(context.queryClient, params, preload);
@@ -209,7 +209,7 @@ function PageEditorContent() {
   const project = projects.data?.find((item) => item.id === projectId);
   const workspaces = useQuery(workspaceQueryOptions());
   // Unknown until the project list loads.
-  const canEdit = project ? roleAllows(project.role, 'design') : undefined;
+  const canEdit = project ? roleAllows(project.role, 'pages.edit') : undefined;
   const supported = !!project && isOpenApp(project.parts, partId);
   const appearance = useQuery(appearanceQueryOptions);
   // A link that names no view opens the one chosen for this project.

@@ -52,7 +52,7 @@ function makeJobs(workflow?: SampleWorkflow) {
       const actor = yield* Actor;
       const project = yield* applicationsService.requireApplication(
         input.projectId,
-        'design',
+        'data.edit',
       );
       const collection = yield* collections.getCollection(
         input.projectId,
@@ -81,7 +81,7 @@ function makeJobs(workflow?: SampleWorkflow) {
         const allowed = hasProjectPermission(
           actor.id,
           input.projectId,
-          'design',
+          'data.edit',
         );
         yield* database.commit(
           sql`${allowed} AND NOT EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id}) AND EXISTS (SELECT 1 FROM project_collections c JOIN project_parts p ON p.id = c.part_id WHERE c.id = ${input.collectionId} AND c.application_id = ${input.projectId} AND c.part_id = ${input.partId} AND c.revision = ${collection.revision} AND c.deleted_at IS NULL AND p.archived_at IS NULL)`,
@@ -144,14 +144,14 @@ function makeJobs(workflow?: SampleWorkflow) {
         return yield* Effect.fail(new AccessDeniedError(undefined));
       }
 
-      yield* applicationsService.requireApplication(job.projectId, 'design');
+      yield* applicationsService.requireApplication(job.projectId, 'data.edit');
       const command =
         input.action === 'pause'
           ? 'paused'
           : input.action === 'stop'
             ? 'stopped'
             : 'active';
-      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'design')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`AND (status IN ('completed', 'failed') OR command = 'stopped')` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
+      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'data.edit')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`AND (status IN ('completed', 'failed') OR command = 'stopped')` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
       yield* database.commit(allowed, [
         db
           .update(backgroundJobs)
@@ -231,7 +231,7 @@ function makeJobs(workflow?: SampleWorkflow) {
               hasProjectPermission(
                 actor.id,
                 sql`background_jobs.project_id`,
-                'design',
+                'data.edit',
               ),
             ),
           )

@@ -310,3 +310,4 @@ Agreed on 2026-12-28.
 - **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
+- **Step 3 is under way.** Every operation names its action. Roles that a workspace makes itself are next, then giving them to people, and then locks.

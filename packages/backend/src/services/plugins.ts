@@ -111,7 +111,7 @@ const makePlugins = Effect.gen(function* () {
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
     const { workspaceId } = yield* applications.requireApplication(
       projectId,
-      'read',
+      'project.view',
     );
     const listed = yield* listReady(workspaceId, projectId);
     const installed = yield* installations(projectId, listed);
@@ -182,7 +182,7 @@ const makePlugins = Effect.gen(function* () {
     const actor = yield* Actor;
     const { workspaceId } = yield* applications.requireApplication(
       projectId,
-      'design',
+      'plugins.install',
     );
     const own = yield* listReady(workspaceId, projectId);
     const plugin = own.find(({ id, offered }) => id === pluginId && offered);
@@ -208,7 +208,7 @@ const makePlugins = Effect.gen(function* () {
     );
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'plugins.install')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -354,7 +354,10 @@ const makePlugins = Effect.gen(function* () {
     installationId: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'plugins.install',
+    );
     const installed = yield* installations(
       projectId,
       yield* listReady(project.workspaceId, projectId),
@@ -380,7 +383,7 @@ const makePlugins = Effect.gen(function* () {
 
     yield* refuseUsed;
     const removal = database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${pluginInUse(projectId, pluginId)}`,
+      sql`${hasProjectPermission(actor.id, projectId, 'plugins.install')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${pluginInUse(projectId, pluginId)}`,
       [
         db
           .delete(pluginInstallations)

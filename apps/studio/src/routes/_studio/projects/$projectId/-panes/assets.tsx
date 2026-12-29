@@ -70,8 +70,8 @@ import {
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const assetsRoute = getRouteApi('/_studio/projects/$projectId/assets');
 
-function emptyDescription(canDesign: boolean) {
-  if (canDesign) {
+function emptyDescription(canEditImages: boolean) {
+  if (canEditImages) {
     return `Upload or drop a ${assetRule}. Every app in this project can use it.`;
   }
 
@@ -95,9 +95,9 @@ function AssetUsage({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
   // The editor is for owners on wider screens, and closed for archived apps;
   // anyone else sees where the image is used without a link there.
-  const canDesign = useProjectPermission('design');
+  const canEditImages = useProjectPermission('images.edit');
   const isMobile = useIsMobile();
-  const canEdit = canDesign && !isMobile;
+  const canEdit = canEditImages && !isMobile;
   // Pages of different apps can share a name, so name the app when the
   // image is used in more than one.
   const apps = new Set(asset.usedOn.map((usage) => usage.partId));
@@ -314,7 +314,7 @@ function AssetDeleteControl({
 /** One image: click to preview it, right-click for its actions. */
 function AssetCard({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
-  const canDesign = useProjectPermission('design');
+  const canEditImages = useProjectPermission('images.edit');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
   // Delete from the menu moves focus to the card's confirm button once the
@@ -355,7 +355,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
                 {assetDetails(asset)}
               </p>
             </div>
-            {canDesign && (
+            {canEditImages && (
               <AssetDeleteControl
                 asset={asset}
                 confirming={confirming}
@@ -390,7 +390,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
             Download
           </a>
         </ContextMenuItem>
-        {canDesign && (
+        {canEditImages && (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem
@@ -510,7 +510,7 @@ function AssetPreviewActions({
   onDeleted: () => void;
 }) {
   const { projectId } = projectRoute.useParams();
-  const canDesign = useProjectPermission('design');
+  const canEditImages = useProjectPermission('images.edit');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
 
@@ -522,7 +522,7 @@ function AssetPreviewActions({
           Download
         </a>
       </Button>
-      {canDesign && (
+      {canEditImages && (
         <div className='flex items-center gap-1 rounded-md'>
           <AssetDeleteControl
             key={asset.id}
@@ -658,14 +658,14 @@ function AssetLibrary() {
   const { projectId } = projectRoute.useParams();
   const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
   const pending = usePendingUploads();
-  const canDesign = useProjectPermission('design');
+  const canEditImages = useProjectPermission('images.edit');
 
   if (assets.length === 0 && pending.length === 0) {
     return (
       <PaneEmpty
         icon={<ImageIcon />}
         title='No images yet'
-        description={emptyDescription(canDesign)}
+        description={emptyDescription(canEditImages)}
       />
     );
   }
@@ -686,14 +686,14 @@ function AssetLibrary() {
 const assetsState = paneState.createRenderState({
   state: 'default',
   render: function AssetsPage(props, { composables }) {
-    const canDesign = useProjectPermission('design');
+    const canEditImages = useProjectPermission('images.edit');
     const { uploadFiles, pending } = useAssetUpload();
 
     return (
       <composables.Ref
         {...props}
         actions={
-          canDesign && (
+          canEditImages && (
             <AssetUploadButton
               pending={pending}
               onFiles={(files) => void uploadFiles(files)}
@@ -702,7 +702,7 @@ const assetsState = paneState.createRenderState({
         }
       >
         <AssetLibraryArea
-          disabled={!canDesign}
+          disabled={!canEditImages}
           onFiles={(files) => void uploadFiles(files)}
         >
           <AssetLibrary />

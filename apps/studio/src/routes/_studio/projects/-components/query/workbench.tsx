@@ -26,9 +26,9 @@ import { VariableQueryView } from './variable-query-view';
  * shortcut and no word of either.
  */
 export function QueryWorkbench({ children }: { children: ReactNode }) {
-  const canDesign = useProjectPermission('design');
+  const canEditData = useProjectPermission('data.edit');
 
-  if (!canDesign) {
+  if (!canEditData) {
     return (
       <div className='relative flex min-h-0 flex-1 flex-col'>{children}</div>
     );

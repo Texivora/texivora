@@ -111,7 +111,10 @@ const makeWorkspacePlugins = Effect.gen(function* () {
   /** Who asks, for a project in a workspace they own. */
   const scope = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'manage');
+    const project = yield* applications.requireApplication(
+      projectId,
+      'project.manage',
+    );
     const { workspaceId } = project;
 
     return {

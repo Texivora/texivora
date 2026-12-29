@@ -17,11 +17,14 @@ export {
 } from './appearance';
 export {
   type ApplicationAccess,
-  type ApplicationPermission,
   authorizeApplication,
+  draftActions,
   type ProjectAccessRole,
+  type ProjectAction,
   type ProjectRole,
+  projectAction,
   projectRole,
+  type RequiredActions,
   roleAllows,
   rolesWith,
 } from './authorization';

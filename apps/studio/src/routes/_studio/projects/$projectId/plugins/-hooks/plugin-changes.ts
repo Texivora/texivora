@@ -61,7 +61,7 @@ export function useRemovePlugin({ name }: ProjectPlugin) {
 /** Installs a plugin in every project of the workspace, if the person can. */
 export function useInstallForWorkspace(plugin: ProjectPlugin) {
   const { projectId } = projectRoute.useParams();
-  const canManage = useProjectPermission('manage');
+  const canManage = useProjectPermission('project.manage');
   const { id, name, installation, offeredToAll } = plugin;
   const install = useMutation({
     ...installForWorkspaceMutationOptions(projectId),
@@ -79,8 +79,8 @@ export function useInstallForWorkspace(plugin: ProjectPlugin) {
 
 /** Whether the person can remove the plugin from where it is installed. */
 export function useCanRemove({ installation }: ProjectPlugin) {
-  const canDesign = useProjectPermission('design');
-  const canManage = useProjectPermission('manage');
+  const canDesign = useProjectPermission('plugins.install');
+  const canManage = useProjectPermission('project.manage');
 
   return installation?.forWorkspace
     ? canManage

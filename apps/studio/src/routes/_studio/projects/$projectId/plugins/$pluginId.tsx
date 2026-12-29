@@ -24,8 +24,12 @@ export const Route = createFileRoute(
       context.queryClient.ensureQueryData(pluginsQueryOptions(projectId)),
     ]);
     const project = projects.find(({ id }) => id === projectId);
-    const canDesign = project ? roleAllows(project.role, 'design') : false;
-    const canManage = project ? roleAllows(project.role, 'manage') : false;
+    const canDesign = project
+      ? roleAllows(project.role, 'plugins.install')
+      : false;
+    const canManage = project
+      ? roleAllows(project.role, 'project.manage')
+      : false;
     const found = offeredPlugins(plugins, canDesign).some((plugin) =>
       isPluginAt(plugin, pluginId),
     );

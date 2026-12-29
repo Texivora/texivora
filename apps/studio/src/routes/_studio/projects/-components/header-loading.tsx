@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
+import { draftActions } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -46,10 +47,10 @@ function DisabledButton(props: ComponentProps<typeof Button>) {
 /** The page's name, or which data is shown. */
 function HeadingLoading() {
   const screen = useProjectScreen();
-  const canDesign = useProjectPermission('design');
+  const canEditPages = useProjectPermission('pages.edit');
   const backend = useBackendPart();
 
-  if (screen === 'canvas' && canDesign) {
+  if (screen === 'canvas' && canEditPages) {
     return <Skeleton aria-hidden='true' className='h-8 w-54' />;
   }
 
@@ -108,25 +109,27 @@ function ThemeActions() {
 
 function PageActions() {
   const screen = useProjectScreen();
-  const canDesign = useProjectPermission('design');
-
-  if (screen === 'plugins') {
-    return <PluginsActions />;
-  }
-
-  if (!canDesign) {
-    return null;
-  }
+  const canEditTheme = useProjectPermission('theme.edit');
+  const canEditImages = useProjectPermission('images.edit');
+  const canOpenDrafts = useProjectPermission(draftActions);
 
   switch (screen) {
+    case 'plugins':
+      return <PluginsActions />;
     case 'theme':
-      return <ThemeActions />;
+      return canEditTheme && <ThemeActions />;
     case 'assets':
       return (
-        <AssetUploadButton disabled pending={false} onFiles={() => undefined} />
+        canEditImages && (
+          <AssetUploadButton
+            disabled
+            pending={false}
+            onFiles={() => undefined}
+          />
+        )
       );
     case 'drafts':
-      return <DraftActionsLoading />;
+      return canOpenDrafts && <DraftActionsLoading />;
     default:
       return null;
   }
@@ -158,9 +161,9 @@ function PageLoading() {
 /** Whether the bar has the controls of the editor. */
 function useOpensEditor() {
   const screen = useProjectScreen();
-  const canDesign = useProjectPermission('design');
+  const canEditPages = useProjectPermission('pages.edit');
 
-  return screen === 'canvas' && canDesign;
+  return screen === 'canvas' && canEditPages;
 }
 
 /** The canvas's views, placeholders and zoom. */

@@ -49,14 +49,15 @@ export function StudioCommand() {
   const { projectCreation } = useRouteContext({ from: '/_studio' });
   // Projects the account manages, which parts are added to.
   const ownedProjects =
-    projects.data?.filter((project) => roleAllows(project.role, 'manage')) ??
-    [];
+    projects.data?.filter((project) =>
+      roleAllows(project.role, 'project.manage'),
+    ) ?? [];
   // Projects you design with an open app, whose first app new pages are
   // added to.
   const appProjects = (projects.data ?? []).flatMap((project) => {
     const app = selectedApp(project.parts);
 
-    return app && roleAllows(project.role, 'design')
+    return app && roleAllows(project.role, 'pages.edit')
       ? [{ ...project, app }]
       : [];
   });

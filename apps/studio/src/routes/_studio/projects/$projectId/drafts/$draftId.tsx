@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { draftActions, roleAllows } from '@texivora/kernel';
 import { z } from 'zod';
 import { loadStudioData } from '../../../-utils/queries';
 import { renderProjectPane } from '../-layout';
@@ -31,7 +31,7 @@ export const Route = createFileRoute(
     const project = applications.find(({ id }) => id === projectId);
 
     // Only someone who designs in the project has drafts there.
-    if (project && !roleAllows(project.role, 'design')) {
+    if (project && !roleAllows(project.role, draftActions)) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId },

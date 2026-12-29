@@ -415,7 +415,7 @@ const icon = Effect.fnUntraced(function* (
   const images = yield* StoredImages;
   const application = yield* applications.requireApplication(
     applicationId,
-    request.method === 'GET' ? 'read' : 'manage',
+    request.method === 'GET' ? 'project.view' : 'project.manage',
   );
   const target = {
     prefix: `applications/${application.id}`,

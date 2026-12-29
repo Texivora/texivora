@@ -135,7 +135,10 @@ const makeProjects = Effect.gen(function* () {
     partId: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* legacy.requireApplication(projectId, 'manage');
+    const project = yield* legacy.requireApplication(
+      projectId,
+      'project.manage',
+    );
     const [part] = yield* database.query(() =>
       db
         .select()
@@ -240,7 +243,10 @@ const makeProjects = Effect.gen(function* () {
       input.name === undefined
         ? partNames[kind]
         : yield* parseInput(partName, input.name);
-    const project = yield* legacy.requireApplication(projectId, 'manage');
+    const project = yield* legacy.requireApplication(
+      projectId,
+      'project.manage',
+    );
     const owned = ownsWorkspace(actor.id, project.workspaceId);
 
     if (kind !== 'backend') {
@@ -439,7 +445,10 @@ const makeProjects = Effect.gen(function* () {
       input.name === undefined
         ? partNames[kind]
         : yield* parseInput(partName, input.name);
-    const project = yield* legacy.requireApplication(projectId, 'manage');
+    const project = yield* legacy.requireApplication(
+      projectId,
+      'project.manage',
+    );
     const [source] = yield* database.query(() =>
       db
         .select()
@@ -563,7 +572,7 @@ const makeProjects = Effect.gen(function* () {
     canvasView: CanvasView | null,
   ) {
     const actor = yield* Actor;
-    const project = yield* legacy.requireApplication(id, 'manage');
+    const project = yield* legacy.requireApplication(id, 'project.manage');
     yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
       db
         .update(applications)
@@ -580,7 +589,7 @@ const makeProjects = Effect.gen(function* () {
     linkTarget: LinkTarget | null,
   ) {
     const actor = yield* Actor;
-    const project = yield* legacy.requireApplication(id, 'manage');
+    const project = yield* legacy.requireApplication(id, 'project.manage');
     yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
       db
         .update(applications)

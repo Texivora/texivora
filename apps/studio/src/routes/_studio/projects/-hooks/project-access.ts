@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { type ApplicationPermission, roleAllows } from '@texivora/kernel';
+import { type RequiredActions, roleAllows } from '@texivora/kernel';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -24,11 +24,11 @@ export function useWorkspaceProjects() {
 }
 
 /**
- * Whether your role in the open project gives `permission`. The server checks
+ * Whether your role in the open project can do `actions`. The server checks
  * every operation again; this only decides what Studio offers.
  */
-export function useProjectPermission(permission: ApplicationPermission) {
+export function useProjectPermission(actions: RequiredActions) {
   const project = useOpenProject();
 
-  return project ? roleAllows(project.role, permission) : false;
+  return project ? roleAllows(project.role, actions) : false;
 }

@@ -39,7 +39,7 @@ export function PausedPages({
   }
 
   // Archiving and restoring apps is for the project's owner.
-  if (!roleAllows(project.role, 'manage')) {
+  if (!roleAllows(project.role, 'project.manage')) {
     return (
       <div className='space-y-3 p-8'>
         <h2 className='text-lg font-semibold'>{part.name} is archived</h2>

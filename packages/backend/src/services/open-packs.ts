@@ -67,7 +67,7 @@ function makeOpenPacks(workflow?: PackWorkflow) {
     ) {
       const listed = yield* plugins.listPlugins(projectId);
       const isOwner = yield* applications
-        .requireApplication(projectId, 'manage')
+        .requireApplication(projectId, 'project.manage')
         .pipe(
           Effect.as(true),
           Effect.catchIf(
@@ -260,7 +260,7 @@ function makeOpenPacks(workflow?: PackWorkflow) {
     ) {
       const { workspaceId } = yield* applications.requireApplication(
         projectId,
-        'design',
+        'plugins.install',
       );
       const plugin = (yield* plugins.listPlugins(projectId)).find(
         ({ id, origin }) => id === pluginId || origin === pluginId,
