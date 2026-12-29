@@ -22,6 +22,8 @@ test('an invited person opens the link, creates an account and accepts', async (
   await page.goto(`${applicationUrl}?panel=sharing`);
   await waitForHydration(page);
   await page.getByLabel('Invite by email').fill(email);
+  await page.getByRole('combobox', { name: 'Invitation role' }).click();
+  await page.getByRole('option', { name: /^Viewer/ }).click();
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText(
     'Invitation sent. It expires in 48 hours.',
@@ -112,9 +114,26 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
     designer.getByRole('link', { name: 'Add to project' }),
   ).toHaveCount(0);
 
-  // The owner lowers the role, and the designer loses the editor.
-  await page.reload();
+  // The owner makes a role that only publishes, and the designer loses the
+  // editor with it.
+  const workspaceId = workspaceUrl.split('/').at(-1);
+  await page.goto(`/settings/workspaces/${workspaceId}`);
   await waitForHydration(page);
+  await page.getByRole('button', { name: 'New role' }).click();
+  await page.getByLabel('Name', { exact: true }).last().fill('Publisher');
+  await page.getByRole('switch', { name: 'Publish the site' }).click();
+  await page.getByRole('button', { name: 'Create role' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Edit Publisher' }),
+  ).toBeVisible();
+  await page.goto(`${projectUrl}?panel=sharing`);
+  await waitForHydration(page);
+  await page.getByRole('combobox', { name: `Role of ${email}` }).click();
+  await page.getByRole('option', { name: /^Publisher/ }).click();
+  await expect(page.getByRole('status')).toHaveText('Role changed.');
+  await designer.goto(pageUrl);
+  await waitForHydration(designer);
+  await expect(designer).not.toHaveURL(/\/pages\//);
   await page.getByRole('combobox', { name: `Role of ${email}` }).click();
   await page.getByRole('option', { name: /^Viewer/ }).click();
   await expect(page.getByRole('status')).toHaveText('Role changed.');

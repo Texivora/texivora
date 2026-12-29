@@ -3,7 +3,7 @@ import { draftChanges, drafts } from '@texivora/database/schema';
 import { type Component, draftActions, type Variable } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, desc, eq, gt, lte, notInArray, type SQL, sql } from 'drizzle-orm';
-import { hasProjectPermission } from './ownership';
+import { isInProject, ownsProject } from './ownership';
 
 /** How long a draft waits for the person it is for. */
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -61,11 +61,11 @@ export function openDrafts(ownerId: string, projectId: string): SQL {
 }
 
 /**
- * The drafts of apps among them. A new app is for someone who can add it to the
- * project, and changes to one that is there for anyone who designs in it.
+ * The drafts of apps among them. A new app is for the owner, who can add it to
+ * the project, and changes to one that is there for anyone who designs in it.
  */
 export function openAppDrafts(ownerId: string, projectId: string): SQL {
-  return sql`${openDrafts(ownerId, projectId)} AND (${hasProjectPermission(ownerId, projectId, 'workspace.manageProject')} OR (${hasProjectPermission(ownerId, projectId, draftActions)} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
+  return sql`${openDrafts(ownerId, projectId)} AND (${ownsProject(ownerId, projectId)} OR (${isInProject(ownerId, projectId)} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
 }
 
 /**

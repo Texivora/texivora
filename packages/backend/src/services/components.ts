@@ -26,7 +26,7 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { savedComponents, writeComponents } from './saved-components';
 import { Variables } from './variables';
 
@@ -157,7 +157,7 @@ const makeComponents = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'editor.editComponents')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        sql`${isInProject(actor.id, projectId)} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
           ...writeComponents(db, {
             projectId,

@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
 import { getOperations, getSitesUrl } from './backend';
 import { getJobInput } from './input';
 import { sampleProgressResponse } from './sample-progress';
@@ -217,6 +218,14 @@ export const listPlugins = createServerFn({ method: 'GET' })
 export const installPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('install'))
   .handler(({ data }) => getOperations().plugins.install(data));
+export const runWorkspacePlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('runForWorkspace'))
+  .handler(async ({ data }) => {
+    const answer = await getOperations().plugins.runForWorkspace(data);
+
+    // An action can give nothing back.
+    return z.json().parse(answer ?? null);
+  });
 export const installPluginForWorkspace = createServerFn({ method: 'POST' })
   .validator(getPluginInput('installForWorkspace'))
   .handler(({ data }) => getOperations().plugins.installForWorkspace(data));

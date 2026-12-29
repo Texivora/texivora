@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { savePage } from '../../../../../../server/functions';
 import { hasOpenDialog } from '../../../../-utils/keybindings';
 import { notify } from '../../../../-utils/notify';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import {
   offerPublishing,
   releasesQueryOptions,
@@ -18,6 +19,7 @@ type AutoPublishResult = Awaited<ReturnType<typeof savePage>>['autoPublish'];
 export function useAfterSave(projectId: string, partId: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const canPublish = useProjectPermission('workspace.publishSite');
 
   return async (
     autoPublish: AutoPublishResult,
@@ -36,7 +38,7 @@ export function useAfterSave(projectId: string, partId: string) {
       );
     }
 
-    if (!offers) {
+    if (!offers || !canPublish) {
       return;
     }
 

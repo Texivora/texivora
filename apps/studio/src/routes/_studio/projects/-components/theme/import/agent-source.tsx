@@ -82,8 +82,7 @@ export function ThemeAgentSource({
               prompt={themePrompt({
                 wish,
                 // Someone else chose the name of a project you were invited to.
-                projectName:
-                  project?.role === 'owner' ? project.name : undefined,
+                projectName: project?.isOwner ? project.name : undefined,
                 address: ask.address,
                 connect: ask.connect,
               })}

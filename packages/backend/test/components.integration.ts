@@ -13,7 +13,6 @@ import {
   type ComponentsDocument,
   makeComponent,
   type PageDocument,
-  type ProjectRole,
   placedGeometry,
 } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
@@ -97,7 +96,7 @@ async function fixture() {
   );
   const own = await project(ids, 'Blog');
   const other = await project(ids, 'Elsewhere');
-  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  const roles = ['designer', 'editor', 'viewer'] as const;
   await db.insert(applicationGrants).values(
     roles.map((role) => ({
       applicationId: own.id,

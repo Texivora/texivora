@@ -1,7 +1,10 @@
 import type { Database as DatabaseClient } from '@texivora/database';
+import { role, type roleDraft } from '@texivora/permissions-plugin';
+import { server as permissionsServer } from '@texivora/permissions-plugin/server';
 import type { SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Effect, Layer } from 'effect';
+import type { z } from 'zod';
 import { Config } from '../src/config/config';
 import { Actor } from '../src/services/actor';
 import { AppDrafts } from '../src/services/app-drafts';
@@ -238,6 +241,29 @@ export function createPluginServers(
     undefined,
     servers,
   );
+}
+
+/** Makes a role for a workspace, as its owner does, and gives its ID. */
+export async function createRole(
+  db: DatabaseClient,
+  ownerId: string,
+  workspaceId: string,
+  draft: z.input<typeof roleDraft>,
+) {
+  const plugins = createPluginServers(db, ownerId);
+  await plugins.runForWorkspace(workspaceId, permissionsServer.id, {
+    kind: 'action',
+    name: 'saveRole',
+    input: draft,
+  });
+  const roles = role.array().parse(
+    await plugins.runForWorkspace(workspaceId, permissionsServer.id, {
+      kind: 'query',
+      name: 'roles',
+    }),
+  );
+
+  return roles.find(({ name }) => name === draft.name)!.id;
 }
 
 export function createProjects(db: DatabaseClient, actorId: string) {

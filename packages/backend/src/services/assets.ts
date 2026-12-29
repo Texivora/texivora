@@ -18,7 +18,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { openDrafts } from './draft-records';
 import { Execution } from './execution';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import { assetKey, Storage } from './storage';
@@ -223,7 +223,7 @@ const makeAssets = Effect.gen(function* () {
     yield* storage.put(key, upload.bytes, upload.contentType);
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'editor.editImages')} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
+        sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
         [
           db.insert(projectAssets).values(record),
           db.insert(auditEvents).values({
@@ -296,7 +296,7 @@ const makeAssets = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'editor.editImages')} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
+      sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
       [
         db
           .update(projectAssets)

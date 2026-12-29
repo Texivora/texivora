@@ -10,6 +10,7 @@ import {
 } from '@texivora/ui/components/command';
 import { SquareFunction, Unlink } from 'lucide-react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { useComponentProps } from '../components/use-component-props';
 import { NewVariableLink } from './new-variable';
 
@@ -36,6 +37,7 @@ export function VariableList<Props extends boolean = false>({
   onClose: () => void;
 }) {
   const linkable = useLinkableVariables();
+  const canEditData = useProjectPermission('editor.editData');
   const variables = offersVariables ? linkable : [];
   const { props } = useComponentProps();
   const texts = offersProps
@@ -97,7 +99,7 @@ export function VariableList<Props extends boolean = false>({
           </CommandGroup>
         </CommandList>
       </Command>
-      {offersVariables && (
+      {offersVariables && canEditData && (
         <div className='border-t p-1'>
           <NewVariableLink onClick={() => onClose()} />
         </div>

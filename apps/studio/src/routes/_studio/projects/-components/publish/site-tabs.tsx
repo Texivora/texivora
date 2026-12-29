@@ -15,6 +15,8 @@ const tab = {
 export function SiteTabs() {
   const { projectId } = projectRoute.useParams();
   const { partId } = useParams({ strict: false });
+  const canPublish = useProjectPermission('workspace.publishSite');
+  const canRedirect = useProjectPermission('workspace.editRedirects');
   const canManage = useProjectPermission('workspace.setSiteAddress');
   const domains = useQuery({
     ...domainsQueryOptions(projectId, partId ?? ''),
@@ -29,13 +31,15 @@ export function SiteTabs() {
 
   return (
     <span className='-ml-2 flex gap-1'>
-      <Link
-        to='/projects/$projectId/apps/$partId/releases'
-        params={params}
-        {...tab}
-      >
-        Releases
-      </Link>
+      {canPublish && (
+        <Link
+          to='/projects/$projectId/apps/$partId/releases'
+          params={params}
+          {...tab}
+        >
+          Releases
+        </Link>
+      )}
       {canManage && domains.data?.available && (
         <Link
           to='/projects/$projectId/apps/$partId/domains'
@@ -45,13 +49,15 @@ export function SiteTabs() {
           Domains
         </Link>
       )}
-      <Link
-        to='/projects/$projectId/apps/$partId/redirects'
-        params={params}
-        {...tab}
-      >
-        Redirects
-      </Link>
+      {canRedirect && (
+        <Link
+          to='/projects/$projectId/apps/$partId/redirects'
+          params={params}
+          {...tab}
+        >
+          Redirects
+        </Link>
+      )}
     </span>
   );
 }

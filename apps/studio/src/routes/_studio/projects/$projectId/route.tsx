@@ -11,9 +11,9 @@ import {
   useParams,
 } from '@tanstack/react-router';
 import {
+  allowsActions,
   type BaseSizeClass,
   colorScheme,
-  roleAllows,
   type SizeClass,
   sizeClass,
   sizeClassOrder,
@@ -152,7 +152,7 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
         `/projects/${params.projectId}` &&
       project &&
       app &&
-      roleAllows(project.role, 'editor.editPages')
+      allowsActions(project.actions, 'editor.editPages')
     ) {
       // The app route opens the app at its first page.
       throw redirect({
@@ -187,16 +187,16 @@ function Project() {
   // Designers edit pages and publish; only owners share and change the
   // project's parts and settings.
   const canPublish = project
-    ? roleAllows(project.role, 'workspace.publishSite')
+    ? allowsActions(project.actions, 'workspace.publishSite')
     : false;
   const canEditPages = project
-    ? roleAllows(project.role, 'editor.editPages')
+    ? allowsActions(project.actions, 'editor.editPages')
     : false;
   const canManage = project
-    ? roleAllows(project.role, 'workspace.manageProject')
+    ? allowsActions(project.actions, 'workspace.manageProject')
     : false;
   const canShare = project
-    ? roleAllows(project.role, 'workspace.shareProject')
+    ? allowsActions(project.actions, 'workspace.shareProject')
     : false;
   const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);

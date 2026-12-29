@@ -1,16 +1,8 @@
 import { z } from 'zod';
-import { AccessDeniedError } from './errors';
-
-/** The role a project grant gives someone besides the workspace owner. */
-export const projectRole = z.enum(['designer', 'editor', 'viewer']);
-export type ProjectRole = z.infer<typeof projectRole>;
-
-/** Someone's role in a project, where the workspace owner is `owner`. */
-export type ProjectAccessRole = ProjectRole | 'owner';
 
 /**
- * Everything that someone can do in a project. Each operation names the one it
- * is, and a role is a list of them.
+ * Everything that Texivora itself checks in a project, by the names of the
+ * plugins that define it. Who can do which is up to the plugins that decide it.
  */
 export const projectAction = z.enum([
   /** Open the project, and see what is in it. */
@@ -35,8 +27,22 @@ export const projectAction = z.enum([
 ]);
 export type ProjectAction = z.infer<typeof projectAction>;
 
-/** What an operation needs: one action, or all of several. */
-export type RequiredActions = ProjectAction | readonly ProjectAction[];
+/** What an operation needs: one action, all of several, or any of them. */
+export type NeededActions<Action extends string = string> =
+  | Action
+  | readonly Action[]
+  | { anyOf: readonly Action[] };
+
+export type RequiredActions = NeededActions<ProjectAction>;
+
+/**
+ * What only the owner of the workspace can do. No plugin can give it to anyone
+ * else, as they could then give themselves everything.
+ */
+export const ownerActions = [
+  'workspace.manageProject',
+  'workspace.shareProject',
+] as const satisfies readonly ProjectAction[];
 
 /** What a draft of an app can change, so whoever opens one can do all of it. */
 export const draftActions = [
@@ -48,53 +54,31 @@ export const draftActions = [
   'workspace.editRedirects',
 ] as const satisfies readonly ProjectAction[];
 
-export type ApplicationAccess = {
-  isWorkspaceOwner: boolean;
-  applicationRole: ProjectRole | null;
-};
-
-/** What each role can do. The owner of the workspace can do everything. */
-const roleActions: Record<ProjectRole, readonly ProjectAction[]> = {
-  designer: [
-    'workspace.viewProject',
+/** Who needs to know which pages an app has. */
+export const pageReaders = {
+  anyOf: [
     'editor.editPages',
-    'editor.editComponents',
-    'theme.edit',
-    'editor.editImages',
-    'editor.editData',
-    'editor.editItems',
-    'workspace.editRedirects',
     'workspace.publishSite',
-    'workspace.installPlugins',
+    'workspace.editRedirects',
   ],
-  editor: ['workspace.viewProject', 'editor.editItems'],
-  viewer: ['workspace.viewProject'],
-};
+} as const satisfies RequiredActions;
 
-/** Whether someone with `role` in a project can do all of `actions` in it. */
-export function roleAllows(role: ProjectAccessRole, actions: RequiredActions) {
-  return (
-    role === 'owner' ||
-    [actions].flat().every((action) => roleActions[role].includes(action))
-  );
-}
-
-/** The grant roles that can do `actions`; the workspace owner always can. */
-export function rolesWith(actions: RequiredActions) {
-  return projectRole.options.filter((role) => roleAllows(role, actions));
-}
-
-export function authorizeApplication(
-  access: ApplicationAccess,
-  actions: RequiredActions,
-) {
-  if (
-    access.isWorkspaceOwner ||
-    (access.applicationRole !== null &&
-      roleAllows(access.applicationRole, actions))
-  ) {
-    return;
+/** Whether someone who `can` do some things can do what is needed. */
+export function canDo(
+  can: (action: string) => boolean,
+  needed: NeededActions,
+): boolean {
+  if (typeof needed === 'string') {
+    return can(needed);
   }
 
-  throw new AccessDeniedError(undefined);
+  return 'anyOf' in needed ? needed.anyOf.some(can) : needed.every(can);
+}
+
+/** The same for a list of the actions that someone can do. */
+export function allowsActions(
+  granted: readonly string[],
+  needed: RequiredActions,
+) {
+  return canDo((action) => granted.includes(action), needed);
 }

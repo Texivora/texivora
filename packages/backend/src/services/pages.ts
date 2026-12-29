@@ -23,8 +23,10 @@ import {
   pageDescription,
   pageDocument,
   pageName,
+  pageReaders,
   pageRoleOf,
   pageTitle,
+  type RequiredActions,
   RevisionConflictError,
   readPageDocument,
   rolePageDocument,
@@ -43,7 +45,7 @@ import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
 import { activeAppPart } from './parts';
 import { Variables } from './variables';
@@ -73,11 +75,12 @@ const makePages = Effect.gen(function* () {
   const scope = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
+    actions: RequiredActions = 'editor.editPages',
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'editor.editPages',
+      actions,
     );
     const [part] = yield* database.query(() =>
       db
@@ -101,7 +104,7 @@ const makePages = Effect.gen(function* () {
       project,
       actor,
       kind: part.kind,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, 'editor.editPages')} AND ${activeAppPart(projectId, partId)}`,
+      authorized: sql`${isInProject(actor.id, projectId)} AND ${activeAppPart(projectId, partId)}`,
     };
   });
 
@@ -130,7 +133,7 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    const { authorized } = yield* scope(projectId, partId);
+    const { authorized } = yield* scope(projectId, partId, pageReaders);
 
     return yield* database.query(() =>
       db
@@ -181,7 +184,7 @@ const makePages = Effect.gen(function* () {
             inArray(projectParts.kind, [...appPartKinds]),
             isNull(projectParts.archivedAt),
             sql`${pageOrder} = 0`,
-            hasProjectPermission(actor.id, projectId, 'editor.editItems'),
+            isInProject(actor.id, projectId),
           ),
         )
         .orderBy(

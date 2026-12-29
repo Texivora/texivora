@@ -12,7 +12,6 @@ import {
   providerReservations,
   user,
 } from '@texivora/database/schema';
-import type { ProjectRole } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -36,7 +35,13 @@ import {
 import { createServices } from '../src/private/services';
 import { Actor } from '../src/services/actor';
 import { Jobs } from '../src/services/jobs';
-import { createCollections, createManagement, createProjects } from './helpers';
+import {
+  createCollections,
+  createManagement,
+  createProjects,
+  createRole,
+  createSharing,
+} from './helpers';
 import { sampleReply } from './sample-reply';
 
 const runtime = new Miniflare(
@@ -132,7 +137,7 @@ async function fixture() {
     workspace.id,
     { name: 'Blog', description: '', start: 'web-app-with-backend' },
   );
-  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  const roles = ['designer', 'editor', 'viewer'] as const;
   await db.insert(applicationGrants).values(
     roles.map((role) => ({
       applicationId: project.id,
@@ -1425,6 +1430,48 @@ describe('development and live data', () => {
         as(role).environmentActivity(project.id, partId, environment),
       ).rejects.toMatchObject({ code: 'access_denied' });
     }
+  });
+
+  it('shows a role that sets up data the drafts of development items only', async () => {
+    const { ids, workspace, project, partId, posts, as } = await fixture();
+    const roleId = await createRole(db, ids.owner, workspace.id, {
+      name: 'Data',
+      startsWith: 'nothing',
+      except: ['editor.editData'],
+    });
+    await createSharing(db, { id: ids.owner, email: 'owner' }).changeRole(
+      project.id,
+      ids.viewer,
+      roleId,
+    );
+    const values = { [titleField]: 'Not published' };
+    const sample = await as('viewer').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      { values },
+    );
+    const live = await as('owner').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values },
+    );
+
+    expect(
+      await as('viewer').getItem(
+        project.id,
+        partId,
+        posts.id,
+        'development',
+        sample.id,
+      ),
+    ).toMatchObject({ draft: values });
+    await expect(
+      as('viewer').getItem(project.id, partId, posts.id, 'live', live.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
   });
 
   it('keeps development data from editors, viewers and other workspaces', async () => {

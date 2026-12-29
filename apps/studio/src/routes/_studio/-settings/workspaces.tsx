@@ -25,6 +25,7 @@ import {
   setWorkspaceLinkTarget,
 } from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
+import { WorkspacePlugins } from '../-components/plugins/studio-plugins';
 import { NewProjectLink } from '../-components/projects/creation/link';
 import { ApplicationIcon } from '../-components/projects/icon';
 import {
@@ -34,6 +35,7 @@ import {
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { WorkspaceMembers } from '../workspaces/-components/members';
+import { WorkspacePluginSettings } from '../workspaces/-components/plugin-settings';
 import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
@@ -226,6 +228,9 @@ export function WorkspaceDetailSettings() {
         </p>
         <WorkspaceMembers />
       </SettingsSection>
+      <WorkspacePlugins workspaceId={workspace.id}>
+        <WorkspacePluginSettings workspaceId={workspace.id} />
+      </WorkspacePlugins>
       <SettingsSection aria-labelledby='workspace-danger'>
         <SettingsTitle id='workspace-danger'>Access and deletion</SettingsTitle>
         <SettingsGroup>

@@ -1,7 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  allowsActions,
   type CollectionField,
   type ComponentProp,
+  draftActions,
   homePageId,
   type ItemValue,
   type ItemValues,
@@ -12,7 +14,6 @@ import {
   pageVariables,
   partId,
   projectTheme,
-  roleAllows,
   sizeClass,
   type Variable,
   type VariableScope,
@@ -150,7 +151,9 @@ const noPlace = refuse(
 export async function designedProjects(operations: OperationCalls) {
   const projects = await operations.projects.list();
 
-  return projects.filter(({ role }) => roleAllows(role, 'editor.editPages'));
+  return projects.filter(({ actions }) =>
+    allowsActions(actions, 'editor.editPages'),
+  );
 }
 
 async function findProject(operations: OperationCalls, projectId: string) {
@@ -491,7 +494,10 @@ export function registerReadTools(
           readCollections(operations, project),
           operations.components.get({ projectId }),
           operations.variables.get({ projectId }),
-          operations.appDrafts.list({ projectId }),
+          // Only those who can change all that a draft can have any.
+          allowsActions(project.actions, draftActions)
+            ? operations.appDrafts.list({ projectId })
+            : [],
         ]);
 
       return answer({

@@ -1,7 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouteContext } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import {
   Command,
   CommandEmpty,
@@ -50,14 +50,14 @@ export function StudioCommand() {
   // Projects the account manages, which parts are added to.
   const ownedProjects =
     projects.data?.filter((project) =>
-      roleAllows(project.role, 'workspace.manageProject'),
+      allowsActions(project.actions, 'workspace.manageProject'),
     ) ?? [];
   // Projects you design with an open app, whose first app new pages are
   // added to.
   const appProjects = (projects.data ?? []).flatMap((project) => {
     const app = selectedApp(project.parts);
 
-    return app && roleAllows(project.role, 'editor.editPages')
+    return app && allowsActions(project.actions, 'editor.editPages')
       ? [{ ...project, app }]
       : [];
   });

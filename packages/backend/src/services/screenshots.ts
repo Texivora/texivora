@@ -37,7 +37,7 @@ import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { PluginActions } from './plugin-actions';
 import { PublishedQueries } from './published-queries';
 import { SiteData } from './site-data';
@@ -110,7 +110,7 @@ const makeScreenshots = Effect.gen(function* () {
     const operation = 'page.photographed';
 
     yield* commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'editor.editPages')} AND ${underHourlyLimit(workspaceId, operation, screenshotsPerHour)}`,
+      sql`${isInProject(actor.id, projectId)} AND ${underHourlyLimit(workspaceId, operation, screenshotsPerHour)}`,
       [
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),

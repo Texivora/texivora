@@ -1,4 +1,4 @@
-import { projectRole } from '@texivora/kernel';
+import { roleId } from '@texivora/core-plugin';
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { Auth } from '../../auth/auth';
@@ -11,7 +11,7 @@ import { define } from './define';
 const createInput = z.object({
   applicationId: z.string().min(1),
   email: z.email().transform((value) => value.toLowerCase()),
-  role: projectRole.default('viewer'),
+  role: roleId,
 });
 const getInput = z.object({ token: z.string() });
 const acceptInput = z.object({ token: z.uuid() });

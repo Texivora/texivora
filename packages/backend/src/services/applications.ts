@@ -8,14 +8,12 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  allowsActions,
   applicationIconSource,
   applicationInput,
-  authorizeApplication,
   monogramColor,
   type PartKind,
-  type ProjectAccessRole,
   type RequiredActions,
-  roleAllows,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/sqlite-core';
@@ -25,8 +23,9 @@ import { Actor } from './actor';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import { includedActions } from './included-actions';
 import { parseInput } from './input';
-import { grantRole, ownsWorkspace } from './ownership';
+import { ownsWorkspace } from './ownership';
 import { listedPageOrder } from './page-order';
 
 type Application = typeof applications.$inferSelect;
@@ -80,17 +79,13 @@ const partsJson = sql<string>`(${builder
   })
   .from(listedParts)})`;
 
-// The actor's role in each listed project: its workspace owner, else their
-// grant's role.
-function actorRole(actorId: string) {
-  return sql<ProjectAccessRole>`CASE WHEN ${workspaces.ownerId} = ${actorId} THEN 'owner' ELSE (SELECT CASE WHEN role = 'client' THEN 'viewer' ELSE role END FROM application_grants WHERE application_id = ${applications.id} AND user_id = ${actorId}) END`;
-}
+const everyAction = includedActions.map(({ name }) => name);
 
 function presentApplication(
   application: Application,
   parts: string,
   workspaceLinkTarget: Application['linkTarget'],
-  role: ProjectAccessRole,
+  { isOwner, actions }: { isOwner: boolean; actions: readonly string[] },
 ) {
   return {
     id: application.id,
@@ -109,13 +104,14 @@ function presentApplication(
     icon: applicationIcon(application).present(),
     parts: (JSON.parse(parts) as PresentedPart[]).map((part) => ({
       ...part,
-      firstPageId: roleAllows(role, 'editor.editPages')
+      firstPageId: allowsActions(actions, 'editor.editPages')
         ? part.firstPageId
         : null,
     })),
     // What the viewer may do in the project. The server checks every
     // operation again; this only decides what Studio offers.
-    role,
+    isOwner,
+    actions,
   };
 }
 
@@ -129,57 +125,27 @@ const makeApplications = Effect.gen(function* () {
     applicationId: string,
     actions: RequiredActions,
   ) {
-    const { id: actorId } = yield* Actor;
-    const [record] = yield* database.query(() =>
-      db
-        .select({
-          application: applications,
-          ownerId: workspaces.ownerId,
-          role: applicationGrants.role,
-        })
-        .from(applications)
-        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
-        .leftJoin(
-          applicationGrants,
-          and(
-            eq(applicationGrants.applicationId, applications.id),
-            eq(applicationGrants.userId, actorId),
-          ),
-        )
-        .where(
-          and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
-        ),
+    yield* checkpoint.require(applicationId, actions);
+    const [application] = yield* database.query(() =>
+      db.select().from(applications).where(eq(applications.id, applicationId)),
     );
 
-    if (!record) {
+    if (!application) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    yield* Effect.try({
-      try: () =>
-        authorizeApplication(
-          {
-            isWorkspaceOwner: record.ownerId === actorId,
-            applicationRole: record.role ? grantRole(record.role) : null,
-          },
-          actions,
-        ),
-      catch: () => new AccessDeniedError(undefined),
-    });
-    yield* checkpoint.require(applicationId, actions);
-
-    return record.application;
+    return application;
   });
 
   const listApplications = Effect.fnUntraced(function* () {
     const { id: actorId } = yield* Actor;
+    const access = yield* checkpoint.listAccess();
     const records = yield* database.query(() =>
       db
         .select({
           application: applications,
           parts: partsJson,
           workspaceLinkTarget: workspaces.linkTarget,
-          role: actorRole(actorId),
         })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
@@ -204,9 +170,16 @@ const makeApplications = Effect.gen(function* () {
         ),
     );
 
-    return records.map(({ application, parts, workspaceLinkTarget, role }) =>
-      presentApplication(application, parts, workspaceLinkTarget, role),
-    );
+    return records.flatMap(({ application, parts, workspaceLinkTarget }) => {
+      const found = access.get(application.id);
+
+      return found?.can('workspace.viewProject')
+        ? presentApplication(application, parts, workspaceLinkTarget, {
+            isOwner: found.isOwner,
+            actions: everyAction.filter(found.can),
+          })
+        : [];
+    });
   });
 
   const searchManagedApplications = Effect.fnUntraced(function* (
@@ -220,7 +193,6 @@ const makeApplications = Effect.gen(function* () {
           application: applications,
           parts: partsJson,
           workspaceLinkTarget: workspaces.linkTarget,
-          role: actorRole(actorId),
         })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
@@ -237,8 +209,11 @@ const makeApplications = Effect.gen(function* () {
         .orderBy(asc(applications.name), asc(applications.id)),
     );
 
-    return records.map(({ application, parts, workspaceLinkTarget, role }) =>
-      presentApplication(application, parts, workspaceLinkTarget, role),
+    return records.map(({ application, parts, workspaceLinkTarget }) =>
+      presentApplication(application, parts, workspaceLinkTarget, {
+        isOwner: true,
+        actions: everyAction,
+      }),
     );
   });
 

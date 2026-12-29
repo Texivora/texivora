@@ -28,7 +28,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { underHourlyLimit } from './hourly-limit';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { savedComponents } from './saved-components';
 
 /** How many websites can be read in an hour, in all workspaces of an owner. */
@@ -185,7 +185,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND ${allowed} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
+        sql`${isInProject(actor.id, projectId)} AND ${allowed} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
         [
           db
             .update(projectThemes)
@@ -245,7 +245,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND ${underHourlyLimit(project.workspaceId, operation, websitesPerHour)}`,
+        sql`${isInProject(actor.id, projectId)} AND ${underHourlyLimit(project.workspaceId, operation, websitesPerHour)}`,
         [
           db.insert(auditEvents).values({
             id: crypto.randomUUID(),

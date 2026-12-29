@@ -41,7 +41,7 @@ import {
 } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 
 /** How often a change is made again when another one was saved first. */
 const maximumTries = 3;
@@ -250,7 +250,7 @@ const makeDraftStore = Effect.gen(function* () {
       actor,
       project,
       audit,
-      authorized: hasProjectPermission(actor.id, projectId, actions),
+      authorized: isInProject(actor.id, projectId),
     };
   });
 

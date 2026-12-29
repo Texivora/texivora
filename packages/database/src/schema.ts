@@ -849,6 +849,8 @@ export const applicationGrants = sqliteTable(
     // until every Studio that writes them is gone, then a migration converts
     // them and drops `client`.
     role: text({ enum: ['client', 'designer', 'editor', 'viewer'] }).notNull(),
+    /** A role besides those, which then counts. `role` is `viewer` with one. */
+    roleId: text('role_id'),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.userId] }),
@@ -872,6 +874,7 @@ export const invitations = sqliteTable(
     role: text({ enum: ['designer', 'editor', 'viewer'] })
       .notNull()
       .default('viewer'),
+    roleId: text('role_id'),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
     acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),

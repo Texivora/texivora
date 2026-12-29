@@ -22,7 +22,7 @@ import { readDnsProvider } from './domain-proof';
 import { grace } from './domain-upkeep';
 import { Execution } from './execution';
 import { Hostnames } from './hostnames';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 
 const hour = 60 * 60 * 1000;
 const domainsPerProject = 10;
@@ -227,7 +227,7 @@ const makeDomains = Effect.gen(function* () {
 
     return yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} AND (SELECT count(*) FROM site_domains WHERE application_id = ${projectId}) < ${domainsPerProject}`,
+        sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM site_domains WHERE application_id = ${projectId}) < ${domainsPerProject}`,
         [
           db.insert(siteDomains).values({
             id,
@@ -309,7 +309,7 @@ const makeDomains = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
+        sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
         [
           db
             .update(siteDomains)
@@ -344,13 +344,10 @@ const makeDomains = Effect.gen(function* () {
     );
     yield* requireClaim(projectId, id);
 
-    yield* database.commit(
-      hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress'),
-      [
-        db.delete(siteDomains).where(eq(siteDomains.id, id)),
-        audit(actor.id, project, 'site_domain.removed'),
-      ],
-    );
+    yield* database.commit(isInProject(actor.id, projectId), [
+      db.delete(siteDomains).where(eq(siteDomains.id, id)),
+      audit(actor.id, project, 'site_domain.removed'),
+    ]);
   });
 
   return { addDomain, checkDomain, listDomains, removeDomain };

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { useFillsHeader } from '../../../../-components/shell/header-slot';
 import {
   applicationQueryOptions,
@@ -22,7 +22,7 @@ export const Route = createFileRoute(
     );
 
     // Someone who cannot design never sees the editor, or that it exists.
-    if (project && !roleAllows(project.role, 'editor.editPages')) {
+    if (project && !allowsActions(project.actions, 'editor.editPages')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId: params.projectId },
@@ -63,7 +63,7 @@ function App() {
   const project = projects.data?.find((item) => item.id === projectId);
 
   // The loader sends anyone who cannot design back to the project.
-  if (!project || !roleAllows(project.role, 'editor.editPages')) {
+  if (!project || !allowsActions(project.actions, 'editor.editPages')) {
     return null;
   }
 

@@ -1,9 +1,9 @@
 import { useLocation, useParams, useSearch } from '@tanstack/react-router';
 import {
+  allowsActions,
   type BaseSizeClass,
   baseSizeClass,
   isAppPart,
-  roleAllows,
 } from '@texivora/kernel';
 import { useSplit } from '../-components/split/state';
 import { selectedApp, selectedWebApp } from '../-utils/parts';
@@ -47,13 +47,13 @@ export function useProjectBar() {
     screen !== undefined && ['canvas', 'app', 'theme', 'data'].includes(screen);
   // Designers edit pages and publish; only owners change the project.
   const canPublish = project
-    ? roleAllows(project.role, 'workspace.publishSite')
+    ? allowsActions(project.actions, 'workspace.publishSite')
     : false;
   const canEditPages = project
-    ? roleAllows(project.role, 'editor.editPages')
+    ? allowsActions(project.actions, 'editor.editPages')
     : false;
   const canManage = project
-    ? roleAllows(project.role, 'workspace.manageProject')
+    ? allowsActions(project.actions, 'workspace.manageProject')
     : false;
   const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);

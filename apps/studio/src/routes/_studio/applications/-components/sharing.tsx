@@ -1,7 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type ProjectRole, projectRole } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -11,13 +10,6 @@ import {
   FieldLabel,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
@@ -29,7 +21,12 @@ import {
   listApplicationAccess,
   revokeApplicationAccess,
 } from '../../../../server/functions';
-import { projectRoles } from './roles';
+import { WorkspacePlugins } from '../../-components/plugins/studio-plugins';
+import {
+  PersonRoleChoice,
+  PersonRoleName,
+  PersonRoleSummary,
+} from './person-role';
 
 /** The people with access, while they load. */
 function AccessSkeleton() {
@@ -46,7 +43,7 @@ function AccessSkeleton() {
             </div>
           </div>
           <div className='flex flex-wrap gap-2 sm:justify-end'>
-            <Skeleton className='h-9 w-32' />
+            <Skeleton className='h-9 w-36' />
             <Button variant='outline' size='sm' disabled>
               Revoke access
             </Button>
@@ -57,49 +54,12 @@ function AccessSkeleton() {
   );
 }
 
-/** Chooses a project role, describing what each one allows. */
-function RoleSelect({
-  id,
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  id?: string;
-  label: string;
-  value: ProjectRole;
-  disabled?: boolean;
-  onChange: (role: ProjectRole) => void;
-}) {
-  return (
-    <Select
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => onChange(projectRole.parse(next))}
-    >
-      <SelectTrigger id={id} aria-label={label} className='w-32'>
-        <SelectValue>{projectRoles[value].label}</SelectValue>
-      </SelectTrigger>
-      <SelectContent align='end'>
-        {projectRole.options.map((role) => (
-          <SelectItem key={role} value={role}>
-            <div>
-              <p>{projectRoles[role].label}</p>
-              <p className='text-xs text-muted-foreground'>
-                {projectRoles[role].description}
-              </p>
-            </div>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 export function SharingPanel({
+  workspaceId,
   applicationId,
   embedded = false,
 }: {
+  workspaceId: string;
   applicationId: string;
   embedded?: boolean;
 }) {
@@ -119,7 +79,7 @@ export function SharingPanel({
   const [error, setError] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
   const changeRole = useMutation({
-    mutationFn: (change: { userId: string; role: ProjectRole }) =>
+    mutationFn: (change: { userId: string; role: string }) =>
       changeApplicationRole({ data: { applicationId, ...change } }),
     onMutate: () => {
       setError('');
@@ -132,9 +92,12 @@ export function SharingPanel({
     onError: () => setError('Unable to change the role. Please try again.'),
   });
   const form = useForm({
-    defaultValues: { email: '', role: 'viewer' as ProjectRole },
+    defaultValues: { email: '', role: '' },
     validators: {
-      onSubmit: z.object({ email: z.email(), role: projectRole }),
+      onSubmit: z.object({
+        email: z.email(),
+        role: z.string().min(1, 'Choose a role.'),
+      }),
     },
     onSubmit: async ({ value }) => {
       setError('');
@@ -171,162 +134,179 @@ export function SharingPanel({
   }
 
   return (
-    <div className='space-y-5'>
-      <SettingsGroup>
-        <SettingsRow>
-          <FieldContent>
-            <p className='text-sm font-medium'>Project access</p>
-            <FieldDescription>
-              Each person's role decides what they can change in this project.
-              Only you share it and change its settings, and nobody you invite
-              can manage your workspace or see other projects.
-            </FieldDescription>
-          </FieldContent>
-          <div className='flex sm:justify-end'>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => void access.refetch()}
-            >
-              Refresh access
-            </Button>
-          </div>
-        </SettingsRow>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name='email'>
-            {(field) => (
-              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                <FieldContent>
-                  <FieldLabel htmlFor='client-email'>
-                    Invite by email
-                  </FieldLabel>
-                  <FieldDescription>
-                    Invite someone to this project with a role.
-                  </FieldDescription>
-                </FieldContent>
-                <div className='space-y-2'>
-                  <div className='flex flex-wrap gap-2'>
-                    <Input
-                      className='min-w-0 flex-1'
-                      id='client-email'
-                      type='email'
-                      required
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
+    <WorkspacePlugins workspaceId={workspaceId}>
+      <div className='space-y-5'>
+        <SettingsGroup>
+          <SettingsRow>
+            <FieldContent>
+              <p className='text-sm font-medium'>Project access</p>
+              <FieldDescription>
+                Each person's role decides what they can change in this project.
+                Only you share it and change its settings, and nobody you invite
+                can manage your workspace or see other projects.
+              </FieldDescription>
+            </FieldContent>
+            <div className='flex sm:justify-end'>
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => void access.refetch()}
+              >
+                Refresh access
+              </Button>
+            </div>
+          </SettingsRow>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <form.Field name='email'>
+              {(field) => (
+                <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                  <FieldContent>
+                    <FieldLabel htmlFor='client-email'>
+                      Invite by email
+                    </FieldLabel>
+                    <FieldDescription>
+                      Invite someone to this project with a role.
+                    </FieldDescription>
+                  </FieldContent>
+                  <div className='space-y-2'>
+                    <div className='flex flex-wrap gap-2'>
+                      <Input
+                        className='min-w-0 flex-1'
+                        id='client-email'
+                        type='email'
+                        required
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(event) =>
+                          field.handleChange(event.target.value)
+                        }
+                      />
+                      <form.Field name='role'>
+                        {(role) => (
+                          <div className='space-y-2'>
+                            <PersonRoleChoice
+                              workspaceId={workspaceId}
+                              label='Invitation role'
+                              role={role.state.value || undefined}
+                              isDisabled={false}
+                              onChange={role.handleChange}
+                            />
+                            <FieldError errors={role.state.meta.errors} />
+                          </div>
+                        )}
+                      </form.Field>
+                      <form.Subscribe selector={(state) => state.isSubmitting}>
+                        {(busy) => (
+                          <Button type='submit' disabled={busy}>
+                            {busy ? 'Sending…' : 'Send invitation'}
+                          </Button>
+                        )}
+                      </form.Subscribe>
+                    </div>
+                    <FieldError errors={field.state.meta.errors} />
+                  </div>
+                </SettingsRow>
+              )}
+            </form.Field>
+          </form>
+          {access.isPending ? (
+            <AccessSkeleton />
+          ) : access.isError ? (
+            <Alert variant='destructive'>
+              <AlertDescription>Unable to load access.</AlertDescription>
+            </Alert>
+          ) : (
+            <div className='divide-y'>
+              {!access.data.grants.length && !access.data.pending.length && (
+                <p className='p-4 text-sm text-muted-foreground'>
+                  This project has not been shared yet.
+                </p>
+              )}
+              {access.data.grants.map((grant) => (
+                <SettingsRow key={grant.userId}>
+                  <div className='min-w-0'>
+                    <p className='truncate text-sm'>{grant.email}</p>
+                    <div className='text-xs text-muted-foreground'>
+                      <PersonRoleSummary
+                        workspaceId={workspaceId}
+                        role={grant.role}
+                      />
+                    </div>
+                  </div>
+                  <div className='flex flex-wrap gap-2 sm:justify-end'>
+                    <PersonRoleChoice
+                      workspaceId={workspaceId}
+                      label={`Role of ${grant.email}`}
+                      role={grant.role}
+                      isDisabled={changeRole.isPending || isRevoking}
+                      onChange={(role) =>
+                        changeRole.mutate({ userId: grant.userId, role })
                       }
                     />
-                    <form.Field name='role'>
-                      {(role) => (
-                        <RoleSelect
-                          label='Invitation role'
-                          value={role.state.value}
-                          onChange={role.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                    <form.Subscribe selector={(state) => state.isSubmitting}>
-                      {(busy) => (
-                        <Button type='submit' disabled={busy}>
-                          {busy ? 'Sending…' : 'Send invitation'}
-                        </Button>
-                      )}
-                    </form.Subscribe>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={isRevoking}
+                      onClick={() => void revoke({ userId: grant.userId })}
+                    >
+                      Revoke access
+                    </Button>
                   </div>
-                  <FieldError errors={field.state.meta.errors} />
-                </div>
-              </SettingsRow>
-            )}
-          </form.Field>
-        </form>
-        {access.isPending ? (
-          <AccessSkeleton />
-        ) : access.isError ? (
-          <Alert variant='destructive'>
-            <AlertDescription>Unable to load access.</AlertDescription>
+                </SettingsRow>
+              ))}
+              {access.data.pending.map((invitation) => (
+                <SettingsRow key={invitation.id}>
+                  <div className='min-w-0'>
+                    <p className='truncate text-sm'>{invitation.email}</p>
+                    <div className='text-xs text-muted-foreground'>
+                      {new Date(invitation.expiresAt) <= new Date()
+                        ? 'Expired invitation'
+                        : 'Invitation pending'}
+                      {' · '}
+                      <PersonRoleName
+                        workspaceId={workspaceId}
+                        role={invitation.role}
+                      />
+                    </div>
+                  </div>
+                  <div className='flex sm:justify-end'>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={isRevoking}
+                      onClick={() =>
+                        void revoke({ invitationId: invitation.id })
+                      }
+                    >
+                      Revoke invitation
+                    </Button>
+                  </div>
+                </SettingsRow>
+              ))}
+            </div>
+          )}
+        </SettingsGroup>
+        {message ? (
+          <Alert variant='success' role='status'>
+            <AlertDescription>{message}</AlertDescription>
           </Alert>
-        ) : (
-          <div className='divide-y'>
-            {!access.data.grants.length && !access.data.pending.length && (
-              <p className='p-4 text-sm text-muted-foreground'>
-                This project has not been shared yet.
-              </p>
-            )}
-            {access.data.grants.map((grant) => (
-              <SettingsRow key={grant.userId}>
-                <div className='min-w-0'>
-                  <p className='truncate text-sm'>{grant.email}</p>
-                  <p className='text-xs text-muted-foreground'>
-                    {projectRoles[grant.role].description}
-                  </p>
-                </div>
-                <div className='flex flex-wrap gap-2 sm:justify-end'>
-                  <RoleSelect
-                    label={`Role of ${grant.email}`}
-                    value={grant.role}
-                    disabled={changeRole.isPending || isRevoking}
-                    onChange={(role) =>
-                      changeRole.mutate({ userId: grant.userId, role })
-                    }
-                  />
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    disabled={isRevoking}
-                    onClick={() => void revoke({ userId: grant.userId })}
-                  >
-                    Revoke access
-                  </Button>
-                </div>
-              </SettingsRow>
-            ))}
-            {access.data.pending.map((invitation) => (
-              <SettingsRow key={invitation.id}>
-                <div className='min-w-0'>
-                  <p className='truncate text-sm'>{invitation.email}</p>
-                  <p className='text-xs text-muted-foreground'>
-                    {new Date(invitation.expiresAt) <= new Date()
-                      ? 'Expired invitation'
-                      : 'Invitation pending'}
-                    {` · ${projectRoles[invitation.role].label}`}
-                  </p>
-                </div>
-                <div className='flex sm:justify-end'>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    disabled={isRevoking}
-                    onClick={() => void revoke({ invitationId: invitation.id })}
-                  >
-                    Revoke invitation
-                  </Button>
-                </div>
-              </SettingsRow>
-            ))}
-          </div>
+        ) : null}
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {!embedded && (
+          <Button variant='ghost' onClick={onClose}>
+            Close sharing
+          </Button>
         )}
-      </SettingsGroup>
-      {message ? (
-        <Alert variant='success' role='status'>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-      ) : null}
-      {error ? (
-        <Alert variant='destructive'>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {!embedded && (
-        <Button variant='ghost' onClick={onClose}>
-          Close sharing
-        </Button>
-      )}
-    </div>
+      </div>
+    </WorkspacePlugins>
   );
 }
