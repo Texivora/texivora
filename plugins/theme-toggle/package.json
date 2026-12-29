@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@texivora/editor-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.13.0",
+    "@texivora/plugin-sdk": "0.15.0",
     "@texivora/theme-plugin": "workspace:*"
   },
   "devDependencies": {

@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-29 — Each query and action of a plugin is a permission
+
+A plugin said for each query and action whether it needs `read` or `write`. With only those two, a role could not tell writing notes from deleting them.
+
+- **`read` and `write` are gone from the SDK.** Each query and action has a label, such as "Write notes", and a role will allow or forbid it by itself.
+- **A contribution can name the one it is for,** so Studio can leave out what someone can't use. The server still checks every call.
+- **The checkpoint is not a concept of its own in the SDK.** It will be a placeholder of the core that takes a query of the plugin that decides.
+- **Notes still follows what its installation allows,** reading or writing, until Permissions decides.
+- **Projects that have Notes keep it without a migration.** The backend accepts an installation of the source before this one too, also while a new version of Studio is deployed.
+
 ## 2026-12-29 — Permissions waits until it can be a plugin
 
 Roles, locks and hiding were built once in the kernel, the backend and Studio, with only their tables in a plugin's folder. That is what the [plugin-first plan](../plans/plugin-first-studio.md) is there to end.

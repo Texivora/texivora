@@ -14,7 +14,7 @@ import { eq, or, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import { bundledNotesRelease } from '../src/services/notes';
+import { bundledNotesRelease, earlierNotesDigest } from '../src/services/notes';
 import { tenantTable } from '../src/services/tenant-table';
 import { createManagement, createNotes } from './helpers';
 
@@ -121,6 +121,24 @@ it('pins the exact bundled source snapshot', async () => {
   expect(`sha256:${createHash('sha256').update(source).digest('hex')}`).toBe(
     bundledNotesRelease.artifactDigest,
   );
+});
+
+it('keeps working for a project that installed the source before this one', async () => {
+  const f = await fixture();
+
+  async function useDigest(artifactDigest: string) {
+    await db
+      .update(pluginInstallations)
+      .set({ artifactDigest })
+      .where(eq(pluginInstallations.id, f.installation.id));
+  }
+
+  await useDigest(earlierNotesDigest);
+  const created = note.parse(await f.execute(createRequest()));
+  expect(notePage.parse(await f.execute(listRequest)).items).toEqual([created]);
+
+  await useDigest('sha256:other');
+  await expect(f.execute(listRequest)).rejects.toThrow();
 });
 
 it('persists validated notes, isolates installations, and correlates audit records', async () => {

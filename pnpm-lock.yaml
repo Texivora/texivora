@@ -157,11 +157,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.3.6
-        version: 0.3.6(react@19.3.1)
+        specifier: 0.4.1
+        version: 0.4.1(react@19.3.1)
       '@texivora/queries':
         specifier: workspace:*
         version: link:../../packages/queries
@@ -378,8 +378,8 @@ importers:
         specifier: workspace:*
         version: link:../page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       '@texivora/queries':
         specifier: workspace:*
         version: link:../queries
@@ -631,8 +631,8 @@ importers:
   plugins/editor:
     dependencies:
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -650,8 +650,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/kernel
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       domhandler:
         specifier: ^6.0.1
         version: 6.0.1
@@ -681,8 +681,8 @@ importers:
   plugins/notes:
     dependencies:
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       drizzle-orm:
         specifier: ^0.45.1
         version: 0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0)
@@ -700,8 +700,8 @@ importers:
   plugins/theme:
     dependencies:
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -713,8 +713,8 @@ importers:
         specifier: workspace:*
         version: link:../editor
       '@texivora/plugin-sdk':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.15.0
+        version: 0.15.0
       '@texivora/theme-plugin':
         specifier: workspace:*
         version: link:../theme
@@ -3897,13 +3897,13 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@texivora/plugin-sdk-react@0.3.6':
-    resolution: {integrity: sha512-T+Tex/tptkeA2NAKpHyE2/S/l6jBfydpK4guy9oHo9WbxE0Xn/7Esf8NADUbGPiXoZgyucO+U7t8KJ/jKcNnIQ==}
+  '@texivora/plugin-sdk-react@0.4.1':
+    resolution: {integrity: sha512-9Yduuazg/QKJ+agmUhxDDLU/9ikWH/6F8sDt73ce9BUQiR6dpS/8nlP8LDuGIBTMxI7696pBkZl4Lv6D01pmlg==}
     peerDependencies:
       react: ^19.0.0
 
-  '@texivora/plugin-sdk@0.13.0':
-    resolution: {integrity: sha512-VS5q5H5f8oYRMrHOL76OcUUrwtj3bHgXG84ZchO+ScaELG/sdNotaFvyxSjzzJnPyxjwr7n1vXfBCB84m88LVQ==}
+  '@texivora/plugin-sdk@0.15.0':
+    resolution: {integrity: sha512-1l6kdX8XdWel7HH5n8K5BmeiUyeU0Dh+7mcUAlMmBp2RKp+cOFJA2e/Mgwo/Y12YyUAXyMO/YBcMSU+qcO6jAg==}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -6877,7 +6877,7 @@ snapshots:
       dotenv: 16.3.1
       undici: 7.30.2
     optionalDependencies:
-      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1))
 
   '@codemirror/autocomplete@6.20.4':
     dependencies:
@@ -9380,15 +9380,16 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@texivora/plugin-sdk-react@0.3.6(react@19.3.1)':
+  '@texivora/plugin-sdk-react@0.4.1(react@19.3.1)':
     dependencies:
-      '@texivora/plugin-sdk': 0.13.0
+      '@texivora/plugin-sdk': 0.15.0
       react: 19.3.1
 
-  '@texivora/plugin-sdk@0.13.0':
+  '@texivora/plugin-sdk@0.15.0':
     dependencies:
       '@jfdevelops/create-error': 0.2.3
       '@jfdevelops/multi-step-form-core': 1.0.0
+      '@jfdevelops/react-layout-validator': 1.2.1
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
 
@@ -9636,7 +9637,7 @@ snapshots:
       '@testing-library/dom': 10.4.2
       '@testing-library/user-event': 14.6.13(@testing-library/dom@10.4.2)
       '@vitest/browser': 5.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.1)
-      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -9672,7 +9673,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
@@ -9938,7 +9939,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       solid-js: 1.9.20
-      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -11646,7 +11647,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.1(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
