@@ -1,7 +1,6 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import {
   acceptAppDraft,
-  discardAppDraft,
   listAppDrafts,
   previewAppDraft,
 } from '../../../../server/functions';
@@ -52,8 +51,4 @@ export function acceptAppDraftMutationOptions(draftId: string) {
         reloadCollections(client, projectId),
       ]),
   });
-}
-
-export function discardAppDraftMutationOptions() {
-  return mutationOptions({ mutationFn: discardAppDraft });
 }

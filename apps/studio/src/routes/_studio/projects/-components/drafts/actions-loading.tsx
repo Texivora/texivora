@@ -6,7 +6,7 @@ export function DraftActionsLoading() {
   return (
     <>
       <Skeleton aria-hidden='true' className='h-8 w-40' />
-      <Button type='button' size='sm' variant='outline' disabled>
+      <Button type='button' size='sm' variant='ghost' disabled>
         Discard
       </Button>
       <Button type='button' size='sm' disabled>

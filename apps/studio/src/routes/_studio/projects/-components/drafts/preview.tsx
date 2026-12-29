@@ -1,6 +1,5 @@
 import { useMutationState, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button } from '@texivora/ui/components/button';
 import { useDraftUpdates } from '../../-hooks/app-edits';
 import {
   acceptAppDraftMutationOptions,
@@ -8,6 +7,7 @@ import {
 } from '../../-utils/app-drafts';
 import { assetUrl } from '../../-utils/asset-files';
 import { SitePreview } from '../site-preview';
+import { DraftError } from './error';
 import { DraftArea, DraftSite } from './layout';
 import { DraftPreviewSkeleton } from './skeleton';
 
@@ -30,14 +30,7 @@ export function AppDraftPreview() {
   }
 
   if (draft.isError) {
-    return (
-      <div role='alert' className='space-y-2 p-4 text-sm'>
-        <p>{draft.error.message}</p>
-        <Button size='sm' onClick={() => void draft.refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <DraftError draft={draft} />;
   }
 
   return (

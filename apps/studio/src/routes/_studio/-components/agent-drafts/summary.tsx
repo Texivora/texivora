@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@texivora/ui/components/badge';
 import { themeChangesQueryOptions } from '../../-utils/agent-drafts';
+import { counted } from '../../-utils/format';
 import type { DraftNotification } from '../../-utils/notifications';
 import { appDraftsQueryOptions } from '../../projects/-utils/app-drafts';
 import { ThemeChangeChip } from './theme-change-chip';
@@ -108,12 +109,4 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
       )}
     </div>
   );
-}
-
-function counted(count: number, name: string) {
-  if (count === 0) {
-    return undefined;
-  }
-
-  return `${count} new ${count === 1 ? name : `${name}s`}`;
 }
