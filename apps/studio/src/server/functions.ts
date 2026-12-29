@@ -217,6 +217,9 @@ export const listPlugins = createServerFn({ method: 'GET' })
 export const installPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('install'))
   .handler(({ data }) => getOperations().plugins.install(data));
+export const installPluginForWorkspace = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('installForWorkspace'))
+  .handler(({ data }) => getOperations().plugins.installForWorkspace(data));
 export const removePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('remove'))
   .handler(({ data }) => getOperations().plugins.remove(data));

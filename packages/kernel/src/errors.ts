@@ -486,7 +486,11 @@ export class WorkspacePluginError extends createPlatformError({
           'unreachable',
         ]),
       }),
-      z.object({ reason: z.literal('used'), projects: z.array(z.string()) }),
+      z.object({
+        /** Whether they have it installed, or use it on their pages. */
+        reason: z.enum(['used', 'shown']),
+        projects: z.array(z.string()),
+      }),
       z.object({
         reason: z.literal('icons_used'),
         icons: z.array(z.string()),
@@ -516,6 +520,8 @@ export class WorkspacePluginError extends createPlatformError({
         return `Pages or components of ${context.projects.join(', ')} still show icons you removed: ${context.icons.join(', ')}. Change them there first.`;
       case 'used':
         return `Projects still have it: ${context.projects.join(', ')}. Remove it there first.`;
+      case 'shown':
+        return `Pages or components of ${context.projects.join(', ')} still use it. Change them there first, then remove it.`;
     }
   }) {}
 

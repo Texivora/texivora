@@ -8,7 +8,6 @@ import {
 import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
 import { PaneError } from '../../../../../-layout';
 import { PluginDeleteButton } from '../../../../-components/delete-button';
@@ -19,9 +18,11 @@ import {
   PluginInstallControl,
   PluginInstallError,
 } from '../../../../-components/install-control';
+import { PluginInstalledBadge } from '../../../../-components/installed-badge';
 import { PluginRemoveButton } from '../../../../-components/remove-button';
 import { PluginPage, PluginSources } from '../../../../-components/renderer';
 import { PluginDetailSkeleton } from '../../../../-components/skeletons';
+import { PluginWorkspaceInstallButton } from '../../../../-components/workspace-install-button';
 import {
   useOpenPacks,
   useProjectPlugin,
@@ -37,10 +38,9 @@ export const detailState = detailFrame.createRenderState({
   state: 'Detail',
   render: function PluginDetailPage(props, { composables }) {
     const { projectId, pluginId } = pluginRoute.useParams();
-    const canDesign = useProjectPermission('design');
     const plugin = useProjectPlugin(pluginId);
     const openPacks = useOpenPacks();
-    const remove = useMutation(removePluginMutationOptions(projectId));
+    const remove = useMutation(removePluginMutationOptions());
     const [found, setFound] = useState(Boolean(plugin));
 
     if (plugin && !found) {
@@ -102,7 +102,7 @@ export const detailState = detailFrame.createRenderState({
         badges={
           <>
             <Badge variant='outline'>{category}</Badge>
-            {installation && <Badge variant='success'>Installed</Badge>}
+            <PluginInstalledBadge plugin={plugin} />
             {!offered && <Badge variant='outline'>Other projects only</Badge>}
           </>
         }
@@ -121,13 +121,14 @@ export const detailState = detailFrame.createRenderState({
           <>
             <EditPlugin plugin={plugin} />
             <ChangeIcons plugin={plugin} />
+            <PluginWorkspaceInstallButton plugin={plugin} />
             <PluginInstallControl plugin={plugin} />
             {editable && !installation && (
               <PluginDeleteButton plugin={plugin} />
             )}
-            {canDesign && installation && (
+            {installation && (
               <PluginRemoveButton
-                name={name}
+                plugin={plugin}
                 pending={remove.isPending}
                 onClick={() =>
                   remove.mutate({

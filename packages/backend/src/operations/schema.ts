@@ -90,6 +90,7 @@ export const operations = [
     'store_icons',
     'finish_pack',
     'change',
+    'install',
     'delete',
   ),
   ...registerOperations('project_variables', 'read', 'save'),

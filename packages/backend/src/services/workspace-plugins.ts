@@ -2,6 +2,7 @@ import type { Database as DatabaseClient } from '@texivora/database';
 import {
   auditEvents,
   pluginInstallations,
+  projectPlugins,
   applications as projects,
   workspacePlugins,
 } from '@texivora/database/schema';
@@ -79,6 +80,14 @@ export function offersPlugin(
   return sql`EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${id} AND digest = ${digest} AND status = 'ready' AND (projects IS NULL OR EXISTS (SELECT 1 FROM json_each(projects) WHERE value = ${projectId})))`;
 }
 
+/** Whether this version of a plugin is there for every project. */
+export function offersPluginToAll({
+  id,
+  digest,
+}: Pick<WorkspacePlugin, 'id' | 'digest'>) {
+  return sql`EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${id} AND digest = ${digest} AND status = 'ready' AND workspace_id IS NOT NULL AND projects IS NULL)`;
+}
+
 /** Records a plugin as installed in a project, if it is not there yet. */
 export function insertInstallation(
   db: DatabaseClient,
@@ -110,7 +119,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
       actor,
       authorized: ownsWorkspace(actor.id, workspaceId),
       audit: (
-        operation: `workspace_plugin.${'added' | 'changed' | 'deleted' | 'discarded'}`,
+        operation: `workspace_plugin.${'added' | 'changed' | 'deleted' | 'discarded' | 'installed' | 'removed'}`,
       ) =>
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
@@ -186,12 +195,19 @@ const makeWorkspacePlugins = Effect.gen(function* () {
   ) {
     const used = yield* query(() =>
       db
-        .select({ id: projects.id, name: projects.name })
-        .from(pluginInstallations)
-        .innerJoin(projects, eq(projects.id, pluginInstallations.applicationId))
-        .where(eq(pluginInstallations.pluginId, pluginId)),
+        .select({
+          id: projects.id,
+          name: projects.name,
+          forWorkspace: projectPlugins.forWorkspace,
+        })
+        .from(projectPlugins)
+        .innerJoin(projects, eq(projects.id, projectPlugins.applicationId))
+        .where(eq(projectPlugins.pluginId, pluginId)),
     );
-    const refused = used.filter(({ id }) => !allowed.includes(id));
+    // One for the whole workspace is also for projects that are made later.
+    const refused = used.filter(
+      ({ id, forWorkspace }) => forWorkspace || !allowed.includes(id),
+    );
 
     if (refused.length > 0) {
       return yield* Effect.fail(
@@ -233,7 +249,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
     yield* refuseLeftOut;
     yield* commit(
-      sql`${authorized} AND ${isStill(plugin)} AND (${allowed} IS NULL OR (NOT EXISTS (SELECT 1 FROM json_each(${allowed}) WHERE value NOT IN (SELECT id FROM applications WHERE workspace_id = ${workspaceId})) AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE plugin_id = ${pluginId} AND application_id NOT IN (SELECT value FROM json_each(${allowed})))))`,
+      sql`${authorized} AND ${isStill(plugin)} AND (${allowed} IS NULL OR (NOT EXISTS (SELECT 1 FROM json_each(${allowed}) WHERE value NOT IN (SELECT id FROM applications WHERE workspace_id = ${workspaceId})) AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE plugin_id = ${pluginId} AND (for_workspace = 1 OR application_id NOT IN (SELECT value FROM json_each(${allowed}))))))`,
       [
         db
           .update(workspacePlugins)
@@ -265,7 +281,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
     yield* refuseUsed(pluginId);
     yield* commit(
-      sql`${authorized} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE plugin_id = ${pluginId})`,
+      sql`${authorized} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE plugin_id = ${pluginId})`,
       [
         db
           .delete(workspacePlugins)
@@ -290,7 +306,8 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
   /**
    * The plugins a workspace has, and which of them a project can install. One
-   * that came with Texivora takes the place of the same one in the workspace.
+   * that came with Texivora takes the place of the same one in the workspace,
+   * unless that is installed for every project.
    */
   const listReady = Effect.fnUntraced(function* (
     workspaceId: string,
@@ -302,6 +319,10 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         .select({
           row: workspacePlugins,
           owned: sql<number>`${ownsWorkspace(actor.id, workspaceId)}`,
+          everywhere:
+            sql`EXISTS (SELECT 1 FROM workspace_installations WHERE workspace_id = ${workspaceId} AND plugin_id = workspace_plugins.id)`.mapWith(
+              Boolean,
+            ),
         })
         .from(workspacePlugins)
         .where(
@@ -320,8 +341,14 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     const included = rows
       .filter(({ row }) => row.workspaceId === null)
       .map(({ row }) => row.origin);
+    const installed = rows
+      .filter(({ everywhere }) => everywhere)
+      .map(({ row }) => row.origin);
     const listed = rows.filter(
-      ({ row }) => row.workspaceId === null || !included.includes(row.origin),
+      ({ row, everywhere }) =>
+        row.workspaceId === null ||
+        everywhere ||
+        !included.includes(row.origin),
     );
 
     return yield* Effect.forEach(listed, ({ row, owned }) =>
@@ -332,9 +359,16 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
           return {
             ...row,
+            // It names the page of a plugin, which the workspace's own keeps.
+            origin:
+              row.workspaceId === null && installed.includes(row.origin)
+                ? null
+                : row.origin,
             drawings,
             plugin,
             offered: allowed === null || allowed.includes(projectId),
+            // One that came with Texivora before is only for where it is.
+            offeredToAll: allowed === null && row.workspaceId !== null,
             /** What its owner edits it from: the plugin itself, and its projects. */
             editable:
               owned && row.workspaceId

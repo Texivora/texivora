@@ -6,6 +6,7 @@ import {
   integer,
   primaryKey,
   sqliteTable,
+  sqliteView,
   text,
   unique,
   uniqueIndex,
@@ -989,6 +990,39 @@ export const pluginInstallations = sqliteTable(
     check('installation_revision_positive', sql`${table.revision} > 0`),
   ],
 );
+
+/** A plugin that is installed once for every project of a workspace. */
+export const workspaceInstallations = sqliteTable(
+  'workspace_installations',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    pluginId: text('plugin_id').notNull(),
+    releaseVersion: text('release_version').notNull(),
+    artifactDigest: text('artifact_digest').notNull(),
+  },
+  (table) => [
+    uniqueIndex('workspace_installations_plugin_idx').on(
+      table.workspaceId,
+      table.pluginId,
+    ),
+  ],
+);
+
+/**
+ * The plugins each project has, whether it installed them itself or its
+ * workspace did for every project. The workspace's goes before its own.
+ */
+export const projectPlugins = sqliteView('project_plugins', {
+  id: text().notNull(),
+  applicationId: text('application_id').notNull(),
+  pluginId: text('plugin_id').notNull(),
+  releaseVersion: text('release_version').notNull(),
+  artifactDigest: text('artifact_digest').notNull(),
+  forWorkspace: integer('for_workspace', { mode: 'boolean' }).notNull(),
+}).existing();
 
 /**
  * A plugin that a workspace has, for all of its projects. One without a

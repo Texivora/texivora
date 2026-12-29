@@ -11,6 +11,7 @@ import {
   Check,
   Download,
   ExternalLink,
+  Layers,
   PackageMinus,
   PanelRightOpen,
   Pencil,
@@ -28,7 +29,12 @@ import {
   type PluginEdit,
   pluginAddress,
 } from '../../../-utils/plugins';
-import { useDeletePlugin, useRemovePlugin } from '../-hooks/plugin-changes';
+import {
+  useCanRemove,
+  useDeletePlugin,
+  useInstallForWorkspace,
+  useRemovePlugin,
+} from '../-hooks/plugin-changes';
 import { usePluginInstall } from '../-hooks/plugin-install';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -117,7 +123,10 @@ function InstallItem({ plugin }: { plugin: ListedPlugin }) {
   const client = useQueryClient();
   const install = usePluginInstall(plugin);
   const remove = useRemovePlugin(plugin);
+  const canRemove = useCanRemove(plugin);
+  const everywhere = useInstallForWorkspace(plugin);
   const { installation, offered } = plugin;
+  const canInstall = canDesign && offered && !installation;
 
   if (install?.status === 'running') {
     return (
@@ -133,14 +142,33 @@ function InstallItem({ plugin }: { plugin: ListedPlugin }) {
     );
   }
 
-  if (!canDesign || !(installation || offered)) {
+  if (!canInstall && !canRemove && !everywhere.canInstall) {
     return null;
   }
 
   return (
     <>
       <ContextMenuSeparator />
-      {installation ? (
+      {canInstall && (
+        <ContextMenuItem
+          className='cursor-pointer'
+          onSelect={() => void startInstall(client, projectId, plugin)}
+        >
+          <Download />
+          Install
+        </ContextMenuItem>
+      )}
+      {everywhere.canInstall && (
+        <ContextMenuItem
+          className='cursor-pointer'
+          disabled={everywhere.isPending}
+          onSelect={everywhere.install}
+        >
+          <Layers />
+          Install in all projects
+        </ContextMenuItem>
+      )}
+      {canRemove && installation && (
         <ContextMenuItem
           className='cursor-pointer'
           disabled={remove.isPending}
@@ -151,15 +179,7 @@ function InstallItem({ plugin }: { plugin: ListedPlugin }) {
           }
         >
           <PackageMinus />
-          Remove
-        </ContextMenuItem>
-      ) : (
-        <ContextMenuItem
-          className='cursor-pointer'
-          onSelect={() => void startInstall(client, projectId, plugin)}
-        >
-          <Download />
-          Install
+          {installation.forWorkspace ? 'Remove from all projects' : 'Remove'}
         </ContextMenuItem>
       )}
     </>
