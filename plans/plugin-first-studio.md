@@ -1,0 +1,279 @@
+# Plugin-first Studio plan
+
+Make Studio the first app built from Texivora's plugins. A plugin says what it does and where it goes, plugins work with each other, and people can use the same plugins in the apps they build.
+
+This is a proposal. Nothing in it is built, and it is not the active plan yet.
+
+## Goal
+
+- **A new plugin changes nothing outside its own folder,** as long as it uses placeholders, settings and actions that exist.
+- **Plugins build on each other** through what they offer, never by importing each other's code.
+- **A workspace makes its own roles,** and says what each can and can't do, down to one element of a page.
+- **Studio is a list of plugins and a layout.** Another list makes another Studio, such as a simpler one for clients.
+
+An example to build towards: someone makes an app for a client and invites them. The client can change the site, but not the footer, and does not see the Theme screen or a page that is still a draft idea.
+
+## Where things are today
+
+- **A plugin can bring icons and element actions.** An element action names a setting and its values. Texivora knows one setting, `colorScheme` (`packages/kernel/src/plugin-actions.ts`), and leaves out actions for any other.
+- **Adding the first element action touched the whole app.** The pull request for Theme toggle changed 64 files, 4 of them in the plugin's folder. Much of that was groundwork, but the next setting would need changes to the kernel and the renderer again.
+- **Plugins are installed in a project.** A workspace can have plugins of its own (`workspace_plugins`) and choose which projects may install them. A plugin cannot work for the workspace itself.
+- **Studio's screens are written into Studio:** the sidebar, the menu of project resources, the inspector and the canvas.
+- **Roles are fixed.** Designer, Editor and Viewer, and five permissions, are in `packages/kernel/src/authorization.ts`. A grant or an invitation stores the role's name. The workspace's owner can do everything.
+- **A role covers a whole project.** Nothing can be locked or hidden on its own. Saving a page needs `design`, so an Editor cannot change text that is on a page.
+- **A workspace is already a tenant,** and every project belongs to one. It has an owner but no members: others are invited to one project at a time.
+- **Notes has a table of its own,** tied to an installation, but the core database package defines it.
+- **Published pages are static or rendered on request.** The sites Worker has no sign-in and never sets a cookie.
+
+## Words
+
+| Word             | Meaning                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Placeholder**  | A named spot that says what can go in it, such as "actions of an element" or "sections of the inspector". The [components plan](components.md) calls the open spots of a component _slots_, so this plan does not use that word. |
+| **Contribution** | What a plugin puts in a placeholder                                                                                                                                                                                              |
+| **Action**       | Something that can be done, with a name, an input and what it is done to: `pages.edit`                                                                                                                                           |
+| **Setting**      | A value that a plugin owns and others may change: the theme's color scheme                                                                                                                                                       |
+| **Component**    | A piece of UI that a plugin offers, such as a card. Other plugins give it its content and what it does.                                                                                                                          |
+| **Rule**         | A role can or can't do an action to something                                                                                                                                                                                    |
+| **Lock**         | A rule that stops changes to an element, or to some of its properties                                                                                                                                                            |
+
+## Decisions
+
+### What the core keeps
+
+Everything else can be a plugin, including sign-in, permissions, saving, undo and publishing. The core only:
+
+1. **Loads plugins** and connects what one offers to what another uses.
+2. **Has one checkpoint for every change and every read.** Each plugin tells the core which actions it has. Permissions reads that list and decides the answer, and the core enforces it, so no plugin can skip the check. If Permissions fails or is missing, only the workspace's owner gets in.
+3. **Keeps tenants apart,** and has a plain recovery screen where the owner can turn off a plugin that breaks Studio.
+4. **Has one placeholder of its own, the empty screen.** A layout plugin fills it. Studio's offers the sidebar, the toolbar and the main area, which other plugins fill in turn. An app that someone builds starts from the same empty screen, with another layout plugin.
+
+### How plugins fit together
+
+- **A plugin declares up to three things:** what it `offers`, which plugins it `uses`, and what it `contributes` to which placeholder. Each is optional.
+- **The first plugins use nothing.** They only offer things, made with the SDK's `setting`, `action`, `placeholder` and `component`, which are building blocks and not plugins. A `query` is an action that only reads. Every other plugin builds on those below it.
+- **`uses` shares only what a plugin offers,** with its types, and never its internal code. Theme toggle knows that there is a color scheme to change, but not how Theme stores it.
+- **Plugins cannot use each other in a circle.** The core loads them from the bottom up and refuses a circle, naming the plugins in it. If two need each other, what they share moves into a third below them.
+- **The SDK names no feature.** It knows placeholders, settings and actions in general. The plugin that owns one describes it with a schema.
+- **Placeholders and settings belong to plugins,** apart from the empty screen. The editor offers the placeholder "actions of an element", and Theme offers the setting "color scheme".
+- **Contributions add, and do not replace.** Letting a plugin replace a part comes later, one placeholder at a time, because two plugins could want the same one.
+- **A plugin that others use cannot be removed first.** Studio names what still uses it, as it does for icon packs today.
+
+The names below are not final:
+
+```ts
+// These two use nothing, and only offer.
+export const theme = definePlugin({
+  name: 'Theme',
+  author: 'Texivora',
+  offers: {
+    colorScheme: setting({ options: ['light', 'dark', 'system'] }),
+  },
+});
+
+export const editor = definePlugin({
+  name: 'Editor',
+  author: 'Texivora',
+  offers: {
+    elementActions: placeholder({ accepts: elementAction }),
+  },
+});
+
+// This one builds on both.
+export const themeToggle = definePlugin({
+  name: 'Theme toggle',
+  author: 'Texivora',
+  uses: { theme, editor },
+  contributes: ({ theme, editor }) => [
+    editor.elementActions.add({
+      key: 'toggleTheme',
+      label: 'Toggle theme',
+      does: theme.colorScheme.cycle(['light', 'dark']),
+    }),
+  ],
+});
+```
+
+### UI and what it does
+
+Every part of Studio's screens comes from a plugin, and so does what it does. Three kinds of plugin keep those apart, so each can be used again:
+
+| Kind              | Example        | Knows                                                          |
+| ----------------- | -------------- | -------------------------------------------------------------- |
+| **UI**            | Card           | How a card looks, and nothing about projects                   |
+| **Functionality** | Projects       | How to list, open and create projects, and nothing about cards |
+| **Feature**       | Open a project | Which card, which action, and where it goes                    |
+
+```ts
+export const card = definePlugin({
+  name: 'Card',
+  author: 'Texivora',
+  offers: {
+    card: component({ props: cardProps }),
+  },
+});
+
+export const projects = definePlugin({
+  name: 'Projects',
+  author: 'Texivora',
+  offers: {
+    list: query({ output: z.array(project) }),
+    open: action({ input: projectId }),
+  },
+});
+
+export const openProject = definePlugin({
+  name: 'Open a project',
+  author: 'Texivora',
+  uses: { home, card, picker, projects },
+  contributes: ({ home, card, picker, projects }) => [
+    home.main.add({
+      key: 'openProject',
+      view: card.card({
+        icon: 'folder',
+        label: 'Open a project',
+        onPress: picker.open({ from: projects.list, then: projects.open }),
+      }),
+    }),
+  ],
+});
+```
+
+- **A component is a function of its content.** It returns a description of what to show, which any placeholder that accepts it can hold. The core draws it with the UI plugin's code.
+- **A feature chooses what happens, and does not own it.** Opening a project stays in Projects, so the card, the search and an agent share one action and one permission check.
+- **A placeholder can limit what it accepts.** The home screen takes any component, and the narrow bar on the left only icon buttons, so a plugin cannot break the layout.
+- **A plugin's code has up to two parts** beside its definition: what runs on the server (`defineServer`, which the SDK has) and how its components are drawn in the browser (`defineViews`, which is new). A feature needs neither.
+- **Many small plugins are fine.** Installing one also installs what it uses, and the Plugins page shows features first, with the plugins they build on out of the way.
+
+The home screen as plugins:
+
+| On the screen                               | What it is                                               | Plugin                            |
+| ------------------------------------------- | -------------------------------------------------------- | --------------------------------- |
+| The bar on the left and the panel beside it | Placeholders                                             | Studio's layout                   |
+| An icon in the bar                          | An icon button                                           | The feature whose screen it opens |
+| "Projects" and its list, in the panel       | A list, filled by a query                                | A feature that uses Projects      |
+| Logo and name                               | A component                                              | Branding                          |
+| The four cards                              | The same card, four times                                | One feature for each              |
+| Search                                      | A component, with a placeholder for results and commands | Search                            |
+
+### Code in plugins
+
+- **Plugins by others only describe what they do.** Texivora can check a description, and an agent can write one. Such a plugin combines what other plugins offer, components included, so it can make real screens. It cannot do something entirely new.
+- **Our own plugins may contain code,** because they ship with Texivora and are reviewed with it.
+- **Code by others comes later.** It needs isolation first, which is a project of its own. The contract stays the same: such a plugin offers, uses and contributes like ours do.
+
+### One kind of rule
+
+A rule has a role, an action, a target, and whether it allows or forbids. Permissions, locks and hiding are all rules.
+
+- **Each plugin names its own actions.** Permissions can then control a plugin it has never heard of.
+- **A role starts with everything or with nothing,** and its rules add exceptions. Whoever makes the role chooses, in the Permissions plugin.
+- **Who can see whom is a rule too.** Accounts offers an action to see people, so a role can see everyone in the workspace, only those in the same project, or nobody. The core has no opinion on it.
+- **"Can't" wins over "can".**
+- **A rule remembers who set it.** Only they, or someone above them, can lift it. The order is Texivora, the workspace's owner, people the owner lets manage roles, and then everyone else. Nobody can give a role more than they have themselves.
+- **The owner cannot be removed or limited by a role,** so nobody can lock everyone out.
+- **An agent never gets more than the person it works for,** and can never change roles, rules or locks. What a person lets agents do by themselves stays a separate choice.
+
+### Locks
+
+- **A lock covers an element and everything inside it,** or some groups of properties: text, colors, size, position, links. One definition does both, and can leave out a group, such as "everything but the text".
+- **A group covers every version of a property,** for each screen size and each state.
+- **A locked element cannot be deleted, moved to another parent or replaced.** The same goes for what contains it, as far as that would delete it.
+- **Locks are stored apart from the page.** Studio saves whole documents, so a lock inside one could be removed by the save it should stop. The server compares the saved page with the new one.
+- **An edit of a component is refused if it changes a locked copy.** Changes to the theme are allowed, because one locked color should not freeze the theme.
+
+### Can't view
+
+- **The server leaves out what someone may not see.** A name, a search result, a screenshot and an agent's outline count too.
+- **Saving puts hidden elements back.** Someone who cannot see an element sends a page without it, and that must not delete it. The save is refused if the server cannot tell where the element belongs.
+- **Studio's own screens follow the actions.** A contribution names the action it needs, and is not shown to someone who may not do it. Hiding it is never the protection: the action itself is refused.
+
+### Data
+
+Roles belong to the workspace, so "Client" is made once and given to different people in different projects.
+
+| Table               | Plugin      | Holds                                                                          |
+| ------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `workspace_members` | Accounts    | Who belongs to a workspace                                                     |
+| `roles`             | Permissions | A role's name, its workspace, and whether it starts with everything or nothing |
+| `role_rules`        | Permissions | A role's rules, and who set each one                                           |
+| `role_assignments`  | Permissions | A person, a role, and a project, or no project for the whole workspace         |
+
+- **One table for all tenants.** It is made when the plugin ships, not when someone installs it. Each row names its workspace, and foreign keys keep a role and its assignments in the same one.
+- **The core adds the tenant to every query.** D1 has no row-level security, so a plugin must not be able to forget it.
+- **A plugin's package has its tables and migrations.** One list still orders all migrations.
+- **Only our plugins have tables.** Others describe their data, and the core stores it.
+
+### Published apps
+
+- **The same Permissions plugin works in an app that someone builds,** with that app's own roles and people.
+- **Its people are never stored with Texivora's accounts.** Each app's data is kept apart from Studio's database.
+- **Only pages with rules lose their static file:**
+
+| Page                      | How it is served                                          |
+| ------------------------- | --------------------------------------------------------- |
+| No rules                  | Static, as today                                          |
+| The whole page is limited | Rendered ahead, and sent after the visitor is checked     |
+| Some elements are limited | Rendered on request, without what the visitor may not see |
+
+If the Permissions plugin of an app fails or is removed, its limited pages close, as in Studio. Limited pages and their images stay out of shared caches, the sitemap and public storage addresses.
+
+## Order
+
+Each step is one or more stacked pull requests, and each leaves `main` deployable.
+
+1. **Placeholders, settings and shared actions**
+   - The SDK's contract for offering, using and contributing, and the part of the core that connects plugins and refuses circles.
+   - Element actions become the first placeholder, and the color scheme the first setting that a plugin offers.
+   - Theme toggle moves to it. Plugins that are installed keep working, and so do pages that use them.
+   - **Done when** a second plugin with an element action is added without a change outside its folder.
+2. **Members, workspace plugins and tables of plugins**
+   - Workspace members, and plugins that work for a workspace.
+   - Queries that always name the tenant, and Notes' table moved into its plugin.
+3. **Permissions**
+   - Roles, rules and assignments. Designer, Editor and Viewer become roles that every workspace starts with, and grants and invitations move over without changing what anyone can do.
+   - Every operation names its action and target, in place of the five permissions.
+   - A screen to make roles and give them to people.
+   - Locks, for whole elements and groups of properties together.
+4. **Can't view, in Studio:** pages first, then elements, then Studio's own screens.
+5. **Studio's screens as plugins**
+   - First the empty screen, Studio's layout plugin and the recovery screen, with components in the SDK and installing what a plugin uses.
+   - The home screen is the first to move. It is small, and has UI, functionality and features in it.
+   - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
+6. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
+
+Steps 1 to 3 give the client example without hiding. Step 6 is the largest and needs a plan of its own.
+
+"Made with Texivora" is not a step. It is a rule set by Texivora, so it needs step 3, and also a paid plan to lift it. Publishing should add it, because an element on the page could be covered or shrunk.
+
+## Tests
+
+- **Connecting plugins:** unit tests that they load from the bottom up, and that a circle or a missing plugin is refused.
+- **Rules:** unit tests for which rule wins, and who can lift it.
+- **Access:** integration tests that every way to write a page respects a lock: Studio, autosave, drafts, agents, components and restoring. Another workspace's roles and rules cannot be read or used.
+- **Moving roles over:** for each old role, the same operations are allowed before and after.
+- **Saving a page with a hidden element** keeps that element.
+- **A rule that changes during a save** stops the save. The check is part of the same write, as it is today.
+- **One browser journey:** an owner locks a footer, and the client can change the page but not the footer.
+
+## Risks
+
+- **Placeholders are hard to change once others use them.** Our own plugins use each one before it is offered to others.
+- **Too general, too early.** A placeholder is only added with a plugin that needs it.
+- **Changing every permission check at once.** The old roles stay the source of truth until the new answers match them, and then the old check goes.
+- **Rules cost time on each request.** A person's rules for a project are read once per request, and saves check that they are still current.
+- **Two versions of Studio run during a deploy.** The old one must still read grants, so columns are removed in a later release.
+- **The SDK is in another repository.** Each contract needs a release there before `main` can use it.
+- **Many small plugins can be hard to follow.** An error names the feature it happened in and the plugin whose code failed, and Studio can show what a plugin uses and what uses it.
+- **Studio could feel slower** when its screens are plugins. Each one still loads only when it is opened.
+
+## What this changes
+
+These need an entry in the [decision register](../docs/decisions.md) once the plan is agreed:
+
+- [Plugin foundation design](../docs/plugin-design.md) says that plugins are headless and that apps own all presentation. Plugins would bring the parts of Studio, UI included. On a site, a plugin still only offers elements and actions, and the designer places them.
+- It also says that identity and authorization belong to the platform. Their rules and screens would move to plugins, while enforcing them stays in the core.
+
+## Status
+
+Proposed on 2026-12-28, and not started. Step 1 is next once the plan is agreed.

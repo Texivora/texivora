@@ -57,6 +57,8 @@ The [plugin foundation design](plugin-design.md) records the agreed headless bou
 
 Acceptance: develop Notes with SDK only, publish private v1, discover/install, create/read scoped note, customize setting and navigation, publish v2 with changelog, detect upgrade, preview and approve, keep another app on v1, verify dependency and permission denial, audit all steps, share package with authorized workspace. Demonstrate extension settings and contribution resolution. Runtime must actually support both installed versions before claiming version independence.
 
+The [plugin-first Studio plan](../plans/plugin-first-studio.md) proposes how plugins fit together, and how Studio and its roles become plugins. It is not started.
+
 The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executes one exactly pinned bundled source implementation, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. The earlier dedicated Notes management UI is superseded by the builder priority above; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
 
 ## 4. Extensibility and Support
