@@ -25,9 +25,7 @@ export const policyCommands = [['test:scripts'], ['format:check']];
  * Studio's build reads it.
  */
 export function isDocumentation(files) {
-  return files.every((file) =>
-    /(?<!CHANGELOG)\.md$|^docs\/|^\.changeset\//.test(file),
-  );
+  return files.every((file) => /(?<!CHANGELOG)\.md$|^docs\//.test(file));
 }
 
 /** Whether a type check can give another result because of these files. */
@@ -181,14 +179,26 @@ function readPassed() {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 }
 
-/** Remembers what passed, so that a push GitHub refused does not repeat it. */
-function rememberPassed(names) {
-  writeFileSync(
-    passedFile(),
-    JSON.stringify(
-      addPassed(readPassed(), readGit('rev-parse', 'HEAD^{tree}'), names),
-    ),
-  );
+function readTree() {
+  return readGit('rev-parse', 'HEAD^{tree}');
+}
+
+/** Whether the files on disk are those of the last commit, and no others. */
+function isClean() {
+  return !readGit('status', '--porcelain');
+}
+
+/**
+ * Remembers what passed, so that a push GitHub refused does not repeat it. If
+ * the files changed while the checks ran, nobody knows which ones they saw.
+ */
+function rememberPassed(tree, names) {
+  if (readTree() === tree && isClean()) {
+    writeFileSync(
+      passedFile(),
+      JSON.stringify(addPassed(readPassed(), tree, names)),
+    );
+  }
 }
 
 /** What the unpushed commits affect. */
@@ -231,16 +241,16 @@ async function runPushChecks(pnpm) {
     return 0;
   }
 
-  const tree = readGit('rev-parse', 'HEAD^{tree}');
+  const tree = readTree();
   const names = remaining(readPassed(), tree, [checksName, ...found.specs]);
 
   if (!names.length) {
     return 0;
   }
 
-  if (readGit('status', '--porcelain', '--untracked-files=no')) {
+  if (!isClean()) {
     throw new Error(
-      'Commit or stash your changes first: the checks run on the files on disk.',
+      'Commit, stash or ignore your changes and new files first: the checks run on the files on disk.',
     );
   }
 
@@ -285,10 +295,10 @@ async function runPushChecks(pnpm) {
   const status = runCommands(after, (command) => run(pnpm, command, env));
 
   if (status === 0) {
-    rememberPassed(names);
+    rememberPassed(tree, names);
   } else if (!isChecked && !affected.configs.length) {
     // Only a browser test failed.
-    rememberPassed([checksName]);
+    rememberPassed(tree, [checksName]);
   }
 
   return status;

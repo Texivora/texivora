@@ -358,6 +358,7 @@ test('a commit checks types, and a push runs what CI does for what it adds', () 
   assert.ok(!affectsTypes(['scripts/ci.mjs', '.github/workflows/ci.yml']));
   assert.ok(!isDocumentation(['README.md', 'package.json']));
   assert.ok(!isDocumentation(['apps/studio/CHANGELOG.md']));
+  assert.ok(!isDocumentation(['.changeset/config.json']));
   // A browser run reuses only builds this push's checks made.
   assert.equal(
     pushEnvironment(

@@ -4,9 +4,26 @@
 set -e
 
 # Git lists what it pushes. Deleting a branch adds nothing to check.
-if ! grep -qv '^(delete) '; then
+pushed=$(grep -v '^(delete) ' || true)
+
+if [ -z "$pushed" ]; then
   exit 0
 fi
+
+# The checks run on the files of the branch that is checked out, so a commit
+# that only another branch has would go unchecked.
+echo "$pushed" | while read -r _ commit target _; do
+  case "$target" in
+    refs/heads/pr-screenshots) continue ;;
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+
+  if [ -n "$(git rev-list "$commit" --not HEAD --remotes </dev/null)" ]; then
+    echo "Check out ${target#refs/heads/} to push it: its checks run on the files on disk." >&2
+    exit 1
+  fi
+done
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 
