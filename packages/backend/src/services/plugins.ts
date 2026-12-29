@@ -17,12 +17,9 @@ import { installingPlugin } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
+import { includedPlugins, newestIncluded } from './included-plugins';
 import { hasProjectPermission } from './ownership';
-import {
-  elementActionsOf,
-  includedPlugins,
-  newestIncluded,
-} from './plugin-actions';
+import { elementActionsOf } from './plugin-actions';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import {

@@ -36,7 +36,7 @@ export function readWorkspace() {
     .filter((root) => existsSync(root))
     .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));
 
-  return directories
+  const workspace = directories
     .filter((directory) => existsSync(`${directory}/package.json`))
     .map((directory) => {
       const manifest = JSON.parse(
@@ -52,6 +52,18 @@ export function readWorkspace() {
         }),
       };
     });
+
+  // The backend finds the plugins that come with Texivora by this file, so its
+  // manifest does not name them.
+  const included = workspace
+    .filter(({ directory }) => existsSync(`${directory}/src/releases.ts`))
+    .map(({ name }) => name);
+
+  return workspace.map((project) =>
+    project.name === '@texivora/backend'
+      ? { ...project, dependencies: [...project.dependencies, ...included] }
+      : project,
+  );
 }
 
 export function resolveAffected(files, workspace) {
