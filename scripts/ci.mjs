@@ -30,6 +30,13 @@ export function isDocumentation(files) {
   );
 }
 
+/** Whether a type check can give another result because of these files. */
+export function affectsTypes(files) {
+  return files.some((file) =>
+    /\.([cm]?ts|tsx|json)$|^pnpm-(lock|workspace)\.yaml$/.test(file),
+  );
+}
+
 /**
  * What the commit hook runs, after it formatted and linted the staged files.
  * It is quick, and the push hook runs the rest.
@@ -323,6 +330,8 @@ export function checkCommands(
       commands.push([
         ...selected.flatMap((project) => ['--filter', project.name]),
         '-r',
+        // Types don't need another package's result, so none waits for one.
+        ...(script === 'typecheck' ? ['--no-sort'] : []),
         'run',
         '--if-present',
         script,
@@ -437,6 +446,10 @@ function start(pnpm, command, env, isShown) {
 
 function readCommitAffected() {
   const staged = readStagedFiles();
+
+  if (!affectsTypes(staged)) {
+    return { packages: [] };
+  }
 
   return resolveAffected(
     withoutConfigs(

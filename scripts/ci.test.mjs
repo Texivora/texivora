@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
   addPassed,
+  affectsTypes,
   browserCommand,
   checkCommands,
   commitCommands,
@@ -223,6 +224,7 @@ test('checks selected packages together and omits only identical duplicate build
     '--filter',
     '@texivora/studio',
     '-r',
+    '--no-sort',
     'run',
     '--if-present',
     'typecheck',
@@ -352,6 +354,8 @@ test('a commit checks types, and a push runs what CI does for what it adds', () 
     checkCommands(names, projects).map(String).sort(),
   );
   assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));
+  assert.ok(affectsTypes(['a/b.sql', 'apps/studio/src/router.tsx']));
+  assert.ok(!affectsTypes(['scripts/ci.mjs', '.github/workflows/ci.yml']));
   assert.ok(!isDocumentation(['README.md', 'package.json']));
   assert.ok(!isDocumentation(['apps/studio/CHANGELOG.md']));
   // A browser run reuses only builds this push's checks made.
