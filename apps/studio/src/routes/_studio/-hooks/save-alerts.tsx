@@ -14,17 +14,14 @@ import { notify } from '../-utils/notify';
  */
 export function useSaveAlerts(saves: SavedNotification[]) {
   const client = useQueryClient();
-  // When the newest one so far was saved. Older ones can come into the list
-  // again as others are cleared, and are no news.
-  const newest = useRef<number>(undefined);
+  // When the newest one at the start was saved. Older ones come into the list
+  // as others are cleared, and are no news.
+  const start = useRef<number>(undefined);
+  const seen = useRef(new Set<string>());
   const alerted = useRef(new Set<string>());
 
   useEffect(() => {
-    const before = newest.current;
-    newest.current = Math.max(
-      before ?? 0,
-      ...saves.map(({ createdAt }) => createdAt),
-    );
+    start.current ??= Math.max(0, ...saves.map(({ createdAt }) => createdAt));
 
     for (const id of alerted.current) {
       if (!saves.some((save) => save.id === id)) {
@@ -33,12 +30,12 @@ export function useSaveAlerts(saves: SavedNotification[]) {
       }
     }
 
-    if (before === undefined) {
-      return;
-    }
-
     for (const save of saves) {
-      if (save.createdAt > before) {
+      const isNews =
+        save.createdAt > start.current && !seen.current.has(save.id);
+      seen.current.add(save.id);
+
+      if (isNews) {
         alerted.current.add(save.id);
         void refreshSaved(save, client);
         notify.done(

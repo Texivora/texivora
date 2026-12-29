@@ -20,9 +20,9 @@ import { hasProjectPermission } from './ownership';
  */
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 /** How many names of what changed are kept to show. */
-const shownParts = 20;
-/** How many of the newest are listed. */
-const listed = 20;
+const shownParts = 6;
+/** How many of the newest are listed, for all projects together. */
+const listed = 100;
 
 const partNames = z.strictObject({
   names: z.array(z.string()),

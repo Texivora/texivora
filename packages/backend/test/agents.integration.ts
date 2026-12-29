@@ -3777,6 +3777,15 @@ it('saves its own changes where the person lets it, without what has to wait', a
   ).rejects.toThrow('You do not have access');
 
   await agents.setProjectAccess({ id: projectId, access: 'direct' });
+  // What is new is saved also when every change has to wait.
+  await use('create_collection', {
+    name: 'Events',
+    fields: [{ name: 'Title', type: 'text' }],
+  });
+  expect((await use('apply_draft')).value).toMatchObject({
+    saved: ['Events'],
+    waiting: { length: 4 },
+  });
   const { value: app } = await useTool(person.tokens, 'create_app', {
     projectId,
     name: 'Shop',
@@ -3810,6 +3819,7 @@ it('saves its own changes where the person lets it, without what has to wait', a
     { kind: 'draft', change: 'edits' },
     { kind: 'saved', change: 'theme', requested: null },
     { kind: 'saved', change: 'app', name: 'Shop' },
+    { kind: 'saved', change: 'edits', parts: { names: ['Events'] } },
   ]);
 });
 
