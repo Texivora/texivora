@@ -11,8 +11,12 @@ import {
   projectTheme,
   ThemeProposalError,
 } from '@texivora/kernel';
-import { checkProposal } from '@texivora/theme-import/proposal';
-import { and, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import {
+  acceptChanges,
+  checkProposal,
+  themeChanges,
+} from '@texivora/theme-import/proposal';
+import { and, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -22,6 +26,7 @@ import {
 } from '../agents/approved';
 import { Config } from '../config/config';
 import { Actor } from './actor';
+import { readAgentAccess } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import {
@@ -45,7 +50,8 @@ const workingFor = 60_000;
  * replaces newer work.
  */
 const makeDrafts = Effect.gen(function* () {
-  const { db, query, commit } = yield* Database;
+  const database = yield* Database;
+  const { db, query, commit } = database;
   const applicationsService = yield* Applications;
   const themes = yield* Themes;
   const execution = yield* Execution;
@@ -133,14 +139,18 @@ const makeDrafts = Effect.gen(function* () {
     );
 
     return {
+      draftId: id,
+      access: yield* readAgentAccess(projectId).pipe(
+        Effect.provideService(Database, database),
+      ),
       reviewAt: `${origin}/projects/${projectId}/theme?proposal=${id}`,
       expiresAt: draftExpiry(now).toISOString(),
       warnings,
     };
   });
 
-  /** A proposed theme and the one it changes, for the person it is for. */
-  const readTheme = Effect.fnUntraced(function* (
+  /** A proposed theme and the one it changes, as they are kept. */
+  const openTheme = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
   ) {
@@ -176,10 +186,79 @@ const makeDrafts = Effect.gen(function* () {
     }
 
     return {
-      agent: findApprovedAgent(draft.agentId)?.name ?? draft.agentId,
+      agentId: draft.agentId,
+      revision: draft.revision,
       proposed: yield* parseInput(projectTheme, JSON.parse(draft.document)),
       saved: saved.theme,
     };
+  });
+
+  /** A proposed theme and the one it changes, for the person it is for. */
+  const readTheme = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+  ) {
+    const { agentId, proposed, saved } = yield* openTheme(projectId, draftId);
+
+    return {
+      agent: findApprovedAgent(agentId)?.name ?? agentId,
+      proposed,
+      saved,
+    };
+  });
+
+  /** What a draft is of, for the agent that made it and wants to save it. */
+  const kindOf = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+  ) {
+    const actor = yield* Actor;
+    const { agent } = execution;
+
+    if (!agent) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const [draft] = yield* query(() =>
+      db
+        .select({ kind: draftChanges.kind })
+        .from(drafts)
+        .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
+        .where(
+          and(
+            eq(drafts.id, draftId),
+            eq(drafts.agentId, agent.id),
+            openDrafts(actor.id, projectId),
+            inArray(draftChanges.kind, ['app', 'edits', 'theme']),
+          ),
+        ),
+    );
+
+    return draft?.kind;
+  });
+
+  /** Lets an agent save the theme it proposed, where the person allows that. */
+  const applyTheme = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    allowed: SQL,
+  ) {
+    const actor = yield* Actor;
+    const { revision, proposed, saved } = yield* openTheme(projectId, draftId);
+    const changes = themeChanges({ proposed, saved });
+
+    yield* themes.saveTheme(
+      projectId,
+      revision,
+      acceptChanges(saved, changes),
+      {
+        // The person can discard it in the meantime.
+        allowed: sql`${allowed} AND EXISTS (SELECT 1 FROM ${drafts} WHERE ${drafts.id} = ${draftId} AND ${openDrafts(actor.id, projectId)})`,
+        statements: [db.delete(drafts).where(eq(drafts.id, draftId))],
+      },
+    );
+
+    return { saved: changes.map(({ name }) => name), waiting: [] };
   });
 
   /** The newest theme proposed to the person in this project, by its ID. */
@@ -328,6 +407,8 @@ const makeDrafts = Effect.gen(function* () {
     checkTheme,
     proposeTheme,
     readTheme,
+    kindOf,
+    applyTheme,
     latestTheme,
     askForTheme,
     listWaiting,

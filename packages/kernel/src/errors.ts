@@ -1,5 +1,6 @@
 import { createError } from '@jfdevelops/create-error';
 import { z } from 'zod';
+import { agentAccess } from './agent-access';
 
 const createPlatformError = createError({
   definition: z.object({ code: z.string(), status: z.number() }),
@@ -456,10 +457,14 @@ export class AgentAccessError extends createPlatformError({
   code: 'agent_access',
   status: 403,
 })
-  .defineContext(z.undefined())
+  .defineContext(z.object({ access: agentAccess.exclude(['direct']) }))
   .implement(
-    () =>
-      'You can only make drafts in this project, so ask the person to do this in Texivora. How much agents do by themselves is up to them, in Texivora’s settings.',
+    ({ access }) =>
+      ({
+        draft:
+          'You can only make drafts in this project, so ask the person to do this in Texivora. How much agents do by themselves is up to them, in Texivora’s settings.',
+        ask: 'The person decides what becomes of this draft, so give them the address in reviewAt. Only if they asked you to save it yourself, call this again with their words in `requested`.',
+      })[access],
   ) {}
 
 /** A plugin could not be added to a workspace or taken out of it. */

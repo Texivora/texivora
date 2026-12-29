@@ -7,8 +7,10 @@ An agent could prepare changes, but only the person could apply them, even someo
 - **There are three choices:** always make drafts, make drafts unless the person says otherwise in their request, or work directly. The second is the default, because it is safe for those who never open the settings and still lets them ask for more.
 - **The narrowest choice counts:** the project's, else the workspace's, else the person's own. Only the owner of a workspace sets the first two, and then they hold for everybody's agents there.
 - **An agent can never change it,** whatever it is asked. No tool does, and the operations refuse a call that comes from an agent.
-- **Adding a plugin follows it too.** It has no draft, so an agent that only makes drafts is refused, unless the project already has the plugin.
-- **Applying a draft is not built yet.** Until it is, only the person accepts drafts, whatever they chose here.
+- **Adding a plugin follows it too.** It has no draft, so an agent that only makes drafts is refused, unless the project already has the plugin. With the other two it does not wait: a draft can need the icons of a pack before anyone can look at it, a plugin changes no page by itself, and the setting says so.
+- **An agent saves a draft that it made with one tool,** `apply_draft`. The draft of another agent is out of its reach. When the person has to ask for it, the agent passes on what they wrote. That is no proof, as an agent could make it up, but it makes the agent look for it. Someone who wants to be sure chooses to always get drafts.
+- **Some changes to an app still wait:** deleting a page, component, collection, item, variable or image, a new address for a collection, fields that go, change their type or become required, items that are or will be published, and redirects. So does a change to something that was saved again since the agent started from it, as it would replace newer work. They stay in the draft, and the agent says so.
+- **No site is published,** also not one that Studio publishes after each save. It gets the changes the next time it is published. A new collection comes with published items, but no site shows them before that.
 - **Publishing and deleting always ask the person,** also when an agent works directly.
 
 ## 2026-12-28 — Visitors can switch a site between light and dark
@@ -352,7 +354,7 @@ An agent can build an app and its pages in a draft on the server. The person the
 - **The draft is checked as it is built,** so an agent learns of a missing color, icon, image or page when it can still fix it, and not when the person accepts.
 - **People accept what they saw.** If the agent changed the draft after they opened it, they are asked to look again.
 - **The draft is a working site,** shown as a release is, with links that work. A person judges a site by using it, and a list of changes says little about a new one.
-- **Accepting never publishes,** and an agent can neither accept nor discard.
+- **Accepting never publishes,** and an agent can neither accept nor discard. (Since then, a person can let an agent save its own draft, as the first entry says.)
 - **A draft has components of its own.** They are offered only in the new app, and join the project's when it is accepted. If the project has one of the same name by then, the new one gets a number. The project's own components stay as they are, since other apps use them.
 - **A draft has collections, items and variables of its own too.** Its variables can also read the project's collections, but the draft never changes those. All of it joins the project along with the app, or none does.
 - **Accepting publishes the items.** The person has seen them on the pages, and an app whose lists are empty until someone publishes 50 items one by one is of no use. The app itself still waits for the person to publish it, and no other site can show a new collection. The items are also copied to the development data, so Studio shows the same pages.

@@ -1369,9 +1369,11 @@ it('reads, checks and proposes a theme, which changes nothing by itself', async 
     theme,
   });
   expect(proposed.value).toEqual({
+    draftId: expect.any(String),
     reviewAt: expect.stringContaining(`${origin}/projects/${projectId}/theme?`),
     expiresAt: expect.any(String),
     warnings: check.value.warnings,
+    whenDone: expect.stringContaining('Only if they asked you'),
   });
   expect(await operations.themes.get({ projectId })).toMatchObject({
     revision: 1,
@@ -3618,6 +3620,10 @@ it('lets a person decide what agents do by themselves, for a workspace and a pro
   await agents.setWorkspaceAccess({ id: workspaceId, access: 'draft' });
   expect(await add()).toEqual(refused);
   await agents.setProjectAccess({ id: projectId, access: 'ask' });
+  expect(
+    (await useTool(tokens, 'create_app', { projectId, name: 'Shop' })).value
+      .whenDone,
+  ).toContain('Only if they asked');
   await agents.setWorkspaceAccess({ id: workspaceId, access: null });
   await agents.setProjectAccess({ id: projectId, access: 'draft' });
   expect(await add()).toEqual(refused);
@@ -3638,6 +3644,140 @@ it('lets a person decide what agents do by themselves, for a workspace and a pro
   // What is there already needs no permission.
   await agents.setProjectAccess({ id: projectId, access: 'draft' });
   expect(await add()).toEqual({ value: { pluginId, installed: true } });
+});
+
+it('saves its own changes where the person lets it, without what has to wait', async () => {
+  const { draft, ids, read, use, collections, items, owner, ...person } =
+    await draftOfChanges(['About', 'Old'], 'owner');
+  const [home, about, old] = ids as [string, string, string];
+  const { projectId } = draft;
+  const { agents, themes } = operationsOf(owner.cookie);
+  const [backendPart] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const place = { projectId, partId: backendPart!.id };
+  const posts = await collections.create({
+    ...place,
+    name: 'Posts',
+    fields: [{ id: crypto.randomUUID(), name: 'Title', type: 'text' }],
+  });
+
+  await use('edit_page', { pageId: home, title: 'From the agent' });
+  await use('edit_page', { pageId: about, title: 'About us' });
+  await use('remove_page', { pageId: old });
+  // Someone goes on with a page that the agent has changed.
+  const page = await read(home);
+  await person.pages.save({
+    projectId,
+    partId: projectId,
+    pageId: home,
+    expectedRevision: page.revision,
+    name: page.name,
+    document: page.document,
+    title: 'From a person',
+  });
+  await use('rename_app', { name: 'Name from the agent' });
+  await db
+    .update(projectParts)
+    .set({ name: 'Name from a person' })
+    .where(eq(projectParts.id, projectId));
+  await use('create_items', {
+    collectionId: posts.id,
+    items: [{ values: { Title: 'Hello' } }],
+  });
+  await use('create_collection', {
+    name: 'Notes',
+    fields: [{ name: 'Title', type: 'text' }],
+  });
+
+  // It needs to be asked, unless the person decided otherwise.
+  expect(await use('apply_draft')).toEqual({
+    error: expect.stringContaining('address in reviewAt'),
+  });
+  await agents.setProjectAccess({ id: projectId, access: 'draft' });
+  const requested = 'Change the title, and save it yourself.';
+  expect(await use('apply_draft', { requested })).toEqual({
+    error: expect.stringContaining('only make drafts'),
+  });
+  expect((await read(about)).title).not.toBe('About us');
+
+  await agents.setProjectAccess({ id: projectId, access: 'ask' });
+  // Another agent of the same person has no say in it.
+  expect(
+    await useTool(await connect(owner.cookie, codex), 'apply_draft', {
+      ...draft,
+      requested,
+    }),
+  ).toEqual({ error: expect.stringContaining('no longer there') });
+  expect((await use('apply_draft', { requested })).value).toEqual({
+    appId: projectId,
+    saved: ['About', 'Notes'],
+    waiting: [
+      {
+        id: home,
+        name: 'Home',
+        why: expect.stringContaining('saved it again'),
+      },
+      { id: expect.any(String), name: 'Hello', why: expect.any(String) },
+      { id: old, name: 'Old', why: 'It deletes something.' },
+      {
+        id: expect.any(String),
+        name: 'Name from the agent',
+        why: expect.stringContaining('saved it again'),
+      },
+    ],
+  });
+  expect((await read(about)).title).toBe('About us');
+  expect((await read(home)).title).toBe('From a person');
+  expect((await read(old)).name).toBe('Old');
+  expect(
+    await items.list({
+      ...place,
+      collectionId: posts.id,
+      environment: 'live',
+    }),
+  ).toMatchObject({ items: [] });
+  // The rest is still there for the person, who can also be the one to call it.
+  expect((await person.appDrafts.reviewEdits(draft)).removed).toHaveLength(1);
+  await expect(
+    operationsOf(owner.cookie).drafts.apply({ ...draft, requested }),
+  ).rejects.toThrow('You do not have access');
+
+  await agents.setProjectAccess({ id: projectId, access: 'direct' });
+  const { value: app } = await useTool(person.tokens, 'create_app', {
+    projectId,
+    name: 'Shop',
+  });
+  expect(app.whenDone).toContain('call apply_draft');
+  expect(
+    await useTool(person.tokens, 'apply_draft', {
+      projectId,
+      draftId: app.draftId,
+    }),
+  ).toEqual({
+    value: { appId: expect.any(String), saved: ['Shop'], waiting: [] },
+  });
+
+  const { revision, theme } = await themes.get({ projectId });
+  const { value: proposal } = await useTool(person.tokens, 'propose_theme', {
+    projectId,
+    revision,
+    theme: withPrimary('#123456', theme),
+  });
+  await useTool(person.tokens, 'apply_draft', {
+    projectId,
+    draftId: proposal.draftId,
+  });
+  expect(await themes.get({ projectId })).toMatchObject({
+    revision: revision + 1,
+    theme: withPrimary('#123456', theme),
+  });
 });
 
 it('keeps nothing of an icon pack that could not be copied', async () => {

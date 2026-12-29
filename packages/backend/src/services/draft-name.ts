@@ -94,12 +94,17 @@ const makeDraftName = Effect.gen(function* () {
         } else if (renamed) {
           yield* store.updateChange(projectId, draftId, 'name', renamed, {
             name,
+            base: renamed.base,
           });
         } else if (!isSame) {
           yield* store.insertChange(
             projectId,
             draftId,
-            { kind: 'name', id: crypto.randomUUID(), document: { name } },
+            {
+              kind: 'name',
+              id: crypto.randomUUID(),
+              document: { name, base: part?.name },
+            },
             roomInDraft(draftId, 'name', 1),
           );
         }

@@ -28,11 +28,12 @@ import {
   usedPluginActions,
   variableReaches,
 } from '@texivora/kernel';
-import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
+import { readAgentAccess } from './agent-access';
 import { Database } from './database';
 import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
@@ -537,6 +538,9 @@ const makeAppDrafts = Effect.gen(function* () {
     return {
       draftId: id,
       homePageId: pageId,
+      access: yield* readAgentAccess(projectId).pipe(
+        Effect.provideService(Database, database),
+      ),
       reviewAt: `${origin}/projects/${projectId}/drafts/${id}`,
       expiresAt: draftExpiry(now).toISOString(),
     };
@@ -1100,18 +1104,24 @@ const makeAppDrafts = Effect.gen(function* () {
    * draft, as changes to the app that is there then, and so do redirects,
    * which could lead to them. It publishes nothing.
    */
-  const acceptDraft = Effect.fnUntraced(function* (
+  const accept = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    version: string,
-    left: readonly string[] = [],
+    {
+      version,
+      left = [],
+      allowed = sql`TRUE`,
+    }: {
+      version?: string;
+      left?: readonly string[] | undefined;
+      allowed?: SQL;
+    },
   ) {
-    yield* store.requirePerson;
     const { actor, audit, authorized } = yield* scope(projectId, 'manage');
     const draft = yield* readDraft(projectId, draftId);
     const { app } = draft;
 
-    if (draft.edits || draft.version !== version) {
+    if (draft.edits || (version ?? draft.version) !== draft.version) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
@@ -1157,7 +1167,7 @@ const makeAppDrafts = Effect.gen(function* () {
       now,
     };
     const [, records] = yield* commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
+      sql`${authorized} AND ${allowed} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
       [
         ...insertApp(db, {
           id: app.id,
@@ -1213,6 +1223,28 @@ const makeAppDrafts = Effect.gen(function* () {
     return { ...records[0]!, left: leftOut.length };
   });
 
+  const acceptDraft = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    version: string,
+    left?: readonly string[],
+  ) {
+    yield* store.requirePerson;
+
+    return yield* accept(projectId, draftId, { version, left });
+  });
+
+  /** Lets the agent add its whole app, where the person allows that. */
+  const applyDraft = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    allowed: SQL,
+  ) {
+    const { id, name } = yield* accept(projectId, draftId, { allowed });
+
+    return { appId: id, saved: [name], waiting: [] };
+  });
+
   const discardDraft = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -1238,6 +1270,7 @@ const makeAppDrafts = Effect.gen(function* () {
     previewDraft,
     acceptance,
     acceptDraft,
+    applyDraft,
     requireLinks,
     discardDraft,
   };

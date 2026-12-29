@@ -135,7 +135,7 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 - Someone without access to the project is refused every tool, and so is an agent whose access was revoked.
 - An agent that is not approved cannot sign in.
-- A draft changes and publishes nothing until the person accepts it, and an outdated one does not replace newer work.
+- A draft changes and publishes nothing until it is accepted, or saved by its agent where the person allows that, and an outdated one does not replace newer work.
 - Accepting a draft across pages, components and data saves all of it or none.
 - A browser journey opens a proposal of an agent, accepts one of its changes and leaves the other.
 - A browser journey accepts a new app that was built with the tools, and publishes it.
@@ -189,4 +189,5 @@ Agreed on 2026-12-24.
 - **Changing its components and variables is built,** in the same drafts and the same review. Items of its collections can be changed, added, shown and hidden the same way, one by one. The fields of a collection can be added, changed, removed and sorted, and the review says which values that empties. So can the redirects of its site and its name.
 - **Adding plugins is built:** an agent finds a plugin by its name, or an open icon pack by an icon it needs, and installs it. When it is new to the workspace, only its owner's agent can.
 - **The choice how much an agent may do is built:** a default for each person, which a workspace or a project can override. Adding plugins follows it.
+- **Saving its own draft is built:** where the person allows it, an agent saves a theme, a new app or its changes with `apply_draft`. What deletes something or shows on a published site at once still waits for the person.
 - **Deleting is built:** an agent deletes pages, components, collections, items, variables and images that nothing uses any more, once the person accepts it.

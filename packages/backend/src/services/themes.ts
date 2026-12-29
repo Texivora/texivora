@@ -17,7 +17,8 @@ import {
   tokenUses,
   WebsiteThemeError,
 } from '@texivora/kernel';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { parseWebAddress } from '../website/address';
 import { readWebsiteTheme } from '../website/read';
@@ -142,6 +143,11 @@ const makeThemes = Effect.gen(function* () {
     projectId: string,
     expectedRevision: number,
     input: unknown,
+    /** What else has to be true, and what else is saved, with the theme. */
+    {
+      allowed = sql`TRUE`,
+      statements = [],
+    }: { allowed?: SQL; statements?: BatchItem<'sqlite'>[] } = {},
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
@@ -176,7 +182,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
+        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${allowed} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
         [
           db
             .update(projectThemes)
@@ -195,7 +201,9 @@ const makeThemes = Effect.gen(function* () {
             applicationId: projectId,
             operation: 'project_theme.saved',
             executionId: execution.id,
+            agentId: execution.agent?.id,
           }),
+          ...statements,
         ],
       )
       .pipe(

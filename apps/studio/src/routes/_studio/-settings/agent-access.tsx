@@ -17,17 +17,18 @@ import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 const accessTexts: Record<AgentAccess, { label: string; about: string }> = {
   draft: {
     label: 'Always make drafts',
-    about: 'What an agent makes waits for you, whatever you ask it to do.',
+    about:
+      'What an agent makes waits for you, whatever you ask it to do. It can’t add plugins.',
   },
   ask: {
     label: 'Make drafts, unless I say otherwise',
     about:
-      'What an agent makes waits for you, unless you tell it in your request to save it itself.',
+      'What an agent makes waits for you, unless it tells Texivora that you asked it to save it. It can add plugins that its work needs, such as icons.',
   },
   direct: {
     label: 'Work directly',
     about:
-      'An agent saves what it makes. It still asks you before it deletes something or changes what visitors see.',
+      'An agent saves what it makes, and adds plugins. What it deletes from the project, and what visitors would see at once, still waits for you.',
   },
 };
 

@@ -15,7 +15,7 @@ import { and, eq, or } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { ConfigurationError } from '../errors';
 import { Actor } from './actor';
-import { Agents } from './agents';
+import { readAgentAccess } from './agent-access';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -53,8 +53,8 @@ function unreachable() {
  */
 function makeOpenPacks(workflow?: PackWorkflow) {
   return Effect.gen(function* () {
-    const { db, query } = yield* Database;
-    const agents = yield* Agents;
+    const database = yield* Database;
+    const { db, query } = database;
     const applications = yield* Applications;
     const execution = yield* Execution;
     const iconPacks = yield* IconPacks;
@@ -269,9 +269,11 @@ function makeOpenPacks(workflow?: PackWorkflow) {
       if (
         execution.agent &&
         !plugin?.installation &&
-        (yield* agents.accessIn(projectId)) === 'draft'
+        (yield* readAgentAccess(projectId).pipe(
+          Effect.provideService(Database, database),
+        )) === 'draft'
       ) {
-        return yield* Effect.fail(new AgentAccessError(undefined));
+        return yield* Effect.fail(new AgentAccessError({ access: 'draft' }));
       }
 
       if (plugin || !pluginId.startsWith('iconify:')) {
