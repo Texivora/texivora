@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.112.2",
+    "changes": [
+      "Notes now name each action such as writing notes, allowing roles to grant permission one by one."
+    ]
+  },
+  {
+    "version": "0.112.1",
+    "changes": [
+      "Every operation now includes its explicit action, such as \"editing pages\" or \"publishing a site\", making intent clear.",
+      "What each role can do remains unchanged from earlier releases."
+    ]
+  },
+  {
+    "version": "0.112.0",
+    "changes": [
+      "A plugin can now be installed in all projects of a workspace at once, including projects you make later."
+    ]
+  },
+  {
+    "version": "0.111.0",
+    "changes": [
+      "You can now see who belongs to a workspace in its settings, including each person's projects and roles, and remove someone from all of them at once."
+    ]
+  },
+  {
+    "version": "0.110.2",
+    "changes": [
+      "Plugins can now build on each other, allowing them to work together more closely.",
+      "The Theme toggle now applies the color scheme from the Theme plugin.",
+      "The Theme toggle includes actions from the Editor plugin in its menu.",
+      "Existing projects with this setup will keep their current behavior."
+    ]
+  },
+  {
     "version": "0.110.1",
     "changes": [
       "Studio now refuses to open an icon pack if none of its icons can be used.",

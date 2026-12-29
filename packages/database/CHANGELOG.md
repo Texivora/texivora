@@ -1,5 +1,23 @@
 # @texivora/database
 
+## 0.38.0
+
+### Minor Changes
+
+- fd4a578: Install a plugin in all projects of a workspace at once, also in those you make later.
+
+## 0.37.1
+
+### Patch Changes
+
+- d94f1a8: Notes defines its own table, and every query of a plugin's table names the project or workspace that it is for.
+
+## 0.37.0
+
+### Minor Changes
+
+- a95d6f2: See who belongs to a workspace in its settings, with the projects and roles each person has, and remove someone from all of them at once.
+
 ## 0.36.0
 
 ### Minor Changes
