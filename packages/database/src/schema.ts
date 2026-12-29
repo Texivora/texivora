@@ -1048,41 +1048,6 @@ export const workspacePlugins = sqliteTable(
   ],
 );
 
-export const notes = sqliteTable(
-  'notes',
-  {
-    id: text().primaryKey(),
-    applicationId: text('application_id').notNull(),
-    installationId: text('installation_id').notNull(),
-    title: text().notNull(),
-    body: text().notNull(),
-    revision: integer().notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.applicationId, table.installationId],
-      foreignColumns: [
-        pluginInstallations.applicationId,
-        pluginInstallations.id,
-      ],
-    }),
-    index('notes_scope_page_idx').on(
-      table.applicationId,
-      table.installationId,
-      table.createdAt,
-      table.id,
-    ),
-    check('notes_revision_positive', sql`${table.revision} > 0`),
-    check(
-      'notes_title_length',
-      sql`length(trim(${table.title})) BETWEEN 1 AND 200`,
-    ),
-    check('notes_body_length', sql`length(${table.body}) <= 100000`),
-    check('notes_created_at_nonnegative', sql`${table.createdAt} >= 0`),
-  ],
-);
-
 export const backgroundJobItems = sqliteTable(
   'background_job_items',
   {

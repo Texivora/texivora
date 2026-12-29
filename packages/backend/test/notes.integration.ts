@@ -5,16 +5,17 @@ import {
   applicationGrants,
   auditEvents,
   mutationChecks,
-  notes,
   pluginInstallations,
   user,
 } from '@texivora/database/schema';
 import { note, notePage } from '@texivora/notes-plugin';
-import { eq, sql } from 'drizzle-orm';
+import { notes } from '@texivora/notes-plugin/tables';
+import { eq, or, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
 import { bundledNotesRelease } from '../src/services/notes';
+import { tenantTable } from '../src/services/tenant-table';
 import { createManagement, createNotes } from './helpers';
 
 const runtime = new Miniflare(
@@ -353,6 +354,44 @@ it('paginates deterministically across equal timestamps and rejects forged input
       input: { title: 'Forged', body: '', applicationId: f.sibling.id },
     }),
   ).rejects.toThrow();
+});
+
+it('reaches only the rows of one tenant, whatever a query asks for', async () => {
+  const f = await fixture();
+  const other = await fixture();
+  const { id } = note.parse(await f.execute(createRequest()));
+  const others = tenantTable(db, notes, {
+    applicationId: other.application.id,
+    installationId: other.installation.id,
+  });
+  const anyone = or(eq(notes.id, id), sql`1 = 1`)!;
+
+  expect(await others.select(anyone)).toEqual([]);
+  await others.update({ title: 'Stolen' }, anyone);
+  await others.delete(anyone);
+  expect(notePage.parse(await f.execute(listRequest)).items).toMatchObject([
+    { id, title: 'Note' },
+  ]);
+
+  // A row that names someone else still goes to the tenant.
+  await others.insert({
+    ...{ applicationId: f.application.id, installationId: f.installation.id },
+    id: crypto.randomUUID(),
+    title: 'Mine',
+    body: '',
+    createdAt: 1,
+  });
+  expect(await others.select()).toMatchObject([
+    { title: 'Mine', applicationId: other.application.id },
+  ]);
+  // @ts-expect-error the scope has to say whose the rows are
+  tenantTable(db, notes, { installationId: other.installation.id });
+  expect(() =>
+    tenantTable(db, notes, { applicationId: undefined as never }),
+  ).toThrow('The scope has no value for applicationId.');
+  expect(() => tenantTable(db, notes, {} as never)).toThrow(
+    'The scope is empty.',
+  );
 });
 
 it('enforces database scope constraints and immutable identities', async () => {
