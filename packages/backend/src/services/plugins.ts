@@ -1,7 +1,9 @@
 import {
   auditEvents,
   pluginInstallations,
+  projectPlugins,
   applications as projects,
+  workspaceInstallations,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
@@ -9,8 +11,9 @@ import {
   type PageDocument,
   PluginInUseError,
   pageIcons,
+  WorkspacePluginError,
 } from '@texivora/kernel';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { installingPlugin } from './agent-access';
@@ -25,6 +28,7 @@ import { mentions, pageNames, savedPages } from './saved-pages';
 import {
   insertInstallation,
   offersPlugin,
+  offersPluginToAll,
   WorkspacePlugins,
 } from './workspace-plugins';
 
@@ -32,7 +36,7 @@ import {
  * Whether a saved page or component of a project uses a plugin now: an icon of
  * its pack, or one of its actions.
  */
-function pluginInUse(projectId: string, pluginId: string) {
+function pluginInUse(projectId: string | SQL, pluginId: string) {
   function uses(document: string) {
     return sql`instr(${sql.raw(document)}, ${pluginId}) > 0 AND EXISTS (SELECT 1 FROM json_tree(${sql.raw(document)}) used WHERE used.key IN ('pack', 'plugin') AND used.atom = ${pluginId})`;
   }
@@ -55,16 +59,17 @@ const makePlugins = Effect.gen(function* () {
     return yield* database.query(() =>
       db
         .select({
-          id: pluginInstallations.id,
-          pluginId: pluginInstallations.pluginId,
-          version: pluginInstallations.releaseVersion,
+          id: projectPlugins.id,
+          pluginId: projectPlugins.pluginId,
+          version: projectPlugins.releaseVersion,
+          forWorkspace: projectPlugins.forWorkspace,
         })
-        .from(pluginInstallations)
+        .from(projectPlugins)
         .where(
           and(
-            eq(pluginInstallations.applicationId, projectId),
+            eq(projectPlugins.applicationId, projectId),
             inArray(
-              pluginInstallations.pluginId,
+              projectPlugins.pluginId,
               offered.map(({ id }) => id),
             ),
           ),
@@ -94,6 +99,7 @@ const makePlugins = Effect.gen(function* () {
         digest: `texivora:${plugin.version}`,
         origin: null,
         offered: true,
+        offeredToAll: true,
         editable: undefined,
         drawings: icons,
         elementActions: elementActionsOf(plugin.plugin, icons),
@@ -120,6 +126,7 @@ const makePlugins = Effect.gen(function* () {
             version,
             origin,
             offered,
+            offeredToAll,
             editable,
             drawings,
             elementActions,
@@ -141,6 +148,8 @@ const makePlugins = Effect.gen(function* () {
               origin,
               /** Whether this project can install it. */
               offered,
+              /** Whether its workspace can install it for every project. */
+              offeredToAll,
               /** What the person edits it from, for one they own. */
               editable,
               /** Icons to show it with, by their name. */
@@ -152,6 +161,8 @@ const makePlugins = Effect.gen(function* () {
               installation: installation && {
                 id: installation.id,
                 version: installation.version,
+                /** Whether the workspace has it, for every project. */
+                forWorkspace: installation.forWorkspace,
               },
             };
           },
@@ -197,7 +208,7 @@ const makePlugins = Effect.gen(function* () {
     );
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -217,6 +228,92 @@ const makePlugins = Effect.gen(function* () {
         ...installing.statements,
       ],
     );
+  });
+
+  /**
+   * Installs a plugin once for every project of the workspace, also those that
+   * are made later. Projects that have it themselves keep that, for when the
+   * workspace removes it again.
+   */
+  const installForWorkspace = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+  ) {
+    const { audit, authorized, workspaceId } =
+      yield* workspacePlugins.scope(projectId);
+    const plugin = (yield* listReady(workspaceId, projectId)).find(
+      ({ id, offeredToAll }) => id === pluginId && offeredToAll,
+    );
+
+    if (!plugin) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const installed = yield* installations(projectId, [plugin]);
+
+    if (installed.some(({ forWorkspace }) => forWorkspace)) {
+      return;
+    }
+
+    yield* database.commit(
+      sql`${authorized} AND ${plugin.isIncluded ? sql`1` : offersPluginToAll(plugin)} AND NOT EXISTS (SELECT 1 FROM workspace_installations WHERE workspace_id = ${workspaceId} AND plugin_id = ${pluginId})`,
+      [
+        db.insert(workspaceInstallations).values({
+          id: crypto.randomUUID(),
+          workspaceId,
+          pluginId,
+          releaseVersion: plugin.version,
+          artifactDigest: plugin.digest,
+        }),
+        audit('workspace_plugin.installed'),
+      ],
+    );
+  });
+
+  /**
+   * Removes a plugin from every project that does not have it itself, unless
+   * one of them still uses it.
+   */
+  const removeFromWorkspace = Effect.fnUntraced(function* (
+    projectId: string,
+    { id, pluginId }: { id: string; pluginId: string },
+  ) {
+    const { audit, authorized, workspaceId } =
+      yield* workspacePlugins.scope(projectId);
+    const using = sql`SELECT applications.name AS name FROM applications WHERE applications.workspace_id = ${workspaceId} AND NOT EXISTS (SELECT 1 FROM plugin_installations own WHERE own.application_id = applications.id AND own.plugin_id = ${pluginId}) AND ${pluginInUse(sql`applications.id`, pluginId)}`;
+    const refuseUsed = Effect.gen(function* () {
+      const used = yield* database.query(() => db.all<{ name: string }>(using));
+
+      if (used.length > 0) {
+        return yield* Effect.fail(
+          new WorkspacePluginError({
+            reason: 'shown',
+            projects: used.map(({ name }) => name),
+          }),
+        );
+      }
+    });
+
+    yield* refuseUsed;
+    yield* database
+      .commit(
+        sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_installations WHERE id = ${id} AND workspace_id = ${workspaceId}) AND NOT EXISTS (${using})`,
+        [
+          db
+            .delete(workspaceInstallations)
+            .where(eq(workspaceInstallations.id, id)),
+          audit('workspace_plugin.removed'),
+        ],
+      )
+      .pipe(
+        // A page saved since the check above can have started to use it.
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (denied) => refuseUsed.pipe(Effect.andThen(Effect.fail(denied))),
+        ),
+      );
+
+    return { removed: true };
   });
 
   /** The saved pages and components that use a plugin in their own design. */
@@ -249,7 +346,8 @@ const makePlugins = Effect.gen(function* () {
 
   /**
    * Removes a plugin from the project, unless it is still used. Its
-   * stored icons stay for other projects.
+   * stored icons stay for other projects. One that the workspace installed
+   * goes from all of them, which only its owner can do.
    */
   const removePlugin = Effect.fnUntraced(function* (
     projectId: string,
@@ -265,6 +363,10 @@ const makePlugins = Effect.gen(function* () {
 
     if (!installation) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    if (installation.forWorkspace) {
+      return yield* removeFromWorkspace(projectId, installation);
     }
 
     const { pluginId } = installation;
@@ -311,7 +413,7 @@ const makePlugins = Effect.gen(function* () {
     return { removed: true };
   });
 
-  return { installPlugin, listPlugins, removePlugin };
+  return { installForWorkspace, installPlugin, listPlugins, removePlugin };
 });
 
 export class Plugins extends Context.Service<Plugins>()(

@@ -1105,3 +1105,101 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   });
   expect(find(late.pluginId).about.description).toBeUndefined();
 });
+
+it('installs a plugin once for every project of a workspace', async () => {
+  const { ownerId, project, owner, viewer } = await fixture();
+  const other = await fixture();
+  const second = await createProjects(db, ownerId).createProject(
+    project.workspaceId,
+    { name: 'Second', description: '', start: 'website' },
+  );
+  const denied = { code: 'access_denied' };
+  const { pluginId, installationId } = await addPack(ownerId, project.id);
+  const change = createWorkspacePlugins(db, ownerId, bucket);
+  const installationIn = async (
+    projectId: string,
+    plugins: ReturnType<typeof createPlugins> = owner,
+  ) =>
+    (await plugins.listPlugins(projectId)).find(({ id }) => id === pluginId)
+      ?.installation;
+
+  const designerId = crypto.randomUUID();
+  await db.insert(user).values({
+    id: designerId,
+    email: `${designerId}@example.test`,
+    name: 'Designer',
+  });
+  await db.insert(applicationGrants).values({
+    applicationId: second.id,
+    userId: designerId,
+    role: 'designer',
+  });
+  const designer = createPlugins(db, designerId, bucket);
+
+  // Only the owner does, and only with what their own workspace has.
+  await expect(
+    designer.installForWorkspace(second.id, pluginId),
+  ).rejects.toMatchObject(denied);
+  await expect(
+    other.owner.installForWorkspace(other.project.id, pluginId),
+  ).rejects.toMatchObject(denied);
+
+  await owner.installForWorkspace(project.id, pluginId);
+  await owner.installForWorkspace(second.id, pluginId);
+  const everywhere = await installationIn(project.id);
+  expect(everywhere).toMatchObject({ version: '1.0.0', forWorkspace: true });
+  const third = await createProjects(db, ownerId).createProject(
+    project.workspaceId,
+    { name: 'Third', description: '', start: 'website' },
+  );
+  expect(await installationIn(second.id, designer)).toEqual(everywhere);
+  expect(await installationIn(third.id)).toEqual(everywhere);
+  expect(await installationIn(project.id, viewer)).toEqual(everywhere);
+  expect(await installationIn(other.project.id, other.owner)).toBeUndefined();
+  expect(
+    await createIcons(db, ownerId, bucket).listIcons(third.id),
+  ).toMatchObject([{ id: pluginId }]);
+
+  // It cannot be deleted while all of them have it.
+  await expect(change.deletePlugin(project.id, pluginId)).rejects.toMatchObject(
+    { code: 'workspace_plugin_failed' },
+  );
+
+  // It stays while any project shows it, which the person hears by name.
+  const document = createPageDocument();
+  const size = { mode: 'fixed' as const, value: 24 };
+  document.nodes.push({
+    id: 'icon',
+    parentId: 'root',
+    type: 'icon',
+    icon: { pack: pluginId, name: 'icon-0' },
+    label: '',
+    width: size,
+    height: size,
+  });
+  await createPages(db, ownerId).savePage(second.id, second.id, second.id, 1, {
+    name: 'Home',
+    document,
+  });
+  await expect(
+    designer.removePlugin(second.id, everywhere!.id),
+  ).rejects.toMatchObject(denied);
+  await expect(
+    owner.removePlugin(project.id, everywhere!.id),
+  ).rejects.toMatchObject({
+    code: 'workspace_plugin_failed',
+    message: expect.stringContaining('Second'),
+  });
+  await createPages(db, ownerId).savePage(second.id, second.id, second.id, 2, {
+    name: 'Home',
+    document: createPageDocument(),
+  });
+  await owner.removePlugin(project.id, everywhere!.id);
+
+  // The project that had it before still does.
+  expect(await installationIn(project.id)).toMatchObject({
+    id: installationId,
+    forWorkspace: false,
+  });
+  expect(await installationIn(second.id)).toBeUndefined();
+});

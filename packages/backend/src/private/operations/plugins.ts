@@ -54,6 +54,14 @@ export const plugins = {
     .run(({ projectId, pluginId }) =>
       Plugins.use((service) => service.installPlugin(projectId, pluginId)),
     ),
+  installForWorkspace: define
+    .member('workspace_plugin.install')
+    .input(installInput)
+    .run(({ projectId, pluginId }) =>
+      Plugins.use((service) =>
+        service.installForWorkspace(projectId, pluginId),
+      ),
+    ),
   find: define
     .member('project_plugins.find')
     .input(findInput)

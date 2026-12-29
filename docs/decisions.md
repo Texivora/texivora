@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-29 — A plugin can be installed for a whole workspace
+
+Each project installed its own plugins, so something that every project should have, such as roles, had to be installed in each of them and was missing from new ones.
+
+- **The workspace's owner installs a plugin once,** and every project has it, also those that are made later. Only a plugin that every project can use qualifies.
+- **It is one record for the workspace,** and not one per project. The database combines both kinds in one view, `project_plugins`, and everything that asks what a project has reads that.
+- **It goes before a project's own.** A project that installed the plugin itself keeps that record, and has its own again once the workspace's is removed.
+- **Only the owner removes it, and not while a project uses it.** Studio names those projects.
+- **While a new version of Studio is deployed, the old one does not see it.** It only shows the plugin as not installed for that moment.
+
 ## 2026-12-28 — A plugin's package has its tables
 
 The Notes table was defined in the core database package, although only Notes uses it.

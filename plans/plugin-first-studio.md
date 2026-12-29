@@ -309,4 +309,4 @@ Agreed on 2026-12-28.
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
 - **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
-- **Step 2 is under way.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. Next are plugins that work for a workspace.
+- **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.

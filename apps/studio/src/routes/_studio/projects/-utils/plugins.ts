@@ -8,6 +8,7 @@ import { matchesSearch } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 import {
   deletePlugin,
+  installPluginForWorkspace,
   listPlugins,
   removePlugin,
 } from '../../../../server/functions';
@@ -125,11 +126,29 @@ export function refreshPlugins(client: QueryClient, projectId: string) {
   ]);
 }
 
-export function removePluginMutationOptions(projectId: string) {
+/** Reads the plugins of every project again, for a change to all of them. */
+function refreshAllPlugins(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['plugins'] }),
+    client.invalidateQueries({ queryKey: ['icons'] }),
+  ]);
+}
+
+export function removePluginMutationOptions() {
   return mutationOptions({
     mutationFn: removePlugin,
     onSettled: (_data, _error, _variables, _result, { client }) =>
-      refreshPlugins(client, projectId),
+      refreshAllPlugins(client),
+  });
+}
+
+/** Installs a plugin in every project of the workspace, also later ones. */
+export function installForWorkspaceMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: (pluginId: string) =>
+      installPluginForWorkspace({ data: { projectId, pluginId } }),
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      refreshAllPlugins(client),
   });
 }
 

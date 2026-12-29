@@ -1,4 +1,4 @@
-import { pluginInstallations } from '@texivora/database/schema';
+import { projectPlugins } from '@texivora/database/schema';
 import { editor } from '@texivora/editor-plugin';
 import {
   type PageDocument,
@@ -73,15 +73,15 @@ const makePluginActions = Effect.gen(function* () {
     const installed = yield* query(() =>
       db
         .select({
-          id: pluginInstallations.pluginId,
-          version: pluginInstallations.releaseVersion,
+          id: projectPlugins.pluginId,
+          version: projectPlugins.releaseVersion,
         })
-        .from(pluginInstallations)
+        .from(projectPlugins)
         .where(
           and(
-            eq(pluginInstallations.applicationId, projectId),
+            eq(projectPlugins.applicationId, projectId),
             inArray(
-              pluginInstallations.pluginId,
+              projectPlugins.pluginId,
               includedPlugins.map(({ id }) => id),
             ),
           ),

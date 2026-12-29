@@ -17,6 +17,7 @@ import {
   PluginInstallError,
   PluginInstallProgress,
 } from './install-control';
+import { PluginInstalledBadge } from './installed-badge';
 import { PluginCardContent, PluginCardFrame, PluginCardHeader } from './layout';
 import { PluginMenu } from './menu';
 import { PluginPreview } from './renderer';
@@ -64,7 +65,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
               {name}
             </Link>
             {!row && <Badge variant='outline'>{category}</Badge>}
-            {installation && !row && <Badge variant='success'>Installed</Badge>}
+            {!row && <PluginInstalledBadge plugin={plugin} />}
             {/* A row has little room, which its name needs more. */}
             {installation && row && (
               <Check

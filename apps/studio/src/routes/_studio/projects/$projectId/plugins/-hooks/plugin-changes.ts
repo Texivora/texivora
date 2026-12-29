@@ -2,8 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { useStudioTabs } from '../../../../-components/tabs/state';
 import { notify } from '../../../../-utils/notify';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import {
   deletePluginMutationOptions,
+  installForWorkspaceMutationOptions,
   isPluginAt,
   type ProjectPlugin,
   refreshPlugins,
@@ -49,11 +51,38 @@ export function useDeletePlugin(plugin: ProjectPlugin) {
 
 /** Removes a plugin from the project, where its page is not there to tell. */
 export function useRemovePlugin({ name }: ProjectPlugin) {
-  const { projectId } = projectRoute.useParams();
-
   return useMutation({
-    ...removePluginMutationOptions(projectId),
+    ...removePluginMutationOptions(),
     onSuccess: () => notify.success(`Removed ${name}`),
     onError: (cause) => notify.error(`${name} was not removed`, cause.message),
   });
+}
+
+/** Installs a plugin in every project of the workspace, if the person can. */
+export function useInstallForWorkspace(plugin: ProjectPlugin) {
+  const { projectId } = projectRoute.useParams();
+  const canManage = useProjectPermission('manage');
+  const { id, name, installation, offeredToAll } = plugin;
+  const install = useMutation({
+    ...installForWorkspaceMutationOptions(projectId),
+    onSuccess: () => notify.success(`Installed ${name} in all projects`),
+    onError: (cause) =>
+      notify.error(`${name} was not installed`, cause.message),
+  });
+
+  return {
+    canInstall: canManage && offeredToAll && !installation?.forWorkspace,
+    isPending: install.isPending,
+    install: () => install.mutate(id),
+  };
+}
+
+/** Whether the person can remove the plugin from where it is installed. */
+export function useCanRemove({ installation }: ProjectPlugin) {
+  const canDesign = useProjectPermission('design');
+  const canManage = useProjectPermission('manage');
+
+  return installation?.forWorkspace
+    ? canManage
+    : canDesign && installation !== undefined;
 }

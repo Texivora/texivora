@@ -1,7 +1,4 @@
-import {
-  pluginInstallations,
-  workspacePlugins,
-} from '@texivora/database/schema';
+import { projectPlugins, workspacePlugins } from '@texivora/database/schema';
 import {
   countFiles,
   findFile,
@@ -67,8 +64,8 @@ const makeIcons = Effect.gen(function* () {
     const packs = yield* query(() =>
       db
         .select({
-          id: pluginInstallations.pluginId,
-          digest: pluginInstallations.artifactDigest,
+          id: projectPlugins.pluginId,
+          digest: projectPlugins.artifactDigest,
           name: sql<string>`json_extract(${workspacePlugins.definition}, '$.name')`,
           author: sql<
             string | null
@@ -76,13 +73,13 @@ const makeIcons = Effect.gen(function* () {
           origin: workspacePlugins.origin,
           license: sql<string>`json_extract(${workspacePlugins.definition}, '$.icons.license')`,
         })
-        .from(pluginInstallations)
+        .from(projectPlugins)
         // Others, such as Notes, bring no icons.
         .innerJoin(
           workspacePlugins,
-          eq(workspacePlugins.id, pluginInstallations.pluginId),
+          eq(workspacePlugins.id, projectPlugins.pluginId),
         )
-        .where(eq(pluginInstallations.applicationId, projectId)),
+        .where(eq(projectPlugins.applicationId, projectId)),
     );
 
     return packs.map(({ id, digest, name, author, origin, license }) => ({

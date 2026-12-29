@@ -515,6 +515,8 @@ const memberCalls = {
     list: () => operations.plugins.list({ projectId: id }),
     find: () => operations.plugins.find({ projectId: id }),
     add: () => operations.plugins.add({ projectId: id, pluginId: id }),
+    installForWorkspace: () =>
+      operations.plugins.installForWorkspace({ projectId: id, pluginId: id }),
     startPack: () =>
       operations.plugins.startPack({
         projectId: id,

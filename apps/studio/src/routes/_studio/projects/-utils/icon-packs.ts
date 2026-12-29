@@ -118,6 +118,8 @@ function listOpenPack(openPack: OpenPack): ListedPlugin {
     version: '',
     origin,
     offered: true,
+    // The workspace has to have it first.
+    offeredToAll: false,
     editable: undefined,
     elementActions: [],
     drawings: {},
