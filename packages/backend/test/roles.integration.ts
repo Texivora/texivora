@@ -11,6 +11,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
   createManagement,
+  createMembers,
   createPages,
   createProjects,
   createSharing,
@@ -362,6 +363,93 @@ describe('project roles', () => {
     await expect(
       owner.changeRole(project.id, crypto.randomUUID(), 'designer'),
     ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
+  it('takes a member out of the workspace with all of their access', async () => {
+    const { ids, workspace, project } = await fixture();
+    const other = await fixture();
+    const members = createMembers(db, ids.owner);
+    const second = await createProjects(db, ids.owner).createProject(
+      workspace.id,
+      { name: 'Second', description: '', start: 'web-app-with-backend' },
+    );
+    const { token } = await createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    }).invite(second.id, `${ids.editor}@example.test`, 'designer');
+    const designs = { id: project.id, name: 'Shared', role: 'editor' };
+    // What they can open in another workspace is not this owner's to take.
+    await db.insert(applicationGrants).values({
+      applicationId: other.project.id,
+      userId: ids.editor,
+      role: 'viewer',
+    });
+    const elsewhere = await createProjects(db, other.ids.owner).createProject(
+      other.workspace.id,
+      { name: 'Elsewhere', description: '', start: 'web-app-with-backend' },
+    );
+    const otherInvitation = await createSharing(db, {
+      id: other.ids.owner,
+      email: `${other.ids.owner}@example.test`,
+    }).invite(elsewhere.id, `${ids.editor}@example.test`, 'viewer');
+
+    expect(await members.listMembers(workspace.id)).toHaveLength(4);
+    expect(await members.listMembers(workspace.id)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ids.owner, isOwner: true, projects: [] }),
+        expect.objectContaining({
+          id: ids.editor,
+          isOwner: false,
+          projects: [designs],
+        }),
+      ]),
+    );
+
+    // Only the owner sees and removes members, and only of their workspace.
+    for (const actor of [ids.designer, other.ids.owner]) {
+      const denied = { code: 'access_denied' };
+      const outsider = createMembers(db, actor);
+      await expect(outsider.listMembers(workspace.id)).rejects.toMatchObject(
+        denied,
+      );
+      await expect(
+        outsider.removeMember(workspace.id, ids.editor),
+      ).rejects.toMatchObject(denied);
+    }
+
+    for (const id of [ids.owner, other.ids.editor]) {
+      await expect(
+        members.removeMember(workspace.id, id),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
+
+    await members.removeMember(workspace.id, ids.editor);
+    expect(await members.listMembers(workspace.id)).toHaveLength(3);
+    expect(
+      await createManagement(db, ids.editor).listApplications(),
+    ).toMatchObject([{ id: other.project.id }]);
+    const removed = createSharing(db, {
+      id: ids.editor,
+      email: `${ids.editor}@example.test`,
+    });
+    await expect(removed.accept(token)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await removed.accept(otherInvitation.token);
+    expect(
+      await createMembers(db, other.ids.owner).listMembers(other.workspace.id),
+    ).toHaveLength(5);
+    expect(
+      await db
+        .select({ memberId: auditEvents.memberId })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.workspaceId, workspace.id),
+            eq(auditEvents.operation, 'workspace.member_removed'),
+          ),
+        ),
+    ).toEqual([{ memberId: ids.editor }]);
   });
 
   it('keeps the role and recipient of a sent invitation fixed', async () => {

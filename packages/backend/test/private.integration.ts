@@ -228,6 +228,10 @@ const memberCalls = {
     readTheme: () => operations.drafts.readTheme({ projectId: id, id }),
     discardTheme: () => operations.drafts.discardTheme({ projectId: id, id }),
   },
+  members: {
+    list: () => operations.members.list({ workspaceId: id }),
+    remove: () => operations.members.remove({ workspaceId: id, userId: id }),
+  },
   applicationAccess: {
     list: () => operations.applicationAccess.list({ applicationId: id }),
     revoke: () =>

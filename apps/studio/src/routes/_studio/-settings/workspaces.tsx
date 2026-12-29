@@ -33,6 +33,7 @@ import {
 } from '../-utils/queries';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
+import { WorkspaceMembers } from '../workspaces/-components/members';
 import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
@@ -216,6 +217,14 @@ export function WorkspaceDetailSettings() {
             </>
           )}
         </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-members'>
+        <SettingsTitle id='workspace-members'>Members</SettingsTitle>
+        <p className='px-4 text-sm text-muted-foreground'>
+          Everyone you shared a project with. Share a project from its settings
+          to add someone.
+        </p>
+        <WorkspaceMembers />
       </SettingsSection>
       <SettingsSection aria-labelledby='workspace-danger'>
         <SettingsTitle id='workspace-danger'>Access and deletion</SettingsTitle>

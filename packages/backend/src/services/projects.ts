@@ -358,6 +358,7 @@ const makeProjects = Effect.gen(function* () {
                 executionId: sql<string>`${execution.id}`.as('execution_id'),
                 createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
                 agentId: sql<null>`NULL`.as('agent_id'),
+                memberId: sql<null>`NULL`.as('member_id'),
               })
               .from(partTargets)
               .where(

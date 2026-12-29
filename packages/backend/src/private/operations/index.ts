@@ -12,6 +12,7 @@ import { feedback } from './feedback';
 import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
+import { members } from './members';
 import { notes } from './notes';
 import { pages } from './pages';
 import { parts } from './parts';
@@ -42,6 +43,7 @@ export const operations = {
   feedback,
   icons,
   invitations,
+  members,
   notes,
   session,
   workspaces,
