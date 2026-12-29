@@ -160,14 +160,15 @@ The home screen as plugins:
 
 - **Plugins by others only describe what they do.** Texivora can check a description, and an agent can write one. Such a plugin combines what other plugins offer, components included, so it can make real screens. It cannot do something entirely new.
 - **Our own plugins may contain code,** because they ship with Texivora and are reviewed with it.
-- **Code by others waits for isolation,** which is a project of its own.
+- **Code by others comes later.** It needs isolation first, which is a project of its own. The contract stays the same: such a plugin offers, uses and contributes like ours do.
 
 ### One kind of rule
 
 A rule has a role, an action, a target, and whether it allows or forbids. Permissions, locks and hiding are all rules.
 
 - **Each plugin names its own actions.** Permissions can then control a plugin it has never heard of.
-- **A role starts with everything or with nothing,** and its rules add exceptions.
+- **A role starts with everything or with nothing,** and its rules add exceptions. Whoever makes the role chooses, in the Permissions plugin.
+- **Who can see whom is a rule too.** Accounts offers an action to see people, so a role can see everyone in the workspace, only those in the same project, or nobody. The core has no opinion on it.
 - **"Can't" wins over "can".**
 - **A rule remembers who set it.** Only they, or someone above them, can lift it. The order is Texivora, the workspace's owner, people the owner lets manage roles, and then everyone else. Nobody can give a role more than they have themselves.
 - **The owner cannot be removed or limited by a role,** so nobody can lock everyone out.
@@ -215,7 +216,7 @@ Roles belong to the workspace, so "Client" is made once and given to different p
 | The whole page is limited | Rendered ahead, and sent after the visitor is checked     |
 | Some elements are limited | Rendered on request, without what the visitor may not see |
 
-Limited pages and their images stay out of shared caches, the sitemap and public storage addresses.
+If the Permissions plugin of an app fails or is removed, its limited pages close, as in Studio. Limited pages and their images stay out of shared caches, the sitemap and public storage addresses.
 
 ## Order
 
@@ -272,12 +273,6 @@ These need an entry in the [decision register](../docs/decisions.md) once the pl
 
 - [Plugin foundation design](../docs/plugin-design.md) says that plugins are headless and that apps own all presentation. Plugins would bring the parts of Studio, UI included. On a site, a plugin still only offers elements and actions, and the designer places them.
 - It also says that identity and authorization belong to the platform. Their rules and screens would move to plugins, while enforcing them stays in the core.
-
-## Open questions
-
-- Does a client start with everything and get locks, or start with nothing and get exceptions? A role can do both, so this is only about the roles that a workspace starts with.
-- Do people in a workspace see each other, or only those in the same project? Clients of the same agency probably should not.
-- What happens to a page whose Permissions plugin is removed from a published app? Limited pages should close, not open.
 
 ## Status
 
