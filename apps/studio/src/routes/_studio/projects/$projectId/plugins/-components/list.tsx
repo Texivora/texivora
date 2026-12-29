@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { motion } from 'motion/react';
 import { type RefObject, useState } from 'react';
+import { ListEnd } from '../../../-components/list-end';
 import { viewPlugins } from '../../../-utils/plugins';
 import { useOpenPacks, useProjectPlugins } from '../-hooks/project-plugins';
 import { PluginCard } from './card';
@@ -40,12 +40,11 @@ export function PluginList({
         )}
       </PluginGrid>
       {plugins.length > limit && (
-        <motion.div
-          // A new one each time, because it only tells when it comes into view.
+        <ListEnd
           key={`${viewKey}:${limit}`}
-          viewport={{ root: scroller, margin: '600px' }}
-          onViewportEnter={() => setPage({ viewKey, limit: limit + pageSize })}
-          className='h-px'
+          scroller={scroller}
+          margin='600px'
+          onReach={() => setPage({ viewKey, limit: limit + pageSize })}
         />
       )}
       {openPacks.isLoading && (

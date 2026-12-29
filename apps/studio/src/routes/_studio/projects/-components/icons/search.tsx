@@ -1,12 +1,13 @@
+import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { findIcons } from '@texivora/icons-plugin';
 import type { IconRef } from '@texivora/kernel';
-import { Input } from '@texivora/ui/components/input';
+import { SearchInput } from '@texivora/ui/components/search-input';
 import { type ComponentProps, useState } from 'react';
 import { iconsQueryOptions } from '../../-utils/icons';
+import { FoundIcons, FoundIconsSkeleton } from './found-icons';
 import { NoPacks } from './no-packs';
-import { PackIcons, PackIconsSkeleton } from './pack-icons';
+import { PackFilter } from './pack-filter';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -15,20 +16,15 @@ function IconSearchArea(props: Omit<ComponentProps<'div'>, 'className'>) {
   return <div className='flex h-96 min-h-0 flex-col gap-3' {...props} />;
 }
 
-function IconSearchInput(props: ComponentProps<typeof Input>) {
+function IconSearchInput(
+  props: Omit<ComponentProps<typeof SearchInput>, 'aria-label' | 'placeholder'>,
+) {
   return (
-    <Input
-      type='search'
+    <SearchInput
       aria-label='Search icons'
       placeholder='Search icons'
       {...props}
     />
-  );
-}
-
-function IconSearchResults(props: Omit<ComponentProps<'div'>, 'className'>) {
-  return (
-    <div className='min-h-0 flex-1 space-y-4 overflow-y-auto' {...props} />
   );
 }
 
@@ -37,15 +33,16 @@ export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
   const { projectId } = projectRoute.useParams();
   const packs = useQuery(iconsQueryOptions(projectId));
   const [search, setSearch] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
+  // Every search can load files, so it waits until typing pauses.
+  const [term] = useDebouncedValue(search.trim(), { wait: 150 });
 
   if (packs.isPending) {
     return (
       // Another field than the one that takes the focus once there are icons.
       <IconSearchArea key='loading' role='status' aria-label='Loading icons'>
-        <IconSearchInput disabled />
-        <IconSearchResults>
-          <PackIconsSkeleton />
-        </IconSearchResults>
+        <IconSearchInput disabled value='' onValueChange={() => undefined} />
+        <FoundIconsSkeleton />
       </IconSearchArea>
     );
   }
@@ -62,31 +59,25 @@ export function IconSearch({ onPick }: { onPick: (icon: IconRef) => void }) {
     return <NoPacks />;
   }
 
-  const found = packs.data.some((pack) => findIcons(pack, search).length > 0);
+  const isOnlyPack = packs.data.length === 1;
 
   return (
     <IconSearchArea>
-      <IconSearchInput
-        autoFocus
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      <IconSearchResults>
-        {packs.data.map((pack) => (
-          <PackIcons
-            // A new search starts from its first icons.
-            key={`${pack.id} ${search}`}
-            pack={pack}
-            search={search}
-            onPick={onPick}
-          />
-        ))}
-        {!found && (
-          <p className='py-6 text-center text-sm text-muted-foreground'>
-            No icons match.
-          </p>
+      <IconSearchInput autoFocus value={search} onValueChange={setSearch}>
+        {!isOnlyPack && (
+          <PackFilter packs={packs.data} chosen={chosen} onChange={setChosen} />
         )}
-      </IconSearchResults>
+      </IconSearchInput>
+      <FoundIcons
+        packs={
+          chosen.length > 0
+            ? packs.data.filter(({ id }) => chosen.includes(id))
+            : packs.data
+        }
+        search={term}
+        isOnlyPack={isOnlyPack}
+        onPick={onPick}
+      />
     </IconSearchArea>
   );
 }

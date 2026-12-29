@@ -7,6 +7,7 @@ import {
   IconPackError,
   type PackStore,
   readUsableIcons,
+  searchPacks,
   sendIcons,
 } from '../src/index';
 import { listOpenPacks, readOpenPack } from '../src/open-packs';
@@ -156,4 +157,25 @@ it('keeps the license that the makers of an open pack wrote', async () => {
   // Not reading it now is no reason to leave out who made the icons.
   status = 503;
   await expect(license()).rejects.toThrow('could not be reached');
+});
+
+it('searches packs as one list, with the closest names first', () => {
+  const lines = { id: 'lines', names: ['arrow', 'arrow-up'], aliases: {} };
+  const brands = {
+    id: 'brands',
+    names: ['arrow', 'bow-arrow', 'dart'],
+    aliases: { arrowhead: 'dart' },
+  };
+
+  expect(
+    searchPacks([lines, brands], 'Arrow').map(
+      ({ pack, name }) => `${pack.id}:${name}`,
+    ),
+  ).toEqual([
+    'lines:arrow',
+    'brands:arrow',
+    'lines:arrow-up',
+    'brands:bow-arrow',
+    'brands:dart',
+  ]);
 });
