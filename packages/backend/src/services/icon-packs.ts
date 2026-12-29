@@ -1,6 +1,5 @@
 import {
   pluginInstallations,
-  workspaceInstallations,
   workspacePlugins,
   workspaces,
 } from '@texivora/database/schema';
@@ -378,10 +377,6 @@ const makeIconPacks = Effect.gen(function* () {
           .update(pluginInstallations)
           .set({ releaseVersion: version, artifactDigest: digest })
           .where(eq(pluginInstallations.pluginId, pluginId)),
-        db
-          .update(workspaceInstallations)
-          .set({ releaseVersion: version, artifactDigest: digest })
-          .where(eq(workspaceInstallations.pluginId, pluginId)),
         db.delete(workspacePlugins).where(eq(workspacePlugins.id, change.id)),
         audit('workspace_plugin.changed'),
       ],

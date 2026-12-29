@@ -1034,6 +1034,26 @@ it('keeps the packs that came with Texivora in projects that have them', async (
   await expect(owner.installPlugin(other.id, pluginId)).rejects.toMatchObject({
     code: 'access_denied',
   });
+
+  // The workspace's own copy hides behind it, until every project has that.
+  const copy = await addPack(ownerId, other.id, 'Lucide');
+  expect(await listOwn(owner, project.id)).toHaveLength(2);
+  await owner.installForWorkspace(other.id, copy.pluginId);
+  const both = (await listOwn(owner, project.id)).filter(
+    ({ name }) => name === 'Lucide',
+  );
+  expect(both.map(({ origin }) => origin).sort()).toEqual([
+    'iconify:lucide',
+    null,
+  ]);
+  const everywhere = both.find(({ id }) => id === copy.pluginId)!;
+  await owner.removePlugin(project.id, everywhere.installation!.id);
+  await owner.removePlugin(other.id, copy.installationId);
+  await createWorkspacePlugins(db, ownerId, bucket).deletePlugin(
+    other.id,
+    copy.pluginId,
+  );
+
   await owner.removePlugin(project.id, first!.installation!.id);
   expect(await listOwn(owner, project.id)).toMatchObject([
     { id: own.pluginId },
@@ -1164,6 +1184,11 @@ it('installs a plugin once for every project of a workspace', async () => {
   await expect(change.deletePlugin(project.id, pluginId)).rejects.toMatchObject(
     { code: 'workspace_plugin_failed' },
   );
+
+  // Nor by a Studio from before this, which does not look for it.
+  await expect(
+    db.delete(workspacePlugins).where(eq(workspacePlugins.id, pluginId)),
+  ).rejects.toThrow();
 
   // It stays while any project shows it, which the person hears by name.
   const document = createPageDocument();

@@ -306,7 +306,8 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
   /**
    * The plugins a workspace has, and which of them a project can install. One
-   * that came with Texivora takes the place of the same one in the workspace.
+   * that came with Texivora takes the place of the same one in the workspace,
+   * unless that is installed for every project.
    */
   const listReady = Effect.fnUntraced(function* (
     workspaceId: string,
@@ -318,6 +319,10 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         .select({
           row: workspacePlugins,
           owned: sql<number>`${ownsWorkspace(actor.id, workspaceId)}`,
+          everywhere:
+            sql`EXISTS (SELECT 1 FROM workspace_installations WHERE workspace_id = ${workspaceId} AND plugin_id = workspace_plugins.id)`.mapWith(
+              Boolean,
+            ),
         })
         .from(workspacePlugins)
         .where(
@@ -336,8 +341,14 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     const included = rows
       .filter(({ row }) => row.workspaceId === null)
       .map(({ row }) => row.origin);
+    const installed = rows
+      .filter(({ everywhere }) => everywhere)
+      .map(({ row }) => row.origin);
     const listed = rows.filter(
-      ({ row }) => row.workspaceId === null || !included.includes(row.origin),
+      ({ row, everywhere }) =>
+        row.workspaceId === null ||
+        everywhere ||
+        !included.includes(row.origin),
     );
 
     return yield* Effect.forEach(listed, ({ row, owned }) =>
@@ -348,6 +359,11 @@ const makeWorkspacePlugins = Effect.gen(function* () {
 
           return {
             ...row,
+            // It names the page of a plugin, which the workspace's own keeps.
+            origin:
+              row.workspaceId === null && installed.includes(row.origin)
+                ? null
+                : row.origin,
             drawings,
             plugin,
             offered: allowed === null || allowed.includes(projectId),
