@@ -1,6 +1,7 @@
 import { createError } from '@jfdevelops/create-error';
 import type {
   AccessDeniedError,
+  AgentAccessError,
   AppDraftError,
   AssetInUseError,
   AssetLimitError,
@@ -148,6 +149,7 @@ export type BackendError =
   | VariableQueryError
   | VariablesConflictError
   | WebsiteThemeError
+  | AgentAccessError
   | WorkspacePluginError
   | ComponentsConflictError
   | ComponentUnavailableError

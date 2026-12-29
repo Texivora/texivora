@@ -52,6 +52,15 @@ export const describeAgent = createServerFn({ method: 'GET' })
 export const disconnectAgent = createServerFn({ method: 'POST' })
   .validator(getAgentInput('disconnect'))
   .handler(({ data }) => getOperations().agents.disconnect(data));
+export const setAgentAccess = createServerFn({ method: 'POST' })
+  .validator(getAgentInput('setAccess'))
+  .handler(({ data }) => getOperations().agents.setAccess(data));
+export const setWorkspaceAgentAccess = createServerFn({ method: 'POST' })
+  .validator(getAgentInput('setWorkspaceAccess'))
+  .handler(({ data }) => getOperations().agents.setWorkspaceAccess(data));
+export const setProjectAgentAccess = createServerFn({ method: 'POST' })
+  .validator(getAgentInput('setProjectAccess'))
+  .handler(({ data }) => getOperations().agents.setProjectAccess(data));
 export const getAppearance = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().appearance.get(),
 );

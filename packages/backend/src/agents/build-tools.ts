@@ -454,7 +454,7 @@ export function registerBuildTools(
     {
       title: 'Add a plugin',
       description:
-        'Installs a plugin in a project, such as an icon pack, so that its icons or actions can be used. It does not wait for the person and changes no page, so add only what they asked for or what your work for them needs, and tell them. They can remove it under Plugins.',
+        'Installs a plugin in a project, such as an icon pack, so that its icons or actions can be used. It does not wait for the person and changes no page, so add only what they asked for or what your work for them needs, and tell them. They can remove it under Plugins. Refused where agents may only make drafts, unless the project already has the plugin.',
       inputSchema: addPluginInput,
       annotations: { ...writes, idempotentHint: true, openWorldHint: true },
     },

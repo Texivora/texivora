@@ -451,6 +451,17 @@ export class PluginInUseError extends createPlatformError({
     return `It is still used: ${uses.join(', ')}. Change them there first, then remove it.`;
   }) {}
 
+/** An agent wants to do by itself what it may only prepare. */
+export class AgentAccessError extends createPlatformError({
+  code: 'agent_access',
+  status: 403,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'You can only make drafts in this project, so ask the person to do this in Texivora. How much agents do by themselves is up to them, in Texivora’s settings.',
+  ) {}
+
 /** A plugin could not be added to a workspace or taken out of it. */
 export class WorkspacePluginError extends createPlatformError({
   code: 'workspace_plugin_failed',

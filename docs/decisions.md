@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-28 — People decide how much agents do by themselves
+
+An agent could prepare changes, but only the person could apply them, even someone who would rather have it just do the work.
+
+- **There are three choices:** always make drafts, make drafts unless the person says otherwise in their request, or work directly. The second is the default, because it is safe for those who never open the settings and still lets them ask for more.
+- **The narrowest choice counts:** the project's, else the workspace's, else the person's own. Only the owner of a workspace sets the first two, and then they hold for everybody's agents there.
+- **An agent can never change it,** whatever it is asked. No tool does, and the operations refuse a call that comes from an agent.
+- **Adding a plugin follows it too.** It has no draft, so an agent that only makes drafts is refused, unless the project already has the plugin.
+- **Applying a draft is not built yet.** Until it is, only the person accepts drafts, whatever they chose here.
+- **Publishing and deleting always ask the person,** also when an agent works directly.
+
 ## 2026-12-28 — Visitors can switch a site between light and dark
 
 A site showed one color scheme, or followed the visitor's device. Many sites have a button for it, and nothing in the editor could make one.

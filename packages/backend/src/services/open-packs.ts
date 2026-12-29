@@ -5,12 +5,17 @@ import {
   openPackParts,
   type PackSearch,
 } from '@texivora/icons-plugin/open-packs';
-import { AccessDeniedError, WorkspacePluginError } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  AgentAccessError,
+  WorkspacePluginError,
+} from '@texivora/kernel';
 import { matchesSearch } from '@texivora/plugin-sdk';
 import { and, eq, or } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { ConfigurationError } from '../errors';
 import { Actor } from './actor';
+import { Agents } from './agents';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -49,6 +54,7 @@ function unreachable() {
 function makeOpenPacks(workflow?: PackWorkflow) {
   return Effect.gen(function* () {
     const { db, query } = yield* Database;
+    const agents = yield* Agents;
     const applications = yield* Applications;
     const execution = yield* Execution;
     const iconPacks = yield* IconPacks;
@@ -259,6 +265,14 @@ function makeOpenPacks(workflow?: PackWorkflow) {
       const plugin = (yield* plugins.listPlugins(projectId)).find(
         ({ id, origin }) => id === pluginId || origin === pluginId,
       );
+
+      if (
+        execution.agent &&
+        !plugin?.installation &&
+        (yield* agents.accessIn(projectId)) === 'draft'
+      ) {
+        return yield* Effect.fail(new AgentAccessError(undefined));
+      }
 
       if (plugin || !pluginId.startsWith('iconify:')) {
         const id = plugin?.id ?? pluginId;

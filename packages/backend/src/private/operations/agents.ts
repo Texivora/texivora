@@ -1,3 +1,4 @@
+import { agentAccess } from '@texivora/kernel';
 import { z } from 'zod';
 import { Agents } from '../../services/agents';
 import { define } from './define';
@@ -5,6 +6,12 @@ import { define } from './define';
 const describeInput = z.strictObject({
   id: z.string().max(500),
   scope: z.string().max(500),
+});
+const accessInput = z.strictObject({ access: agentAccess });
+const overrideInput = z.strictObject({
+  id: z.string().min(1).max(500),
+  /** Null follows the level above. */
+  access: agentAccess.nullable(),
 });
 const disconnectInput = z.strictObject({ id: z.string().min(1).max(500) });
 
@@ -22,4 +29,20 @@ export const agents = {
     .member('agent.disconnect')
     .input(disconnectInput)
     .run(({ id }) => Agents.use((service) => service.disconnect(id))),
+  setAccess: define
+    .member('agent.access')
+    .input(accessInput)
+    .run(({ access }) => Agents.use((service) => service.setAccess(access))),
+  setWorkspaceAccess: define
+    .member('workspace.agent_access')
+    .input(overrideInput)
+    .run(({ id, access }) =>
+      Agents.use((service) => service.setWorkspaceAccess(id, access)),
+    ),
+  setProjectAccess: define
+    .member('project.agent_access')
+    .input(overrideInput)
+    .run(({ id, access }) =>
+      Agents.use((service) => service.setProjectAccess(id, access)),
+    ),
 };

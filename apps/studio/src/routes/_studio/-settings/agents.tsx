@@ -3,15 +3,17 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
+import { defaultAgentAccess } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   SettingsGroup,
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
-import { disconnectAgent } from '../../../server/functions';
+import { disconnectAgent, setAgentAccess } from '../../../server/functions';
 import { AgentIcon } from '../-components/agent-icon';
 import { AgentPrompt, AgentSetup } from '../-components/agent-setup';
+import { AgentAccessSetting } from './agent-access';
 import { AgentsSettingsLayout } from './layout';
 import { agentsQueryOptions } from './queries';
 
@@ -68,6 +70,24 @@ export function AgentsSettings() {
             Unable to disconnect the agent. Please try again.
           </p>
         ) : null}
+      </SettingsSection>
+      <SettingsSection aria-labelledby='agent-access-title'>
+        <SettingsTitle id='agent-access-title'>Permission</SettingsTitle>
+        <AgentAccessSetting
+          id='agent-access'
+          value={data.access}
+          onSave={async (access) => {
+            await setAgentAccess({
+              data: { access: access ?? defaultAgentAccess },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: agentsQueryOptions.queryKey,
+            });
+          }}
+        />
+        <p className='px-4 text-sm text-muted-foreground'>
+          A workspace or project can choose its own. An agent can’t change this.
+        </p>
       </SettingsSection>
       <SettingsSection aria-labelledby='tell-agent-title'>
         <SettingsTitle id='tell-agent-title'>

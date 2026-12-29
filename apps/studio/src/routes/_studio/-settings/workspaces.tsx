@@ -20,6 +20,7 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import {
+  setWorkspaceAgentAccess,
   setWorkspaceCanvasView,
   setWorkspaceLinkTarget,
 } from '../../../server/functions';
@@ -32,6 +33,7 @@ import {
 } from '../-utils/queries';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
+import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
@@ -79,6 +81,26 @@ export function WorkspaceDetailSettings() {
       <SettingsSection aria-labelledby='workspace-brand'>
         <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
         <WorkspaceImageEditor />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-agents'>
+        <SettingsTitle id='workspace-agents'>Agents</SettingsTitle>
+        <AgentAccessSetting
+          id='workspace-agent-access'
+          value={workspace.agentAccess}
+          inherited={{
+            label: "Each person's default",
+            about:
+              'Everyone’s agent works as they chose for it. A choice here is for all agents in this workspace.',
+          }}
+          onSave={async (access) => {
+            await setWorkspaceAgentAccess({
+              data: { id: workspace.id, access },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: workspaceQueryOptions().queryKey,
+            });
+          }}
+        />
       </SettingsSection>
       <SettingsSection aria-labelledby='workspace-canvas'>
         <SettingsTitle id='workspace-canvas'>Canvas</SettingsTitle>
