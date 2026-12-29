@@ -30,6 +30,7 @@ import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
+import { OpenPacks, type PackWorkflow } from '../services/open-packs';
 import { Pages } from '../services/pages';
 import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
@@ -51,6 +52,8 @@ import { Workspaces } from '../services/workspaces';
 
 export type BackendEnvironment = {
   SAMPLE_JOBS?: SampleWorkflow;
+  /** Copies open icon packs; without it, only browsers can add them. */
+  ICON_PACKS?: PackWorkflow | undefined;
   DB: D1Database;
   WORKSPACE_IMAGES: R2Bucket;
   /** Published site files; absent until an operator creates the bucket. */
@@ -90,9 +93,9 @@ export function createServices(
     Drafts.layer,
     Screenshots.layer,
     Assets.layer,
-    Plugins.layer,
-    IconPacks.layer,
+    OpenPacks.layer(environment.ICON_PACKS),
   ).pipe(
+    Layer.provideMerge(Layer.mergeAll(Plugins.layer, IconPacks.layer)),
     Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
     Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),

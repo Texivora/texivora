@@ -459,7 +459,15 @@ export class WorkspacePluginError extends createPlatformError({
   .defineContext(
     z.discriminatedUnion('reason', [
       z.object({
-        reason: z.enum(['added', 'limit', 'icons', 'incomplete', 'changed']),
+        reason: z.enum([
+          'added',
+          'limit',
+          'icons',
+          'incomplete',
+          'changed',
+          'owner',
+          'unreachable',
+        ]),
       }),
       z.object({ reason: z.literal('used'), projects: z.array(z.string()) }),
       z.object({
@@ -481,6 +489,10 @@ export class WorkspacePluginError extends createPlatformError({
         return 'Some of its icons are missing. Add it again.';
       case 'changed':
         return 'This plugin was changed in the meantime. Reload the page and try again.';
+      case 'owner':
+        return 'Only the owner of the workspace can add a plugin that it does not have yet.';
+      case 'unreachable':
+        return 'This plugin could not be copied from where it is published. Try again.';
       case 'icons_used':
         return `Pages or components of ${context.projects.join(', ')} still show icons you removed: ${context.icons.join(', ')}. Change them there first.`;
       case 'used':

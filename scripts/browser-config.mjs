@@ -109,6 +109,11 @@ export function browserWorkerConfig(
               name: 'browser-samples',
               class_name: 'SampleGenerationWorkflow',
             },
+            {
+              binding: 'ICON_PACKS',
+              name: 'browser-icon-packs',
+              class_name: 'IconPackWorkflow',
+            },
           ],
           d1_databases: [
             {

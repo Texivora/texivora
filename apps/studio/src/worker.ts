@@ -8,6 +8,9 @@ import handler from '@tanstack/react-start/server-entry';
 type SampleSchedule = Awaited<
   ReturnType<typeof import('@texivora/backend/private')['runAdaptiveSampleJob']>
 >;
+type PackCopy = Parameters<
+  typeof import('@texivora/backend/private')['copyOpenPack']
+>[1];
 type Params = { jobId: string; count: number };
 
 export class SampleGenerationWorkflow extends WorkflowEntrypoint<Env, Params> {
@@ -76,6 +79,24 @@ export class SampleGenerationWorkflow extends WorkflowEntrypoint<Env, Params> {
       const { failSampleJob } = await import('@texivora/backend/private');
       await failSampleJob(this.env, event.payload.jobId);
     });
+  }
+}
+
+/** Copies an open icon pack to a workspace, for an agent that adds it. */
+export class IconPackWorkflow extends WorkflowEntrypoint<Env, PackCopy> {
+  async run(event: WorkflowEvent<PackCopy>, step: WorkflowStep) {
+    const { copyOpenPack } = await import('@texivora/backend/private');
+
+    await copyOpenPack(this.env, event.payload, (name, work) =>
+      step.do(
+        name,
+        {
+          retries: { limit: 2, delay: '2 seconds', backoff: 'exponential' },
+          timeout: '1 minute',
+        },
+        work,
+      ),
+    );
   }
 }
 
