@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-28 — A workspace has members
+
+A workspace had an owner, and people who were each invited to one project. Roles for a whole workspace need to know who belongs to it.
+
+- **The owner is a member, and so is everyone that a project was shared with.** The database adds them, so a Studio from before this change does too while a new one is deployed.
+- **Being a member gives no access by itself.** What someone can open still comes from the projects shared with them. Someone who loses their last project stays a member until the owner removes them.
+- **Removing a member takes away all of their access in the workspace at once,** open invitations included. What they made stays, and so does the record of what they did.
+- **Only the owner sees and removes members.** Who else may is for the Permissions plugin to decide later.
+
 ## 2026-12-28 — Studio is built from plugins that work together
 
 Theme toggle, the first plugin that adds an action to elements, needed changes all over the app. The [plugin-first Studio plan](../plans/plugin-first-studio.md) is now the active one, before watching an agent work live. Its first step lets plugins build on each other.

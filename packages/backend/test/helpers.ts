@@ -26,6 +26,7 @@ import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
+import { Members } from '../src/services/members';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { PluginActions } from '../src/services/plugin-actions';
@@ -92,6 +93,7 @@ function servicesFor(
 
   return Layer.mergeAll(
     Workspaces.layer,
+    Members.layer,
     Sharing.layer,
     Notes.layer,
     Projects.layer,
@@ -191,6 +193,15 @@ export function createSharing(
   executionId: string = crypto.randomUUID(),
 ) {
   return promised(Sharing.use(Effect.succeed), db, actor, executionId);
+}
+
+export function createMembers(db: DatabaseClient, actorId: string) {
+  return promised(
+    Members.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
 }
 
 export function createNotes(

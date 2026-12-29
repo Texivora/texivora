@@ -203,6 +203,29 @@ export const workspaces = sqliteTable(
   (table) => [index('workspaces_owner_idx').on(table.ownerId)],
 );
 
+/**
+ * Who belongs to a workspace: its owner, and everyone that a project in it was
+ * shared with. Triggers add them. It gives no access by itself.
+ */
+export const workspaceMembers = sqliteTable(
+  'workspace_members',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    joinedAt: integer('joined_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.userId] }),
+    index('workspace_members_user_idx').on(table.userId),
+  ],
+);
+
 export const applications = sqliteTable(
   'applications',
   {

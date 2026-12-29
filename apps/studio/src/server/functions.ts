@@ -31,6 +31,7 @@ import {
   getIconInput,
   getInvitationInput,
   getItemInput,
+  getMemberInput,
   getPageInput,
   getPartInput,
   getPluginInput,
@@ -384,6 +385,14 @@ export const getInvitation = createServerFn({ method: 'POST' })
 export const acceptInvitation = createServerFn({ method: 'POST' })
   .validator(getInvitationInput('accept'))
   .handler(({ data }) => getOperations().invitations.accept(data));
+
+export const listWorkspaceMembers = createServerFn({ method: 'GET' })
+  .validator(getMemberInput('list'))
+  .handler(({ data }) => getOperations().members.list(data));
+
+export const removeWorkspaceMember = createServerFn({ method: 'POST' })
+  .validator(getMemberInput('remove'))
+  .handler(({ data }) => getOperations().members.remove(data));
 
 export const listApplicationAccess = createServerFn({ method: 'GET' })
   .validator(getApplicationAccessInput('list'))

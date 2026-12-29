@@ -29,6 +29,7 @@ export const getAppearanceInput = createInput('appearance');
 export const getApplicationInput = createInput('applications');
 export const getInvitationInput = createInput('invitations');
 export const getApplicationAccessInput = createInput('applicationAccess');
+export const getMemberInput = createInput('members');
 export const getProjectInput = createInput('projects');
 export const getPartInput = createInput('parts');
 export const getPageInput = createInput('pages');

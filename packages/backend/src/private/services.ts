@@ -30,6 +30,7 @@ import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
+import { Members } from '../services/members';
 import { Notes } from '../services/notes';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
 import { Pages } from '../services/pages';
@@ -82,6 +83,7 @@ export function createServices(
   return Layer.mergeAll(
     Jobs.layer(environment.SAMPLE_JOBS),
     Workspaces.layer,
+    Members.layer,
     Sharing.layer,
     Feedback.layer,
     Notes.layer,

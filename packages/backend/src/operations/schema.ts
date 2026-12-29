@@ -151,6 +151,8 @@ export const operations = [
     'link_target',
     'agent_access',
   ),
+  ...registerOperations('workspace_members', 'list'),
+  ...registerOperations('workspace_member', 'remove'),
   ...registerOperations('applications', 'list'),
   ...registerOperations('application', 'save'),
   ...registerOperations('plugin', 'install'),
