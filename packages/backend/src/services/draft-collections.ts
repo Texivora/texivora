@@ -21,7 +21,7 @@ import { sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
-import { Collections, type SavedCollection } from './collections';
+import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
 import {
   convertedValues,
@@ -192,19 +192,36 @@ function effectTexts(
     required,
   }: Effect.Success<ReturnType<Collections['Service']['fieldEffects']>>,
   items: readonly DraftItem[],
+  removed: readonly { id: string }[],
 ) {
-  return [
-    ...changes.flatMap(({ fieldId, name, values, lostIds, examples }) => {
-      const empty = lostIds.length - fillingIn(lostIds, fieldId, items).length;
+  /** The IDs among those of live items that the draft neither fills nor deletes. */
+  function leftEmpty(itemIds: readonly string[], fieldId: string) {
+    const filled = fillingIn(itemIds, fieldId, items);
 
-      return empty > 0
+    return itemIds.filter(
+      (itemId) =>
+        !filled.includes(itemId) && !removed.some(({ id }) => id === itemId),
+    );
+  }
+
+  return [
+    ...changes.flatMap(({ fieldId, name, values, lost }) => {
+      const empty = leftEmpty(
+        lost.map(({ id }) => id),
+        fieldId,
+      );
+      const examples = someExamples(
+        lost.filter(({ id }) => empty.includes(id)),
+      );
+
+      return empty.length > 0
         ? [
-            `${empty} of ${values} live values of ${name} cannot be converted and would be emptied, such as ${examples.map((example) => `"${example}"`).join(', ')}. Fill them in with edit_item.`,
+            `${empty.length} of ${values} live values of ${name} cannot be converted and would be emptied, such as ${examples.map((example) => `"${example}"`).join(', ')}. Fill them in with edit_item.`,
           ]
         : [];
     }),
     ...required.flatMap(({ fieldId, name, itemIds }) => {
-      const empty = itemIds.length - fillingIn(itemIds, fieldId, items).length;
+      const empty = leftEmpty(itemIds, fieldId).length;
 
       return empty > 0
         ? [
@@ -449,6 +466,7 @@ const makeDraftCollections = Effect.gen(function* () {
           ? effectTexts(
               yield* collectionsService.fieldEffects(before, fields),
               converted,
+              draft.removed,
             )
           : [];
 

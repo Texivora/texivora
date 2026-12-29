@@ -173,55 +173,94 @@ export function hasPageAt(
 
   return (
     path.startsWith('/') &&
-    pageAnswers(
-      comparable(decoded(path) ?? path),
-      new Set(pageSlugs.filter((slug) => slug !== null)),
-    )
+    pageAnswers(comparable(decoded(path) ?? path), slugSet(pageSlugs))
   );
+}
+
+/** Stands in for the site's own address while redirects are followed. */
+const anySite = 'https://site.invalid';
+
+/**
+ * Where a visit to an old address ends: at an address of the site, on another
+ * site, or never, because it goes around in circles. A page ends it, so it
+ * takes the slugs of the site's pages.
+ */
+function followRedirects(
+  source: string,
+  redirects: ReadonlyMap<string, SiteRedirect>,
+  slugs: ReadonlySet<string>,
+): { ends: 'here'; path: string } | { ends: 'elsewhere' | 'never' } {
+  let url = new URL(`${anySite}${source.replace('*', 'example')}`);
+
+  for (let step = 0; step <= redirects.size; step += 1) {
+    const next = redirectSources(url.pathname).find((item) =>
+      redirects.has(item),
+    );
+
+    if (!next) {
+      return { ends: 'here', path: url.pathname };
+    }
+
+    const location = redirectLocation(redirects.get(next)!, url);
+
+    if (!location) {
+      return { ends: 'never' };
+    }
+
+    url = new URL(location);
+
+    if (url.origin !== anySite) {
+      return { ends: 'elsewhere' };
+    }
+
+    if (pageAnswers(comparable(decoded(url.pathname) ?? url.pathname), slugs)) {
+      return { ends: 'here', path: url.pathname };
+    }
+  }
+
+  return { ends: 'never' };
+}
+
+function bySource(redirects: readonly SiteRedirect[]) {
+  return new Map(redirects.map((item) => [item.source, item] as const));
+}
+
+function slugSet(pageSlugs: readonly (string | null)[]) {
+  return new Set(pageSlugs.filter((slug) => slug !== null));
 }
 
 /**
  * The first of `checked` that would send visitors around in circles through a
- * site's redirects, if there is one. A circle ends where a page answers, so it
- * takes the slugs of the site's pages.
+ * site's redirects, if there is one.
  */
 export function loopingRedirect(
   redirects: readonly SiteRedirect[],
   pageSlugs: readonly (string | null)[],
   checked = redirects,
 ) {
-  const all = new Map(redirects.map((item) => [item.source, item] as const));
-  const slugs = new Set(pageSlugs.filter((slug) => slug !== null));
-  const site = 'https://site.invalid';
+  const all = bySource(redirects);
+  const slugs = slugSet(pageSlugs);
 
-  function loops({ source }: SiteRedirect) {
-    let url = new URL(`${site}${source.replace('*', 'example')}`);
+  return checked.find(
+    ({ source }) => followRedirects(source, all, slugs).ends === 'never',
+  );
+}
 
-    for (let step = 0; step <= all.size; step += 1) {
-      const next = redirectSources(url.pathname).find((item) => all.has(item));
+/**
+ * The address of the site that visitors to an old address end up at through
+ * all of its redirects, or undefined when they leave the site or go around in
+ * circles. No page has to be there.
+ */
+export function redirectDestination(
+  source: string,
+  redirects: readonly SiteRedirect[],
+  pageSlugs: readonly (string | null)[],
+) {
+  const result = followRedirects(
+    source,
+    bySource(redirects),
+    slugSet(pageSlugs),
+  );
 
-      if (!next) {
-        return false;
-      }
-
-      const location = redirectLocation(all.get(next)!, url);
-
-      if (!location) {
-        return true;
-      }
-
-      url = new URL(location);
-
-      if (
-        url.origin !== site ||
-        pageAnswers(comparable(decoded(url.pathname) ?? url.pathname), slugs)
-      ) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  return checked.find(loops);
+  return result.ends === 'here' ? result.path : undefined;
 }

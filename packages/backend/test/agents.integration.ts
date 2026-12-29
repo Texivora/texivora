@@ -2189,7 +2189,7 @@ it('changes items of a project in a draft, and saves those the person accepts', 
     expectedRevision: goodbye.revision,
   });
   await use('undo_change', { id: goodbye.id, ...next });
-  await change(goodbye.id, { published: false });
+  await change(goodbye.id, { published: false, values: {} });
   expect(await read()).toEqual([
     { slug: 'hello', title: 'Hello' },
     { slug: 'goodbye', title: 'Goodbye' },
@@ -2398,6 +2398,21 @@ it('changes the fields of a collection in a draft, and saves them once the perso
       ids: [collectionId],
     }),
   ).rejects.toThrow('changed');
+
+  // What a deleted item loses only counts while its deletion is left out.
+  await use('remove_item', { itemId: goodbye, ...next });
+  expect((await appDrafts.reviewEdits(next)).collections).toMatchObject([
+    {
+      emptied: [
+        {
+          lost: 1,
+          examples: [],
+          deleted: [{ id: goodbye, examples: ['free'] }],
+        },
+      ],
+    },
+  ]);
+  await use('undo_change', { id: goodbye, ...next });
 
   await use('edit_item', {
     itemId: hello,
@@ -2740,6 +2755,33 @@ it('deletes an item and an image that nothing shows, and never the last page', a
   ]);
 });
 
+/** Makes a release with these page addresses live, until the result is called. */
+async function goLive(
+  projectId: string,
+  actorId: string,
+  slugs: (string | null)[],
+) {
+  const site = and(
+    eq(partTargets.partId, projectId),
+    eq(partTargets.platform, 'site'),
+  );
+  const [target] = await db.select().from(partTargets).where(site);
+  const release = {
+    id: crypto.randomUUID(),
+    applicationId: projectId,
+    targetId: target!.id,
+    number: 1,
+    actorId,
+    rendererVersion: 1,
+    pages: JSON.stringify(slugs.map((slug) => ({ slug }))),
+    size: 1,
+  };
+  await db.insert(projectReleases).values(release);
+  await db.update(partTargets).set({ liveReleaseId: release.id }).where(site);
+
+  return () => db.update(partTargets).set({ liveReleaseId: null }).where(site);
+}
+
 it('changes the redirects and the name of an app once the person accepts them', async () => {
   const { owner, draft, tokens, ids, use, accept, appDrafts } =
     await draftOfChanges(['About'], 'owner');
@@ -2800,27 +2842,11 @@ it('changes the redirects and the name of an app once the person accepts them', 
 
   // Redirects count at once, but the live site has its new page only once
   // someone publishes it.
-  const site = and(
-    eq(partTargets.partId, projectId),
-    eq(partTargets.platform, 'site'),
-  );
-  const [target] = await db.select().from(partTargets).where(site);
-  const release = {
-    id: crypto.randomUUID(),
-    applicationId: projectId,
-    targetId: target!.id,
-    number: 1,
-    actorId: owner.id,
-    rendererVersion: 1,
-    pages: JSON.stringify([{ slug: null }, { slug: 'about' }]),
-    size: 1,
-  };
-  await db.insert(projectReleases).values(release);
-  await db.update(partTargets).set({ liveReleaseId: release.id }).where(site);
+  const takeOffline = await goLive(projectId, owner.id, [null, 'about']);
   await expect(accept([about, ...chosen])).rejects.toThrow(
     'Visitors to /moved would find nothing',
   );
-  await db.update(partTargets).set({ liveReleaseId: null }).where(site);
+  await takeOffline();
 
   expect(await accept([about, ...chosen])).toMatchObject({ left: 0 });
   expect(await saved()).toEqual([
@@ -2833,6 +2859,36 @@ it('changes the redirects and the name of an app once the person accepts them', 
     projectId,
   });
   expect(outline.apps).toMatchObject([{ name: 'Bakery' }]);
+});
+
+it('keeps redirects from a page that is not live yet, however they lead there', async () => {
+  const { owner, draft, use, accept, appDrafts } = await draftOfChanges(
+    [],
+    'owner',
+  );
+  const { projectId } = draft;
+  await operationsOf(owner.cookie).redirects.save({
+    projectId,
+    partId: projectId,
+    source: '/old',
+    target: '/',
+  });
+  await goLive(projectId, owner.id, [null]);
+  // Publishing makes the address of the page from its name.
+  const { value: contact } = await use('create_page', { name: 'Contact' });
+  await use('edit_redirects', {
+    redirects: [
+      { from: '/old', to: '/alias' },
+      { from: '/alias', to: '/contact' },
+    ],
+  });
+  const { redirects } = await appDrafts.reviewEdits(draft);
+
+  await expect(accept([redirects!.id])).rejects.toThrow('Accept Contact too');
+  await expect(accept([contact.pageId, redirects!.id])).rejects.toThrow(
+    'Visitors to /old would find nothing',
+  );
+  expect(await accept([contact.pageId])).toMatchObject({ left: 1 });
 });
 
 it('refuses to rename an app for a designer', async () => {

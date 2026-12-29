@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   loopingRedirect,
+  redirectDestination,
   redirectLocation,
   redirectSources,
   siteRedirect,
@@ -113,5 +114,16 @@ describe('redirects', () => {
     expect(loops(['welcome'], ['/*', '/welcome'])).toBeUndefined();
     expect(loops(['posts/:slug'], ['/*', '/posts/hello'])).toBeUndefined();
     expect(loops(['posts'], ['/*', '/posts/hello'])).toBe('/*');
+  });
+
+  it('follows redirects to where visitors end up', () => {
+    const chain = [redirect('/old', '/alias'), redirect('/alias', '/contact')];
+
+    expect(redirectDestination('/old', chain, [])).toBe('/contact');
+    expect(redirectDestination('/old', chain, ['alias'])).toBe('/alias');
+    expect(redirectDestination('/gone', chain, [])).toBe('/gone');
+    expect(
+      redirectDestination('/a', [redirect('/a', 'https://b.example/')], []),
+    ).toBeUndefined();
   });
 });

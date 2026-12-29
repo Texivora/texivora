@@ -16,6 +16,7 @@ import {
   pageAddressSlug,
   pageChanges,
   pageRoleOf,
+  redirectDestination,
   redirectSources,
   type SiteRedirect,
   slugFromName,
@@ -28,7 +29,7 @@ import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
-import { Collections, type SavedCollection } from './collections';
+import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
 import {
   convertedValues,
@@ -93,7 +94,7 @@ import {
   unreadableVariables,
   variableVersion,
 } from './draft-variables';
-import { DrawnSites, type UndrawnPage } from './drawn-sites';
+import { addressedPages, DrawnSites, type UndrawnPage } from './drawn-sites';
 import { knownFields } from './field-conversions';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
@@ -406,13 +407,15 @@ function requireLinks(
 /** Refuses redirects to an address that only a page left out would have. */
 function requireTargets(
   redirects: readonly SiteRedirect[],
-  leftOut: readonly DraftPage[],
+  leftOut: readonly { name: string; assigned: string }[],
   slugs: readonly string[],
 ) {
   for (const { source, target } of redirects) {
     const page = hasPageAt(slugs, target)
       ? undefined
-      : leftOut.find(({ slug }) => slug && hasPageAt([slug], target));
+      : leftOut.find(
+          ({ assigned }) => assigned && hasPageAt([assigned], target),
+        );
 
     if (page) {
       return refuse(
@@ -434,12 +437,15 @@ function requireLive(
   slugs: readonly (string | null)[],
   live: readonly (string | null)[],
 ) {
-  const waiting = redirectEdits(change).find(({ source, target = source }) => {
+  const redirects = joinedRedirects(change.before, change);
+  const waiting = redirectEdits(change).find(({ source }) => {
     const applied = redirectSources(source);
+    const destination = redirectDestination(source, redirects, live);
 
     return (
-      hasPageAt(slugs, target) &&
-      !hasPageAt(live, target) &&
+      destination !== undefined &&
+      hasPageAt(slugs, destination) &&
+      !hasPageAt(live, destination) &&
       // Until its page goes, a redirect from a live address does nothing.
       !hasPageAt(live, source) &&
       change.before.some((item) => applied.includes(item.source))
@@ -816,6 +822,11 @@ const makeAppEdits = Effect.gen(function* () {
       ...itemValues.map(({ fields, saved: values }) => ({ fields, values })),
     ]).pipe(Effect.provideService(Database, database));
     const changed = drafted.components.filter(isChange);
+
+    function isRemoved(itemId: string) {
+      return removals.some(({ id }) => id === itemId);
+    }
+
     const editedCollections = yield* Effect.forEach(
       drafted.collections.filter(isChange),
       (item) => {
@@ -935,18 +946,34 @@ const makeAppEdits = Effect.gen(function* () {
           /**
            * The live values that no longer fit, which become empty, and the
            * draft's items that fill them in again once they are accepted too.
+           * Those of items that the draft deletes come apart, as they only
+           * count while the deletion is left out.
            */
-          emptied: effects.changes.flatMap(({ lostIds, ...change }) =>
-            lostIds.length > 0
+          emptied: effects.changes.flatMap(({ fieldId, name: field, lost }) => {
+            return lost.length > 0
               ? [
                   {
-                    ...change,
-                    lost: lostIds.length,
-                    filledBy: fillingIn(lostIds, change.fieldId, items.items),
+                    fieldId,
+                    name: field,
+                    lost: lost.length,
+                    filledBy: fillingIn(
+                      lost.map(({ id }) => id),
+                      fieldId,
+                      items.items,
+                    ),
+                    examples: someExamples(
+                      lost.filter((item) => !isRemoved(item.id)),
+                    ),
+                    deleted: lost
+                      .filter((item) => isRemoved(item.id))
+                      .map((item) => ({
+                        id: item.id,
+                        examples: someExamples([item]),
+                      })),
                   },
                 ]
-              : [],
-          ),
+              : [];
+          }),
           /** How many live items lack what they need now, in the same way. */
           missing: effects.required.flatMap(
             ({ fieldId, name: field, itemIds }) =>
@@ -957,6 +984,7 @@ const makeAppEdits = Effect.gen(function* () {
                       name: field,
                       items: itemIds.length,
                       filledBy: fillingIn(itemIds, fieldId, items.items),
+                      deletedBy: itemIds.filter(isRemoved),
                     },
                   ]
                 : [],
@@ -1214,16 +1242,42 @@ const makeAppEdits = Effect.gen(function* () {
         : undefined;
 
     if (redirecting) {
-      yield* requireTargets(redirecting.redirects, leftPages, slugs);
+      const collections = joinedCollections(
+        savedCollections,
+        drafted.collections,
+        chosenRemovals,
+      );
+      const addresses = addressedPages(after, partId, collections).map(
+        ({ assigned }) => assigned,
+      );
+      const others = leftPages.filter(
+        ({ id }) => !after.some((page) => page.id === id),
+      );
+
+      yield* requireTargets(
+        redirecting.redirects,
+        [
+          // Changed pages that are left out keep the address they have.
+          ...leftPages.flatMap(({ name, slug }) =>
+            slug ? [{ name, assigned: slug }] : [],
+          ),
+          ...addressedPages(
+            [...after, ...others],
+            partId,
+            joinedCollections(savedCollections, contained.collections),
+          ).slice(after.length),
+        ],
+        addresses,
+      );
       const live = yield* draftRedirects.readLive(partId);
 
       if (live) {
-        yield* requireLive(redirecting, slugs, live);
+        yield* requireLive(redirecting, addresses, live);
       }
 
       yield* requireRedirects(
         joinedRedirects(redirecting.before, redirecting),
-        after.map(({ slug }) => slug),
+        addresses,
       );
     }
 

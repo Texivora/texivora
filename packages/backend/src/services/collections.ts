@@ -211,6 +211,14 @@ function exampleText(value: unknown) {
   return text.length > 60 ? `${text.slice(0, 59)}…` : text;
 }
 
+/** Some of the values that items lose, each only once. */
+export function someExamples(lost: readonly { examples: readonly string[] }[]) {
+  return [...new Set(lost.flatMap(({ examples }) => examples))].slice(
+    0,
+    lostExamples,
+  );
+}
+
 /**
  * Made-up development items for a collection's fields, each at an address
  * free of `taken`.
@@ -985,10 +993,10 @@ const makeCollections = Effect.gen(function* () {
           fieldId: field.id,
           name: field.name,
           values: items.length,
-          lostIds: lost.map(({ id }) => id),
-          examples: [
-            ...new Set(lost.flatMap((item) => item.values).map(exampleText)),
-          ].slice(0, lostExamples),
+          lost: lost.map((item) => ({
+            id: item.id,
+            examples: item.values.map(exampleText),
+          })),
         };
       }),
       required: required.map((field) => ({
@@ -1027,9 +1035,10 @@ const makeCollections = Effect.gen(function* () {
     );
 
     return {
-      changes: changes.map(({ lostIds, ...change }) => ({
+      changes: changes.map(({ lost, ...change }) => ({
         ...change,
-        lost: lostIds.length,
+        lost: lost.length,
+        examples: someExamples(lost),
       })),
       required: required.map(({ itemIds, ...field }) => ({
         ...field,

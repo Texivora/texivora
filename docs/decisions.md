@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-28 — Accepting an agent's changes looks at what visitors get
+
+- **Redirects are followed to their end** when a draft would send visitors to a page that is not live yet. One redirect can lead to another, and looking at each by itself missed that.
+- **A page without an address counts with the one publishing gives it,** made from its name, so a redirect to it is held back or refused like any other.
+- **The version of a draft lists every live item with its revisions.** A sum of them was the same for different items, so a change someone made meanwhile could go unseen.
+- **What a deleted item would lose is no warning,** unless its deletion is left out.
+
 ## 2026-12-28 — Agents' drafts are an inbox at the top of the sidebar
 
 Drafts were rows below the apps of a project, and looked like those.
@@ -22,6 +29,7 @@ A plugin listed the names of what its owner could change, from a fixed set in th
 
 - **`.withEdits()` marks what can change with `true`,** at any depth, in the shape of the plugin. Without it a plugin has no `edit`. Adding `icons` to the list was rejected, because every other field would need the same again. A schema for the changes was rejected too: it is code, so a stored pack would lose it.
 - **What only the owner's own icons allow is a condition in that object,** such as `author: isOwn`. A function that returned the edits was rejected: it hid the plugin's type, so TypeScript could not check a change to it.
+- **The release before this cannot read a pack saved with it.** Once a pack is added or changed, the release that added `.withEdits()` is the oldest one to roll back to. Packs saved before still read.
 - **An owner can only send what the form asks for.** The number of icons may change as well, but only with the icons, which the server stores.
 - **Packs stored earlier still hold the list.** It is turned into edits when they are read, so no migration has to run while the older version of Studio still reads them.
 

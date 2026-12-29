@@ -154,3 +154,35 @@ export function acceptAppEditsMutationOptions(draftId: string) {
 export function acceptLabel(chosen: number, all: number) {
   return chosen === all ? 'Accept all' : `Accept ${chosen} of ${all}`;
 }
+
+/** What accepting the chosen changes does to a collection's live items. */
+export function itemEffects(
+  { emptied, missing }: Pick<EditedCollection, 'emptied' | 'missing'>,
+  chosen: readonly string[],
+) {
+  function countChosen(itemIds: readonly string[]) {
+    return itemIds.filter((id) => chosen.includes(id)).length;
+  }
+
+  return {
+    // An item that is deleted too has nothing left to empty.
+    emptying: emptied
+      .map(({ lost, examples, deleted, filledBy, ...field }) => {
+        const kept = deleted.filter(({ id }) => !chosen.includes(id));
+
+        return {
+          ...field,
+          lost: lost - deleted.length + kept.length,
+          filled: countChosen(filledBy),
+          example: [examples, ...kept.map((item) => item.examples)].flat()[0],
+        };
+      })
+      .filter(({ lost }) => lost > 0),
+    lacking: missing
+      .map(({ items, filledBy, deletedBy, ...field }) => ({
+        ...field,
+        items: items - countChosen(filledBy) - countChosen(deletedBy),
+      }))
+      .filter(({ items }) => items > 0),
+  };
+}

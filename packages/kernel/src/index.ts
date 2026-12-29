@@ -358,6 +358,7 @@ export {
   hasPageAt,
   loopingRedirect,
   maximumRedirects,
+  redirectDestination,
   redirectLocation,
   redirectSource,
   redirectSources,
