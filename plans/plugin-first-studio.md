@@ -360,7 +360,6 @@ Roles belong to the workspace, so "Client" is made once and given to different p
 - **The core adds the tenant to every query.** D1 has no row-level security, so a plugin must not be able to forget it.
 - **A plugin's package has its tables and migrations.** One list still orders all migrations.
 - **A plugin writes through `commit` only.** The core checks in the same write that the person may still do it, and records it. What a query or an action gets as `tables` can only read.
-- **Tables use Drizzle in the SDK too,** so queries keep their types. Only a plugin with tables needs it.
 - **Only our plugins have tables.** Others describe their data, and the core stores it.
 
 ### Published apps
