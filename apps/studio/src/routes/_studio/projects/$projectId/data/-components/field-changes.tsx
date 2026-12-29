@@ -33,7 +33,10 @@ export function FieldChangesReview({ preview }: { preview: FieldsPreview }) {
           {lost.map((change) => (
             <li key={change.fieldId}>
               {change.lost} of {change.values} {change.name} values can’t be
-              converted and will be emptied, such as {quoted(change.examples)}.
+              converted and will be emptied
+              {change.examples.length > 0 &&
+                `, such as ${quoted(change.examples)}`}
+              .
             </li>
           ))}
           {missing.map((entry) => (

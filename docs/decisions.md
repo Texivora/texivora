@@ -11,7 +11,9 @@ Roles are written into the kernel. Before Permissions can be a plugin, the core 
 - **Only a plugin that the whole workspace has is asked,** because only the owner can add and remove one. People could remove one of a project that is there to stop them.
 - **For now a plugin can only take away** from what a role gives. Giving more comes with Permissions, which replaces the fixed roles.
 - **Lists of projects, and jobs that run in the background, don't ask yet.** They follow the fixed roles until Permissions.
-- **No plugin decides anything yet,** so nothing changes for people, and nothing is asked.
+- **The workspace remembers which of its plugins decide.** If a deploy lacks the server code of one, only the owner gets in. Adding or removing one counts as a change of the rules.
+- **Reading drafts of live items needs `items.edit` everywhere,** also in the preview of a query and in copies for development. Every role that has `data.edit` had it too, which a plugin can change.
+- **No plugin decides anything yet,** so nothing changes for people.
 
 ## 2026-12-29 — The backend runs any plugin's server code
 

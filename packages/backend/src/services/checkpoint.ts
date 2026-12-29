@@ -1,7 +1,7 @@
 import { core, rule } from '@texivora/core-plugin';
 import {
   applications,
-  projectPlugins,
+  workspaceInstallations,
   workspaces,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
@@ -10,7 +10,7 @@ import {
   isSamePlugin,
   resolveCapability,
 } from '@texivora/plugin-sdk';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { DatabaseError } from '../errors';
@@ -25,6 +25,26 @@ const rules = z.array(rule);
 /** Whether a plugin decides what people can do. */
 export function decides({ plugin }: IncludedServer) {
   return contributionsTo(plugin, core, 'checkpoint').length > 0;
+}
+
+/**
+ * Marks that what people can do may have changed, if this plugin of the
+ * workspace decides it. Writes that were checked before that then fail.
+ */
+export function advanceRules(
+  { db }: Database['Service'],
+  workspaceId: string,
+  pluginId: string,
+) {
+  return db
+    .update(workspaces)
+    .set({ rulesRevision: sql`${workspaces.rulesRevision} + 1` })
+    .where(
+      and(
+        eq(workspaces.id, workspaceId),
+        sql`EXISTS (SELECT 1 FROM workspace_installations WHERE workspace_id = ${workspaceId} AND plugin_id = ${pluginId} AND decides = 1)`,
+      ),
+    );
 }
 
 /**
@@ -54,48 +74,61 @@ const makeCheckpoint = Effect.gen(function* () {
     const installed = yield* database.query(() =>
       db
         .select({
-          id: projectPlugins.id,
-          pluginId: projectPlugins.pluginId,
+          installation: {
+            id: workspaceInstallations.id,
+            pluginId: workspaceInstallations.pluginId,
+          },
           workspaceId: workspaces.id,
           ownerId: workspaces.ownerId,
           rulesRevision: workspaces.rulesRevision,
         })
-        .from(projectPlugins)
-        .innerJoin(
-          applications,
-          eq(applications.id, projectPlugins.applicationId),
-        )
+        .from(applications)
         .innerJoin(workspaces, eq(workspaces.id, applications.workspaceId))
-        .where(
+        // Only its owner can add or remove one of the workspace. One of a
+        // project could be removed by those that it is there to stop.
+        .leftJoin(
+          workspaceInstallations,
           and(
-            eq(projectPlugins.applicationId, projectId),
-            // Only its owner can add or remove one of the workspace. One of a
-            // project could be removed by those that it is there to stop.
-            eq(projectPlugins.forWorkspace, true),
-            inArray(
-              projectPlugins.pluginId,
-              deciding.map(({ id }) => id),
+            eq(workspaceInstallations.workspaceId, workspaces.id),
+            or(
+              eq(workspaceInstallations.decides, true),
+              inArray(
+                workspaceInstallations.pluginId,
+                deciding.map(({ id }) => id),
+              ),
             ),
           ),
-        ),
+        )
+        .where(eq(applications.id, projectId)),
     );
     const refused: string[] = [];
 
     for (const {
-      id,
-      pluginId,
+      installation,
       workspaceId,
       ownerId,
       rulesRevision,
     } of installed) {
-      const server = deciding.find((candidate) => candidate.id === pluginId);
+      if (ownerId === actor.id) {
+        break;
+      }
 
-      if (!server || ownerId === actor.id) {
+      // Every write of this request then checks that no rule changed since,
+      // also when nothing decides yet.
+      database.expectRules(workspaceId, rulesRevision);
+
+      if (!installation) {
         continue;
       }
 
-      // Every write of this request then checks that no rule changed since.
-      database.expectRules(workspaceId, rulesRevision);
+      const { id, pluginId } = installation;
+      const server = deciding.find((candidate) => candidate.id === pluginId);
+
+      // It decided before, and this version of the backend lacks it.
+      if (!server) {
+        return yield* Effect.fail(new AccessDeniedError(undefined));
+      }
+
       const scope = {
         workspaceId,
         applicationId: projectId,
@@ -164,10 +197,6 @@ const makeCheckpoint = Effect.gen(function* () {
     projectId: string,
     actions: string | readonly string[],
   ) {
-    if (deciding.length === 0) {
-      return;
-    }
-
     const refused = yield* readRefused(projectId);
 
     if ([actions].flat().some((action) => refused.includes(action))) {

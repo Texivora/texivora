@@ -18,9 +18,11 @@ import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { installingPlugin } from './agent-access';
 import { Applications } from './applications';
+import { advanceRules, decides } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
 import { includedPlugins, newestIncluded } from './included-plugins';
+import { IncludedServers } from './included-servers';
 import { hasProjectPermission } from './ownership';
 import { elementActionsOf } from './plugin-actions';
 import { savedComponents } from './saved-components';
@@ -49,6 +51,7 @@ const makePlugins = Effect.gen(function* () {
   const applications = yield* Applications;
   const execution = yield* Execution;
   const workspacePlugins = yield* WorkspacePlugins;
+  const servers = yield* IncludedServers;
   const { db } = database;
 
   // Of these plugins; others, such as Notes, are not managed here.
@@ -264,7 +267,11 @@ const makePlugins = Effect.gen(function* () {
           pluginId,
           releaseVersion: plugin.version,
           artifactDigest: plugin.digest,
+          decides: servers.some(
+            (server) => server.id === pluginId && decides(server),
+          ),
         }),
+        advanceRules(database, workspaceId, pluginId),
         audit('workspace_plugin.installed'),
       ],
     );
@@ -299,6 +306,8 @@ const makePlugins = Effect.gen(function* () {
       .commit(
         sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_installations WHERE id = ${id} AND workspace_id = ${workspaceId}) AND NOT EXISTS (${using})`,
         [
+          // While it is still there to say that it decides.
+          advanceRules(database, workspaceId, pluginId),
           db
             .delete(workspaceInstallations)
             .where(eq(workspaceInstallations.id, id)),

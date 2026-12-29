@@ -437,12 +437,17 @@ export function createQueries(
   db: DatabaseClient,
   actorId: string,
   executionId = crypto.randomUUID(),
+  servers?: readonly IncludedServer[],
 ) {
   return promised(
     Queries.use(Effect.succeed),
     db,
     { id: actorId },
     executionId,
+    undefined,
+    undefined,
+    undefined,
+    servers,
   );
 }
 
@@ -450,12 +455,17 @@ export function createCollections(
   db: DatabaseClient,
   actorId: string,
   executionId = crypto.randomUUID(),
+  servers?: readonly IncludedServer[],
 ) {
   return promised(
     Collections.use(Effect.succeed),
     db,
     { id: actorId },
     executionId,
+    undefined,
+    undefined,
+    undefined,
+    servers,
   );
 }
 
@@ -535,7 +545,8 @@ export function createWorkspacePlugins(
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,
-  images: R2Bucket,
+  images?: R2Bucket,
+  servers?: readonly IncludedServer[],
 ) {
   return promised(
     Plugins.use(Effect.succeed),
@@ -544,5 +555,7 @@ export function createPlugins(
     crypto.randomUUID(),
     undefined,
     images,
+    undefined,
+    servers,
   );
 }

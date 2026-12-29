@@ -1004,6 +1004,8 @@ export const workspaceInstallations = sqliteTable(
     pluginId: text('plugin_id').notNull(),
     releaseVersion: text('release_version').notNull(),
     artifactDigest: text('artifact_digest').notNull(),
+    /** Whether it decided what people can do when it was installed. */
+    decides: integer({ mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     uniqueIndex('workspace_installations_plugin_idx').on(

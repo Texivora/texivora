@@ -21,8 +21,16 @@ import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { newestIncluded } from '../src/services/included-plugins';
 import type { IncludedServer } from '../src/services/included-servers';
-import { createPages, createPluginServers, createProjects } from './helpers';
+import {
+  createCollections,
+  createPages,
+  createPluginServers,
+  createPlugins,
+  createProjects,
+  createQueries,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -61,7 +69,8 @@ const guard = definePlugin({
 });
 
 const guardServer: IncludedServer = {
-  id: crypto.randomUUID(),
+  // Of a plugin that a workspace can install, as one that decides would be.
+  id: newestIncluded[0]!.id,
   name: 'guard',
   plugin: guard,
   tables: { refusals: notes },
@@ -117,7 +126,7 @@ afterAll(async () => {
   }
 });
 
-async function fixture() {
+async function fixture(installed = servers) {
   meanwhile = async () => undefined;
   const ownerId = crypto.randomUUID();
   const designerId = crypto.randomUUID();
@@ -136,7 +145,7 @@ async function fixture() {
   const project = await createProjects(db, ownerId).createProject(workspaceId, {
     name: 'Guarded',
     description: '',
-    start: 'website',
+    start: 'web-app-with-backend',
   });
   await db.insert(applicationGrants).values({
     applicationId: project.id,
@@ -144,7 +153,7 @@ async function fixture() {
     role: 'designer',
   });
   await db.insert(workspaceInstallations).values(
-    servers.map(({ id }) => ({
+    installed.map(({ id }) => ({
       id: crypto.randomUUID(),
       workspaceId,
       pluginId: id,
@@ -152,13 +161,15 @@ async function fixture() {
       artifactDigest: 'texivora:0.0.0',
     })),
   );
-  const [app] = await db.all<{ id: string }>(
-    sql`SELECT id FROM project_parts WHERE application_id = ${project.id} AND kind = 'web'`,
+  const parts = await db.all<{ id: string; kind: string }>(
+    sql`SELECT id, kind FROM project_parts WHERE application_id = ${project.id}`,
   );
+  const app = parts.find(({ kind }) => kind === 'web');
+  const backend = parts.find(({ kind }) => kind === 'backend');
 
   /** Adds a page as someone, with each call a request of its own. */
-  function addPage(actorId: string) {
-    return createPages(db, actorId, undefined, servers).createPage(
+  function addPage(actorId: string, database = db, included = servers) {
+    return createPages(database, actorId, undefined, included).createPage(
       project.id,
       app!.id,
       crypto.randomUUID().slice(0, 8),
@@ -181,7 +192,16 @@ async function fixture() {
     });
   }
 
-  return { ownerId, designerId, workspaceId, addPage, run, refuse };
+  return {
+    ownerId,
+    designerId,
+    workspaceId,
+    projectId: project.id,
+    backendId: backend!.id,
+    addPage,
+    run,
+    refuse,
+  };
 }
 
 const listNotes = { kind: 'query', name: 'list', input: { limit: 20 } };
@@ -225,4 +245,81 @@ it('ignores the plugin once the workspace no longer has it', async () => {
     .delete(workspaceInstallations)
     .where(eq(workspaceInstallations.pluginId, guardServer.id));
   await f.addPage(f.designerId);
+});
+
+it('stops a write when a plugin that decides is added after it was checked', async () => {
+  const f = await fixture([notesServer]);
+  const plugins = createPlugins(db, f.ownerId, undefined, servers);
+  // Adds it between the check of a request and its write.
+  const late = createDatabase(
+    new Proxy(binding, {
+      get: (target, key) =>
+        key === 'batch'
+          ? async (statements: D1PreparedStatement[]) => {
+              await plugins.installForWorkspace(f.projectId, guardServer.id);
+
+              return target.batch(statements);
+            }
+          : Reflect.get(target, key).bind(target),
+    }),
+  ).db;
+  await expect(f.addPage(f.designerId, late)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+  await f.addPage(f.designerId);
+
+  // A later version of the backend that lacks it doesn't let everyone in.
+  await expect(
+    f.addPage(f.designerId, db, [notesServer]),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  await f.addPage(f.ownerId, db, [notesServer]);
+});
+
+it('shows no drafts of live items to who can design but not edit items', async () => {
+  const f = await fixture();
+  const titleField = crypto.randomUUID();
+  const owner = createCollections(db, f.ownerId, undefined, servers);
+  const designer = createCollections(db, f.designerId, undefined, servers);
+  const posts = await owner.createCollection(f.projectId, f.backendId, {
+    name: 'Posts',
+    fields: [{ id: titleField, name: 'Title', type: 'text' }],
+  });
+  await owner.createItem(f.projectId, f.backendId, posts.id, 'live', {
+    values: { [titleField]: 'Secret' },
+  });
+
+  function preview(environment: 'development' | 'live') {
+    return createQueries(db, f.designerId, undefined, servers).previewQuery(
+      f.projectId,
+      f.backendId,
+      {
+        query: 'SELECT title FROM posts',
+        parameters: {},
+        steps: [],
+        environment,
+      },
+    );
+  }
+
+  function previewNumber() {
+    return designer.previewFields(f.projectId, f.backendId, posts.id, {
+      fields: [{ id: titleField, name: 'Title', type: 'number' }],
+    });
+  }
+
+  expect(await preview('live')).toMatchObject({ rows: [['Secret']] });
+  expect((await previewNumber()).changes).toMatchObject([
+    { lost: 1, examples: ['Secret'] },
+  ]);
+  await f.refuse('items.edit');
+  await expect(preview('live')).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+  expect(await preview('development')).toMatchObject({ status: 'ready' });
+  expect((await previewNumber()).changes).toMatchObject([
+    { lost: 1, examples: [] },
+  ]);
+  await expect(
+    designer.copyLiveItems(f.projectId, f.backendId, posts.id),
+  ).rejects.toMatchObject({ code: 'access_denied' });
 });
