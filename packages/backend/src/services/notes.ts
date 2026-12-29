@@ -22,9 +22,17 @@ export const bundledNotesRelease = {
   pluginId: '903b99db-b22a-4a11-8d77-c0859f1e853c',
   version: '0.0.0',
   artifactDigest:
-    'sha256:1459e9ce9c8397ba6ed1e48e30edae2e6f5c111423510a58e19b2f8ad77fa3ee',
-  sdkVersion: '0.9.0',
+    'sha256:d48d59159635282edd8b4ebfdc5887329f747a0021a7c0edbbfe140eb20baac3',
+  sdkVersion: '0.15.0',
 };
+
+/**
+ * The source before its queries and actions had labels. The current one takes,
+ * gives and stores the same and needs the same access, so it also runs for a
+ * project that installed that one. One that behaves differently must not.
+ */
+export const earlierNotesDigest =
+  'sha256:1459e9ce9c8397ba6ed1e48e30edae2e6f5c111423510a58e19b2f8ad77fa3ee';
 
 const cursorSchema = z
   .object({ createdAt: z.number().int().nonnegative(), id: z.string().min(1) })
@@ -61,7 +69,7 @@ function installationAccess(
   const grant =
     permission === 'read' ? sql`i.allow_read = 1` : sql`i.allow_write = 1`;
 
-  return sql`${applicationAccess(actorId, installation.applicationId, permission)} AND EXISTS (SELECT 1 FROM plugin_installations i WHERE i.id = ${installation.id} AND i.application_id = ${installation.applicationId} AND i.plugin_id = ${bundledNotesRelease.pluginId} AND i.release_version = ${bundledNotesRelease.version} AND i.artifact_digest = ${bundledNotesRelease.artifactDigest} AND i.enabled = 1 AND i.revision = ${installation.revision} AND ${grant})`;
+  return sql`${applicationAccess(actorId, installation.applicationId, permission)} AND EXISTS (SELECT 1 FROM plugin_installations i WHERE i.id = ${installation.id} AND i.application_id = ${installation.applicationId} AND i.plugin_id = ${bundledNotesRelease.pluginId} AND i.release_version = ${bundledNotesRelease.version} AND i.artifact_digest IN (${bundledNotesRelease.artifactDigest}, ${earlierNotesDigest}) AND i.enabled = 1 AND i.revision = ${installation.revision} AND ${grant})`;
 }
 
 const makeNotes = Effect.gen(function* () {
@@ -251,18 +259,18 @@ const makeNotes = Effect.gen(function* () {
             actor: { id: actor.id },
             scope: { applicationId, installationId },
           },
-          authorize: async ({ permission }) => {
-            if (permission !== 'read' && permission !== 'write') {
-              return false;
-            }
-
+          authorize: async ({ kind }) => {
             const [allowed] = await db
               .select({ id: pluginInstallations.id })
               .from(pluginInstallations)
               .where(
                 and(
                   eq(pluginInstallations.id, installationId),
-                  installationAccess(installation, actor.id, permission),
+                  installationAccess(
+                    installation,
+                    actor.id,
+                    kind === 'query' ? 'read' : 'write',
+                  ),
                 ),
               );
 

@@ -1,7 +1,9 @@
 import {
+  action,
   definePlugin,
   defineServer,
   type ExecutionContext,
+  query,
 } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -37,14 +39,12 @@ export const notes = definePlugin({
   type: 'feature',
   name: 'Notes',
   author: 'Texivora',
-  permissions: {
-    read: { description: 'Read notes' },
-    write: { description: 'Create and update notes' },
+  queries: {
+    list: query({ label: 'See notes', input: listInput, output: notePage }),
   },
-  queries: { list: { permission: 'read', input: listInput, output: notePage } },
   actions: {
-    create: { permission: 'write', input: noteDraft, output: note },
-    update: { permission: 'write', input: updateInput, output: note },
+    create: action({ label: 'Write notes', input: noteDraft, output: note }),
+    update: action({ label: 'Change notes', input: updateInput, output: note }),
   },
 });
 

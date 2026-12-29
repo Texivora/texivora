@@ -117,8 +117,8 @@ export const projects = definePlugin({
   name: 'Projects',
   author: 'Texivora',
   offers: {
-    list: query({ output: z.array(project) }),
-    open: action({ input: projectId }),
+    list: query({ label: 'See projects', output: z.array(project) }),
+    open: action({ label: 'Open projects', input: projectId }),
   },
 });
 
@@ -250,16 +250,24 @@ export const permissions = definePlugin({
   uses: { core, workspace, editor },
 
   offers: {
-    roles: query({ input: z.strictObject({}), output: z.array(role) }),
+    roles: query({ label: 'See roles', output: z.array(role) }),
     saveRole: action({ label: 'Make and change roles', input: roleInput }),
     deleteRole: action({ label: 'Delete roles', input: roleId }),
     giveRole: action({ label: 'Give people a role', input: assignment }),
 
-    rules: query({ input: target, output: z.array(rule) }),
+    rules: query({ label: 'See locks', input: target, output: z.array(rule) }),
     setRules: action({ label: 'Lock and hide things', input: targetRules }),
   },
 
   // For its own use. One for other plugins goes in `offers`.
+  queries: {
+    /** Every rule that counts for someone. The core reads it once a request. */
+    rulesOf: query({
+      label: 'See what someone can do',
+      input: person,
+      output: z.array(rule),
+    }),
+  },
   components: {
     rolesScreen: component(),
     roleChoice: component({ props: { person } }),
@@ -269,7 +277,7 @@ export const permissions = definePlugin({
 
   contributes: ({ core, workspace, editor }, own) => [
     // The core asks this before every read and every change.
-    core.checkpoint.add({ key: 'rules', decides: 'rulesOf' }),
+    core.checkpoint.add({ key: 'rules', decides: own.rulesOf }),
 
     workspace.settings.add({
       key: 'roles',
@@ -295,16 +303,12 @@ export const permissions = definePlugin({
 });
 ```
 
-Its server code answers the checkpoint and its own actions:
+Its server code has a function for each query and action. The checkpoint is a placeholder like any other, which takes a query of the plugin that decides:
 
 ```ts
 export const permissionsServer = defineServer(permissions, {
   tables: { roles, rules, assignments },
-  checkpoints: {
-    /** Every rule that counts for someone. The core reads it once a request. */
-    rulesOf: ({ tables, scope }, { actorId }) => …,
-  },
-  queries: { roles: …, rules: … },
+  queries: { roles: …, rules: …, rulesOf: ({ tables }, person) => … },
   actions: { saveRole: …, deleteRole: …, giveRole: …, setRules: … },
 });
 ```
@@ -355,6 +359,7 @@ Roles belong to the workspace, so "Client" is made once and given to different p
 - **One table for all tenants.** It is made when the plugin ships, not when someone installs it. Each row names its workspace, and foreign keys keep a role and its assignments in the same one.
 - **The core adds the tenant to every query.** D1 has no row-level security, so a plugin must not be able to forget it.
 - **A plugin's package has its tables and migrations.** One list still orders all migrations.
+- **A plugin writes through `commit` only.** The core checks in the same write that the person may still do it, and records it. What a query or an action gets as `tables` can only read.
 - **Only our plugins have tables.** Others describe their data, and the core stores it.
 
 ### Published apps
@@ -436,8 +441,7 @@ The [decision register](../docs/decisions.md#2026-12-28--studio-is-built-from-pl
 Agreed on 2026-12-28.
 
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
-- **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes in step 3.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is next.** Every operation names its action already, but the kernel has the list of them.
+- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. Next are tables and `commit` in the SDK, and then the core's part. Every operation names its action already, but the kernel has the list of them.
 - **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests move into the plugin in step 4.
