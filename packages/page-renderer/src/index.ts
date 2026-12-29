@@ -19,6 +19,7 @@ export {
   sectionAnchors,
 } from './html';
 export { contentHeight, designBoard } from './length';
+export { schemeScript } from './schemes';
 export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
   iconLicensesPath,

@@ -11,6 +11,7 @@ import {
   type ReactNode,
   use,
   useMemo,
+  useSyncExternalStore,
 } from 'react';
 import { type CanvasTheme, sizeClassTheme } from '../../../-utils/canvas-theme';
 import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
@@ -22,8 +23,41 @@ const CanvasThemeContext = createContext<CanvasTheme>({
   projectTheme: undefined,
   saved: undefined,
   scheme: 'light',
+  chosenScheme: 'light',
   size: undefined,
 });
+
+const darkDevice = '(prefers-color-scheme: dark)';
+
+function subscribeToDevice(listener: () => void) {
+  const media = window.matchMedia(darkDevice);
+  media.addEventListener('change', listener);
+
+  return () => media.removeEventListener('change', listener);
+}
+
+/** Which colors the person's own device asks for. */
+function useDeviceScheme(): ThemeScheme {
+  return useSyncExternalStore(
+    subscribeToDevice,
+    () => (window.matchMedia(darkDevice).matches ? 'dark' : 'light'),
+    () => 'light',
+  );
+}
+
+/** The colors that canvases show with a theme, and what was chosen to show. */
+export function useCanvasScheme(theme: ProjectTheme | undefined) {
+  const { scheme } = projectRoute.useSearch();
+  const device = useDeviceScheme();
+
+  return {
+    scheme:
+      scheme === 'system'
+        ? device
+        : (scheme ?? defaultScheme(theme?.colorScheme)),
+    chosenScheme: scheme ?? theme?.colorScheme ?? 'light',
+  };
+}
 
 /**
  * Gives every canvas in a project its theme, with the draft while there is
@@ -31,8 +65,9 @@ const CanvasThemeContext = createContext<CanvasTheme>({
  */
 export function ProjectCanvasTheme({ children }: { children: ReactNode }) {
   const { projectId } = projectRoute.useParams();
-  const { scheme, size } = projectRoute.useSearch();
+  const { size } = projectRoute.useSearch();
   const { theme, saved } = useProjectTheme(projectId);
+  const { scheme, chosenScheme } = useCanvasScheme(theme);
 
   return (
     <CanvasThemeContext
@@ -40,7 +75,8 @@ export function ProjectCanvasTheme({ children }: { children: ReactNode }) {
         theme,
         projectTheme: theme,
         saved: saved.data?.theme,
-        scheme: scheme ?? defaultScheme(theme?.colorScheme),
+        scheme,
+        chosenScheme,
         size,
       }}
     >

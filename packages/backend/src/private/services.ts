@@ -32,6 +32,7 @@ import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
 import { Pages } from '../services/pages';
+import { PluginActions } from '../services/plugin-actions';
 import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
@@ -103,7 +104,7 @@ export function createServices(
     Layer.provideMerge(Pages.layer),
     Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
-    Layer.provideMerge(Icons.layer),
+    Layer.provideMerge(Layer.mergeAll(Icons.layer, PluginActions.layer)),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),

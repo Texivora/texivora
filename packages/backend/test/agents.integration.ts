@@ -3498,7 +3498,9 @@ it('adds an open icon pack to a project', async () => {
   await withRegistry(
     (path) => shapes[path],
     async () => {
-      expect(await useTool(tokens, 'find_plugins', { projectId })).toEqual({
+      expect(
+        await useTool(tokens, 'find_plugins', { projectId, search: 'shapes' }),
+      ).toEqual({
         value: {
           plugins: [
             {
@@ -3514,9 +3516,10 @@ it('adds an open icon pack to a project', async () => {
       expect(await useTool(others, 'add_plugin', input)).toEqual({
         error: expect.stringContaining('Only the owner of the workspace'),
       });
-      expect((await useTool(others, 'find_plugins', { projectId })).value).toBe(
-        'No plugin fits. Try fewer or other words.',
-      );
+      expect(
+        (await useTool(others, 'find_plugins', { projectId, search: 'shapes' }))
+          .value,
+      ).toBe('No plugin fits. Try fewer or other words.');
       expect(await packs()).toEqual([]);
 
       // Asked for twice at once, it is copied once.
@@ -3573,7 +3576,8 @@ it('adds an open icon pack to a project', async () => {
       // It is there now, for everybody who designs the project.
       expect(await useTool(others, 'add_plugin', input)).toEqual({ value });
       expect(
-        (await useTool(tokens, 'find_plugins', { projectId })).value,
+        (await useTool(tokens, 'find_plugins', { projectId, search: 'shapes' }))
+          .value,
       ).toMatchObject({ plugins: [{ id: value.pluginId, installed: true }] });
     },
   );

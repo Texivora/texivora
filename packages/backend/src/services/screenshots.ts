@@ -10,6 +10,7 @@ import {
   isAppPart,
   missingTokens,
   type PageDocument,
+  PluginActionMissingError,
   type ProjectTheme,
   pageAssetIds,
   pageFrames,
@@ -20,6 +21,7 @@ import {
   sizeClass,
   type ThemeScheme,
   ThemeTokenMissingError,
+  usedPluginActions,
 } from '@texivora/kernel';
 import { renderPageAlone } from '@texivora/page-renderer';
 import { and, eq, sql } from 'drizzle-orm';
@@ -36,6 +38,7 @@ import { Execution } from './execution';
 import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
 import { hasProjectPermission } from './ownership';
+import { PluginActions } from './plugin-actions';
 import { PublishedQueries } from './published-queries';
 import { SiteData } from './site-data';
 import { SitePages, type SiteVariables } from './site-pages';
@@ -91,6 +94,7 @@ const makeScreenshots = Effect.gen(function* () {
   const themes = yield* Themes;
   const components = yield* Components;
   const icons = yield* Icons;
+  const pluginActions = yield* PluginActions;
   const siteData = yield* SiteData;
   const sitePages = yield* SitePages;
   const queries = yield* PublishedQueries;
@@ -222,6 +226,14 @@ const makeScreenshots = Effect.gen(function* () {
       return yield* Effect.fail(new IconMissingError({ pages: [name] }));
     }
 
+    const actions = yield* pluginActions.readActions(projectId, [document]);
+
+    if (usedPluginActions(document).some((key) => !actions.has(key))) {
+      return yield* Effect.fail(
+        new PluginActionMissingError({ pages: [name] }),
+      );
+    }
+
     const pages = [{ id, name, document }];
     const variables = yield* siteData.pagesVariables(
       projectId,
@@ -243,6 +255,7 @@ const makeScreenshots = Effect.gen(function* () {
     return {
       item,
       icons: drawings.icons,
+      pluginActions: actions,
       document: drawn.document,
       states: drawn.states satisfies ResolvedStates | undefined,
     };
@@ -304,6 +317,7 @@ const makeScreenshots = Effect.gen(function* () {
         description: '',
         theme,
         icons: drawn.icons,
+        pluginActions: drawn.pluginActions,
         base: baseSizeClass(part.kind),
         page: {
           id: page.id,

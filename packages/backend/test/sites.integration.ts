@@ -16,6 +16,7 @@ import {
   releaseKey,
   type StartingPoint,
 } from '@texivora/kernel';
+import { rendererVersion } from '@texivora/page-renderer';
 import { and, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -164,7 +165,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
     siteSlug: site,
     release: {
       number: 1,
-      rendererVersion: 19,
+      rendererVersion,
       documentVersion: pageDocumentVersion,
     },
   });

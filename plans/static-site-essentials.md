@@ -19,7 +19,7 @@ What Studio still needs before someone can build, publish and host a complete st
 | Cards that change on hover                         | An element has a hover design beside its normal look                          | Done |
 | The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 8    |
 
-A light and dark switch and tooltips need script on published pages, which they do not run. They wait. Until then a theme can follow the visitor's setting, and icons get an accessible name.
+Tooltips need script on published pages. They wait, and icons get an accessible name. A light and dark switch waited too, and is now [a plugin](../docs/decisions.md#2026-12-28--visitors-can-switch-a-site-between-light-and-dark).
 
 ## Order
 

@@ -2,7 +2,7 @@ import { iconTitle } from '@texivora/icons-plugin';
 import type { IconNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
-import { useIconDrawing } from '../../-hooks/icon-drawing';
+import { useShownIcon } from '../../-hooks/icon-drawing';
 import { PackIcon } from '../icons/drawing';
 import { IconPicker } from '../icons/picker';
 import {
@@ -22,7 +22,7 @@ export function IconInspector({
   disabled: boolean;
   onChange: (node: IconNode) => void;
 }) {
-  const { drawing, missing } = useIconDrawing(node.icon);
+  const { drawing, missing, isChosen } = useShownIcon(node);
 
   return (
     <InspectorSection>
@@ -40,6 +40,11 @@ export function IconInspector({
           {iconTitle(node.icon.name)}
         </span>
       </div>
+      {isChosen && (
+        <p className='text-xs text-muted-foreground'>
+          Its action shows an icon of what is chosen in place of this one.
+        </p>
+      )}
       {missing && (
         <p role='alert' className='text-xs text-destructive'>
           The pack this icon came from is not installed. Install it again or

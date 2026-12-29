@@ -119,6 +119,7 @@ function listOpenPack(openPack: OpenPack): ListedPlugin {
     origin,
     offered: true,
     editable: undefined,
+    elementActions: [],
     drawings: {},
     installation: undefined,
     openPack,

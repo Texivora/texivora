@@ -157,18 +157,26 @@ async function addPack(ownerId: string, projectId: string, name = 'Shapes') {
   return { pluginId, installationId: installation!.id };
 }
 
+/** The plugins that the workspace has, without those that come with Texivora. */
+async function listOwn(
+  plugins: ReturnType<typeof createPlugins>,
+  projectId: string,
+) {
+  return (await plugins.listPlugins(projectId)).filter(
+    ({ name }) => name !== 'Theme toggle',
+  );
+}
+
 it('installs a pinned version once and removes it', async () => {
   const { ownerId, owner, viewer, project } = await fixture();
   const { pluginId, installationId } = await addPack(ownerId, project.id);
 
   await owner.removePlugin(project.id, installationId);
-  expect((await owner.listPlugins(project.id))[0]!.installation).toBe(
-    undefined,
-  );
+  expect((await listOwn(owner, project.id))[0]!.installation).toBe(undefined);
   const installed = await install(owner, project.id, pluginId);
   expect(installed).toMatchObject({ version: '1.0.0' });
   expect(await install(owner, project.id, pluginId)).toEqual(installed);
-  expect(await viewer.listPlugins(project.id)).toMatchObject([
+  expect(await listOwn(viewer, project.id)).toMatchObject([
     { name: 'Shapes', installation: installed },
   ]);
   expect(
@@ -189,7 +197,7 @@ it('refuses people who cannot design the project', async () => {
   const { pluginId, installationId } = await addPack(ownerId, project.id);
   const denied = { code: 'access_denied' };
 
-  await expect(stranger.listPlugins(project.id)).rejects.toMatchObject(denied);
+  await expect(listOwn(stranger, project.id)).rejects.toMatchObject(denied);
 
   for (const person of [viewer, stranger]) {
     await expect(
@@ -253,11 +261,11 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
       bad: { body: '<script/>', width: 24, height: 24 },
     }),
   ).rejects.toMatchObject({ details: { reason: 'icons' } });
-  expect(await owner.listPlugins(project.id)).toHaveLength(0);
+  expect(await listOwn(owner, project.id)).toHaveLength(0);
 
   await store(1, drawnIcons(50, 200));
   await packs.finishPack(project.id, pluginId, contents);
-  const added = (await viewer.listPlugins(project.id)).at(-1)!;
+  const added = (await listOwn(viewer, project.id)).at(-1)!;
   expect(added).toMatchObject({
     id: pluginId,
     name: 'Shapes',
@@ -287,7 +295,7 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   await expect(
     other.owner.installPlugin(other.project.id, pluginId),
   ).rejects.toMatchObject({ code: 'access_denied' });
-  expect(await other.owner.listPlugins(other.project.id)).toHaveLength(0);
+  expect(await listOwn(other.owner, other.project.id)).toHaveLength(0);
   const installed = await install(owner, second.id, pluginId);
   expect(await install(owner, second.id, pluginId)).toEqual(installed);
 
@@ -298,7 +306,7 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   );
   await owner.removePlugin(second.id, installed.id);
   await own.deletePlugin(project.id, pluginId);
-  expect(await owner.listPlugins(project.id)).toHaveLength(0);
+  expect(await listOwn(owner, project.id)).toHaveLength(0);
 });
 
 it('changes what a plugin says and which projects can use it', async () => {
@@ -346,7 +354,7 @@ it('changes what a plugin says and which projects can use it', async () => {
   const change = (more: Partial<typeof changes>, projectId = project.id) =>
     own.changePlugin(projectId, pluginId, { ...changes, ...more });
   const find = async (plugins: typeof owner, projectId: string) =>
-    (await plugins.listPlugins(projectId)).find(({ id }) => id === pluginId);
+    (await listOwn(plugins, projectId)).find(({ id }) => id === pluginId);
 
   await change({});
   expect(await find(owner, project.id)).toMatchObject({
@@ -430,7 +438,7 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
     icons: drawnIcons(2),
   });
   await packs.finishPack(project.id, pluginId, contents);
-  const { installation } = (await owner.listPlugins(project.id)).at(-1)!;
+  const { installation } = (await listOwn(owner, project.id)).at(-1)!;
   const [first] = await db
     .select()
     .from(pluginInstallations)
@@ -482,7 +490,7 @@ it('gives a pack other icons, but keeps those that are shown', async () => {
   const next = { 'icon-0': redrawn!, ...drawnIcons(1, 5) };
   const finish = await send(next, '1.0.0');
   await finish();
-  expect((await viewer.listPlugins(project.id)).at(-1)).toMatchObject({
+  expect((await listOwn(viewer, project.id)).at(-1)).toMatchObject({
     description: '2 icons by Someone.',
     drawings: next,
     installation: { id: installation!.id, version: '1.1.0' },
@@ -552,7 +560,7 @@ it('keeps an open pack crediting who made it', async () => {
     }),
   ).rejects.toMatchObject({ code: 'access_denied' });
   await own.changePlugin(project.id, pluginId, { details, projects: null });
-  expect((await owner.listPlugins(project.id)).at(-1)).toMatchObject({
+  expect((await listOwn(owner, project.id)).at(-1)).toMatchObject({
     name: 'Ours',
     description: 'For buttons',
   });
@@ -691,6 +699,80 @@ it('publishes the icons a page shows, and refuses ones without a pack', async ()
   expect(strFromU8(exported['README.md']!)).toContain('icon-licenses.txt');
 });
 
+it('publishes an action of a plugin while the project has it', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const site = createSites(db, ownerId, sites, crypto.randomUUID(), bucket);
+  const [toggle] = (await owner.listPlugins(project.id)).filter(
+    ({ name }) => name === 'Theme toggle',
+  );
+  const document = createPageDocument();
+  document.nodes.push({
+    id: 'toggle',
+    parentId: 'root',
+    type: 'text',
+    variant: 'paragraph',
+    text: 'Theme',
+    links: {
+      text: [
+        'Other ',
+        {
+          words: 'colors',
+          action: {
+            type: 'plugin',
+            plugin: toggle!.id,
+            action: toggle!.elementActions[0]!.name,
+          },
+        },
+      ],
+    },
+    width: { mode: 'hug' },
+    height: { mode: 'hug' },
+  });
+  await createPages(db, ownerId).savePage(
+    project.id,
+    project.id,
+    project.id,
+    1,
+    { name: 'Home', document },
+  );
+  const publish = () =>
+    site.publish(project.id, project.id, {
+      siteSlug: `toggle-${project.id.slice(0, 8)}`,
+    });
+
+  await expect(publish()).rejects.toMatchObject({
+    code: 'plugin_action_missing',
+  });
+
+  const { id } = await install(owner, project.id, toggle!.id);
+  const { release } = await publish();
+  const html = await (await sites.get(
+    releaseKey(project.id, release.id, 'index.html'),
+  ))!.text();
+  expect(html).toContain('data-schemes="light dark">colors</button>');
+  await expect(owner.removePlugin(project.id, id)).rejects.toMatchObject({
+    code: 'plugin_in_use',
+  });
+
+  // It does what the installed version did, never what another one does.
+  await db
+    .update(pluginInstallations)
+    .set({ releaseVersion: '0.0.1' })
+    .where(eq(pluginInstallations.id, id));
+  await expect(publish()).rejects.toMatchObject({
+    code: 'plugin_action_missing',
+  });
+
+  await createPages(db, ownerId).savePage(
+    project.id,
+    project.id,
+    project.id,
+    2,
+    { name: 'Home', document: createPageDocument() },
+  );
+  await owner.removePlugin(project.id, id);
+});
+
 it('keeps a pack while a page or component shows its icons', async () => {
   const { ownerId, owner, project } = await fixture();
   const pages = createPages(db, ownerId);
@@ -729,7 +811,7 @@ it('keeps a pack while a page or component shows its icons', async () => {
   ).rejects.toMatchObject({
     code: 'plugin_in_use',
     message:
-      'Its icons are still used: Home, the component Card. Change them there first, then remove it.',
+      'It is still used: Home, the component Card. Change them there first, then remove it.',
   });
   // Nobody can open a page of an archived app, so it says which one it is.
   const projects = createProjects(db, ownerId);
@@ -752,7 +834,7 @@ it('keeps a pack while a page or component shows its icons', async () => {
   });
   await owner.removePlugin(project.id, installationId);
   expect(
-    (await owner.listPlugins(project.id)).some((item) => item.installation),
+    (await listOwn(owner, project.id)).some((item) => item.installation),
   ).toBe(false);
 });
 
@@ -885,7 +967,7 @@ it('forgets a pack that is not sent to the end', async () => {
   await expect(
     packs.discardPack(project.id, added.pluginId),
   ).rejects.toMatchObject({ code: 'access_denied' });
-  expect(await viewer.listPlugins(project.id)).toHaveLength(2);
+  expect(await listOwn(viewer, project.id)).toHaveLength(2);
 });
 
 it('keeps the packs that came with Texivora in projects that have them', async () => {
@@ -916,8 +998,8 @@ it('keeps the packs that came with Texivora in projects that have them', async (
     artifactDigest: digest,
   });
 
-  const [first, second] = (await owner.listPlugins(project.id)).sort(
-    (one, two) => one.name.localeCompare(two.name),
+  const [first, second] = (await listOwn(owner, project.id)).sort((one, two) =>
+    one.name.localeCompare(two.name),
   );
   expect(first).toMatchObject({
     id: pluginId,
@@ -934,14 +1016,12 @@ it('keeps the packs that came with Texivora in projects that have them', async (
   expect(licenses).toEqual([{ pack: 'Lucide', text: 'ISC' }]);
 
   // Other projects use the open pack, and so does this one from then on.
-  expect(await owner.listPlugins(other.id)).toMatchObject([
-    { id: own.pluginId },
-  ]);
+  expect(await listOwn(owner, other.id)).toMatchObject([{ id: own.pluginId }]);
   await expect(owner.installPlugin(other.id, pluginId)).rejects.toMatchObject({
     code: 'access_denied',
   });
   await owner.removePlugin(project.id, first!.installation!.id);
-  expect(await owner.listPlugins(project.id)).toMatchObject([
+  expect(await listOwn(owner, project.id)).toMatchObject([
     { id: own.pluginId },
   ]);
 });
@@ -981,7 +1061,7 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   await migrate('0051_unused_plugin_records.sql');
   await migrate('0052_plugin_authors.sql');
 
-  const plugins = await owner.listPlugins(project.id);
+  const plugins = await listOwn(owner, project.id);
 
   const find = (pluginId: string) => {
     const { description, editable } = plugins.find(

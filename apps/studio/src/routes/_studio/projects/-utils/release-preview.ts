@@ -1,4 +1,5 @@
 import { pageRole, rolePages } from '@texivora/kernel';
+import { schemeScript } from '@texivora/page-renderer';
 
 /** Home, then the site's pages, then its Not found and Error pages. */
 function pageOrder(path: string) {
@@ -34,16 +35,20 @@ export function releasePreview(
 
   const styles = new Map(files.map((file) => [`/${file.path}`, file.body]));
 
-  return page.body
-    .replace(
-      /<link rel="stylesheet" href="([^"]+)">/g,
-      (_, href: string) =>
-        `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
-    )
-    .replace(
-      /src="\/_site\/images\/([0-9a-f-]{36}\.[a-z]+)"/g,
-      (match, file: string) => (imageSrc ? `src="${imageSrc(file)}"` : match),
-    );
+  return (
+    page.body
+      // The frame runs no scripts. Studio does what this one does.
+      .replace(`<script>${schemeScript}</script>`, '')
+      .replace(
+        /<link rel="stylesheet" href="([^"]+)">/g,
+        (_, href: string) =>
+          `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
+      )
+      .replace(
+        /src="\/_site\/images\/([0-9a-f-]{36}\.[a-z]+)"/g,
+        (match, file: string) => (imageSrc ? `src="${imageSrc(file)}"` : match),
+      )
+  );
 }
 
 /** Where a link in a release preview leads. */

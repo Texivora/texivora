@@ -186,7 +186,9 @@ const valueSchemas = {
   // An image in the project's asset library.
   image: z.uuid(),
   // The same intent a clickable element has, so a bound action takes it as is.
-  link: pageAction,
+  link: pageAction.refine(({ type }) => type !== 'plugin', {
+    message: 'A link opens something. An action of a plugin does not.',
+  }),
   // An item of the field's collection, in the same data as the item itself.
   reference: z.uuid(),
 } as const satisfies Record<Exclude<CollectionFieldType, 'choice'>, z.ZodType>;

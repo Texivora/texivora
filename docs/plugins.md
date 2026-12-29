@@ -20,7 +20,7 @@ Open pages of a published site update when a new release goes live, without a re
 
 It ships as a bundled first-party plugin, like Notes, and needs three platform pieces first, each an independently testable slice:
 
-1. **Published page contributions.** An extension point that lets an installed plugin release add a platform-hosted script to published pages. Published sites currently send a script-free content security policy; a release with contributions allows exactly those scripts by hash and nothing else. Only reviewed plugin releases contribute code, never code entered in the editor.
+1. **Published page contributions.** An extension point that lets an installed plugin release add a platform-hosted script to published pages. Published sites currently allow only Texivora's own color scheme script, by its hash; a release with contributions allows exactly those scripts by hash too, and nothing else. Only reviewed plugin releases contribute code, never code entered in the editor.
 2. **Release events.** Post-commit `release.live` and `site.unpublished` events that installed plugins react to. Live updates tolerates missed events, so it can ship before durable delivery guarantees exist; plugins that need guarantees wait for them.
 3. **Plugin routes on the sites Worker.** A reserved path such as `/_texivora/plugins/<plugin>/*` that the sites Worker routes to the installed plugin. Live updates uses it for a WebSocket to one Durable Object per site, using the hibernation API so idle connections cost almost nothing. Separately deployed plugin Workers remain out of scope.
 

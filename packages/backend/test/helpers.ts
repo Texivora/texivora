@@ -28,6 +28,7 @@ import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
+import { PluginActions } from '../src/services/plugin-actions';
 import { Plugins } from '../src/services/plugins';
 import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
@@ -109,7 +110,7 @@ function servicesFor(
     Layer.provideMerge(Pages.layer),
     Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
-    Layer.provideMerge(Icons.layer),
+    Layer.provideMerge(Layer.mergeAll(Icons.layer, PluginActions.layer)),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),

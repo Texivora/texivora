@@ -9,16 +9,19 @@ import {
   missingTokens,
   nodeActions,
   type PageDocument,
+  PluginActionMissingError,
   pageIcons,
   pageRoleOf,
   slugFromName,
   ThemeTokenMissingError,
+  usedPluginActions,
 } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
 import { Components } from './components';
 import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Icons } from './icons';
+import { PluginActions } from './plugin-actions';
 import { SiteData } from './site-data';
 import { Themes } from './themes';
 import { Variables } from './variables';
@@ -128,6 +131,7 @@ export function addressedPages<
 const makeDrawnSites = Effect.gen(function* () {
   const themes = yield* Themes;
   const iconsService = yield* Icons;
+  const pluginActions = yield* PluginActions;
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
   const variablesService = yield* Variables;
@@ -209,6 +213,19 @@ const makeDrawnSites = Effect.gen(function* () {
       );
     }
 
+    const actions = yield* pluginActions.readActions(project.id, documents);
+    const actionless = pages.filter((_, index) =>
+      usedPluginActions(documents[index]!).some((key) => !actions.has(key)),
+    );
+
+    if (actionless.length > 0) {
+      return yield* Effect.fail(
+        new PluginActionMissingError({
+          pages: actionless.map((page) => page.name),
+        }),
+      );
+    }
+
     // What the pages show from the project's published live items now.
     const dataPages = pages.map((page, index) => ({
       id: page.id,
@@ -243,6 +260,9 @@ const makeDrawnSites = Effect.gen(function* () {
       ...(icons.size > 0 && {
         icons: Object.fromEntries(icons),
         iconLicenses: licenses,
+      }),
+      ...(actions.size > 0 && {
+        pluginActions: Object.fromEntries(actions),
       }),
     };
 

@@ -5,6 +5,7 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  nodeActions,
   type PageDocument,
   PluginInUseError,
   pageIcons,
@@ -16,6 +17,11 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { hasProjectPermission } from './ownership';
+import {
+  elementActionsOf,
+  includedPlugins,
+  newestIncluded,
+} from './plugin-actions';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import {
@@ -24,9 +30,16 @@ import {
   WorkspacePlugins,
 } from './workspace-plugins';
 
-/** Whether a saved page or component of a project shows a pack's icons now. */
-function packInUse(projectId: string, pluginId: string) {
-  return sql`(EXISTS (SELECT 1 FROM project_pages JOIN page_revisions ON page_revisions.page_id = project_pages.id AND page_revisions.revision = project_pages.revision, json_each(page_revisions.document, '$.nodes') node WHERE project_pages.application_id = ${projectId} AND project_pages.deleted_at IS NULL AND json_extract(node.value, '$.icon.pack') = ${pluginId}) OR EXISTS (SELECT 1 FROM project_components JOIN component_revisions ON component_revisions.application_id = project_components.application_id AND component_revisions.revision = project_components.revision, json_each(component_revisions.document, '$.components') component, json_each(component.value, '$.design.nodes') node WHERE project_components.application_id = ${projectId} AND json_extract(node.value, '$.icon.pack') = ${pluginId}))`;
+/**
+ * Whether a saved page or component of a project uses a plugin now: an icon of
+ * its pack, or one of its actions.
+ */
+function pluginInUse(projectId: string, pluginId: string) {
+  function uses(document: string) {
+    return sql`instr(${sql.raw(document)}, ${pluginId}) > 0 AND EXISTS (SELECT 1 FROM json_tree(${sql.raw(document)}) used WHERE used.key IN ('pack', 'plugin') AND used.atom = ${pluginId})`;
+  }
+
+  return sql`(EXISTS (SELECT 1 FROM project_pages JOIN page_revisions ON page_revisions.page_id = project_pages.id AND page_revisions.revision = project_pages.revision WHERE project_pages.application_id = ${projectId} AND project_pages.deleted_at IS NULL AND ${uses('page_revisions.document')}) OR EXISTS (SELECT 1 FROM project_components JOIN component_revisions ON component_revisions.application_id = project_components.application_id AND component_revisions.revision = project_components.revision WHERE project_components.application_id = ${projectId} AND ${uses('component_revisions.document')}))`;
 }
 
 const makePlugins = Effect.gen(function* () {
@@ -61,47 +74,95 @@ const makePlugins = Effect.gen(function* () {
     );
   });
 
+  /**
+   * The plugins there are for a project: those that come with Texivora, and
+   * those its workspace has.
+   */
+  const listReady = Effect.fnUntraced(function* (
+    workspaceId: string,
+    projectId: string,
+  ) {
+    const own = yield* workspacePlugins.listReady(workspaceId, projectId);
+
+    return [
+      ...own.map((plugin) => ({
+        ...plugin,
+        isIncluded: false,
+        elementActions: elementActionsOf(plugin.plugin),
+      })),
+      ...newestIncluded.map(({ icons, ...plugin }) => ({
+        ...plugin,
+        isIncluded: true,
+        digest: `texivora:${plugin.version}`,
+        origin: null,
+        offered: true,
+        editable: undefined,
+        drawings: icons,
+        elementActions: elementActionsOf(plugin.plugin, icons),
+      })),
+    ];
+  });
+
   /** What the project can install, and what it has. */
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
     const { workspaceId } = yield* applications.requireApplication(
       projectId,
       'read',
     );
-    const listed = yield* workspacePlugins.listReady(workspaceId, projectId);
+    const listed = yield* listReady(workspaceId, projectId);
     const installed = yield* installations(projectId, listed);
 
     return (
       listed
         // Only its owner hears of one that is for other projects.
         .filter(({ offered, editable }) => offered || editable)
-        .map(({ id, version, origin, offered, editable, drawings, plugin }) => {
-          const installation = installed.find(
-            ({ pluginId }) => pluginId === id,
-          );
-
-          return {
-            ...plugin.describe(),
+        .map(
+          ({
             id,
             version,
-            /** Where its content comes from, if it was copied from somewhere. */
             origin,
-            /** Whether this project can install it. */
             offered,
-            /** What the person edits it from, for one they own. */
             editable,
-            /** The icons its description names, by their name. */
             drawings,
-            installation: installation && {
-              id: installation.id,
-              version: installation.version,
-            },
-          };
-        })
+            elementActions,
+            plugin,
+          }) => {
+            const installation = installed.find(
+              ({ pluginId }) => pluginId === id,
+            );
+            const pinned = includedPlugins.find(
+              (release) =>
+                release.id === id && release.version === installation?.version,
+            );
+
+            return {
+              ...plugin.describe(),
+              id,
+              version,
+              /** Where its content comes from, if it was copied from somewhere. */
+              origin,
+              /** Whether this project can install it. */
+              offered,
+              /** What the person edits it from, for one they own. */
+              editable,
+              /** Icons to show it with, by their name. */
+              drawings,
+              /** What elements of its pages can do with it. */
+              elementActions: pinned
+                ? elementActionsOf(pinned.plugin, pinned.icons)
+                : elementActions,
+              installation: installation && {
+                id: installation.id,
+                version: installation.version,
+              },
+            };
+          },
+        )
     );
   });
 
   /**
-   * Installs a plugin that the project's workspace has. Its files are there
+   * Installs a plugin that is there for the project. Its files are there
    * already, so this only adds a record. Installing one the project has
    * changes nothing.
    */
@@ -114,7 +175,7 @@ const makePlugins = Effect.gen(function* () {
       projectId,
       'design',
     );
-    const own = yield* workspacePlugins.listReady(workspaceId, projectId);
+    const own = yield* listReady(workspaceId, projectId);
     const plugin = own.find(({ id, offered }) => id === pluginId && offered);
 
     if (!plugin) {
@@ -130,7 +191,7 @@ const makePlugins = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -151,20 +212,28 @@ const makePlugins = Effect.gen(function* () {
     );
   });
 
-  /** The saved pages and components with icons of a pack in their own design. */
+  /** The saved pages and components that use a plugin in their own design. */
   const usesOf = Effect.fnUntraced(
     function* (projectId: string, pluginId: string) {
-      function shows(document: PageDocument) {
-        return pageIcons(document).some((icon) => icon.pack === pluginId);
+      function uses(document: Pick<PageDocument, 'nodes'>) {
+        return (
+          pageIcons(document).some((icon) => icon.pack === pluginId) ||
+          document.nodes
+            .flatMap(nodeActions)
+            .some(
+              (action) =>
+                action.type === 'plugin' && action.plugin === pluginId,
+            )
+        );
       }
 
       const pages = yield* savedPages(projectId, mentions(pluginId));
       const saved = yield* savedComponents(projectId);
 
       return {
-        pages: pageNames(pages.filter(({ document }) => shows(document))),
+        pages: pageNames(pages.filter(({ document }) => uses(document))),
         components: saved.components.components
-          .filter(({ design }) => shows(design))
+          .filter(({ design }) => uses(design))
           .map(({ name }) => name),
       };
     },
@@ -172,7 +241,7 @@ const makePlugins = Effect.gen(function* () {
   );
 
   /**
-   * Removes a plugin from the project, unless its icons are still used. Its
+   * Removes a plugin from the project, unless it is still used. Its
    * stored icons stay for other projects.
    */
   const removePlugin = Effect.fnUntraced(function* (
@@ -183,7 +252,7 @@ const makePlugins = Effect.gen(function* () {
     const project = yield* applications.requireApplication(projectId, 'design');
     const installed = yield* installations(
       projectId,
-      yield* workspacePlugins.listReady(project.workspaceId, projectId),
+      yield* listReady(project.workspaceId, projectId),
     );
     const installation = installed.find((item) => item.id === installationId);
 
@@ -202,7 +271,7 @@ const makePlugins = Effect.gen(function* () {
 
     yield* refuseUsed;
     const removal = database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${packInUse(projectId, pluginId)}`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${pluginInUse(projectId, pluginId)}`,
       [
         db
           .delete(pluginInstallations)

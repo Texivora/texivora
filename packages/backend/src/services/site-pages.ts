@@ -20,6 +20,7 @@ import {
   pageDataVariables,
   pageDocument,
   pageRoleOf,
+  pluginAction,
   projectTheme,
   type RequestPages,
   type ResolvedStates,
@@ -87,6 +88,8 @@ export const releaseSource = z
     /** What its icons draw, so a release keeps them when a pack is removed. */
     icons: z.record(z.string(), iconDrawing).optional(),
     iconLicenses: z.array(packLicense).optional(),
+    /** What the actions of plugins do, so a release keeps them as well. */
+    pluginActions: z.record(z.string(), pluginAction).optional(),
     theme: projectTheme,
     variables: variablesDocument,
     collections: z.array(
@@ -435,7 +438,12 @@ export function shownImages(pages: readonly DrawnPage[]) {
 function siteDetails(
   site: Pick<
     ReleaseSource,
-    'name' | 'description' | 'theme' | 'icons' | 'iconLicenses'
+    | 'name'
+    | 'description'
+    | 'theme'
+    | 'icons'
+    | 'iconLicenses'
+    | 'pluginActions'
   >,
 ) {
   return {
@@ -444,6 +452,7 @@ function siteDetails(
     theme: site.theme,
     icons: new Map(Object.entries(site.icons ?? {})),
     iconLicenses: site.iconLicenses,
+    pluginActions: new Map(Object.entries(site.pluginActions ?? {})),
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
   };
@@ -511,7 +520,7 @@ export function pageFiles(
 export function siteFiles(
   site: Pick<
     ReleaseSource,
-    'name' | 'description' | 'pages' | 'theme' | 'icons'
+    'name' | 'description' | 'pages' | 'theme' | 'icons' | 'pluginActions'
   >,
   drawn: readonly DrawnPage[],
   images: readonly LibraryImage[],
