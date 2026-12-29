@@ -1,5 +1,31 @@
 # @texivora/theme-import
 
+## 0.5.13
+
+### Patch Changes
+
+- c658cd1: See in the notifications what an agent saved by itself: a theme, an app or a plugin, with the names of what changed and what the agent says you asked for. A pop-up says so while you are in Studio, which shows the new version. A page you have open stays as it is until you open it again.
+
+## 0.5.12
+
+### Patch Changes
+
+- ff0661a: Save a proposed theme that changes your spacing. It was refused because such a token got an empty role.
+
+## 0.5.11
+
+### Patch Changes
+
+- Updated dependencies [c987afe]
+  - @texivora/kernel@0.59.0
+
+## 0.5.10
+
+### Patch Changes
+
+- Updated dependencies [30d429a]
+  - @texivora/kernel@0.58.0
+
 ## 0.5.9
 
 ### Patch Changes
