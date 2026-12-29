@@ -8,6 +8,7 @@ import {
   componentChanges,
   hasPageAt,
   itemReferences,
+  loopingRedirect,
   newlyRequiredFields,
   nodeActions,
   type PageDocument,
@@ -99,7 +100,7 @@ import { knownFields } from './field-conversions';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
-import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
+import { pageFiles, SitePages, shownImages, siteFiles } from './site-pages';
 import { Variables } from './variables';
 
 type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
@@ -378,22 +379,29 @@ function requireCollections(
     : Effect.void;
 }
 
-/** Refuses redirects to an address that only a page left out would have. */
+/**
+ * Refuses redirects to an address that only a page left out would have. Without
+ * a redirect, another one can lead there.
+ */
 function requireTargets(
-  redirects: readonly SiteRedirect[],
+  change: NonNullable<Settings['redirects']>,
   leftOut: readonly { name: string; assigned: string }[],
   slugs: readonly string[],
 ) {
-  for (const { source, target } of redirects) {
-    const page = hasPageAt(slugs, target)
-      ? undefined
-      : leftOut.find(
-          ({ assigned }) => assigned && hasPageAt([assigned], target),
-        );
+  const redirects = joinedRedirects(change.before, change);
+
+  for (const { source } of redirectEdits(change)) {
+    const destination = redirectDestination(source, redirects, slugs);
+    const page =
+      destination === undefined || hasPageAt(slugs, destination)
+        ? undefined
+        : leftOut.find(
+            ({ assigned }) => assigned && hasPageAt([assigned], destination),
+          );
 
     if (page) {
       return refuse(
-        `The redirect from ${source} leads to ${target}, an address that ${page.name} gets in this draft. Accept ${page.name} too.`,
+        `Visitors to ${source} would get to an address that ${page.name} only has in this draft. Accept ${page.name} too.`,
       );
     }
   }
@@ -412,6 +420,20 @@ function requireLive(
   live: readonly (string | null)[],
 ) {
   const redirects = joinedRedirects(change.before, change);
+  // A page that is not live yet can be all that ends a circle.
+  const circling = redirects.find(
+    (item) =>
+      !hasPageAt(live, item.source) &&
+      loopingRedirect(redirects, live, [item]) &&
+      !loopingRedirect(change.before, live, [item]),
+  );
+
+  if (circling) {
+    return refuse(
+      `Visitors to ${circling.source} would go around in circles until the site is published. Leave the redirects out, publish the site, and then accept them.`,
+    );
+  }
+
   const waiting = redirectEdits(change).find(({ source }) => {
     const applied = redirectSources(source);
     const destination = redirectDestination(source, redirects, live);
@@ -633,7 +655,9 @@ const makeAppEdits = Effect.gen(function* () {
     return {
       files: siteFiles(site, drawn, images),
       fileOf: (pageId: string, item?: string) =>
-        pageFile(site, drawn, pageId, item),
+        pageFiles(site, drawn, pageId).find(
+          (page) => item === undefined || page.item === item,
+        )?.file,
     };
   });
 
@@ -1208,7 +1232,7 @@ const makeAppEdits = Effect.gen(function* () {
       );
 
       yield* requireTargets(
-        redirecting.redirects,
+        redirecting,
         [
           // Changed pages that are left out keep the address they have.
           ...leftPages.flatMap(({ name, slug }) =>
@@ -1222,16 +1246,15 @@ const makeAppEdits = Effect.gen(function* () {
         ],
         addresses,
       );
+      yield* requireRedirects(
+        joinedRedirects(redirecting.before, redirecting),
+        addresses,
+      );
       const live = yield* draftRedirects.readLive(partId);
 
       if (live) {
         yield* requireLive(redirecting, addresses, live);
       }
-
-      yield* requireRedirects(
-        joinedRedirects(redirecting.before, redirecting),
-        addresses,
-      );
     }
 
     const contents = yield* appDrafts.acceptance(

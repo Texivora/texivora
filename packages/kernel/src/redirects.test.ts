@@ -125,5 +125,13 @@ describe('redirects', () => {
     expect(
       redirectDestination('/a', [redirect('/a', 'https://b.example/')], []),
     ).toBeUndefined();
+    // An address below others with a redirect of its own says nothing of them.
+    expect(
+      redirectDestination(
+        '/old/*',
+        [redirect('/old/example', '/'), redirect('/old/*', '/contact')],
+        [],
+      ),
+    ).toBe('/contact');
   });
 });

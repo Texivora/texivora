@@ -3,6 +3,7 @@ import {
   adaptTheme,
   applyStateOverrides,
   type BaseSizeClass,
+  drawnLinkWords,
   type IconDrawing,
   iconKey,
   nodeActions,
@@ -443,7 +444,7 @@ export function renderPage(
         }
 
         const href = actionHref(piece.action, anchors, options.pageHref);
-        const text = escapeHtml(piece.words);
+        const text = escapeHtml(drawnLinkWords(piece.words));
 
         return href
           ? `<a class="link" href="${escapeHtml(href)}">${text}</a>`

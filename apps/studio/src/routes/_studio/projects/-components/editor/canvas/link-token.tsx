@@ -1,4 +1,4 @@
-import type { WordLink } from '@texivora/kernel';
+import { drawnLinkWords, type WordLink } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -32,7 +32,7 @@ export function LinkToken({
           className='pointer-events-auto inline h-auto rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-line text-inherit underline hover:bg-primary/10'
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {link.words}
+          {drawnLinkWords(link.words)}
         </Button>
       </PopoverTrigger>
       <PopoverContent

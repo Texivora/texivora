@@ -1,6 +1,7 @@
 import { iconName } from '@texivora/kernel';
 import { z } from 'zod';
 import { defineIconPack, type NewIconPack } from '../packs/define';
+import { iconsPerFile } from '../packs/files';
 import { readUsableIcons } from '../packs/read';
 import { pickSamples } from '../packs/samples';
 
@@ -278,6 +279,12 @@ export async function readOpenPack(pack: OpenPack, signal?: AbortSignal) {
 }
 
 /**
+ * How many icons are read at once, which a server can compute in the 10
+ * milliseconds that it has for it.
+ */
+export const iconsPerRequest = iconsPerFile * 2;
+
+/**
  * An open pack that is read in parts, for a server that may not do all of it
  * at once. Which pack it is comes from its `origin`.
  */
@@ -332,7 +339,9 @@ export function openPackParts(origin: string) {
         aliases,
       };
     },
-    /** These icons of it, at most 400 at a time. */
+    /** The newest version of it. */
+    readVersion: async () => (await readPackage(prefix)).version,
+    /** These icons of it, at most `iconsPerRequest` at a time. */
     readIcons: (names: readonly string[]) => readSomeIcons(prefix, names),
     /** The text of its license, which has to come with its icons. */
     readLicense: async () => readLicense(await find()),

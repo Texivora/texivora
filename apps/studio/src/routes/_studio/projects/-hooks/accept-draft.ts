@@ -16,7 +16,15 @@ import {
   appEditsQueryOptions,
 } from '../-utils/app-edits';
 
-type DraftIds = { projectId: string; draftId: string };
+type DraftIds = {
+  projectId: string;
+  draftId: string;
+  /**
+   * Closes what the person accepted it in. It comes before the lists are read
+   * again, because what is left of the draft can then replace that.
+   */
+  onAccepted?: (() => void) | undefined;
+};
 
 /** Whether the address shows this draft, so that deciding on it leaves it. */
 export function useIsDraftOpen(draftId: string) {
@@ -38,7 +46,11 @@ function reloadDrafts(client: QueryClient, projectId: string) {
 }
 
 /** Adds the app an agent built. Its own page moves on to the app. */
-export function useAcceptAppDraft({ projectId, draftId }: DraftIds) {
+export function useAcceptAppDraft({
+  projectId,
+  draftId,
+  onAccepted,
+}: DraftIds) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const isOpen = useIsDraftOpen(draftId);
@@ -47,6 +59,7 @@ export function useAcceptAppDraft({ projectId, draftId }: DraftIds) {
   return useMutation({
     ...options,
     onSuccess: async (app, ...rest) => {
+      onAccepted?.();
       await onSuccess?.(app, ...rest);
 
       const hasLeft = app.left > 0;
@@ -83,6 +96,7 @@ export function useAcceptAppDraft({ projectId, draftId }: DraftIds) {
 export function useAcceptEdits({
   projectId,
   draftId,
+  onAccepted,
   appId,
   name,
 }: DraftIds & { appId: string; name: string | undefined }) {
@@ -95,6 +109,7 @@ export function useAcceptEdits({
   return useMutation({
     ...options,
     onSuccess: async (accepted, ...rest) => {
+      onAccepted?.();
       await onSuccess?.(accepted, ...rest);
       const { left, autoPublish } = accepted;
 

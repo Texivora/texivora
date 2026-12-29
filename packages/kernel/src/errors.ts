@@ -466,6 +466,7 @@ export class WorkspacePluginError extends createPlatformError({
           'incomplete',
           'changed',
           'owner',
+          'size',
           'unreachable',
         ]),
       }),
@@ -491,6 +492,8 @@ export class WorkspacePluginError extends createPlatformError({
         return 'This plugin was changed in the meantime. Reload the page and try again.';
       case 'owner':
         return 'Only the owner of the workspace can add a plugin that it does not have yet.';
+      case 'size':
+        return 'This icon pack is too large to be added this way. The owner of the workspace can add it under Plugins in Studio.';
       case 'unreachable':
         return 'This plugin could not be copied from where it is published. Try again.';
       case 'icons_used':

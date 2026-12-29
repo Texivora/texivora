@@ -5,7 +5,11 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { DiscardDraft } from '../../../-components/agent-drafts/discard';
 import { useAcceptAppDraft } from '../../-hooks/accept-draft';
 import { useLeftOut } from '../../-hooks/app-edits';
-import { addLabel, appDraftQueryOptions } from '../../-utils/app-drafts';
+import {
+  addLabel,
+  appDraftQueryOptions,
+  leftPages,
+} from '../../-utils/app-drafts';
 import { DraftActionsLoading } from './actions-loading';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
@@ -27,7 +31,7 @@ export function AppDraftActions() {
   }
 
   const { name, agent, version, pages } = draft.data;
-  const left = pages.map(({ id }) => id).filter((id) => without.includes(id));
+  const left = leftPages(pages, without);
 
   return (
     <>

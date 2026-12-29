@@ -70,11 +70,19 @@ export function appEditsQueryOptions(projectId: string, draftId: string) {
   });
 }
 
-/** The app's site without the draft. The review reads it again with itself. */
-export function savedAppQueryOptions(projectId: string, draftId: string) {
+/**
+ * The app's site without the draft. It has what a version of the draft
+ * changes, so another version reads it again.
+ */
+export function savedAppQueryOptions(
+  projectId: string,
+  draftId: string,
+  version: string | undefined,
+) {
   return queryOptions({
-    queryKey: ['app-edits', projectId, draftId, 'saved'],
+    queryKey: ['app-edits', projectId, draftId, 'saved', version],
     queryFn: () => previewSavedApp({ data: { projectId, draftId } }),
+    enabled: version !== undefined,
     staleTime: 0,
     retry: false,
   });

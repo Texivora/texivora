@@ -1,19 +1,20 @@
 import { workspacePlugins } from '@texivora/database/schema';
 import {
   findOpenPacks,
+  iconsPerRequest,
   openPackParts,
   type PackSearch,
 } from '@texivora/icons-plugin/open-packs';
 import { AccessDeniedError, WorkspacePluginError } from '@texivora/kernel';
 import { matchesSearch } from '@texivora/plugin-sdk';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { ConfigurationError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
-import { IconPacks } from './icon-packs';
+import { IconPacks, isCopying } from './icon-packs';
 import { Plugins } from './plugins';
 
 /** What a copy of an open pack is for. */
@@ -31,8 +32,11 @@ export type PackWorkflow = Pick<Workflow<PackCopy>, 'create'>;
 /** How often, and how long apart in milliseconds, a copy is looked at. */
 const looks = 10;
 const lookEvery = 2000;
-/** A copy that takes longer than this was given up. */
-const givenUpAfter = 10 * 60 * 1000;
+/**
+ * The icons that a copy can have. It may make 50 requests on Cloudflare's free
+ * plan: 45 of them read icons, and the others the names, license and version.
+ */
+const maximumIcons = 45 * iconsPerRequest;
 
 function unreachable() {
   return new WorkspacePluginError({ reason: 'unreachable' });
@@ -56,6 +60,15 @@ function makeOpenPacks(workflow?: PackWorkflow) {
       wanted: PackSearch,
     ) {
       const listed = yield* plugins.listPlugins(projectId);
+      const isOwner = yield* applications
+        .requireApplication(projectId, 'manage')
+        .pipe(
+          Effect.as(true),
+          Effect.catchIf(
+            (error) => error instanceof AccessDeniedError,
+            () => Effect.succeed(false),
+          ),
+        );
       const packs = yield* Effect.tryPromise({
         try: () => findOpenPacks(wanted),
         catch: unreachable,
@@ -84,8 +97,13 @@ function makeOpenPacks(workflow?: PackWorkflow) {
           },
         ];
       });
-      const others = packs
-        .filter(({ origin }) => !listed.some((item) => item.origin === origin))
+      // Only what they can add: the workspace's owner decides what it has.
+      const others = (isOwner ? packs : [])
+        .filter(
+          ({ origin, icons }) =>
+            icons <= maximumIcons &&
+            !listed.some((item) => item.origin === origin),
+        )
         .map(({ origin, name, icons, author, license, matches }) => ({
           id: origin,
           name,
@@ -130,12 +148,38 @@ function makeOpenPacks(workflow?: PackWorkflow) {
       return { pluginId, isInstalled: false };
     });
 
+    /** A copy of an open pack that is there, or on its way. */
+    const findCopy = Effect.fnUntraced(function* (
+      workspaceId: string,
+      origin: string,
+    ) {
+      const [copy] = yield* query(() =>
+        db
+          .select({ id: workspacePlugins.id })
+          .from(workspacePlugins)
+          .where(
+            or(
+              isCopying(workspaceId, origin),
+              and(
+                eq(workspacePlugins.workspaceId, workspaceId),
+                eq(workspacePlugins.origin, origin),
+                eq(workspacePlugins.status, 'ready'),
+              ),
+            ),
+          ),
+      );
+
+      return copy?.id;
+    });
+
     /** Starts to copy an open pack to the project's workspace. */
     const startCopy = Effect.fnUntraced(function* (
       projectId: string,
+      workspaceId: string,
       origin: string,
-      actorId: string,
     ) {
+      const { id: actorId } = yield* Actor;
+
       if (!workflow) {
         return yield* Effect.fail(new ConfigurationError(undefined));
       }
@@ -144,12 +188,35 @@ function makeOpenPacks(workflow?: PackWorkflow) {
         try: () => openPackParts(origin).readFacts(),
         catch: unreachable,
       });
-      const { pluginId } = yield* iconPacks.startPack(projectId, facts).pipe(
-        Effect.catchIf(
-          (error) => error instanceof AccessDeniedError,
-          () => Effect.fail(new WorkspacePluginError({ reason: 'owner' })),
+
+      if (facts.icons > maximumIcons) {
+        return yield* Effect.fail(new WorkspacePluginError({ reason: 'size' }));
+      }
+
+      const started = yield* iconPacks.startPack(projectId, facts, true).pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            // Someone else can have started it while its facts were read.
+            const id = yield* findCopy(workspaceId, origin);
+
+            if (id) {
+              return id;
+            }
+
+            return yield* Effect.fail(
+              error instanceof AccessDeniedError
+                ? new WorkspacePluginError({ reason: 'owner' })
+                : error,
+            );
+          }),
         ),
       );
+
+      if (typeof started === 'string') {
+        return started;
+      }
+
+      const { pluginId } = started;
 
       yield* Effect.tryPromise({
         try: () =>
@@ -187,7 +254,6 @@ function makeOpenPacks(workflow?: PackWorkflow) {
         projectId,
         'design',
       );
-      const actor = yield* Actor;
       const plugin = (yield* plugins.listPlugins(projectId)).find(
         ({ id, origin }) => id === pluginId || origin === pluginId,
       );
@@ -200,26 +266,10 @@ function makeOpenPacks(workflow?: PackWorkflow) {
         return { pluginId: id, isInstalled: true };
       }
 
-      const [copying] = yield* query(() =>
-        db
-          .select({ id: workspacePlugins.id })
-          .from(workspacePlugins)
-          .where(
-            and(
-              eq(workspacePlugins.workspaceId, workspaceId),
-              eq(workspacePlugins.origin, pluginId),
-              eq(workspacePlugins.status, 'adding'),
-              gt(
-                workspacePlugins.createdAt,
-                new Date(Date.now() - givenUpAfter),
-              ),
-            ),
-          ),
-      );
-
       return yield* follow(
         projectId,
-        copying?.id ?? (yield* startCopy(projectId, pluginId, actor.id)),
+        (yield* findCopy(workspaceId, pluginId)) ??
+          (yield* startCopy(projectId, workspaceId, pluginId)),
       );
     });
 

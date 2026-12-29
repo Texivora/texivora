@@ -1,4 +1,5 @@
 import {
+  drawnLinkWords,
   type FilledPart,
   isPropLink,
   isValueLink,
@@ -101,7 +102,9 @@ function LinkedPart({
   return onChange ? (
     <LinkToken link={drawn} onChange={onChange} />
   ) : (
-    <span className='whitespace-pre-line underline'>{drawn.words}</span>
+    <span className='whitespace-pre-line underline'>
+      {drawnLinkWords(drawn.words)}
+    </span>
   );
 }
 

@@ -1,16 +1,26 @@
 import { useMutationState, useQuery } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import { Checkbox } from '@texivora/ui/components/checkbox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import type { previewAppDraft } from '../../../../../server/functions';
 import { useDraftUpdates, useLeftOut } from '../../-hooks/app-edits';
 import {
   acceptAppDraftMutationOptions,
   appDraftQueryOptions,
+  leaveOutHint,
+  leftPages,
 } from '../../-utils/app-drafts';
 import { assetUrl } from '../../-utils/asset-files';
 import { SitePreview } from '../site-preview';
+import { AddedWithEdits } from './edits/added';
 import {
   EditBar,
   EditGroup,
@@ -44,7 +54,7 @@ export function AppDraftPreview() {
     return <DraftError draft={draft} />;
   }
 
-  const { name, files, pages } = draft.data;
+  const { name, files, pages, added, redirects } = draft.data;
   const preview = (
     <SitePreview
       title={`${name} preview`}
@@ -63,39 +73,41 @@ export function AppDraftPreview() {
           {notAdded.message}
         </p>
       )}
-      {pages.length > 1 ? (
-        <EditsLayout>
-          <AppPages pages={pages} />
-          <DraftSite className='max-md:h-[70dvh] max-md:shrink-0'>
-            {preview}
-          </DraftSite>
-        </EditsLayout>
-      ) : (
-        <DraftSite>{preview}</DraftSite>
-      )}
+      <EditsLayout>
+        <AppPages pages={pages} added={added} redirects={redirects} />
+        <DraftSite className='max-md:h-[70dvh] max-md:shrink-0'>
+          {preview}
+        </DraftSite>
+      </EditsLayout>
     </DraftArea>
   );
 }
 
-type AppPage = Awaited<ReturnType<typeof previewAppDraft>>['pages'][number];
+type AppDraft = Awaited<ReturnType<typeof previewAppDraft>>;
+type AppPage = AppDraft['pages'][number];
 
-/** The pages of the new app, to look at each and leave some out. */
-function AppPages({ pages }: { pages: AppPage[] }) {
-  const { page: shown = pages.find(({ isHome }) => isHome)?.file } =
+/**
+ * The pages of the new app, to look at each and leave some out, and what else
+ * comes with it.
+ */
+function AppPages({
+  pages,
+  added,
+  redirects,
+}: Pick<AppDraft, 'pages' | 'added' | 'redirects'>) {
+  const { page: shown = pages.find(({ isHome }) => isHome)?.files[0]?.file } =
     draftRoute.useSearch();
   const { without, choose } = useLeftOut();
-  const navigate = useNavigate();
 
   return (
     <EditsList>
-      <EditGroup
-        title='Pages'
-        description='Pages you leave out stay in this draft.'
-      >
-        {pages.map(({ id, name, file, isHome }) => (
+      <EditGroup title='Pages' description={leaveOutHint(pages)}>
+        {pages.map(({ id, name, files, isHome }) => (
           <EditItem
             key={id}
-            aria-current={file && file === shown ? 'page' : undefined}
+            aria-current={
+              files.some(({ file }) => file === shown) ? 'page' : undefined
+            }
           >
             <EditBar>
               <Checkbox
@@ -104,24 +116,33 @@ function AppPages({ pages }: { pages: AppPage[] }) {
                 disabled={isHome}
                 onCheckedChange={(checked) => choose(id, checked === true)}
               />
-              <Button
-                type='button'
-                variant='link'
-                className='h-auto min-w-0 flex-1 justify-start p-0 text-foreground'
-                disabled={!file}
-                onClick={() =>
-                  void navigate({
-                    to: '.',
-                    replace: true,
-                    search: (previous) => ({ ...previous, page: file }),
-                  })
-                }
-              >
-                <span className='truncate'>{name}</span>
-              </Button>
+              {files[0] ? (
+                <Button
+                  variant='link'
+                  className='h-auto min-w-0 flex-1 justify-start p-0 text-foreground'
+                  asChild
+                >
+                  <Link
+                    to='.'
+                    search={(previous) => ({
+                      ...previous,
+                      page: files[0]?.file,
+                    })}
+                  >
+                    <span className='truncate'>{name}</span>
+                  </Link>
+                </Button>
+              ) : (
+                <span className='min-w-0 flex-1 truncate text-muted-foreground'>
+                  {name}
+                </span>
+              )}
               {isHome && <Badge variant='secondary'>Home page</Badge>}
             </EditBar>
-            {!file && (
+            {files.length > 1 && files.some(({ file }) => file === shown) && (
+              <ItemPicker name={name} files={files} shown={shown} />
+            )}
+            {files.length === 0 && (
               <p className='text-xs text-muted-foreground'>
                 It is made for each item of a collection, and none is published
                 yet.
@@ -130,6 +151,48 @@ function AppPages({ pages }: { pages: AppPage[] }) {
           </EditItem>
         ))}
       </EditGroup>
+      <AddedWithEdits
+        title='Also added to the project'
+        added={added}
+        redirects={redirects}
+        redirectsWait={leftPages(pages, without).length > 0}
+      />
     </EditsList>
+  );
+}
+
+/** Chooses the item that a page made for each of them is shown for. */
+function ItemPicker({
+  name,
+  files,
+  shown,
+}: Pick<AppPage, 'name' | 'files'> & { shown: string | undefined }) {
+  const navigate = useNavigate();
+
+  return (
+    <Select
+      {...(shown !== undefined && { value: shown })}
+      onValueChange={(page) =>
+        void navigate({
+          to: '.',
+          search: (previous) => ({ ...previous, page }),
+        })
+      }
+    >
+      <SelectTrigger
+        aria-label={`Item shown on ${name}`}
+        size='sm'
+        className='w-full'
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {files.map((item) => (
+          <SelectItem key={item.file} value={item.file}>
+            {item.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

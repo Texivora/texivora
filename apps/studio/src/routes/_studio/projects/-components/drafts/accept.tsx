@@ -15,11 +15,14 @@ import { Label } from '@texivora/ui/components/label';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { draftLink } from '../../../-utils/agent-drafts';
 import type { DraftNotification } from '../../../-utils/notifications';
 import { useAcceptAppDraft, useAcceptEdits } from '../../-hooks/accept-draft';
-import { useDraftUpdates } from '../../-hooks/app-edits';
-import { addLabel, appDraftQueryOptions } from '../../-utils/app-drafts';
+import { useDraftUpdates, useNewDeletions } from '../../-hooks/app-edits';
+import {
+  addLabel,
+  appDraftQueryOptions,
+  leftPages,
+} from '../../-utils/app-drafts';
 import {
   type AppEdit,
   type AppEdits,
@@ -43,15 +46,16 @@ export function AcceptDraft({
   draft,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: Pick<AcceptProps, 'draft'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}) {
+} & Pick<ComponentProps<typeof AlertDialogContent>, 'onCloseAutoFocus'>) {
   const Accept = draft.change === 'edits' ? AcceptEdits : AcceptApp;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <Accept draft={draft} onClose={() => onOpenChange(false)} />
       </AlertDialogContent>
     </AlertDialog>
@@ -64,6 +68,8 @@ function useChoices() {
 
   return {
     without,
+    leaveOut: (ids: string[]) =>
+      setWithout((previous) => [...new Set([...previous, ...ids])]),
     choose: (id: string, isChosen: boolean) =>
       setWithout((previous) =>
         isChosen ? previous.filter((item) => item !== id) : [...previous, id],
@@ -75,10 +81,14 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
   const { id: draftId, projectId, name, agent } = draft;
   const app = useQuery(appDraftQueryOptions(projectId, draftId));
   useDraftUpdates(draftId, app);
-  const accept = useAcceptAppDraft({ projectId, draftId });
+  const accept = useAcceptAppDraft({
+    projectId,
+    draftId,
+    onAccepted: onClose,
+  });
   const { without, choose } = useChoices();
-  const { version = '', pages = [] } = app.data ?? {};
-  const left = pages.map(({ id }) => id).filter((id) => without.includes(id));
+  const { version = '', pages = [], added, redirects = 0 } = app.data ?? {};
+  const left = leftPages(pages, without);
 
   return (
     <>
@@ -89,7 +99,18 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
           you leave out stay in the draft.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <DraftContents draft={app} error={accept.error}>
+      <DraftContents
+        draft={app}
+        error={accept.error}
+        also={
+          <AddedWithEdits
+            title='Also added to the project'
+            added={added}
+            redirects={redirects}
+            redirectsWait={left.length > 0}
+          />
+        }
+      >
         {pages.map((page) => (
           <DraftPart
             key={page.id}
@@ -103,15 +124,10 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
         ))}
       </DraftContents>
       <AcceptFooter
-        draft={draft}
-        onClose={onClose}
         accepting={accept.isPending}
         disabled={!app.data || app.isFetching}
         onAccept={() =>
-          accept.mutate(
-            { data: { projectId, draftId, version, left } },
-            { onSuccess: onClose },
-          )
+          accept.mutate({ data: { projectId, draftId, version, left } })
         }
       >
         {addLabel(pages.length - left.length, pages.length)}
@@ -128,10 +144,12 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
   const accept = useAcceptEdits({
     projectId,
     draftId,
+    onAccepted: onClose,
     appId,
     name: name ?? undefined,
   });
-  const { without, choose } = useChoices();
+  const { without, choose, leaveOut } = useChoices();
+  useNewDeletions(draftId, review.data, leaveOut);
   const edits = review.data ? editsOf(review.data) : [];
   const chosen = edits.filter(({ id }) => !without.includes(id));
 
@@ -146,7 +164,11 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
             ' Published sites show the collections, items and redirects as soon as you accept them.'}
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <DraftContents draft={review} error={accept.error}>
+      <DraftContents
+        draft={review}
+        error={accept.error}
+        also={<AddedWithEdits added={review.data?.added} />}
+      >
         {review.data &&
           edits.map((edit) => (
             <DraftPart
@@ -158,16 +180,22 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
             />
           ))}
       </DraftContents>
-      <AddedWithEdits added={review.data?.added} />
       {review.data && needsLook(review.data, chosen) && (
         <p className='rounded-md bg-warning-muted p-2 text-xs'>
           Some of these replace what was saved since, or leave items without a
-          value. Review them to see which.
+          value.{' '}
+          <Link
+            to='/projects/$projectId/drafts/$draftId'
+            params={{ projectId, draftId }}
+            search={without.length > 0 ? { without } : {}}
+            onClick={onClose}
+            className='underline'
+          >
+            See which
+          </Link>
         </p>
       )}
       <AcceptFooter
-        draft={draft}
-        onClose={onClose}
         accepting={accept.isPending}
         disabled={
           !review.data ||
@@ -175,17 +203,14 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
           (chosen.length === 0 && edits.length > 0)
         }
         onAccept={() =>
-          accept.mutate(
-            {
-              data: {
-                projectId,
-                draftId,
-                version,
-                ids: chosen.map(({ id }) => id),
-              },
+          accept.mutate({
+            data: {
+              projectId,
+              draftId,
+              version,
+              ids: chosen.map(({ id }) => id),
             },
-            { onSuccess: onClose },
-          )
+          })
         }
       >
         {acceptLabel(chosen.length, edits.length)}
@@ -247,24 +272,28 @@ function needsLook({ collections }: AppEdits, chosen: readonly AppEdit[]) {
 function DraftContents({
   draft: { isPending, error: unread },
   error,
+  also,
   children,
 }: {
   draft: Pick<UseQueryResult, 'isPending' | 'error'>;
   error: Error | null;
+  /** What else comes with it. */
+  also: ReactNode;
   children: ReactNode;
 }) {
   const problem = unread ?? error;
 
   return (
-    <div className='grid gap-2 text-sm'>
+    <div className='grid max-h-[50dvh] gap-4 overflow-y-auto text-sm'>
       {problem && (
         <p role='alert' className='text-destructive'>
           {problem.message}
         </p>
       )}
-      <ul className='grid max-h-60 gap-2 overflow-y-auto'>
+      <ul className='grid gap-2'>
         {isPending ? <DraftPartsSkeleton /> : children}
       </ul>
+      {also}
     </div>
   );
 }
@@ -315,13 +344,11 @@ function DraftPartsSkeleton() {
 }
 
 function AcceptFooter({
-  draft,
-  onClose,
   accepting,
   disabled,
   onAccept,
   children,
-}: AcceptProps & {
+}: {
   accepting: boolean;
   disabled: boolean;
   onAccept: () => void;
@@ -332,11 +359,6 @@ function AcceptFooter({
       <AlertDialogCancel variant='ghost' disabled={accepting}>
         Cancel
       </AlertDialogCancel>
-      <Button variant='outline' asChild>
-        <Link {...draftLink(draft)} onClick={onClose}>
-          Review
-        </Link>
-      </Button>
       <Button disabled={accepting || disabled} onClick={onAccept}>
         {accepting && <Spinner />}
         {children}

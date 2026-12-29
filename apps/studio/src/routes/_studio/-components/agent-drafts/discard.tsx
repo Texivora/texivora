@@ -10,7 +10,7 @@ import {
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import {
   type DiscardedDraft,
   discardDraft,
@@ -45,10 +45,11 @@ export function DiscardDraftDialog({
   onDiscarded,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: DiscardProps & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}) {
+} & Pick<ComponentProps<typeof AlertDialogContent>, 'onCloseAutoFocus'>) {
   const { agent } = draft;
   const client = useQueryClient();
   const what = draftSubject(draft);
@@ -64,7 +65,7 @@ export function DiscardDraftDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Discard {what}?</AlertDialogTitle>
           <AlertDialogDescription>

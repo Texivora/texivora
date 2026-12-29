@@ -49,7 +49,7 @@ export function foundIconsQueryOptions(
     queryFn: async ({ client, pageParam, queryKey }) => {
       const found = searchPacks(packs, search);
       const end = pageParam + iconPageSize;
-      const icons = await Promise.all(
+      const results = await Promise.allSettled(
         found.slice(pageParam, end).map(async ({ pack, name }) => {
           // Icons of the same file share one request.
           const file = await client.fetchQuery(
@@ -64,10 +64,21 @@ export function foundIconsQueryOptions(
         }),
       );
 
+      const failed = results.filter((result) => result.status === 'rejected');
+      const icons = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : [],
+      );
+
+      if (failed[0] && icons.length === 0) {
+        throw failed[0].reason;
+      }
+
       return {
         /** Which search found them. */
         list: hashKey(queryKey),
         icons,
+        /** How many have a drawing that could not be loaded. */
+        failed: failed.length,
         left: Math.max(found.length - end, 0),
         next: end < found.length ? end : undefined,
       };

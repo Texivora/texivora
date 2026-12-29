@@ -1,4 +1,8 @@
-import type { PageDocument, WordLink } from '@texivora/kernel';
+import {
+  drawnLinkWords,
+  type PageDocument,
+  type WordLink,
+} from '@texivora/kernel';
 import { ActionLink } from './action-link';
 
 /** A text's words with its links, which open in Preview. */
@@ -22,7 +26,7 @@ export function TextPieces({
       return (
         // biome-ignore lint/suspicious/noArrayIndexKey: pieces are drawn in order.
         <span key={index} className='whitespace-pre-line underline'>
-          {piece.words}
+          {drawnLinkWords(piece.words)}
         </span>
       );
     }
@@ -36,7 +40,7 @@ export function TextPieces({
         className='pointer-events-auto relative inline h-auto cursor-pointer rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-line text-inherit underline hover:bg-transparent hover:text-inherit'
         onFollow={onFollow}
       >
-        {piece.words}
+        {drawnLinkWords(piece.words)}
       </ActionLink>
     );
   });

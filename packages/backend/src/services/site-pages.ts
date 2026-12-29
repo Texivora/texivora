@@ -469,41 +469,42 @@ function sitePage(
   };
 }
 
-/**
- * The file that shows a page: for one made for each item, that of its first or
- * of the one at `item`. It has none while there is nothing for it to show.
- */
-export function pageFile(
-  site: Pick<ReleaseSource, 'name' | 'pages'>,
-  drawn: readonly DrawnPage[],
-  pageId: string,
-  item?: string,
-) {
-  const shown = drawn
-    .filter(
-      (page) =>
-        page.pageId === pageId &&
-        !page.missing &&
-        (item === undefined || page.item?.slug === item),
-    )
-    .map((page) => sitePage(site, page))
-    // A page of its own is served before an item with the same address.
-    .find(
-      ({ id, slug }) =>
-        !site.pages.some((page) => page.slug === slug && page.id !== id),
-    );
-
-  if (!shown) {
-    return undefined;
-  }
-
-  const role = pageRoleOf(shown.slug);
+/** The file that a site serves at an address. */
+function servedFile(slug: string) {
+  const role = pageRoleOf(slug);
 
   if (role) {
     return rolePages[role].file;
   }
 
-  return shown.slug ? `${shown.slug}/index.html` : 'index.html';
+  return slug ? `${slug}/index.html` : 'index.html';
+}
+
+/**
+ * The files that show a page: one, or one for each item of a page made for
+ * them. It has none while there is nothing for it to show.
+ */
+export function pageFiles(
+  site: Pick<ReleaseSource, 'name' | 'pages'>,
+  drawn: readonly DrawnPage[],
+  pageId: string,
+) {
+  return drawn
+    .filter((page) => page.pageId === pageId && !page.missing)
+    .flatMap((page) => {
+      const { slug, name } = sitePage(site, page);
+
+      // A page of its own is served before an item with the same address.
+      return site.pages.some((own) => own.slug === slug && own.id !== pageId)
+        ? []
+        : [
+            {
+              item: page.item?.slug,
+              name: page.item?.title || page.item?.slug || name,
+              file: servedFile(slug),
+            },
+          ];
+    });
 }
 
 /** A release's files, from its pages as their data shows them. */

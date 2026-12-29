@@ -1,5 +1,7 @@
 import { Checkbox } from '@texivora/ui/components/checkbox';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 import { useListedDraft } from '../../-hooks/app-edits';
+import { leaveOutHint } from '../../-utils/app-drafts';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
 import { SitePreviewSkeleton } from '../site-preview';
 import {
@@ -13,27 +15,22 @@ import { DraftArea, DraftSite } from './layout';
 
 /** The app of a draft while it loads. */
 export function DraftPreviewSkeleton() {
-  // The list of drafts knows its pages already.
+  // The list of drafts mostly knows its pages already.
   const pages = useListedDraft().data?.pages ?? [];
-
-  if (pages.length < 2) {
-    return (
-      <DraftArea>
-        <DraftSite>
-          <SitePreviewSkeleton />
-        </DraftSite>
-      </DraftArea>
-    );
-  }
 
   return (
     <DraftArea>
       <EditsLayout>
         <EditsList>
-          <EditGroup
-            title='Pages'
-            description='Pages you leave out stay in this draft.'
-          >
+          <EditGroup title='Pages' description={leaveOutHint(pages)}>
+            {pages.length === 0 && (
+              <EditItem>
+                <EditBar>
+                  <Checkbox checked disabled aria-hidden='true' />
+                  <Skeleton className='h-4 w-24' />
+                </EditBar>
+              </EditItem>
+            )}
             {pages.map(({ id, name }) => (
               <EditItem key={id}>
                 <EditBar>
