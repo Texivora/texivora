@@ -1,4 +1,5 @@
 ---
+"@texivora/core-plugin": patch
 "@texivora/studio": patch
 "@texivora/backend": minor
 "@texivora/kernel": minor
