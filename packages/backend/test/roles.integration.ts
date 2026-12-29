@@ -454,7 +454,7 @@ describe('project roles', () => {
         permissionsServer.id,
         { kind: 'action', name: 'saveRole', input: { ...role, id } },
       ),
-    ).rejects.toMatchObject({ code: 'access_denied' });
+    ).rejects.toMatchObject({ code: 'plugin_refused' });
   });
 
   it('says why a role can’t have a name that is taken', async () => {
