@@ -27,7 +27,6 @@
     "@texivora/editor-plugin": "workspace:*",
     "@texivora/icons-plugin": "workspace:*",
     "@texivora/kernel": "workspace:*",
-    "@texivora/notes-plugin": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
     "@texivora/plugin-sdk": "0.16.0",
     "@texivora/plugin-sdk-drizzle": "0.1.0",
@@ -44,6 +43,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",
+    "@texivora/notes-plugin": "workspace:*",
     "@types/node": "^22.20.5",
     "miniflare": "5.20261127.1-beta",
     "typescript": "^6.0.3",

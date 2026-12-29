@@ -30,6 +30,8 @@ const apps = ['studio', 'website'];
 // links to Studio. The sites Worker has no browser tests of its own.
 const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
+// The versions of a plugin, and what it runs on the server.
+const foundFiles = ['releases.ts', 'server.ts'];
 
 export function readWorkspace() {
   const directories = ['apps', 'packages', 'plugins']
@@ -53,10 +55,12 @@ export function readWorkspace() {
       };
     });
 
-  // The backend finds the plugins that come with Texivora by this file, so its
+  // The backend finds what the plugins of Texivora bring by these files, so its
   // manifest does not name them.
   const included = workspace
-    .filter(({ directory }) => existsSync(`${directory}/src/releases.ts`))
+    .filter(({ directory }) =>
+      foundFiles.some((file) => existsSync(`${directory}/src/${file}`)),
+    )
     .map(({ name }) => name);
 
   return workspace.map((project) =>
@@ -105,7 +109,7 @@ export function resolveAffected(files, workspace) {
 
       // Without this file the plugin no longer ships, which only the backend
       // notices, and the workspace does not show that it ever did.
-      if (/^plugins\/[^/]+\/src\/releases\.ts$/.test(file)) {
+      if (/^plugins\/[^/]+\/src\/(releases|server)\.ts$/.test(file)) {
         addWithDependents(checked, '@texivora/backend');
         addWithDependents(shipped, '@texivora/backend');
       }

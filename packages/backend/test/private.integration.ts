@@ -392,27 +392,6 @@ const memberCalls = {
       }),
     accept: () => operations.invitations.accept({ token: id }),
   },
-  notes: {
-    install: () => operations.notes.install({ applicationId: id }),
-    list: () =>
-      operations.notes.list({
-        applicationId: id,
-        installationId: id,
-        value: { limit: 20 },
-      }),
-    create: () =>
-      operations.notes.create({
-        applicationId: id,
-        installationId: id,
-        value: { title: 'Note', body: '' },
-      }),
-    update: () =>
-      operations.notes.update({
-        applicationId: id,
-        installationId: id,
-        value: { id, title: 'Note', body: '', expectedRevision: 1 },
-      }),
-  },
   projects: {
     list: () => operations.projects.list(),
     canvasView: () =>
@@ -515,6 +494,12 @@ const memberCalls = {
     list: () => operations.plugins.list({ projectId: id }),
     find: () => operations.plugins.find({ projectId: id }),
     add: () => operations.plugins.add({ projectId: id, pluginId: id }),
+    run: () =>
+      operations.plugins.run({
+        projectId: id,
+        pluginId: id,
+        request: { kind: 'query', name: 'list' },
+      }),
     installForWorkspace: () =>
       operations.plugins.installForWorkspace({ projectId: id, pluginId: id }),
     startPack: () =>

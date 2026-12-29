@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
@@ -7,18 +6,16 @@ import {
   mutationChecks,
   pluginInstallations,
   user,
+  workspaceInstallations,
 } from '@texivora/database/schema';
 import { note, notePage } from '@texivora/notes-plugin';
+import { server } from '@texivora/notes-plugin/server';
 import { notes } from '@texivora/notes-plugin/tables';
 import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import {
-  bundledNotesRelease,
-  earlierNotesDigests,
-} from '../src/services/notes';
-import { createManagement, createNotes } from './helpers';
+import { createManagement, createPluginServers } from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -57,6 +54,22 @@ afterAll(async () => {
   }
 });
 
+/** Notes is not offered on the Plugins page, so its installation is made here. */
+async function installNotes(applicationId: string) {
+  const [installation] = await db
+    .insert(pluginInstallations)
+    .values({
+      id: crypto.randomUUID(),
+      applicationId,
+      pluginId: server.id,
+      releaseVersion: '0.0.0',
+      artifactDigest: 'texivora:0.0.0',
+    })
+    .returning();
+
+  return installation!;
+}
+
 async function fixture() {
   const ownerId = crypto.randomUUID();
   const clientId = crypto.randomUUID();
@@ -87,11 +100,11 @@ async function fixture() {
     role: 'viewer',
   });
   const executionId = crypto.randomUUID();
-  const owner = createNotes(db, ownerId, executionId);
-  const installation = await owner.installNotes(application.id);
+  const owner = createPluginServers(db, ownerId, executionId);
+  const installation = await installNotes(application.id);
 
   function execute(request: unknown) {
-    return owner.executeNotes(application.id, installation.id, request);
+    return owner.run(application.id, server.id, request);
   }
 
   return {
@@ -113,45 +126,6 @@ function createRequest(title = 'Note') {
 
 const listRequest = { kind: 'query', name: 'list', input: { limit: 20 } };
 
-it('pins the exact bundled source snapshot', async () => {
-  const hash = createHash('sha256');
-
-  for (const file of ['index', 'server', 'tables']) {
-    const source = await readFile(
-      new URL(`../../../plugins/notes/src/${file}.ts`, import.meta.url),
-      'utf8',
-    );
-    hash.update(source.replaceAll('\r\n', '\n'));
-  }
-
-  expect(`sha256:${hash.digest('hex')}`).toBe(
-    bundledNotesRelease.artifactDigest,
-  );
-});
-
-it('keeps working for a project that installed a source before this one', async () => {
-  const f = await fixture();
-
-  async function useDigest(artifactDigest: string) {
-    await db
-      .update(pluginInstallations)
-      .set({ artifactDigest })
-      .where(eq(pluginInstallations.id, f.installation.id));
-  }
-
-  const created = note.parse(await f.execute(createRequest()));
-
-  for (const digest of earlierNotesDigests) {
-    await useDigest(digest);
-    expect(notePage.parse(await f.execute(listRequest)).items).toEqual([
-      created,
-    ]);
-  }
-
-  await useDigest('sha256:other');
-  await expect(f.execute(listRequest)).rejects.toThrow();
-});
-
 it('persists validated notes, isolates installations, and correlates audit records', async () => {
   const f = await fixture();
   const created = note.parse(await f.execute(createRequest(' Trimmed ')));
@@ -161,17 +135,14 @@ it('persists validated notes, isolates installations, and correlates audit recor
     revision: 1,
   });
   expect(notePage.parse(await f.execute(listRequest)).items).toEqual([created]);
-  const second = await f.owner.installNotes(f.application.id);
+  // Another project that has Notes reads and changes only its own.
+  await installNotes(f.sibling.id);
   expect(
-    notePage.parse(
-      await f.owner.executeNotes(f.application.id, second.id, listRequest),
-    ).items,
+    notePage.parse(await f.owner.run(f.sibling.id, server.id, listRequest))
+      .items,
   ).toEqual([]);
   await expect(
-    f.owner.executeNotes(f.sibling.id, f.installation.id, listRequest),
-  ).rejects.toThrow();
-  await expect(
-    f.owner.executeNotes(f.application.id, second.id, {
+    f.owner.run(f.sibling.id, server.id, {
       kind: 'action',
       name: 'update',
       input: { id: created.id, expectedRevision: 1, title: 'Stolen', body: '' },
@@ -181,11 +152,7 @@ it('persists validated notes, isolates installations, and correlates audit recor
     .select()
     .from(auditEvents)
     .where(eq(auditEvents.executionId, f.executionId));
-  expect(events.map((event) => event.operation)).toEqual([
-    'plugin.installed',
-    'notes.create',
-    'plugin.installed',
-  ]);
+  expect(events.map((event) => event.operation)).toEqual(['notes.create']);
   expect(
     events.every(
       (event) =>
@@ -197,24 +164,18 @@ it('persists validated notes, isolates installations, and correlates audit recor
 it('allows current clients to read only and enforces revocation and tenant isolation', async () => {
   const f = await fixture();
   await f.execute(createRequest());
-  const client = createNotes(db, f.clientId);
+  const client = createPluginServers(db, f.clientId);
   expect(
-    notePage.parse(
-      await client.executeNotes(
-        f.application.id,
-        f.installation.id,
-        listRequest,
-      ),
-    ).items,
+    notePage.parse(await client.run(f.application.id, server.id, listRequest))
+      .items,
   ).toHaveLength(1);
   await expect(
-    client.executeNotes(f.application.id, f.installation.id, createRequest()),
+    client.run(f.application.id, server.id, createRequest()),
   ).rejects.toThrow();
-  await expect(client.installNotes(f.application.id)).rejects.toThrow();
   await expect(
-    createNotes(db, f.strangerId).executeNotes(
+    createPluginServers(db, f.strangerId).run(
       f.application.id,
-      f.installation.id,
+      server.id,
       listRequest,
     ),
   ).rejects.toThrow();
@@ -222,55 +183,35 @@ it('allows current clients to read only and enforces revocation and tenant isola
     .delete(applicationGrants)
     .where(eq(applicationGrants.userId, f.clientId));
   await expect(
-    client.executeNotes(f.application.id, f.installation.id, listRequest),
+    client.run(f.application.id, server.id, listRequest),
   ).rejects.toThrow();
   const other = await fixture();
   await expect(
-    other.owner.executeNotes(f.application.id, f.installation.id, listRequest),
+    other.owner.run(f.application.id, server.id, listRequest),
   ).rejects.toThrow();
 });
 
-it('rechecks disabled releases, missing implementations and capability grants', async () => {
+it('runs only a plugin that the project has', async () => {
   const f = await fixture();
+  await expect(
+    f.owner.run(f.sibling.id, server.id, listRequest),
+  ).rejects.toThrow();
+  await expect(
+    f.owner.run(f.application.id, crypto.randomUUID(), listRequest),
+  ).rejects.toThrow();
 
-  for (const value of [
-    { enabled: false },
-    { releaseVersion: '99.0.0' },
-    { artifactDigest: 'tampered' },
-    { pluginId: 'other' },
-  ]) {
-    // Plugin identity is immutable, so use a separate unavailable installation for that case.
-    if ('pluginId' in value) {
-      const id = crypto.randomUUID();
-      await db
-        .insert(pluginInstallations)
-        .values({ ...f.installation, id, pluginId: value.pluginId });
-      await expect(
-        f.owner.executeNotes(f.application.id, id, listRequest),
-      ).rejects.toThrow();
-    } else {
-      await db
-        .update(pluginInstallations)
-        .set(value)
-        .where(eq(pluginInstallations.id, f.installation.id));
-      await expect(f.execute(listRequest)).rejects.toThrow();
-      await db
-        .update(pluginInstallations)
-        .set(f.installation)
-        .where(eq(pluginInstallations.id, f.installation.id));
-    }
-  }
-
-  await db
-    .update(pluginInstallations)
-    .set({ allowWrite: false })
-    .where(eq(pluginInstallations.id, f.installation.id));
-  await expect(f.execute(createRequest())).rejects.toThrow();
-  await db
-    .update(pluginInstallations)
-    .set({ allowRead: false })
-    .where(eq(pluginInstallations.id, f.installation.id));
-  await expect(f.execute(listRequest)).rejects.toThrow();
+  // One that the whole workspace has counts for each of its projects.
+  await db.insert(workspaceInstallations).values({
+    id: crypto.randomUUID(),
+    workspaceId: f.application.workspaceId,
+    pluginId: server.id,
+    releaseVersion: '0.0.0',
+    artifactDigest: 'texivora:0.0.0',
+  });
+  expect(
+    notePage.parse(await f.owner.run(f.sibling.id, server.id, listRequest))
+      .items,
+  ).toEqual([]);
 });
 
 it('rejects stale and concurrent updates without extra writes or audit events', async () => {
@@ -306,7 +247,6 @@ it('rejects stale and concurrent updates without extra writes or audit events', 
     .from(auditEvents)
     .where(eq(auditEvents.executionId, f.executionId));
   expect(events.map((event) => event.operation)).toEqual([
-    'plugin.installed',
     'notes.create',
     'notes.update',
   ]);
@@ -450,27 +390,15 @@ it('executes the typed private transport with identity derived from a real sessi
     workspaceId: workspace.id,
     value: { name: 'Transport', description: '', externalUrl: '' },
   });
-  const installation = await operations.notes.install({
-    applicationId: application.id,
-  });
-  const scope = {
-    applicationId: application.id,
-    installationId: installation.id,
-  };
-  const created = await operations.notes.create({
-    ...scope,
-    value: { title: 'Transport', body: '' },
-  });
-  const updated = await operations.notes.update({
-    ...scope,
-    value: {
-      id: created.id,
-      expectedRevision: created.revision,
-      title: 'Updated',
-      body: 'Saved',
-    },
-  });
+  await installNotes(application.id);
+  const plugin = { projectId: application.id, pluginId: server.id };
+  const created = note.parse(
+    await operations.plugins.run({
+      ...plugin,
+      request: createRequest('Transport'),
+    }),
+  );
   expect(
-    await operations.notes.list({ ...scope, value: { limit: 20 } }),
-  ).toEqual({ items: [updated] });
+    await operations.plugins.run({ ...plugin, request: listRequest }),
+  ).toEqual({ items: [created] });
 });

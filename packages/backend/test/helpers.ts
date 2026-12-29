@@ -27,9 +27,9 @@ import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
 import { Members } from '../src/services/members';
-import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { PluginActions } from '../src/services/plugin-actions';
+import { PluginServers } from '../src/services/plugin-servers';
 import { Plugins } from '../src/services/plugins';
 import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
@@ -95,7 +95,7 @@ function servicesFor(
     Workspaces.layer,
     Members.layer,
     Sharing.layer,
-    Notes.layer,
+    PluginServers.layer,
     Projects.layer,
     AppEdits.layer,
     Sites.layer,
@@ -204,12 +204,17 @@ export function createMembers(db: DatabaseClient, actorId: string) {
   );
 }
 
-export function createNotes(
+export function createPluginServers(
   db: DatabaseClient,
   actorId: string,
   executionId: string = crypto.randomUUID(),
 ) {
-  return promised(Notes.use(Effect.succeed), db, { id: actorId }, executionId);
+  return promised(
+    PluginServers.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
+  );
 }
 
 export function createProjects(db: DatabaseClient, actorId: string) {

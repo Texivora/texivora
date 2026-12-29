@@ -8,6 +8,7 @@ import { iconDrawing } from '@texivora/kernel';
 import { z } from 'zod';
 import { IconPacks } from '../../services/icon-packs';
 import { OpenPacks } from '../../services/open-packs';
+import { PluginServers } from '../../services/plugin-servers';
 import { Plugins } from '../../services/plugins';
 import {
   pluginChanges,
@@ -17,6 +18,8 @@ import { define } from './define';
 
 const projectInput = z.object({ projectId: z.uuid() }).strict();
 const installInput = projectInput.extend({ pluginId: z.uuid() });
+/** The plugin checks its own request, since only it knows what it takes. */
+const runInput = installInput.extend({ request: z.unknown() });
 const findInput = projectInput.extend({
   search: z.string().trim().max(60).optional(),
   icon: z.string().trim().min(1).max(60).optional(),
@@ -53,6 +56,12 @@ export const plugins = {
     .input(installInput)
     .run(({ projectId, pluginId }) =>
       Plugins.use((service) => service.installPlugin(projectId, pluginId)),
+    ),
+  run: define
+    .member('plugin.run')
+    .input(runInput)
+    .run(({ projectId, pluginId, request }) =>
+      PluginServers.use((service) => service.run(projectId, pluginId, request)),
     ),
   installForWorkspace: define
     .member('workspace_plugin.install')
