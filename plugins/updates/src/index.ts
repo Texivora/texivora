@@ -1,5 +1,5 @@
 import { core } from '@texivora/core-plugin';
-import { component, definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/plugin-sdk';
 
 /**
  * Says which version of an app is running, and updates it. It works in every
@@ -14,10 +14,10 @@ export const updates = definePlugin({
       'Shows which version is running, checks for a newer one and updates to it.',
   },
   uses: { core },
-  offers: {
+  components: {
     /** The running version, with a button that checks for a newer one. */
-    version: component(),
+    version: {},
     /** A button that is only there once there is a newer version. */
-    notice: component(),
+    notice: {},
   },
 });

@@ -10,12 +10,7 @@ import {
 } from '@texivora/database/schema';
 import { server as notesServer } from '@texivora/notes-plugin/server';
 import { notes } from '@texivora/notes-plugin/tables';
-import {
-  action,
-  definePlugin,
-  defineServer,
-  query,
-} from '@texivora/plugin-sdk';
+import { definePlugin, defineServer } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
 import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -54,14 +49,14 @@ const guard = definePlugin({
   name: 'Guard',
   uses: { core },
   queries: {
-    refusedTo: query({
+    refusedTo: {
       label: 'See what someone can’t do',
       input: checkedPerson,
       output: z.array(rule),
-    }),
+    },
   },
   actions: {
-    refuse: action({ label: 'Refuse something', input: refusal }),
+    refuse: { label: 'Refuse something', input: refusal },
   },
   contributes: ({ core }, own) => [
     core.checkpoint.add({ key: 'refusals', decides: own.refusedTo }),

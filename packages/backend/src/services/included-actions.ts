@@ -22,21 +22,15 @@ function isFeature(value: unknown): value is FeaturePlugin {
 
 /** Every query and action of a plugin, whether others can use it or not. */
 function actionsOf(folder: string, plugin: FeaturePlugin): IncludedAction[] {
-  return Object.entries({
-    ...plugin.offers,
-    ...plugin.queries,
-    ...plugin.actions,
-  }).flatMap(([key, offer]) =>
-    offer.kind === 'query' || offer.kind === 'action'
-      ? [
-          {
-            name: `${folder}.${key}`,
-            label: offer.label,
-            kind: offer.kind,
-            plugin: plugin.name,
-          },
-        ]
-      : [],
+  const parts = { query: plugin.queries, action: plugin.actions };
+
+  return (['query', 'action'] as const).flatMap((kind) =>
+    Object.entries(parts[kind] ?? {}).map(([key, { label }]) => ({
+      name: `${folder}.${key}`,
+      label,
+      kind,
+      plugin: plugin.name,
+    })),
   );
 }
 

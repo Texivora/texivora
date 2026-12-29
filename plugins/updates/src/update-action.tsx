@@ -1,4 +1,5 @@
-import { useCore } from '@texivora/core-plugin/react';
+import { core } from '@texivora/core-plugin';
+import { usePlugin } from '@texivora/plugin-sdk-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,12 +21,12 @@ export function UpdateAction({
 }: {
   children: (update: () => Promise<void>) => ReactNode;
 }) {
-  const core = useCore();
+  const { action } = usePlugin(core);
   const [isAsking, setIsAsking] = useState(false);
   const [isLost, setIsLost] = useState(false);
 
   async function update() {
-    const answer = await core.action('refresh', { evenUnsaved: false });
+    const answer = await action('refresh', { evenUnsaved: false });
     setIsLost(answer === 'lost');
     setIsAsking(answer !== 'refreshing');
   }
@@ -49,7 +50,7 @@ export function UpdateAction({
             </AlertDialogCancel>
             <AlertDialogAction
               className='cursor-pointer'
-              onClick={() => void core.action('refresh', { evenUnsaved: true })}
+              onClick={() => void action('refresh', { evenUnsaved: true })}
             >
               Refresh
             </AlertDialogAction>

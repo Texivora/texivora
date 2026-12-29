@@ -5,22 +5,17 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./react": "./src/react.tsx"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@texivora/plugin-sdk": "0.16.0",
+    "@texivora/plugin-sdk": "0.17.0",
     "zod": "^4.6.7"
   },
-  "peerDependencies": {
-    "react": "^19.3.1"
-  },
   "devDependencies": {
-    "@types/react": "^19.3.3",
     "typescript": "^6.0.3"
   }
 }

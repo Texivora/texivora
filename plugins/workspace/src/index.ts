@@ -1,4 +1,4 @@
-import { action, definePlugin, query } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 const projectId = z.strictObject({ id: z.string().min(1) });
@@ -13,20 +13,22 @@ export const workspace = definePlugin({
   type: 'feature',
   name: 'Workspace',
   author: 'Texivora',
-  offers: {
-    viewProject: query({
+  queries: {
+    viewProject: {
       label: 'Open the project',
       input: projectId,
       output: project,
-    }),
+    },
+  },
+  actions: {
     /** Also its apps, and the plugins of its workspace. */
-    manageProject: action({ label: 'Change the project’s settings' }),
+    manageProject: { label: 'Change the project’s settings' },
     /** Also which role each person gets. */
-    shareProject: action({ label: 'Invite people' }),
-    installPlugins: action({ label: 'Install plugins' }),
-    publishSite: action({ label: 'Publish the site' }),
+    shareProject: { label: 'Invite people' },
+    installPlugins: { label: 'Install plugins' },
+    publishSite: { label: 'Publish the site' },
     /** Its address in Texivora, and its own domains. */
-    setSiteAddress: action({ label: 'Choose the site’s address' }),
-    editRedirects: action({ label: 'Change redirects' }),
+    setSiteAddress: { label: 'Choose the site’s address' },
+    editRedirects: { label: 'Change redirects' },
   },
 });

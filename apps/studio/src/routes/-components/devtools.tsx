@@ -4,6 +4,8 @@ import { TanStackDevtools } from '@tanstack/react-devtools';
 import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
+import { PluginInspectorPanel } from '@texivora/plugin-sdk-devtools-react';
+import { pluginInspector } from '../../lib/plugin-inspector';
 import { authLayouts } from '../_auth/-layout';
 import { studioLayouts } from '../_studio/-layout';
 
@@ -15,6 +17,14 @@ export default function DevelopmentDevtools() {
       plugins={[
         { name: 'TanStack Router', render: <TanStackRouterDevtoolsPanel /> },
         { name: 'TanStack Query', render: <ReactQueryDevtoolsPanel /> },
+        {
+          name: 'Plugins',
+          render: pluginInspector ? (
+            <PluginInspectorPanel inspector={pluginInspector} />
+          ) : (
+            <p>Only during development.</p>
+          ),
+        },
         formDevtoolsPlugin(),
         aiDevtoolsPlugin(),
         {

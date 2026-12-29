@@ -1,10 +1,4 @@
-import {
-  action,
-  answeredBy,
-  definePlugin,
-  placeholder,
-  query,
-} from '@texivora/plugin-sdk';
+import { answeredBy, definePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Someone in a project, whom the core asks about. */
@@ -48,29 +42,33 @@ export const core = definePlugin({
   type: 'feature',
   name: 'Core',
   author: 'Texivora',
-  offers: {
+  placeholders: {
     /**
      * Asked before everything that someone does, apart from the workspace's
      * owner, who can always do everything.
      */
-    checkpoint: placeholder({
+    checkpoint: {
       label: 'What people can’t do',
       accepts: z.strictObject({
         decides: answeredBy({ input: checkedPerson, output: z.array(rule) }),
       }),
-    }),
-    versions: query({
+    },
+  },
+  queries: {
+    versions: {
       label: 'See if there is a new version',
       output: versions,
-    }),
+    },
+  },
+  actions: {
     /**
      * Saves what it can first. It does not refresh when that leaves something,
      * and says whether a refresh would keep it.
      */
-    refresh: action({
+    refresh: {
       label: 'Get the newest version',
       input: refreshInput,
       output: z.enum(['refreshing', 'kept', 'lost']),
-    }),
+    },
   },
 });

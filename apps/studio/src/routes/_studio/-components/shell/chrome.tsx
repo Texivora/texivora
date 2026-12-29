@@ -30,8 +30,8 @@ import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
-import { StudioCore } from '../plugins/studio-core';
 import { StudioPlaceholder } from '../plugins/studio-placeholder';
+import { StudioPlugins } from '../plugins/studio-plugins';
 import { StudioCommand } from '../tabs/picker';
 import { useStudioTabs } from '../tabs/state';
 import { StudioHeaderProvider } from './header';
@@ -54,7 +54,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   }
 
   return (
-    <StudioCore>
+    <StudioPlugins>
       <Sidebar
         collapsible={applicationId ? 'none' : 'icon'}
         data-collapsible={applicationId ? 'icon' : undefined}
@@ -185,6 +185,6 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           </div>
         </StudioHeaderProvider>
       </SidebarInset>
-    </StudioCore>
+    </StudioPlugins>
   );
 }
