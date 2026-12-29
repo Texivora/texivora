@@ -353,6 +353,7 @@ A plugin gets its next version by itself. The SDK knows everything that a plugin
 
 - **`version` in `definePlugin` is optional, and says where a plugin starts.** Without it, that is 1.0.0.
 - **The next version is worked out when a plugin is released,** by comparing it with the last release. So each release keeps its definition.
+- **The build writes those definitions to a generated file** in the plugin's folder, with the version that it worked out. Nobody edits it, and it is committed, because a build that starts from nothing could not know the last release. The checks fail when it is out of date. It replaces the `releases.ts` that is written by hand.
 - **The author can make the step larger, and never smaller.** The SDK does not see when something works differently behind the same definition.
 - **The plugin creator in Studio does the same,** and says why, such as that an action is gone which two projects use.
 - **Projects keep the version that they have** until they update, as today.
