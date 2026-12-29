@@ -26,7 +26,7 @@ import { VariableQueryView } from './variable-query-view';
  * shortcut and no word of either.
  */
 export function QueryWorkbench({ children }: { children: ReactNode }) {
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
 
   if (!canEditData) {
     return (

@@ -15,7 +15,7 @@ import { useShownCollection } from '../../../-hooks/shown-collection';
 
 /** The Backend's collections beside the chosen one. */
 function Collections() {
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
   const { collections, shown, named } = useShownCollection();
 
   return (
@@ -65,7 +65,7 @@ export const defaultState = paneState.createRenderState({
   state: 'default',
   render: function DataPage(props, { composables }) {
     const backend = useBackendPart();
-    const canManage = useProjectPermission('project.manage');
+    const canManage = useProjectPermission('workspace.manageProject');
 
     return (
       <composables.Ref {...props}>

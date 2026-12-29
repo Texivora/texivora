@@ -46,10 +46,14 @@ export function useProjectBar() {
   const showsPublished =
     screen !== undefined && ['canvas', 'app', 'theme', 'data'].includes(screen);
   // Designers edit pages and publish; only owners change the project.
-  const canPublish = project ? roleAllows(project.role, 'site.publish') : false;
-  const canEditPages = project ? roleAllows(project.role, 'pages.edit') : false;
+  const canPublish = project
+    ? roleAllows(project.role, 'workspace.publishSite')
+    : false;
+  const canEditPages = project
+    ? roleAllows(project.role, 'editor.editPages')
+    : false;
   const canManage = project
-    ? roleAllows(project.role, 'project.manage')
+    ? roleAllows(project.role, 'workspace.manageProject')
     : false;
   const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);

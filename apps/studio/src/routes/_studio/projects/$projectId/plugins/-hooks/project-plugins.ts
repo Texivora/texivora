@@ -16,7 +16,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** The open packs that the workspace can add, which only its owner may do. */
 export function useOpenPacks() {
-  const canManage = useProjectPermission('project.manage');
+  const canManage = useProjectPermission('workspace.manageProject');
 
   return useQuery({
     ...openPacksQueryOptions(),
@@ -28,7 +28,7 @@ export function useOpenPacks() {
 /** The plugins to list, with the open packs that the workspace lacks last. */
 export function useProjectPlugins(): ListedPlugin[] {
   const { projectId } = projectRoute.useParams();
-  const canDesign = useProjectPermission('plugins.install');
+  const canDesign = useProjectPermission('workspace.installPlugins');
   const { data } = useSuspenseQuery(pluginsQueryOptions(projectId));
   const { data: openPacks = [] } = useOpenPacks();
   const origins = new Set(data.map(({ origin }) => origin));

@@ -259,7 +259,7 @@ function ImageInput({
  */
 function useProjectPages() {
   const { projectId } = projectRoute.useParams();
-  const canEdit = useProjectPermission('items.edit');
+  const canEdit = useProjectPermission('editor.editItems');
   const projects = useQuery(applicationQueryOptions());
   const targets = useQuery({
     ...pageTargetsQueryOptions(projectId),

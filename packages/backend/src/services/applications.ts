@@ -109,7 +109,9 @@ function presentApplication(
     icon: applicationIcon(application).present(),
     parts: (JSON.parse(parts) as PresentedPart[]).map((part) => ({
       ...part,
-      firstPageId: roleAllows(role, 'pages.edit') ? part.firstPageId : null,
+      firstPageId: roleAllows(role, 'editor.editPages')
+        ? part.firstPageId
+        : null,
     })),
     // What the viewer may do in the project. The server checks every
     // operation again; this only decides what Studio offers.
@@ -320,7 +322,7 @@ const makeApplications = Effect.gen(function* () {
     const iconSource = yield* parseInput(applicationIconSource, input);
     const application = yield* requireApplication(
       applicationId,
-      'project.manage',
+      'workspace.manageProject',
     );
 
     if (iconSource === 'upload' && !application.iconKey) {
@@ -343,7 +345,7 @@ const makeApplications = Effect.gen(function* () {
     const color = yield* parseInput(monogramColor, input);
     const application = yield* requireApplication(
       applicationId,
-      'project.manage',
+      'workspace.manageProject',
     );
     yield* changeIcon(
       application,

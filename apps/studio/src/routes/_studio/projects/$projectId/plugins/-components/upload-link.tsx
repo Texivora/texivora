@@ -8,7 +8,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 /** Opens where the workspace's owner adds icons of their own. */
 export function UploadIconsLink() {
   const { projectId } = projectRoute.useParams();
-  const canManage = useProjectPermission('project.manage');
+  const canManage = useProjectPermission('workspace.manageProject');
 
   if (!canManage) {
     return null;

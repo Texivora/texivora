@@ -36,9 +36,9 @@ describe('project roles', () => {
 
   it('lets a designer do all but what belongs to the owner', () => {
     const owners: ProjectAction[] = [
-      'project.manage',
-      'project.share',
-      'site.address',
+      'workspace.manageProject',
+      'workspace.shareProject',
+      'workspace.setSiteAddress',
     ];
 
     expect(allowed('designer')).toEqual(
@@ -47,22 +47,25 @@ describe('project roles', () => {
   });
 
   it('lets an editor only edit items, and a viewer only look', () => {
-    expect(allowed('editor')).toEqual(['project.view', 'items.edit']);
-    expect(allowed('viewer')).toEqual(['project.view']);
+    expect(allowed('editor')).toEqual([
+      'workspace.viewProject',
+      'editor.editItems',
+    ]);
+    expect(allowed('viewer')).toEqual(['workspace.viewProject']);
   });
 
   it('denies access without a persisted grant', () => {
     expect(() =>
       authorizeApplication(
         { isWorkspaceOwner: false, applicationRole: null },
-        'project.view',
+        'workspace.viewProject',
       ),
     ).toThrow(AccessDeniedError);
   });
 
   it('lists the roles that can do an action, or all of several', () => {
-    expect(rolesWith('items.edit')).toEqual(['designer', 'editor']);
+    expect(rolesWith('editor.editItems')).toEqual(['designer', 'editor']);
     expect(rolesWith(draftActions)).toEqual(['designer']);
-    expect(rolesWith('project.manage')).toEqual([]);
+    expect(rolesWith('workspace.manageProject')).toEqual([]);
   });
 });

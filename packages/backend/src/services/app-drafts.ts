@@ -503,7 +503,7 @@ const makeAppDrafts = Effect.gen(function* () {
     const agent = yield* store.requireAgent;
     const { actor, audit, authorized } = yield* scope(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const app = yield* parseInput(appChange, { name });
     const id = crypto.randomUUID();
@@ -1123,7 +1123,7 @@ const makeAppDrafts = Effect.gen(function* () {
   ) {
     const { actor, audit, authorized } = yield* scope(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const draft = yield* readDraft(projectId, draftId);
     const { app } = draft;

@@ -153,7 +153,7 @@ const makeDomains = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    yield* applications.requireApplication(projectId, 'site.publish');
+    yield* applications.requireApplication(projectId, 'workspace.publishSite');
     const claims = yield* database.query(() =>
       db
         .select({ claim: siteDomains })
@@ -193,7 +193,7 @@ const makeDomains = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(
       projectId,
-      'site.address',
+      'workspace.setSiteAddress',
     );
     const pointsTo = yield* requireTarget();
     const domain = yield* readDomain(input);
@@ -227,7 +227,7 @@ const makeDomains = Effect.gen(function* () {
 
     return yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'site.address')} AND (SELECT count(*) FROM site_domains WHERE application_id = ${projectId}) < ${domainsPerProject}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} AND (SELECT count(*) FROM site_domains WHERE application_id = ${projectId}) < ${domainsPerProject}`,
         [
           db.insert(siteDomains).values({
             id,
@@ -301,7 +301,7 @@ const makeDomains = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(
       projectId,
-      'site.address',
+      'workspace.setSiteAddress',
     );
     const pointsTo = yield* requireTarget();
     const claim = yield* requireClaim(projectId, id);
@@ -309,7 +309,7 @@ const makeDomains = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'site.address')} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
         [
           db
             .update(siteDomains)
@@ -340,12 +340,12 @@ const makeDomains = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(
       projectId,
-      'site.address',
+      'workspace.setSiteAddress',
     );
     yield* requireClaim(projectId, id);
 
     yield* database.commit(
-      hasProjectPermission(actor.id, projectId, 'site.address'),
+      hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress'),
       [
         db.delete(siteDomains).where(eq(siteDomains.id, id)),
         audit(actor.id, project, 'site_domain.removed'),

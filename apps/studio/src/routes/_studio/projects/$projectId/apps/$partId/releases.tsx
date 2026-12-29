@@ -26,7 +26,7 @@ export const Route = createFileRoute(
     const project = applications.find(({ id }) => id === projectId);
 
     // Someone who cannot design never sees the releases, or that they exist.
-    if (project && !roleAllows(project.role, 'site.publish')) {
+    if (project && !roleAllows(project.role, 'workspace.publishSite')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId },

@@ -14,24 +14,24 @@ export type ProjectAccessRole = ProjectRole | 'owner';
  */
 export const projectAction = z.enum([
   /** Open the project, and see what is in it. */
-  'project.view',
+  'workspace.viewProject',
   /** Change its settings and apps, and the plugins of its workspace. */
-  'project.manage',
+  'workspace.manageProject',
   /** Invite people, and choose their roles. */
-  'project.share',
-  'pages.edit',
-  'components.edit',
+  'workspace.shareProject',
+  'editor.editPages',
+  'editor.editComponents',
   'theme.edit',
-  'images.edit',
+  'editor.editImages',
   /** Change collections and variables, and the data to design with. */
-  'data.edit',
+  'editor.editData',
   /** Change and publish the items that visitors see. */
-  'items.edit',
-  'redirects.edit',
-  'site.publish',
+  'editor.editItems',
+  'workspace.editRedirects',
+  'workspace.publishSite',
   /** Choose the address and the domains of a site. */
-  'site.address',
-  'plugins.install',
+  'workspace.setSiteAddress',
+  'workspace.installPlugins',
 ]);
 export type ProjectAction = z.infer<typeof projectAction>;
 
@@ -40,12 +40,12 @@ export type RequiredActions = ProjectAction | readonly ProjectAction[];
 
 /** What a draft of an app can change, so whoever opens one can do all of it. */
 export const draftActions = [
-  'pages.edit',
-  'components.edit',
-  'images.edit',
-  'data.edit',
-  'items.edit',
-  'redirects.edit',
+  'editor.editPages',
+  'editor.editComponents',
+  'editor.editImages',
+  'editor.editData',
+  'editor.editItems',
+  'workspace.editRedirects',
 ] as const satisfies readonly ProjectAction[];
 
 export type ApplicationAccess = {
@@ -56,19 +56,19 @@ export type ApplicationAccess = {
 /** What each role can do. The owner of the workspace can do everything. */
 const roleActions: Record<ProjectRole, readonly ProjectAction[]> = {
   designer: [
-    'project.view',
-    'pages.edit',
-    'components.edit',
+    'workspace.viewProject',
+    'editor.editPages',
+    'editor.editComponents',
     'theme.edit',
-    'images.edit',
-    'data.edit',
-    'items.edit',
-    'redirects.edit',
-    'site.publish',
-    'plugins.install',
+    'editor.editImages',
+    'editor.editData',
+    'editor.editItems',
+    'workspace.editRedirects',
+    'workspace.publishSite',
+    'workspace.installPlugins',
   ],
-  editor: ['project.view', 'items.edit'],
-  viewer: ['project.view'],
+  editor: ['workspace.viewProject', 'editor.editItems'],
+  viewer: ['workspace.viewProject'],
 };
 
 /** Whether someone with `role` in a project can do all of `actions` in it. */

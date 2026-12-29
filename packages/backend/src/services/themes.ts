@@ -77,7 +77,10 @@ const makeThemes = Effect.gen(function* () {
 
   /** The project's saved theme, for anyone who can read the project. */
   const getTheme = Effect.fnUntraced(function* (projectId: string) {
-    yield* applicationsService.requireApplication(projectId, 'project.view');
+    yield* applicationsService.requireApplication(
+      projectId,
+      'workspace.viewProject',
+    );
 
     return yield* currentTheme(projectId);
   });

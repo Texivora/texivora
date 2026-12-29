@@ -21,8 +21,8 @@ export function ProjectTools({
   preview?: boolean;
 }) {
   // Designers work on pages; only owners change the project's parts.
-  const canEditPages = roleAllows(project.role, 'pages.edit');
-  const canManage = roleAllows(project.role, 'project.manage');
+  const canEditPages = roleAllows(project.role, 'editor.editPages');
+  const canManage = roleAllows(project.role, 'workspace.manageProject');
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const query = explorer?.[project.id] ?? '';

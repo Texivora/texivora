@@ -95,7 +95,7 @@ function AssetUsage({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
   // The editor is for owners on wider screens, and closed for archived apps;
   // anyone else sees where the image is used without a link there.
-  const canEditImages = useProjectPermission('images.edit');
+  const canEditImages = useProjectPermission('editor.editImages');
   const isMobile = useIsMobile();
   const canEdit = canEditImages && !isMobile;
   // Pages of different apps can share a name, so name the app when the
@@ -314,7 +314,7 @@ function AssetDeleteControl({
 /** One image: click to preview it, right-click for its actions. */
 function AssetCard({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
-  const canEditImages = useProjectPermission('images.edit');
+  const canEditImages = useProjectPermission('editor.editImages');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
   // Delete from the menu moves focus to the card's confirm button once the
@@ -510,7 +510,7 @@ function AssetPreviewActions({
   onDeleted: () => void;
 }) {
   const { projectId } = projectRoute.useParams();
-  const canEditImages = useProjectPermission('images.edit');
+  const canEditImages = useProjectPermission('editor.editImages');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
 
@@ -658,7 +658,7 @@ function AssetLibrary() {
   const { projectId } = projectRoute.useParams();
   const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
   const pending = usePendingUploads();
-  const canEditImages = useProjectPermission('images.edit');
+  const canEditImages = useProjectPermission('editor.editImages');
 
   if (assets.length === 0 && pending.length === 0) {
     return (
@@ -686,7 +686,7 @@ function AssetLibrary() {
 const assetsState = paneState.createRenderState({
   state: 'default',
   render: function AssetsPage(props, { composables }) {
-    const canEditImages = useProjectPermission('images.edit');
+    const canEditImages = useProjectPermission('editor.editImages');
     const { uploadFiles, pending } = useAssetUpload();
 
     return (

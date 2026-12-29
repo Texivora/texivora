@@ -27,7 +27,7 @@ export function appHref(
  * overview. It names the page itself, so opening one follows no redirects.
  */
 export function projectHref(project: Pick<Project, 'id' | 'role' | 'parts'>) {
-  const app = roleAllows(project.role, 'pages.edit')
+  const app = roleAllows(project.role, 'editor.editPages')
     ? selectedApp(project.parts)
     : undefined;
 

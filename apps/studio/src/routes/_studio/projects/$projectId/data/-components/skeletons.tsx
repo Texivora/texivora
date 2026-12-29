@@ -159,7 +159,7 @@ export function CollectionSkeleton() {
 
 /** The Data screen's shape while its collections load. */
 export function DataSkeleton() {
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
 
   return (
     <DataLayout role='status' aria-label='Loading collections'>

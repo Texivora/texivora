@@ -119,7 +119,7 @@ function OpenItems({ plugin }: { plugin: ListedPlugin }) {
 /** Installs the plugin, stops that, or removes it: whichever it can be. */
 function InstallItem({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
-  const canDesign = useProjectPermission('plugins.install');
+  const canDesign = useProjectPermission('workspace.installPlugins');
   const client = useQueryClient();
   const install = usePluginInstall(plugin);
   const remove = useRemovePlugin(plugin);

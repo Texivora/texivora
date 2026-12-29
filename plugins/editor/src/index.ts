@@ -1,4 +1,5 @@
 import {
+  action,
   definePlugin,
   placeholder,
   settingChangeSchema,
@@ -19,6 +20,13 @@ export const editor = definePlugin({
   name: 'Editor',
   author: 'Texivora',
   offers: {
+    editPages: action({ label: 'Change pages' }),
+    editComponents: action({ label: 'Change components' }),
+    editImages: action({ label: 'Add and change images' }),
+    /** Also variables, and the data to design with. */
+    editData: action({ label: 'Change collections' }),
+    /** The ones that visitors see. */
+    editItems: action({ label: 'Change and publish items' }),
     /** What people can have an element do when a visitor presses it. */
     elementActions: placeholder({
       label: 'What elements can do',

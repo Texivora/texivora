@@ -13,7 +13,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 /** Installs the plugin. While that is under way, `PluginInstallProgress` shows. */
 export function PluginInstallControl({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
-  const canDesign = useProjectPermission('plugins.install');
+  const canDesign = useProjectPermission('workspace.installPlugins');
   const client = useQueryClient();
   const install = usePluginInstall(plugin);
   const { name, offered, installation } = plugin;

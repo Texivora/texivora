@@ -100,7 +100,7 @@ const makeIcons = Effect.gen(function* () {
 
   /** The names of the icons a project can use, by the pack they are in. */
   const listIcons = Effect.fnUntraced(function* (projectId: string) {
-    yield* applications.requireApplication(projectId, 'project.view');
+    yield* applications.requireApplication(projectId, 'workspace.viewProject');
 
     return yield* Effect.forEach(
       yield* installedPacks(projectId),
@@ -127,7 +127,7 @@ const makeIcons = Effect.gen(function* () {
     projectId: string,
     { pack, digest, file }: { pack: string; digest: string; file: number },
   ) {
-    yield* applications.requireApplication(projectId, 'project.view');
+    yield* applications.requireApplication(projectId, 'workspace.viewProject');
     const installed = yield* installedPacks(projectId);
 
     return installed.some((item) => item.id === pack && item.digest === digest)

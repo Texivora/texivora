@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-29 — What people can do is listed by the plugins
+
+The kernel had the only list of what a role can allow. Permissions has to offer rules for plugins it has never heard of, so the list has to come from them.
+
+- **The backend makes the list from every plugin that comes with Texivora:** each query and action, with its label. Adding a plugin changes nothing else.
+- **A name starts with the plugin's folder,** such as `notes.create`, so two plugins never have the same one. What the kernel called `pages.edit` is now `editor.editPages`, and `site.publish` is `workspace.publishSite`. Rules will be stored by these names, so they changed before there are any.
+- **Workspace is a new plugin,** which offers what people can do with projects, people and sites. Editor offers what they can do with pages, components, images and data, and Theme with the theme.
+- **The core still runs these actions itself,** until their screens move into the plugins.
+- **The kernel keeps its three roles,** with the new names, until Permissions replaces them. A test checks that a plugin offers everything they allow.
+
 ## 2026-12-29 — A commit is quick, and a push checks everything
 
 The commit hook ran types, tests and builds, and the push hook the browser tests. Every fix went through all of them, and a commit of only plans still ran the script tests and checked the formatting of the whole repository.
@@ -21,7 +31,7 @@ Roles are written into the kernel. Before Permissions can be a plugin, the core 
 - **For now a plugin can only take away** from what a role gives. Giving more comes with Permissions, which replaces the fixed roles.
 - **Lists of projects, and jobs that run in the background, don't ask yet.** They follow the fixed roles until Permissions.
 - **The workspace remembers which of its plugins decide.** If a deploy lacks the server code of one, only the owner gets in. Adding or removing one counts as a change of the rules.
-- **Reading drafts of live items needs `items.edit` everywhere,** also in the preview of a query and in copies for development. Every role that has `data.edit` had it too, which a plugin can change.
+- **Reading drafts of live items needs `editor.editItems` everywhere,** also in the preview of a query and in copies for development. Every role that has `editor.editData` had it too, which a plugin can change.
 - **No plugin decides anything yet,** so nothing changes for people.
 
 ## 2026-12-29 — The backend runs any plugin's server code

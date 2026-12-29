@@ -21,7 +21,7 @@ export const Route = createFileRoute(
       replace: true,
     } as const;
 
-    if (project && !roleAllows(project.role, 'site.address')) {
+    if (project && !roleAllows(project.role, 'workspace.setSiteAddress')) {
       throw redirect(releases);
     }
 

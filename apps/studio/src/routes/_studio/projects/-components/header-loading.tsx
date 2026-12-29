@@ -47,7 +47,7 @@ function DisabledButton(props: ComponentProps<typeof Button>) {
 /** The page's name, or which data is shown. */
 function HeadingLoading() {
   const screen = useProjectScreen();
-  const canEditPages = useProjectPermission('pages.edit');
+  const canEditPages = useProjectPermission('editor.editPages');
   const backend = useBackendPart();
 
   if (screen === 'canvas' && canEditPages) {
@@ -110,7 +110,7 @@ function ThemeActions() {
 function PageActions() {
   const screen = useProjectScreen();
   const canEditTheme = useProjectPermission('theme.edit');
-  const canEditImages = useProjectPermission('images.edit');
+  const canEditImages = useProjectPermission('editor.editImages');
   const canOpenDrafts = useProjectPermission(draftActions);
 
   switch (screen) {
@@ -161,7 +161,7 @@ function PageLoading() {
 /** Whether the bar has the controls of the editor. */
 function useOpensEditor() {
   const screen = useProjectScreen();
-  const canEditPages = useProjectPermission('pages.edit');
+  const canEditPages = useProjectPermission('editor.editPages');
 
   return screen === 'canvas' && canEditPages;
 }

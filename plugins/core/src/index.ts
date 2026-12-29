@@ -9,7 +9,7 @@ export const checkedPerson = z.strictObject({
 
 /** One thing that they can't do. */
 export const rule = z.strictObject({
-  /** Such as `site.publish`, or `notes.create` for one of a plugin. */
+  /** Such as `workspace.publishSite`, or `notes.create` for one of a plugin. */
   action: z.string().min(1).max(100),
   allows: z.literal(false),
 });

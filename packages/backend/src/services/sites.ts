@@ -82,7 +82,7 @@ const makeSites = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'site.publish',
+      'workspace.publishSite',
     );
     const [target] = yield* database.query(() =>
       db
@@ -122,7 +122,7 @@ const makeSites = Effect.gen(function* () {
       project,
       actor,
       target,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, 'site.publish')} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, 'workspace.publishSite')} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
     };
   });
 
@@ -176,7 +176,10 @@ const makeSites = Effect.gen(function* () {
     // A new address breaks the links to the old one, so only the owner moves
     // a site; designers publish it at the address it has.
     if (target.siteSlug && slug !== target.siteSlug) {
-      yield* applicationsService.requireApplication(projectId, 'site.address');
+      yield* applicationsService.requireApplication(
+        projectId,
+        'workspace.setSiteAddress',
+      );
     }
 
     if (yield* slugTaken(slug, target.id)) {
@@ -352,7 +355,7 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${hasProjectPermission(actor.id, projectId, 'site.address')} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic
@@ -767,7 +770,7 @@ const makeSites = Effect.gen(function* () {
     fieldId: string,
   ) {
     const { id: actorId } = yield* Actor;
-    yield* applicationsService.requireApplication(projectId, 'data.edit');
+    yield* applicationsService.requireApplication(projectId, 'editor.editData');
     const releases = yield* database.query(() =>
       db
         .select({
@@ -784,7 +787,7 @@ const makeSites = Effect.gen(function* () {
           and(
             eq(projectReleases.applicationId, projectId),
             sql`EXISTS (SELECT 1 FROM json_each(${projectReleases.collections}) WHERE value = ${collectionId})`,
-            hasProjectPermission(actorId, projectId, 'data.edit'),
+            hasProjectPermission(actorId, projectId, 'editor.editData'),
           ),
         )
         .orderBy(

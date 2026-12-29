@@ -129,7 +129,7 @@ function CollectionEntry({
   const backend = useBackendPart();
   const navigate = useNavigate();
   const { env } = dataRoute.useSearch();
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
   const [confirming, setConfirming] = useState(false);
   // Rename starts once the menu has closed and given focus back.
   const renameNext = useRef(false);
@@ -261,7 +261,7 @@ function CollectionEntry({
 /** The query editor, for those who can read development data. */
 function QueryEntry() {
   const dock = useQueryDock();
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
 
   if (!canEditData) {
     return null;
@@ -306,7 +306,7 @@ export function CollectionMenu({
   collections: ProjectCollection[];
   shown: ProjectCollection | undefined;
 }) {
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
   const [renaming, setRenaming] = useState<string>();
 
   return (

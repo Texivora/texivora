@@ -113,7 +113,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const { workspaceId } = project;
 
