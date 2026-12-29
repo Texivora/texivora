@@ -25,6 +25,7 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 | [Composable projects](composable-projects.md)               | Slices 1 to 3 done. The backend editor, device preview and native builds each need their own plan.                                                            |
 | [Studio tabs and split view](studio-tabs-and-split-view.md) | Slice 1 and most of slice 2 done. The row layout picker, dragging rows into panes, more templates and linked panes are left, none of them scheduled.          |
 | [Data binding](data-binding.md)                             | Steps 1 to 3 done. Steps 4 to 6 were replaced by the page data plan.                                                                                          |
+| [Plugin-first Studio](plugin-first-studio.md)               | **Proposed,** not started. Studio, roles and permissions as plugins that work together.                                                                       |
 | [Notes runtime](notes-runtime.md)                           | The backend proof is done. Its Studio screens were superseded; Notes returns through plugin contributions after icon packs, step 6 of static site essentials. |
 
 Writing a new plan: start with where things are today, then the goal, the decisions, the steps as pull requests, how each is tested, and a Status section kept current as steps land. Add it to the table above and link it from the roadmap.
