@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.59.0
+
+### Minor Changes
+
+- c987afe: Let an agent save its own drafts, when you ask it to or chose so in Settings. What it deletes from a project, what your visitors would see at once, and what would replace newer work of yours still wait for you, and it never publishes a site.
+
+## 0.58.0
+
+### Minor Changes
+
+- 30d429a: Choose how much agents do by themselves: always make drafts, make drafts unless you say otherwise, or work directly. Each workspace and project can have its own choice.
+
 ## 0.57.0
 
 ### Minor Changes

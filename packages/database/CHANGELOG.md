@@ -1,5 +1,17 @@
 # @texivora/database
 
+## 0.36.0
+
+### Minor Changes
+
+- c658cd1: See in the notifications what an agent saved by itself: a theme, an app or a plugin, with the names of what changed and what the agent says you asked for. A pop-up says so while you are in Studio, which shows the new version. A page you have open stays as it is until you open it again.
+
+## 0.35.0
+
+### Minor Changes
+
+- 30d429a: Choose how much agents do by themselves: always make drafts, make drafts unless you say otherwise, or work directly. Each workspace and project can have its own choice.
+
 ## 0.34.7
 
 ### Patch Changes

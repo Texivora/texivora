@@ -1,5 +1,25 @@
 # @texivora/icons-plugin
 
+## 0.9.5
+
+### Patch Changes
+
+- Updated dependencies [c987afe]
+  - @texivora/kernel@0.59.0
+
+## 0.9.4
+
+### Patch Changes
+
+- ebe556c: Add icon packs with very large icons, such as Devicon and Noto. An icon that is too large is left out, instead of the whole pack being refused. Agents also learn about the theme button that goes back to the device's setting.
+
+## 0.9.3
+
+### Patch Changes
+
+- Updated dependencies [30d429a]
+  - @texivora/kernel@0.58.0
+
 ## 0.9.2
 
 ### Patch Changes

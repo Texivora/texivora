@@ -1,5 +1,69 @@
 # @texivora/backend
 
+## 0.84.1
+
+### Patch Changes
+
+- fc1f26a: Refuse an open icon pack when none of its icons can be used, and say that icons can be left out because they are too large.
+
+## 0.84.0
+
+### Minor Changes
+
+- c658cd1: See in the notifications what an agent saved by itself: a theme, an app or a plugin, with the names of what changed and what the agent says you asked for. A pop-up says so while you are in Studio, which shows the new version. A page you have open stays as it is until you open it again.
+
+### Patch Changes
+
+- Updated dependencies [c658cd1]
+  - @texivora/database@0.36.0
+  - @texivora/theme-import@0.5.13
+
+## 0.83.1
+
+### Patch Changes
+
+- Updated dependencies [ff0661a]
+  - @texivora/theme-import@0.5.12
+
+## 0.83.0
+
+### Minor Changes
+
+- c987afe: Let an agent save its own drafts, when you ask it to or chose so in Settings. What it deletes from a project, what your visitors would see at once, and what would replace newer work of yours still wait for you, and it never publishes a site.
+
+### Patch Changes
+
+- Updated dependencies [c987afe]
+  - @texivora/kernel@0.59.0
+  - @texivora/page-renderer@0.20.2
+  - @texivora/queries@0.10.16
+  - @texivora/theme-import@0.5.11
+  - @texivora/icons-plugin@0.9.5
+
+## 0.82.1
+
+### Patch Changes
+
+- ebe556c: Add icon packs with very large icons, such as Devicon and Noto. An icon that is too large is left out, instead of the whole pack being refused. Agents also learn about the theme button that goes back to the device's setting.
+- Updated dependencies [ebe556c]
+  - @texivora/icons-plugin@0.9.4
+
+## 0.82.0
+
+### Minor Changes
+
+- 30d429a: Choose how much agents do by themselves: always make drafts, make drafts unless you say otherwise, or work directly. Each workspace and project can have its own choice.
+
+### Patch Changes
+
+- Updated dependencies [30d429a]
+  - @texivora/database@0.35.0
+  - @texivora/kernel@0.58.0
+  - @texivora/page-renderer@0.20.1
+  - @texivora/queries@0.10.15
+  - @texivora/theme-import@0.5.10
+  - @texivora/icons-plugin@0.9.3
+
 ## 0.81.0
 
 ### Minor Changes

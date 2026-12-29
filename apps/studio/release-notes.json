@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.110.1",
+    "changes": [
+      "Studio now refuses to open an icon pack if none of its icons can be used.",
+      "It explains that icons can be left out because they are too large."
+    ]
+  },
+  {
+    "version": "0.110.0",
+    "changes": [
+      "Agents can now save a theme, an app, or a plugin on their own, and notifications will show what changed and what the agent asked for.",
+      "A pop‑up appears in Studio whenever an agent saves something, displaying the new version information.",
+      "Saved themes, apps, or plugins only show up in notifications; a page you had open remains unchanged until you reopen it.",
+      "Users can instantly see that an agent has made a change through the notification pop‑up rather than waiting for a full update."
+    ]
+  },
+  {
+    "version": "0.109.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.108.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.107.0",
     "changes": [
       "Visitors can now toggle the site between light and dark modes.",
