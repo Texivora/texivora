@@ -105,6 +105,7 @@ const makeMembers = Effect.gen(function* () {
           id: crypto.randomUUID(),
           actorId,
           workspaceId,
+          memberId: userId,
           operation: 'workspace.member_removed',
           executionId: execution.id,
         }),

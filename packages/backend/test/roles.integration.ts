@@ -378,6 +378,20 @@ describe('project roles', () => {
       email: `${ids.owner}@example.test`,
     }).invite(second.id, `${ids.editor}@example.test`, 'designer');
     const designs = { id: project.id, name: 'Shared', role: 'editor' };
+    // What they can open in another workspace is not this owner's to take.
+    await db.insert(applicationGrants).values({
+      applicationId: other.project.id,
+      userId: ids.editor,
+      role: 'viewer',
+    });
+    const elsewhere = await createProjects(db, other.ids.owner).createProject(
+      other.workspace.id,
+      { name: 'Elsewhere', description: '', start: 'web-app-with-backend' },
+    );
+    const otherInvitation = await createSharing(db, {
+      id: other.ids.owner,
+      email: `${other.ids.owner}@example.test`,
+    }).invite(elsewhere.id, `${ids.editor}@example.test`, 'viewer');
 
     expect(await members.listMembers(workspace.id)).toHaveLength(4);
     expect(await members.listMembers(workspace.id)).toEqual(
@@ -413,16 +427,29 @@ describe('project roles', () => {
     expect(await members.listMembers(workspace.id)).toHaveLength(3);
     expect(
       await createManagement(db, ids.editor).listApplications(),
-    ).toHaveLength(0);
-    await expect(
-      createSharing(db, {
-        id: ids.editor,
-        email: `${ids.editor}@example.test`,
-      }).accept(token),
-    ).rejects.toMatchObject({ code: 'access_denied' });
+    ).toMatchObject([{ id: other.project.id }]);
+    const removed = createSharing(db, {
+      id: ids.editor,
+      email: `${ids.editor}@example.test`,
+    });
+    await expect(removed.accept(token)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await removed.accept(otherInvitation.token);
     expect(
       await createMembers(db, other.ids.owner).listMembers(other.workspace.id),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
+    expect(
+      await db
+        .select({ memberId: auditEvents.memberId })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.workspaceId, workspace.id),
+            eq(auditEvents.operation, 'workspace.member_removed'),
+          ),
+        ),
+    ).toEqual([{ memberId: ids.editor }]);
   });
 
   it('keeps the role and recipient of a sent invitation fixed', async () => {

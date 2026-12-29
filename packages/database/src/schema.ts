@@ -904,6 +904,8 @@ export const auditEvents = sqliteTable(
       .default(sql`(unixepoch() * 1000)`),
     /** The agent that did it for the actor, when one did. */
     agentId: text('agent_id'),
+    /** The person it was done to, such as a member who was removed. */
+    memberId: text('member_id'),
   },
   (table) => [
     index('audit_workspace_idx').on(table.workspaceId, table.createdAt),
