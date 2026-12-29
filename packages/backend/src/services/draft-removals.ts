@@ -41,6 +41,7 @@ import {
 } from './draft-store';
 import { joinedVariables, variableVersion } from './draft-variables';
 import { Execution } from './execution';
+import { Locks } from './locks';
 import { savedComponents } from './saved-components';
 import { appPages, savedPages } from './saved-pages';
 import { Storage } from './storage';
@@ -129,6 +130,7 @@ const makeDraftRemovals = Effect.gen(function* () {
   const execution = yield* Execution;
   const variablesService = yield* Variables;
   const draftItems = yield* DraftItems;
+  const locksService = yield* Locks;
   const draftData = yield* DraftData;
   const draftCollections = yield* DraftCollections;
   const { scope, retried } = store;
@@ -607,6 +609,11 @@ const makeDraftRemovals = Effect.gen(function* () {
         if (kind === 'page') {
           yield* requirePage(projectId, draft.app.id, pages, removed);
         }
+
+        yield* locksService.requireKept(projectId, {
+          removed: [id],
+          components: (all) => all.filter((item) => item.id !== id),
+        });
 
         const [used] = yield* usersOf(projectId, [removal], {
           appId: draft.app.id,

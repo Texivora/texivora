@@ -233,6 +233,22 @@ const memberCalls = {
     list: () => operations.members.list({ workspaceId: id }),
     remove: () => operations.members.remove({ workspaceId: id, userId: id }),
   },
+  locks: {
+    list: () => operations.locks.list({ projectId: id }),
+    set: () =>
+      operations.locks.set({
+        projectId: id,
+        resourceId: id,
+        elementId: 'footer',
+        groups: ['text'],
+      }),
+    lift: () =>
+      operations.locks.lift({
+        projectId: id,
+        resourceId: id,
+        elementId: 'footer',
+      }),
+  },
   roles: {
     list: () => operations.roles.list({ workspaceId: id }),
     create: () => operations.roles.create({ workspaceId: id, role }),

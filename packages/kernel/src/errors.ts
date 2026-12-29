@@ -90,6 +90,31 @@ export class RoleError extends createPlatformError({
       })[reason],
   ) {}
 
+/** A change that would not keep something as it was locked. */
+export class LockedError extends createPlatformError({
+  code: 'locked',
+  status: 409,
+})
+  .defineContext(z.object({ name: z.string() }))
+  .implement(
+    ({ name }) =>
+      `The owner of this workspace locked “${name}”, and this would change it.`,
+  ) {}
+
+/** A lock could not be set. */
+export class LockError extends createPlatformError({
+  code: 'lock_failed',
+  status: 409,
+})
+  .defineContext(z.object({ reason: z.enum(['missing', 'limit']) }))
+  .implement(
+    ({ reason }) =>
+      ({
+        missing: 'This element is not saved yet, or it was deleted.',
+        limit: 'This project has too many locks. Lift one first.',
+      })[reason],
+  ) {}
+
 /** Another page of the same project already uses the requested URL slug. */
 export class PageSlugTakenError extends createPlatformError({
   code: 'page_slug_taken',

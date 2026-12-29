@@ -147,6 +147,8 @@ export {
   ItemReferenceMissingError,
   ItemSlugTakenError,
   LastPartError,
+  LockError,
+  LockedError,
   PageDataBrokenError,
   PageDataLimitError,
   PageEditError,
@@ -205,6 +207,14 @@ export {
   nodeArticle,
   type ReadLink,
 } from './linked-nodes';
+export {
+  brokenCopy,
+  brokenLock,
+  type ElementLock,
+  lockedGroups,
+  type PropertyGroup,
+  propertyGroup,
+} from './locks';
 export { mapActions, nodeActions } from './node-actions';
 export type { PageAppearance, PageHover } from './page-appearance';
 export {

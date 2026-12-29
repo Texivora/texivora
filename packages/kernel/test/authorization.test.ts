@@ -13,6 +13,7 @@ describe('project roles', () => {
     const owners: ProjectAction[] = [
       'project.manage',
       'project.share',
+      'locks.edit',
       'site.address',
     ];
 

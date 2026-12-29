@@ -31,6 +31,7 @@ import {
   getIconInput,
   getInvitationInput,
   getItemInput,
+  getLockInput,
   getMemberInput,
   getPageInput,
   getPartInput,
@@ -397,6 +398,18 @@ export const listWorkspaceMembers = createServerFn({ method: 'GET' })
 export const removeWorkspaceMember = createServerFn({ method: 'POST' })
   .validator(getMemberInput('remove'))
   .handler(({ data }) => getOperations().members.remove(data));
+
+export const listLocks = createServerFn({ method: 'GET' })
+  .validator(getLockInput('list'))
+  .handler(({ data }) => getOperations().locks.list(data));
+
+export const setLock = createServerFn({ method: 'POST' })
+  .validator(getLockInput('set'))
+  .handler(({ data }) => getOperations().locks.set(data));
+
+export const liftLock = createServerFn({ method: 'POST' })
+  .validator(getLockInput('lift'))
+  .handler(({ data }) => getOperations().locks.lift(data));
 
 export const listWorkspaceRoles = createServerFn({ method: 'GET' })
   .validator(getRoleInput('list'))

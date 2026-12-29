@@ -63,6 +63,7 @@ export function PageCanvas({
   interactive = true,
   surfaceRef,
   dataPage,
+  isTextLocked,
   propsEditor,
   elementPanel,
   onElementPanel,
@@ -76,6 +77,8 @@ export function PageCanvas({
   /** The copy whose elements are being edited, which keeps the action bar. */
   openCopy?: CopyNode | undefined;
   dataPage?: ScopedPage | undefined;
+  /** Whether the words of an element cannot be edited. */
+  isTextLocked?: ((id: string) => boolean) | undefined;
   selectedId: string;
   preview: boolean;
   onSelect: (id: string, additive?: boolean) => void;
@@ -269,7 +272,10 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               choose(node.id);
-              setEditingId(node.id);
+
+              if (!isTextLocked?.(node.id)) {
+                setEditingId(node.id);
+              }
 
               return;
             }

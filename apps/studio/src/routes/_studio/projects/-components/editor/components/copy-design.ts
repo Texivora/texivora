@@ -46,6 +46,7 @@ export function useCopyDesign({
   componentId,
   copyId,
   autosaves,
+  allows,
   record,
 }: {
   projectId: string;
@@ -55,6 +56,8 @@ export function useCopyDesign({
   componentId: string | undefined;
   copyId: string | undefined;
   autosaves: boolean;
+  /** Whether the component may become this, or says why it may not. */
+  allows: (changed: Component) => boolean;
   /** Hears what each change replaces, as a step to undo. */
   record: (replaced: ComponentVersion) => void;
 }) {
@@ -101,16 +104,22 @@ export function useCopyDesign({
   function edit(next: Partial<Pick<Component, 'design' | 'props'>>) {
     const replaced = latest(componentId);
 
-    if (replaced && !dequal({ ...replaced, ...next }, replaced)) {
-      record(replaced);
-      change(componentId, next);
+    if (!replaced || dequal({ ...replaced, ...next }, replaced)) {
+      return true;
     }
+
+    if (!allows({ ...replaced, ...next })) {
+      return false;
+    }
+
+    record(replaced);
+    change(componentId, next);
+
+    return true;
   }
 
   function commit(design: PageDocument) {
-    edit({ design });
-
-    return true;
+    return edit({ design });
   }
 
   async function persist(id: string, left: ComponentDraft, quiet: boolean) {

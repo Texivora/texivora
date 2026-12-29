@@ -12,6 +12,7 @@ import { feedback } from './feedback';
 import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
+import { locks } from './locks';
 import { members } from './members';
 import { notes } from './notes';
 import { pages } from './pages';
@@ -40,6 +41,7 @@ export const operations = {
   items,
   domains,
   redirects,
+  locks,
   roles,
   drafts,
   feedback,

@@ -10,6 +10,7 @@ import { dequal } from 'dequal';
 import { Component as ComponentIcon, PencilRuler } from 'lucide-react';
 import { notify } from '../../../../-utils/notify';
 import { useComponents, useSaveComponents } from '../../../-hooks/components';
+import { useLocks } from '../../../-hooks/locks';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { BarButton } from '../bar-button';
 import { usePageSource } from '../states/source';
@@ -41,7 +42,8 @@ export function ComponentActions({ node }: { node: PageNode }) {
 /** Makes a component of the element; a copy takes its place. */
 function MakeComponent({ node }: { node: PageNode }) {
   const source = usePageSource();
-  const { partId } = pageRoute.useParams();
+  const { partId, pageId } = pageRoute.useParams();
+  const locks = useLocks(pageId);
   const { document: components, loaded } = useComponents();
   const save = useSaveComponents();
   const parent = source?.document.nodes.find(
@@ -75,6 +77,11 @@ function MakeComponent({ node }: { node: PageNode }) {
     if (!made) {
       notify.error('Component not made', 'This element cannot be one.');
 
+      return;
+    }
+
+    // Before the component is saved, which the page would then not have.
+    if (!locks.keeps(source.document, made.page)) {
       return;
     }
 

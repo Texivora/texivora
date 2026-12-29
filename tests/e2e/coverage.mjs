@@ -44,6 +44,11 @@ export const coverage = {
   'collection-lists.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
   ],
+  // Every save checks the locks, so what checks them is not claimed here.
+  'locks.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/element-lock.tsx',
+    'packages/backend/src/private/operations/locks.ts',
+  ],
   'page-images.spec.ts': contentDrop,
   'text-links.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',

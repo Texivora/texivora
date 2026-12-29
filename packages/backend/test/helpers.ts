@@ -26,6 +26,7 @@ import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
+import { Locks } from '../src/services/locks';
 import { Members } from '../src/services/members';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
@@ -132,7 +133,7 @@ function servicesFor(
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
-    Layer.provideMerge(Variables.layer),
+    Layer.provideMerge(Layer.mergeAll(Variables.layer, Locks.layer)),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -206,6 +207,15 @@ export function createRoles(db: DatabaseClient, actorId: string) {
   );
 }
 
+export function createLocks(db: DatabaseClient, actorId: string) {
+  return promised(
+    Locks.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
+}
+
 export function createMembers(db: DatabaseClient, actorId: string) {
   return promised(
     Members.use(Effect.succeed),
@@ -268,13 +278,20 @@ export function createAppDrafts(
   return forAgent(AppDrafts.use(Effect.succeed), db, actorId, agentId);
 }
 
-export function createAppEdits(db: DatabaseClient, actorId: string) {
-  return promised(
-    AppEdits.use(Effect.succeed),
-    db,
-    { id: actorId },
-    crypto.randomUUID(),
-  );
+export function createAppEdits(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(AppEdits.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftRemovals(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftRemovals.use(Effect.succeed), db, actorId, agentId);
 }
 
 export function createDraftData(

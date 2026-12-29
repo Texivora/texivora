@@ -18,6 +18,8 @@ export const projectAction = z.enum([
   'project.manage',
   /** Invite people, and choose their roles. */
   'project.share',
+  /** Lock elements and lift locks, which hold for everyone who cannot. */
+  'locks.edit',
   'pages.edit',
   'components.edit',
   'theme.edit',
@@ -60,12 +62,14 @@ export const draftActions = [
 
 /**
  * What a role that a workspace makes itself can be given. Everyone in a
- * project can open it, and managing or sharing one stays with the owner.
+ * project can open it. Managing or sharing one, and locks, stay with the
+ * owner.
  */
 export const grantableAction = projectAction.exclude([
   'project.view',
   'project.manage',
   'project.share',
+  'locks.edit',
 ]);
 export type GrantableAction = z.infer<typeof grantableAction>;
 

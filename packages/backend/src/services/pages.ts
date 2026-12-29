@@ -42,9 +42,11 @@ import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
 import { type ChangedPage, Components } from './components';
 import { Database } from './database';
+import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
+import { Locks } from './locks';
 import { hasProjectPermission } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
 import { activeAppPart } from './parts';
@@ -68,6 +70,7 @@ const makePages = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
   const componentsService = yield* Components;
+  const locksService = yield* Locks;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -319,7 +322,8 @@ const makePages = Effect.gen(function* () {
   });
 
   /**
-   * Checks that pages of an app only show data and components they can reach.
+   * Checks that pages of an app keep what is locked, and only show data and
+   * components they can reach.
    * What a page already had stays, even if it could not be chosen now. The
    * guard holds for as long as that is still so, and `expanded` are the pages
    * with their copies drawn.
@@ -406,13 +410,21 @@ const makePages = Effect.gen(function* () {
       pages,
       drafted,
     );
+    const locksKept = yield* locksService.requireKept(projectId, {
+      changes: pages,
+      ...(drafted && {
+        removed: drafted.removed.map(({ id }) => id),
+        components: (saved) =>
+          joinedComponents(saved, drafted.components, drafted.removed),
+      }),
+    });
     const validVariables =
       revision === 0
         ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
         : sql`EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId} AND revision = ${revision})`;
 
     return {
-      guard: sql`${validVariables} AND ${copies.guard}`,
+      guard: sql`${validVariables} AND ${copies.guard} AND ${locksKept}`,
       expanded: copies.expanded,
     };
   });
@@ -601,6 +613,9 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
+    const locksKept = yield* locksService.requireKept(projectId, {
+      removed: [pageId],
+    });
     // Without its own Not found or Error page, a site shows the default one.
     // An app keeps at least one other page.
     const role = current.document.role ?? 'page';
@@ -610,7 +625,7 @@ const makePages = Effect.gen(function* () {
         : sql`TRUE`;
 
     yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest}`,
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest} AND ${locksKept}`,
       [
         db
           .update(projectPages)

@@ -53,3 +53,31 @@ export const roleRules = sqliteTable(
     }),
   ],
 );
+
+/**
+ * What to leave as it is of an element, and of everything inside it. It is
+ * apart from the page, so that no save of the page can lift it. The migration
+ * also ties each one to its project and to who set it.
+ */
+export const locks = sqliteTable(
+  'locks',
+  {
+    /** Another one whenever the lock changes. */
+    id: text().primaryKey(),
+    applicationId: text('application_id').notNull(),
+    /** The page, or the component, that the element is in. */
+    resourceId: text('resource_id').notNull(),
+    elementId: text('element_id').notNull(),
+    groups: text('property_groups', { mode: 'json' })
+      .$type<string[]>()
+      .notNull(),
+    setBy: text('set_by').notNull(),
+  },
+  (table) => [
+    uniqueIndex('locks_element_idx').on(
+      table.applicationId,
+      table.resourceId,
+      table.elementId,
+    ),
+  ],
+);

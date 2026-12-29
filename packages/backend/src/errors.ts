@@ -20,6 +20,8 @@ import type {
   ItemIncompleteError,
   ItemReferenceMissingError,
   ItemSlugTakenError,
+  LockError,
+  LockedError,
   PageDataBrokenError,
   PageDataLimitError,
   PageEditError,
@@ -140,6 +142,8 @@ export type BackendError =
   | PayloadTooLargeError
   | PluginInUseError
   | RevisionConflictError
+  | LockedError
+  | LockError
   | RoleError
   | ScreenshotError
   | SiteDomainError

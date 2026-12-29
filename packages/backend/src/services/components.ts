@@ -26,6 +26,7 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
+import { Locks } from './locks';
 import { hasProjectPermission } from './ownership';
 import { savedComponents, writeComponents } from './saved-components';
 import { Variables } from './variables';
@@ -59,6 +60,7 @@ const makeComponents = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
+  const locksService = yield* Locks;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -133,6 +135,9 @@ const makeComponents = Effect.gen(function* () {
     }
 
     const components = keepComponentScopes(document, apps);
+    const locksKept = yield* locksService.requireKept(projectId, {
+      components: () => components.components,
+    });
     const [previous] = yield* database.query(() =>
       db
         .select({
@@ -154,7 +159,7 @@ const makeComponents = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'components.edit')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'components.edit')} AND ${locksKept} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
           ...writeComponents(db, {
             projectId,

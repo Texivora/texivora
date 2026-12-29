@@ -58,6 +58,7 @@ export function EditorCanvas({
     edits,
     selection,
     actions,
+    locks,
     placement,
     onSelection,
   } = editor;
@@ -138,6 +139,7 @@ export function EditorCanvas({
               ? undefined
               : (drop, id) => void placement.dropCollection(drop, id)
           }
+          isTextLocked={(id) => locks.isLocked(edits.source, id, 'text')}
           onChange={controls.onChange}
           onSelect={disabled ? () => undefined : selection.select}
           onFollow={follow}

@@ -6,6 +6,7 @@ import {
 import { dequal } from 'dequal';
 import { useLayoutEffect, useRef } from 'react';
 import { hasOpenDialog } from '../../../../-utils/keybindings';
+import type { useLocks } from '../../../-hooks/locks';
 import type { PageVersion } from '../../../-utils/history';
 import {
   editOpenCopy,
@@ -29,6 +30,7 @@ export function useEdits({
   sizes,
   copy,
   history,
+  locks,
   selectedIds,
   onSelection,
 }: {
@@ -37,6 +39,7 @@ export function useEdits({
   sizes: SizePreview;
   copy: SelectedCopy;
   history: EditHistory;
+  locks: ReturnType<typeof useLocks>;
   selectedIds: string[];
   onSelection: (ids: string[]) => void;
 }) {
@@ -68,6 +71,10 @@ export function useEdits({
     // leave the history and what can be redone alone.
     if (JSON.stringify(parsed.data) === JSON.stringify(source)) {
       return true;
+    }
+
+    if (!locks.keeps(source, parsed.data)) {
+      return false;
     }
 
     if (joined) {
@@ -117,7 +124,10 @@ export function useEdits({
       }
 
       state.setError('');
-      copy.design.commit(parsed.data);
+
+      if (!copy.design.commit(parsed.data)) {
+        return false;
+      }
     }
 
     return (

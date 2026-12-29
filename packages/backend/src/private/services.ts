@@ -30,6 +30,7 @@ import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
+import { Locks } from '../services/locks';
 import { Members } from '../services/members';
 import { Notes } from '../services/notes';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
@@ -134,7 +135,7 @@ export function createServices(
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
-    Layer.provideMerge(Variables.layer),
+    Layer.provideMerge(Layer.mergeAll(Variables.layer, Locks.layer)),
     // Queries and variables read the collections they name.
     Layer.provideMerge(Collections.layer),
     // Publishing renders with the project's theme.

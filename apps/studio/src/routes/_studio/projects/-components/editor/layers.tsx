@@ -6,12 +6,13 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
-import { ChevronDown, ChevronRight, EyeOff, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, EyeOff, Layers, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { layerLabel } from '../../-utils/layer-label';
 import { canCombine } from '../../-utils/shapes';
 import { CanvasMenu, type SelectionAction } from './canvas/menu';
+import { useEditor } from './form/editor';
 import { nodeIcon } from './node-icons';
 
 const layerType = 'texivora-layer';
@@ -60,6 +61,8 @@ function LayerRow({
 }: Parameters<typeof EditorLayers>[0] & { node: PageNode; depth: number }) {
   const [expanded, setExpanded] = useState(true);
   const [renaming, setRenaming] = useState(false);
+  const { locks } = useEditor().locks;
+  const isLocked = locks.some(({ elementId }) => elementId === node.id);
   const children = props.document.nodes
     .filter((item) => item.parentId === node.id)
     .toReversed();
@@ -201,6 +204,9 @@ function LayerRow({
               >
                 {label}
               </Button>
+            )}
+            {isLocked && (
+              <Lock aria-label='Locked' className='mr-1 size-3.5 shrink-0' />
             )}
             {node.hidden && (
               <EyeOff aria-label='Hidden' className='mr-1 size-3.5 shrink-0' />
