@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -20,32 +20,64 @@ import { productionConfigApps } from './worker-config.mjs';
 export const policyCommands = [['test:scripts'], ['format:check']];
 
 /**
- * What the commit hook runs: the commands CI runs for what the commit
- * affects, chosen by the same rules. Of the browser tests it runs only those
- * that changed or claim a changed file; the push hook runs the rest.
+ * Whether these files are only text about the project. The commit hook formats
+ * them, and nothing else can fail because of them. A changelog is not, because
+ * Studio's build reads it.
  */
-export function commitCommands(projects, affected) {
-  return [
-    ...policyCommands,
-    ...checkCommands(
-      affected.packages,
-      projects,
-      affected.related ? 'staged' : undefined,
-    ),
-    ...(affected.e2e.length
-      ? [browserCommand(affected.e2e, affected.specs)]
-      : []),
-    // Last, because it replaces the builds the browser tests use.
-    ...configCommands(affected.configs),
-  ];
+export function isDocumentation(files) {
+  return files.every((file) =>
+    /(?<!CHANGELOG)\.md$|^docs\/|^\.changeset\//.test(file),
+  );
 }
 
 /**
- * The hook's environment. A browser run always starts Studio and the website,
- * whose builds contain each other's test address. It reuses builds only when
- * this commit's checks made both; an older one points at another run's port.
+ * What the commit hook runs, after it formatted and linted the staged files.
+ * It is quick, and the push hook runs the rest.
  */
-export function commitEnvironment(affected, port) {
+export function commitCommands(projects, affected) {
+  return checkCommands(affected.packages, projects, undefined, ['typecheck']);
+}
+
+/**
+ * What the push hook runs: the commands CI runs for what the push adds, chosen
+ * by the same rules. Those in `together` don't depend on each other. Two at a
+ * time is what a computer with other work on it has the memory for.
+ */
+export function pushCommands(projects, affected) {
+  return {
+    together: [
+      [
+        ...policyCommands,
+        ...checkCommands(
+          affected.packages,
+          projects,
+          affected.since,
+          packageScripts,
+        ),
+      ],
+      checkCommands(
+        affected.packages,
+        projects,
+        affected.since,
+        integrationScripts,
+      ),
+    ],
+    after: [
+      ...(affected.e2e.length
+        ? [browserCommand(affected.e2e, affected.specs)]
+        : []),
+      // Last, because it replaces the builds the browser tests use.
+      ...configCommands(affected.configs),
+    ],
+  };
+}
+
+/**
+ * The push hook's environment. A browser run always starts Studio and the website,
+ * whose builds contain each other's test address. It reuses builds only when
+ * this push's checks made both; an older one points at another run's port.
+ */
+export function pushEnvironment(affected, port) {
   const built = ['studio', 'website'].every((app) =>
     affected.packages.includes(`@texivora/${app}`),
   );
@@ -105,38 +137,35 @@ function readUnpushedFiles() {
     '--not',
     '--remotes',
   );
-  const files = [...new Set(log.split('\n').filter(Boolean))];
 
-  // As in a commit, no browser test reads what only production uses.
-  return withoutConfigs(
-    files,
-    productionConfigApps(
-      files,
-      (file) => readGitFile(`${oldest}^`, file),
-      (file) => readGitFile('HEAD', file),
-    ),
-  );
+  return [...new Set(log.split('\n').filter(Boolean))];
 }
 
-/** The specs that no earlier run passed on exactly the same files. */
-export function remainingSpecs(record, tree, specs) {
+/** Stands for every check but the browser tests, beside the specs' names. */
+const checksName = 'checks';
+
+/** What no earlier run passed on exactly the same files. */
+export function remaining(record, tree, names) {
   return record?.tree === tree
-    ? specs.filter((spec) => !record.specs.includes(spec))
-    : specs;
+    ? names.filter((name) => !record.passed?.includes(name))
+    : names;
 }
 
 /** What passed on these files, with what earlier runs passed on them. */
-export function addPassed(record, tree, specs) {
+export function addPassed(record, tree, names) {
   return {
     tree,
-    specs: [
-      ...new Set([...(record?.tree === tree ? record.specs : []), ...specs]),
+    passed: [
+      ...new Set([
+        ...(record?.tree === tree ? (record.passed ?? []) : []),
+        ...names,
+      ]),
     ],
   };
 }
 
 function passedFile() {
-  return readGit('rev-parse', '--git-path', 'browser-tests-passed.json');
+  return readGit('rev-parse', '--git-path', 'checks-passed.json');
 }
 
 function readPassed() {
@@ -145,56 +174,114 @@ function readPassed() {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 }
 
-/**
- * Remembers specs that passed on the files in the index. The tests read the
- * files on disk, so nothing is remembered when those hold anything else.
- */
-function rememberPassed(specs) {
-  const others = [
-    readGit('diff', '--name-only'),
-    readGit('ls-files', '--others', '--exclude-standard'),
-  ];
-
-  if (!specs.length || others.some(Boolean)) {
-    return;
-  }
-
+/** Remembers what passed, so that a push GitHub refused does not repeat it. */
+function rememberPassed(names) {
   writeFileSync(
     passedFile(),
-    JSON.stringify(addPassed(readPassed(), readGit('write-tree'), specs)),
+    JSON.stringify(
+      addPassed(readPassed(), readGit('rev-parse', 'HEAD^{tree}'), names),
+    ),
   );
 }
 
-/**
- * The browser tests of what a push adds. A stacked PR is not checked in CI, so
- * this is where its whole browser suite runs. It leaves out what the commit
- * hook, or a push that GitHub refused, already passed on the same files.
- */
-function runPushTests(run) {
-  const suites = readSuites();
-  const specs = remainingSpecs(
-    readPassed(),
-    readGit('rev-parse', 'HEAD^{tree}'),
-    selectSpecs(readUnpushedFiles(), readWorkspace(), suites),
-  );
+/** What the unpushed commits affect. */
+function readPushAffected() {
+  const oldest = readUnpushedCommits().at(-1);
+  const changed = readUnpushedFiles();
 
-  if (!specs.length) {
+  if (!oldest || isDocumentation(changed)) {
+    return undefined;
+  }
+
+  const configs = productionConfigApps(
+    changed,
+    (file) => readGitFile(`${oldest}^`, file),
+    (file) => readGitFile('HEAD', file),
+  );
+  // No other check reads what only production uses.
+  const files = withoutConfigs(changed, configs);
+  const workspace = readWorkspace();
+  const suites = readSuites();
+  const specs = selectSpecs(files, workspace, suites);
+
+  return {
+    ...resolveAffected(files, workspace),
+    configs,
+    e2e: specApps(specs, suites),
+    specs,
+    since: runsRelatedTests(files, workspace) ? `${oldest}^` : undefined,
+  };
+}
+
+/**
+ * Checks what a push adds. A stacked PR is not checked in CI, so this is where
+ * all of its checks run.
+ */
+async function runPushChecks(pnpm) {
+  const found = readPushAffected();
+
+  if (!found) {
+    return 0;
+  }
+
+  const tree = readGit('rev-parse', 'HEAD^{tree}');
+  const names = remaining(readPassed(), tree, [checksName, ...found.specs]);
+
+  if (!names.length) {
     return 0;
   }
 
   if (readGit('status', '--porcelain', '--untracked-files=no')) {
     throw new Error(
-      'Commit or stash your changes first: the browser tests run on the files on disk.',
+      'Commit or stash your changes first: the checks run on the files on disk.',
     );
   }
 
-  const status = runCommands(
-    [browserCommand(specApps(specs, suites), specs)],
-    run,
-  );
+  const specs = found.specs.filter((spec) => names.includes(spec));
+  const isChecked = !names.includes(checksName);
+  const affected = {
+    ...found,
+    ...(isChecked && { packages: [], configs: [] }),
+    specs,
+    e2e: specApps(specs, readSuites()),
+  };
+  const env = {
+    ...process.env,
+    ...pushEnvironment(affected, await findBrowserPort(browserWorkers())),
+  };
+
+  if (affected.e2e.length) {
+    // Before the minutes of other checks, rather than after them.
+    const status = run(
+      pnpm,
+      ['exec', 'node', 'scripts/check-browser.mjs'],
+      env,
+    );
+
+    if (status !== 0) {
+      return status;
+    }
+  }
+
+  const { together, after } = pushCommands(readProjects(), affected);
+
+  if (!isChecked) {
+    const status = await runTogether(together, (command, isShown) =>
+      start(pnpm, command, env, isShown),
+    );
+
+    if (status !== 0) {
+      return status;
+    }
+  }
+
+  const status = runCommands(after, (command) => run(pnpm, command, env));
 
   if (status === 0) {
-    rememberPassed(specs);
+    rememberPassed(names);
+  } else if (!isChecked && !affected.configs.length) {
+    // Only a browser test failed.
+    rememberPassed([checksName]);
   }
 
   return status;
@@ -205,8 +292,7 @@ const packageScripts = ['typecheck', 'test', 'build'];
 
 /**
  * Package checks. With `changed`, unit and integration tests run only when
- * they import a changed file: 'staged' compares with the index, as the commit
- * hook does, and a commit compares with where the branch left it, as CI does.
+ * they import a file that changed since that commit.
  * CI runs `scripts` in two parts, on a machine each.
  */
 export function checkCommands(
@@ -241,11 +327,7 @@ export function checkCommands(
         '--if-present',
         script,
         ...(changed && script.startsWith('test')
-          ? [
-              '--changed',
-              ...(changed === 'staged' ? [] : [changed]),
-              '--passWithNoTests',
-            ]
+          ? ['--changed', changed, '--passWithNoTests']
           : []),
       ]);
     }
@@ -302,25 +384,71 @@ export function runCommands(commands, run) {
   return 0;
 }
 
+/**
+ * Runs lists of commands at the same time, each in order. After a failure no
+ * list starts another command, and what already runs ends first. The first list shows what it does as it goes.
+ */
+export async function runTogether(lists, start) {
+  let failed = 0;
+
+  await Promise.all(
+    lists.map(async (commands, index) => {
+      for (const command of commands) {
+        if (failed) {
+          return;
+        }
+
+        const status = await start(command, index === 0);
+
+        if (status !== 0) {
+          failed ||= status ?? 1;
+        }
+      }
+    }),
+  );
+
+  return failed;
+}
+
+function run(pnpm, command, env) {
+  return spawnSync(process.execPath, [pnpm, ...command], {
+    stdio: 'inherit',
+    env,
+  }).status;
+}
+
+/** One that is not shown prints everything once it ends, to keep it together. */
+function start(pnpm, command, env, isShown) {
+  return new Promise((resolve) => {
+    const output = [];
+    const child = spawn(process.execPath, [pnpm, ...command], {
+      stdio: isShown ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+      env,
+    });
+    child.stdout?.on('data', (data) => output.push(data));
+    child.stderr?.on('data', (data) => output.push(data));
+    child.on('error', () => resolve(1));
+    child.on('close', (status) => {
+      process.stdout.write(Buffer.concat(output));
+      resolve(status);
+    });
+  });
+}
+
 function readCommitAffected() {
   const staged = readStagedFiles();
-  const configs = productionConfigApps(
-    staged,
-    (file) => readGitFile('HEAD', file),
-    (file) => readGitFile('', file),
-  );
-  const files = withoutConfigs(staged, configs);
-  const workspace = readWorkspace();
-  const suites = readSuites();
-  const specs = selectSpecs(files, workspace, suites, { scope: 'claimed' });
 
-  return {
-    ...resolveAffected(files, workspace),
-    configs,
-    e2e: specApps(specs, suites),
-    specs,
-    related: runsRelatedTests(files, workspace),
-  };
+  return resolveAffected(
+    withoutConfigs(
+      staged,
+      productionConfigApps(
+        staged,
+        (file) => readGitFile('HEAD', file),
+        (file) => readGitFile('', file),
+      ),
+    ),
+    readWorkspace(),
+  );
 }
 
 async function main() {
@@ -331,7 +459,6 @@ async function main() {
   }
 
   const mode = process.argv[2];
-  const affected = mode === 'commit' ? readCommitAffected() : undefined;
   const packageCommands = (scripts) =>
     checkCommands(
       JSON.parse(process.env.PACKAGES ?? '[]'),
@@ -350,17 +477,11 @@ async function main() {
       ),
     ],
     config: () => configCommands(JSON.parse(process.env.CONFIGS ?? '[]')),
-    commit: () => commitCommands(readProjects(), affected),
+    commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 
   if (mode === 'push') {
-    process.exitCode = runPushTests(
-      (command) =>
-        spawnSync(process.execPath, [pnpm, ...command], {
-          stdio: 'inherit',
-          env: { ...process.env, CI: 'true' },
-        }).status,
-    );
+    process.exitCode = await runPushChecks(pnpm);
 
     return;
   }
@@ -369,24 +490,9 @@ async function main() {
     throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}|push>`);
   }
 
-  const commands = modes[mode]();
-  const env = affected
-    ? {
-        ...process.env,
-        ...commitEnvironment(affected, await findBrowserPort(browserWorkers())),
-      }
-    : process.env;
-
-  process.exitCode = runCommands(
-    commands,
-    (command) =>
-      spawnSync(process.execPath, [pnpm, ...command], { stdio: 'inherit', env })
-        .status,
+  process.exitCode = runCommands(modes[mode](), (command) =>
+    run(pnpm, command, process.env),
   );
-
-  if (affected && process.exitCode === 0) {
-    rememberPassed(affected.specs);
-  }
 }
 
 if (

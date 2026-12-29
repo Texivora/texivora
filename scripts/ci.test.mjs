@@ -7,11 +7,14 @@ import {
   browserCommand,
   checkCommands,
   commitCommands,
-  commitEnvironment,
   configCommands,
+  isDocumentation,
   policyCommands,
-  remainingSpecs,
+  pushCommands,
+  pushEnvironment,
+  remaining,
   runCommands,
+  runTogether,
 } from './ci.mjs';
 import { readProjects } from './tag-releases.mjs';
 
@@ -300,24 +303,60 @@ test('propagates failures and stops subsequent validation commands', () => {
   );
 });
 
-test('the commit hook runs the commands CI does for what it affects', () => {
+test('of commands that run together, a failure stops what has not started', async () => {
+  const visited = [];
+  const status = await runTogether(
+    [
+      [['first'], ['failed'], ['never']],
+      [['slow'], ['also never']],
+    ],
+    async ([name]) => {
+      visited.push(name);
+      await new Promise((resolve) => {
+        setTimeout(resolve, name === 'slow' ? 50 : 1);
+      });
+
+      return name === 'failed' ? 7 : 0;
+    },
+  );
+
+  assert.equal(status, 7);
+  assert.deepEqual(visited.sort(), ['failed', 'first', 'slow']);
+  assert.equal(await runTogether([[], [['spawn']]], async () => null), 1);
+  assert.equal(await runTogether([[], []], async () => 0), 0);
+});
+
+test('a commit checks types, and a push runs what CI does for what it adds', () => {
   const names = projects.map(({ name }) => name);
 
   assert.deepEqual(
-    commitCommands(projects, {
-      packages: names,
-      e2e: ['studio', 'website'],
-      configs: [],
-    }),
-    [
-      ...policyCommands,
-      ...checkCommands(names, projects),
-      browserCommand(['studio', 'website']),
-    ],
+    commitCommands(projects, { packages: names }),
+    checkCommands(names, projects, undefined, ['typecheck']),
   );
-  // A browser run reuses only builds this commit's checks made.
+  assert.deepEqual(commitCommands(projects, { packages: [] }), []);
+
+  const everything = pushCommands(projects, {
+    packages: names,
+    e2e: ['studio', 'website'],
+    configs: ['sites'],
+  });
+
+  assert.deepEqual(everything.after, [
+    browserCommand(['studio', 'website']),
+    ...configCommands(['sites']),
+  ]);
+  assert.deepEqual(everything.together[0].slice(0, 2), policyCommands);
+  // Nothing that CI runs is missing.
+  assert.deepEqual(
+    everything.together.flat().slice(2).map(String).sort(),
+    checkCommands(names, projects).map(String).sort(),
+  );
+  assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));
+  assert.ok(!isDocumentation(['README.md', 'package.json']));
+  assert.ok(!isDocumentation(['apps/studio/CHANGELOG.md']));
+  // A browser run reuses only builds this push's checks made.
   assert.equal(
-    commitEnvironment(
+    pushEnvironment(
       {
         packages: ['@texivora/studio', '@texivora/website'],
         e2e: ['studio'],
@@ -327,42 +366,40 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     'true',
   );
   assert.equal(
-    commitEnvironment({ packages: [], e2e: ['website'] }, 20000)
+    pushEnvironment({ packages: [], e2e: ['website'] }, 20000)
       .BROWSER_REUSE_BUILD,
     'false',
   );
   // The other app's build on disk would point at an earlier run's servers.
   assert.equal(
-    commitEnvironment(
+    pushEnvironment(
       { packages: ['@texivora/website'], e2e: ['website'] },
       20000,
     ).BROWSER_REUSE_BUILD,
     'false',
   );
   // The builds point at the servers the browser tests start.
-  const environment = commitEnvironment({ packages: names, e2e: [] }, 20000);
+  const environment = pushEnvironment({ packages: names, e2e: [] }, 20000);
   assert.equal(environment.BROWSER_PORT, '20000');
   assert.equal(environment.VITE_STUDIO_URL, 'http://localhost:20000');
   assert.equal(environment.VITE_WEBSITE_URL, 'http://localhost:20001');
   // Only modules changed: tests run when they import one, and the browser
   // runs the chosen specs by path.
-  const related = commitCommands(projects, {
+  const { together, after } = pushCommands(projects, {
     packages: names,
     e2e: ['studio'],
     specs: ['editor.spec.ts'],
     configs: [],
-    related: true,
+    since: 'abc123',
   });
-  assert.deepEqual(related, [
-    ...policyCommands,
-    ...checkCommands(names, projects, 'staged'),
-    browserCommand(['studio'], ['editor.spec.ts']),
-  ]);
+  const related = together.flat();
+  assert.deepEqual(after, [browserCommand(['studio'], ['editor.spec.ts'])]);
   assert.ok(
     related.some(
       (command) =>
         command.includes('test') &&
-        command.at(-2) === '--changed' &&
+        command.at(-3) === '--changed' &&
+        command.at(-2) === 'abc123' &&
         command.at(-1) === '--passWithNoTests',
     ),
   );
@@ -370,21 +407,6 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     'test:e2e',
     'tests/e2e/editor.spec.ts',
   ]);
-  assert.ok(
-    checkCommands(names, projects, 'abc123').some((command) =>
-      command.join(' ').includes('--changed abc123'),
-    ),
-  );
-  // Docs alone run only the repository's own checks.
-  assert.deepEqual(
-    commitCommands(projects, { packages: [], e2e: [], configs: [] }),
-    policyCommands,
-  );
-  // A production config is tried out instead of tested.
-  assert.deepEqual(
-    commitCommands(projects, { packages: [], e2e: [], configs: ['sites'] }),
-    [...policyCommands, ...configCommands(['sites'])],
-  );
   // A check added to the workflow itself would be missing from the hook.
   assert.deepEqual(
     [...workflow.matchAll(/run: (pnpm (?!release:|exec ).*)/g)].map(
@@ -401,21 +423,21 @@ test('the commit hook runs the commands CI does for what it affects', () => {
   );
 });
 
-test('a push runs only the browser tests that the same files have not passed', () => {
-  const committed = addPassed(undefined, 'a', ['editor.spec.ts']);
-  const specs = ['editor.spec.ts', 'theme.spec.ts'];
+test('a push runs only what the same files have not passed', () => {
+  const first = addPassed(undefined, 'a', ['checks', 'editor.spec.ts']);
+  const names = ['checks', 'editor.spec.ts', 'theme.spec.ts'];
 
-  assert.deepEqual(remainingSpecs(undefined, 'a', specs), specs);
-  assert.deepEqual(remainingSpecs(committed, 'a', specs), ['theme.spec.ts']);
-  assert.deepEqual(remainingSpecs(committed, 'b', specs), specs);
+  assert.deepEqual(remaining(undefined, 'a', names), names);
+  assert.deepEqual(remaining(first, 'a', names), ['theme.spec.ts']);
+  assert.deepEqual(remaining(first, 'b', names), names);
 
-  const pushed = addPassed(committed, 'a', ['theme.spec.ts']);
+  const pushed = addPassed(first, 'a', ['theme.spec.ts']);
 
-  assert.deepEqual(remainingSpecs(pushed, 'a', specs), []);
+  assert.deepEqual(remaining(pushed, 'a', names), []);
   // Other files start over.
   assert.deepEqual(addPassed(pushed, 'b', ['lists.spec.ts']), {
     tree: 'b',
-    specs: ['lists.spec.ts'],
+    passed: ['lists.spec.ts'],
   });
 });
 

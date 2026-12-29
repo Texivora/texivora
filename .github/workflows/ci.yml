@@ -5,7 +5,7 @@ on:
     branches: [main]
   # GitHub starts a run for every PR of a stack on main, whatever `branches`
   # says. The jobs below skip those on top of another PR before a machine starts,
-  # so pushing to a stack costs nothing. The commit and push hooks ran the same
+  # so pushing to a stack costs nothing. The push hook ran the same
   # checks, and main runs them again before it deploys, with every browser test
   # of the affected apps.
   # Moving such a PR onto main starts none either, only its next push does.
@@ -82,7 +82,7 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      # The commit hook runs these commands too; see scripts/ci.mjs.
+      # The push hook runs these commands too; see scripts/ci.mjs.
       - run: pnpm ci:policy
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'

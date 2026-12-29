@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-29 — A commit is quick, and a push checks everything
+
+The commit hook ran types, tests and builds, and the push hook the browser tests. Every fix went through all of them, and a commit of only plans still ran the script tests and checked the formatting of the whole repository.
+
+- **A commit formats and lints its files, and checks types.** It can hold a failing test, which stays on the computer.
+- **A push runs all the rest,** for the commits it adds. Nothing reaches GitHub with fewer checks than before.
+- **Integration tests run beside the other checks.** Two at a time is what a computer with other work on it has the memory for.
+- **Docs, plans and changesets alone run no checks but the changeset's.** The commit formats them, and nothing else can fail because of them.
+
 ## 2026-12-29 — Plugins decide what people can do, at one checkpoint
 
 Roles are written into the kernel. Before Permissions can be a plugin, the core needs a place to ask one, without knowing which.

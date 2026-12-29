@@ -16,7 +16,7 @@ export function browserWorkers() {
 }
 
 /**
- * The first server's port. pnpm test:e2e, also in CI, and the commit hook pick
+ * The first server's port. pnpm test:e2e, also in CI, and the push hook pick
  * a free one and set BROWSER_PORT.
  */
 function browserPort() {

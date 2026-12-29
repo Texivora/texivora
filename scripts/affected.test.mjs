@@ -741,17 +741,6 @@ test('browser specs are chosen file by file', () => {
     'website.spec.ts',
   ]);
   assert.deepEqual(pick(['README.md'], 'whole'), []);
-  // A commit leaves whole suites to the push.
-  assert.deepEqual(
-    pick(
-      ['apps/studio/src/lists/panel.tsx', 'apps/studio/src/editor.tsx'],
-      'claimed',
-    ),
-    ['lists.spec.ts'],
-  );
-  assert.deepEqual(pick(['tests/e2e/editor.spec.ts'], 'claimed'), [
-    'editor.spec.ts',
-  ]);
 });
 
 test('only a change under env.production of a Worker config skips the tests', () => {

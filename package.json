@@ -6,8 +6,8 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "vp run -r build",
-    "check:commit": "node scripts/check-browser.mjs && node scripts/ci.mjs commit",
-    "check:push": "node scripts/check-browser.mjs && node scripts/ci.mjs push",
+    "check:commit": "node scripts/ci.mjs commit",
+    "check:push": "node scripts/ci.mjs push",
     "typecheck": "vp run -r typecheck",
     "test": "vp run -r test && pnpm test:scripts",
     "test:scripts": "node --test scripts/browser.test.mjs scripts/commit-gate.test.mjs scripts/affected.test.mjs scripts/ci.test.mjs scripts/dev-processes.test.mjs scripts/releases.test.mjs",
