@@ -1281,10 +1281,17 @@ const makeCollections = Effect.gen(function* () {
     return record;
   });
 
-  // Whether the actor edits items, which decides whether they see drafts.
-  const editsItems = (projectId: string) =>
+  /** The action that lets someone change items, and so see their drafts. */
+  function draftReaders(environment: ItemEnvironment) {
+    return environment === 'development' ? 'data.edit' : 'items.edit';
+  }
+
+  const seesDrafts = (projectId: string, environment: ItemEnvironment) =>
     Effect.exit(
-      applicationsService.requireApplication(projectId, 'items.edit'),
+      applicationsService.requireApplication(
+        projectId,
+        draftReaders(environment),
+      ),
     ).pipe(Effect.map(Exit.isSuccess));
 
   const listItems = Effect.fnUntraced(function* (
@@ -1301,10 +1308,10 @@ const makeCollections = Effect.gen(function* () {
       environment,
       'project.view',
     );
-    const withDrafts = yield* editsItems(projectId);
+    const withDrafts = yield* seesDrafts(projectId, environment);
     // Checked in the query too, so a role lowered meanwhile hides drafts.
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'items.edit')
+      ? hasProjectPermission(actor.id, projectId, draftReaders(environment))
       : sql`${collectionItems.published} IS NOT NULL`;
     // Editors search and sort by drafts, viewers by what is published.
     const values = withDrafts
@@ -1437,9 +1444,9 @@ const makeCollections = Effect.gen(function* () {
       environment,
       'project.view',
     );
-    const withDrafts = yield* editsItems(projectId);
+    const withDrafts = yield* seesDrafts(projectId, environment);
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'items.edit')
+      ? hasProjectPermission(actor.id, projectId, draftReaders(environment))
       : sql`${collectionItems.published} IS NOT NULL`;
     const record = yield* findItem(
       collectionId,

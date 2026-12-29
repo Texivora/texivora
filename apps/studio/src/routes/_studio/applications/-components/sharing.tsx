@@ -87,11 +87,14 @@ function describeAssigned(assigned: Assigned, ownRoles: WorkspaceRole[]) {
 function RoleSelect({
   label,
   value,
+  assigned,
   ownRoles,
   disabled,
   onChange,
 }: {
   label: string;
+  /** What the role is called, for when the others are not there. */
+  assigned?: string | undefined;
   /** A role that every workspace has, or the ID of one of its own. */
   value: string;
   ownRoles: WorkspaceRole[];
@@ -111,7 +114,7 @@ function RoleSelect({
     <Select value={value} disabled={disabled} onValueChange={onChange}>
       <SelectTrigger aria-label={label} className='w-32'>
         <SelectValue>
-          {options.find(({ id }) => id === value)?.label}
+          {options.find(({ id }) => id === value)?.label ?? assigned}
         </SelectValue>
       </SelectTrigger>
       <SelectContent align='end' className='max-w-80'>
@@ -306,6 +309,7 @@ export function SharingPanel({
                   <RoleSelect
                     label={`Role of ${grant.email}`}
                     value={assignedRole(grant)}
+                    assigned={grant.ownRole?.name}
                     ownRoles={ownRoles}
                     disabled={changeRole.isPending || isRevoking}
                     onChange={(role) =>

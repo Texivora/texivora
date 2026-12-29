@@ -71,6 +71,8 @@ export type GrantableAction = z.infer<typeof grantableAction>;
 
 /** Actions that are of no use without another one, which a role needs too. */
 export const actionNeeds: Partial<Record<GrantableAction, GrantableAction>> = {
+  // Components are changed in the editor of pages.
+  'components.edit': 'pages.edit',
   // A new address is where the site is published from then on.
   'site.address': 'site.publish',
 };

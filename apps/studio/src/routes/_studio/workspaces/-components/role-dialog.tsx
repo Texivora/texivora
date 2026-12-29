@@ -1,5 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
 import {
   actionNeeds,
   type GrantableAction,
@@ -28,12 +29,13 @@ import {
 } from '@texivora/ui/components/responsive-dialog';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Switch } from '@texivora/ui/components/switch';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
 import {
   createWorkspaceRole,
   updateWorkspaceRole,
 } from '../../../../server/functions';
+import { useSettingsNavigate } from '../../-settings/mask';
 import { useSettingsWorkspace } from '../../-settings/use-settings';
 import {
   roleActions,
@@ -245,7 +247,15 @@ export function RoleDialog({
   /** The button that opens it. */
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const id = role?.id ?? 'new';
+  const open = useLocation({
+    select: ({ search }) => search.role === id,
+  });
+  const navigate = useSettingsNavigate();
+
+  function setOpen(next: boolean) {
+    void navigate({ role: next ? id : undefined });
+  }
 
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen}>

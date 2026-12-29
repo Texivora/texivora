@@ -35,7 +35,8 @@ export const roleActions: Record<
   },
   'components.edit': {
     label: 'Edit components',
-    description: 'Change them on every page that uses them.',
+    description:
+      'Change them on every page that uses them. Needs editing pages.',
   },
   'theme.edit': {
     label: 'Edit the theme',

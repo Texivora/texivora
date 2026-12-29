@@ -4,6 +4,11 @@ export const settingsViewSearchSchema = z.object({
   fromWorkspace: z.uuid().optional().catch(undefined),
   workspace: z.uuid().optional().catch(undefined),
   settingsQuery: z.string().max(100).optional().catch(undefined),
+  /** The role that is edited, or a new one. */
+  role: z
+    .union([z.literal('new'), z.uuid()])
+    .optional()
+    .catch(undefined),
   icon: z.enum(['favicon', 'upload', 'monogram']).optional().catch(undefined),
 });
 

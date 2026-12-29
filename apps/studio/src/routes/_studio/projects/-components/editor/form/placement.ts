@@ -12,6 +12,7 @@ import { notify } from '../../../../-utils/notify';
 import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { useSaveVariables } from '../../../-hooks/variables';
 import type { DraggedAsset } from '../../../-utils/asset-files';
 import {
@@ -80,6 +81,7 @@ export function usePlacement({
   const { document: components } = useComponents();
   const linkableVariables = useLinkableVariables();
   const saveVariables = useSaveVariables();
+  const canUpload = useProjectPermission('images.edit');
   const { uploadFiles } = useAssetUpload();
   const { update, selectAdded } = edits;
 
@@ -142,11 +144,18 @@ export function usePlacement({
     selectAdded([last]);
   }
 
-  /** Places a dropped library image, or uploads dropped files first. */
+  /**
+   * Places a dropped library image, or uploads dropped files first, for those
+   * who can upload.
+   */
   async function dropImages(drop: CanvasDrop, dropped: DroppedImages) {
     if ('asset' in dropped) {
       addImages(drop, [dropped.asset]);
 
+      return;
+    }
+
+    if (!canUpload) {
       return;
     }
 

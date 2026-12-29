@@ -36,7 +36,13 @@ import {
 import { createServices } from '../src/private/services';
 import { Actor } from '../src/services/actor';
 import { Jobs } from '../src/services/jobs';
-import { createCollections, createManagement, createProjects } from './helpers';
+import {
+  createCollections,
+  createManagement,
+  createProjects,
+  createRoles,
+  createSharing,
+} from './helpers';
 import { sampleReply } from './sample-reply';
 
 const runtime = new Miniflare(
@@ -1425,6 +1431,51 @@ describe('development and live data', () => {
         as(role).environmentActivity(project.id, partId, environment),
       ).rejects.toMatchObject({ code: 'access_denied' });
     }
+  });
+
+  it('shows a role that sets up data the drafts of development items only', async () => {
+    const { ids, workspace, project, partId, posts, as } = await fixture();
+    const { id: roleId } = await createRoles(db, ids.owner).createRole(
+      workspace.id,
+      {
+        name: 'Data',
+        startsWith: 'nothing',
+        rules: [{ action: 'data.edit', allows: true }],
+      },
+    );
+    await createSharing(db, { id: ids.owner, email: 'owner' }).changeRole(
+      project.id,
+      ids.viewer,
+      roleId,
+    );
+    const values = { [titleField]: 'Not published' };
+    const sample = await as('viewer').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      { values },
+    );
+    const live = await as('owner').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values },
+    );
+
+    expect(
+      await as('viewer').getItem(
+        project.id,
+        partId,
+        posts.id,
+        'development',
+        sample.id,
+      ),
+    ).toMatchObject({ draft: values });
+    await expect(
+      as('viewer').getItem(project.id, partId, posts.id, 'live', live.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
   });
 
   it('keeps development data from editors, viewers and other workspaces', async () => {

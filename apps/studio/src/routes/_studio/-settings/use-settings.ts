@@ -53,6 +53,7 @@ export function useSettings() {
         settingsQuery: undefined,
         workspace: undefined,
         icon: undefined,
+        role: undefined,
       }),
     });
   }

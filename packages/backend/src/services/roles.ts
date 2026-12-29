@@ -24,7 +24,7 @@ type RoleValues = {
 
 /** Whether someone has the role, or an invitation that is still open gives it. */
 function isUsed(roleId: string | SQL) {
-  return sql<boolean>`(EXISTS (SELECT 1 FROM application_grants g WHERE g.role_id = ${roleId}) OR EXISTS (SELECT 1 FROM invitations i WHERE i.role_id = ${roleId} AND i.accepted_at IS NULL AND i.revoked_at IS NULL))`;
+  return sql<boolean>`(EXISTS (SELECT 1 FROM application_grants g WHERE g.role_id = ${roleId}) OR EXISTS (SELECT 1 FROM invitations i WHERE i.role_id = ${roleId} AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > CAST(unixepoch('subsec') * 1000 AS INTEGER)))`;
 }
 
 const makeRoles = Effect.gen(function* () {

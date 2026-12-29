@@ -3,6 +3,7 @@ import {
   allowsActions,
   type CollectionField,
   type ComponentProp,
+  draftActions,
   homePageId,
   type ItemValue,
   type ItemValues,
@@ -491,7 +492,10 @@ export function registerReadTools(
           readCollections(operations, project),
           operations.components.get({ projectId }),
           operations.variables.get({ projectId }),
-          operations.appDrafts.list({ projectId }),
+          // Only those who can change all that a draft can have any.
+          allowsActions(project.actions, draftActions)
+            ? operations.appDrafts.list({ projectId })
+            : [],
         ]);
 
       return answer({

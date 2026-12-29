@@ -134,7 +134,7 @@ export function EditorCanvas({
           }
           onDropVariable={placement.dropVariable}
           onDropCollection={
-            isComponent
+            isComponent || !canEditData
               ? undefined
               : (drop, id) => void placement.dropCollection(drop, id)
           }
