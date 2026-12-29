@@ -44,7 +44,11 @@ export function CompanionBoard({
   focusOnClick?: boolean;
 }) {
   const { projectId } = projectRoute.useParams();
-  const query = useQuery(pageQueryOptions(projectId, partId, pageId));
+  const query = useQuery({
+    ...pageQueryOptions(projectId, partId, pageId),
+    // It can have changed elsewhere while it was shown before.
+    refetchOnMount: ({ state }) => state.isInvalidated,
+  });
 
   function focusElement(target: EventTarget) {
     onFocus(

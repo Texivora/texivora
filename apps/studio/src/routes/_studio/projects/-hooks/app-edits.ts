@@ -5,6 +5,7 @@ import {
   useRouteContext,
 } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
+import { draftsIn } from '../../-utils/agent-drafts';
 import { notificationsQueryOptions } from '../../-utils/notifications';
 import { appDraftsQueryOptions } from '../-utils/app-drafts';
 import {
@@ -46,8 +47,7 @@ export function useDraftUpdates(
   const { data: changedAt = 0 } = useQuery({
     ...notificationsQueryOptions(user.id),
     select: (notifications) =>
-      notifications.find(({ kind, id }) => kind === 'draft' && id === draftId)
-        ?.updatedAt,
+      draftsIn(notifications).find(({ id }) => id === draftId)?.updatedAt,
   });
   const isOld = data !== undefined && data.updatedAt < changedAt;
 

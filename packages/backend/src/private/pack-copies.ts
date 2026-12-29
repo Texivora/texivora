@@ -131,6 +131,10 @@ async function copyIcons(
     stored.push(...added);
   }
 
+  if (stored.length === 0) {
+    throw new Error('None of the icons in the pack can be used here.');
+  }
+
   await step('finish', async () => {
     // It was finished before, by a step that could not say so.
     const plugin = await readRow(environment, copy.pluginId);

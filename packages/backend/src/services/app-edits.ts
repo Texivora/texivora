@@ -25,11 +25,12 @@ import {
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
 import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
-import { readAgentAccess } from './agent-access';
+import { type Applying, readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
@@ -1268,7 +1269,11 @@ const makeAppEdits = Effect.gen(function* () {
     draftId: string,
     opened: Effect.Success<ReturnType<typeof open>>,
     ids: readonly string[],
-    allowed: SQL = sql`TRUE`,
+    /** What else has to be true, and what else is saved, with the changes. */
+    {
+      allowed = sql`TRUE`,
+      statements = [],
+    }: { allowed?: SQL; statements?: BatchItem<'sqlite'>[] } = {},
   ) {
     const { actor, audit, authorized } = yield* scope(projectId);
     const {
@@ -1296,7 +1301,7 @@ const makeAppEdits = Effect.gen(function* () {
     const left = [...pages, ...changed].filter((item) => !isChosen(item));
     const count = pages.length + changed.length - left.length;
 
-    if (count !== new Set(ids).size || (count === 0 && left.length > 0)) {
+    if (count !== new Set(ids).size) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
@@ -1423,10 +1428,19 @@ const makeAppEdits = Effect.gen(function* () {
     // The version covers them as they were read first, and no later save.
     const componentsUnchanged = sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${componentsRevision}`;
     const variablesUnchanged = sql`coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${variablesRevision}`;
+    // They are read again to change them, which can be after another save.
+    const edited = JSON.stringify(
+      drafted.collections.filter(isChange).flatMap(({ id }) => {
+        const before = savedCollections.find((item) => item.id === id);
+
+        return before ? [{ id, revision: before.revision }] : [];
+      }),
+    );
+    const collectionsUnchanged = sql`NOT EXISTS (SELECT 1 FROM json_each(${edited}) seen JOIN project_collections ON project_collections.id = seen.value ->> '$.id' WHERE project_collections.revision <> seen.value ->> '$.revision')`;
     const kept = JSON.stringify(leftIds);
 
     yield* commit(
-      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
+      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.
@@ -1463,6 +1477,7 @@ const makeAppEdits = Effect.gen(function* () {
                 ),
               )
           : db.delete(drafts).where(eq(drafts.id, draftId)),
+        ...statements,
       ],
     ).pipe(
       Effect.catchIf(
@@ -1499,7 +1514,11 @@ const makeAppEdits = Effect.gen(function* () {
     yield* store.requirePerson;
     const opened = yield* open(projectId, draftId);
 
-    if (opened.version !== version) {
+    const isEmpty =
+      ids.length === 0 &&
+      opened.pages.length + changesBeside(opened).length > 0;
+
+    if (opened.version !== version || isEmpty) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
@@ -1513,13 +1532,15 @@ const makeAppEdits = Effect.gen(function* () {
   const applyEdits = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    allowed: SQL,
+    { allowed, record }: Applying,
   ) {
     const opened = yield* open(projectId, draftId);
     const waiting = waitingChanges(opened);
     const changes = [...opened.pages, ...changesBeside(opened)];
     const chosen = changes.filter(({ id }) => !waiting.has(id));
-    const isSaved = chosen.length > 0 || waiting.size === 0;
+    const names = [...chosen, ...addedBeside(opened)].map(({ name }) => name);
+    const isSaved = names.length > 0 || waiting.size === 0;
+    const { app } = opened.draft;
 
     if (isSaved) {
       yield* accept(
@@ -1527,7 +1548,18 @@ const makeAppEdits = Effect.gen(function* () {
         draftId,
         opened,
         chosen.map(({ id }) => id),
-        allowed,
+        {
+          allowed,
+          statements:
+            names.length > 0
+              ? record({
+                  kind: 'edits',
+                  resourceId: app.id,
+                  name: app.name,
+                  parts: names,
+                })
+              : [],
+        },
       ).pipe(
         Effect.catchIf(
           (error) => error instanceof PageEditError && waiting.size > 0,
@@ -1540,10 +1572,8 @@ const makeAppEdits = Effect.gen(function* () {
     }
 
     return {
-      appId: opened.draft.app.id,
-      saved: isSaved
-        ? [...chosen, ...addedBeside(opened)].map(({ name }) => name)
-        : [],
+      appId: app.id,
+      saved: names,
       waiting: changes.flatMap(({ id, name }) => {
         const why = waiting.get(id);
 

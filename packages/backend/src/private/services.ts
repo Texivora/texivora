@@ -4,6 +4,7 @@ import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
 import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
+import { AgentSaves } from '../services/agent-saves';
 import { Agents } from '../services/agents';
 import { AppDrafts } from '../services/app-drafts';
 import { AppEdits } from '../services/app-edits';
@@ -96,7 +97,12 @@ export function createServices(
     OpenPacks.layer(environment.ICON_PACKS),
   ).pipe(
     Layer.provideMerge(
-      Layer.mergeAll(Agents.layer, Plugins.layer, IconPacks.layer),
+      Layer.mergeAll(
+        Agents.layer,
+        AgentSaves.layer,
+        Plugins.layer,
+        IconPacks.layer,
+      ),
     ),
     Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
     Layer.provideMerge(WorkspacePlugins.layer),

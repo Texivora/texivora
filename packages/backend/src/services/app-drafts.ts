@@ -33,7 +33,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
-import { readAgentAccess } from './agent-access';
+import { type Applying, readAgentAccess } from './agent-access';
 import { Database } from './database';
 import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
@@ -1110,11 +1110,12 @@ const makeAppDrafts = Effect.gen(function* () {
     {
       version,
       left = [],
-      allowed = sql`TRUE`,
+      applying,
     }: {
       version?: string;
       left?: readonly string[] | undefined;
-      allowed?: SQL;
+      /** That an agent saves it, for the person it works for. */
+      applying?: Applying;
     },
   ) {
     const { actor, audit, authorized } = yield* scope(projectId, 'manage');
@@ -1167,7 +1168,7 @@ const makeAppDrafts = Effect.gen(function* () {
       now,
     };
     const [, records] = yield* commit(
-      sql`${authorized} AND ${allowed} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
+      sql`${authorized} AND ${applying?.allowed ?? sql`TRUE`} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
       [
         ...insertApp(db, {
           id: app.id,
@@ -1210,6 +1211,12 @@ const makeAppDrafts = Effect.gen(function* () {
               db.delete(drafts).where(eq(drafts.id, draftId)),
             ]),
         audit('app_draft.accepted'),
+        ...(applying?.record({
+          kind: 'app',
+          resourceId: app.id,
+          name: app.name,
+          parts: pages.map(({ name }) => name),
+        }) ?? []),
       ],
     ).pipe(
       Effect.catchIf(
@@ -1238,9 +1245,9 @@ const makeAppDrafts = Effect.gen(function* () {
   const applyDraft = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    allowed: SQL,
+    applying: Applying,
   ) {
-    const { id, name } = yield* accept(projectId, draftId, { allowed });
+    const { id, name } = yield* accept(projectId, draftId, { applying });
 
     return { appId: id, saved: [name], waiting: [] };
   });

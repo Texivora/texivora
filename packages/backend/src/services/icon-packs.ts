@@ -24,7 +24,9 @@ import {
 import { and, eq, gt, lt, or, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import type { z } from 'zod';
+import { installingPlugin } from './agent-access';
 import { Database } from './database';
+import { Execution } from './execution';
 import { packKey, readPackFile } from './icons';
 import { Storage } from './storage';
 import {
@@ -73,7 +75,9 @@ function checkDrawings(icons: Record<string, IconDrawing>) {
  * so that no request has to check them all.
  */
 const makeIconPacks = Effect.gen(function* () {
-  const { db, query, commit } = yield* Database;
+  const database = yield* Database;
+  const execution = yield* Execution;
+  const { db, query, commit } = database;
   const storage = yield* Storage;
   const { removeFiles, requirePlugin, scope } = yield* WorkspacePlugins;
 
@@ -423,8 +427,15 @@ const makeIconPacks = Effect.gen(function* () {
       new TextEncoder().encode(JSON.stringify({ iconsPerFile, ...contents })),
       'application/json',
     );
+    const installing = yield* installingPlugin(projectId, {
+      id: pluginId,
+      name: readDefinition(adding.definition).describe().name,
+    }).pipe(
+      Effect.provideService(Database, database),
+      Effect.provideService(Execution, execution),
+    );
     yield* commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
+      sql`${authorized} AND ${installing.allowed} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'adding')`,
       [
         db
           .update(workspacePlugins)
@@ -437,6 +448,7 @@ const makeIconPacks = Effect.gen(function* () {
           artifactDigest: digest,
         }),
         audit('workspace_plugin.added'),
+        ...installing.statements,
       ],
     );
   });

@@ -24,7 +24,7 @@ export const drafts = {
     .input(applyInput)
     .run(({ projectId, draftId, requested }) =>
       Effect.gen(function* () {
-        const allowed = yield* requireApplying(projectId, requested);
+        const applying = yield* requireApplying(projectId, requested);
         const kind = yield* Drafts.use((service) =>
           service.kindOf(projectId, draftId),
         );
@@ -32,15 +32,15 @@ export const drafts = {
         switch (kind) {
           case 'theme':
             return yield* Drafts.use((service) =>
-              service.applyTheme(projectId, draftId, allowed),
+              service.applyTheme(projectId, draftId, applying),
             );
           case 'app':
             return yield* AppDrafts.use((service) =>
-              service.applyDraft(projectId, draftId, allowed),
+              service.applyDraft(projectId, draftId, applying),
             );
           case 'edits':
             return yield* AppEdits.use((service) =>
-              service.applyEdits(projectId, draftId, allowed),
+              service.applyEdits(projectId, draftId, applying),
             );
           default:
             return yield* Effect.fail(new AppDraftError({ reason: 'missing' }));

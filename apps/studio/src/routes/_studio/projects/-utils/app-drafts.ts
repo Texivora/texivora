@@ -1,4 +1,8 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  type QueryClient,
+  queryOptions,
+} from '@tanstack/react-query';
 import {
   acceptAppDraft,
   listAppDrafts,
@@ -7,6 +11,7 @@ import {
 import { applicationQueryOptions } from '../../-utils/queries';
 import { reloadCollections } from './collections';
 import { componentsQueryOptions } from './components';
+import { redirectsKey } from './redirects';
 import { variablesQueryOptions } from './saved-variables';
 
 /**
@@ -31,25 +36,41 @@ export function appDraftQueryOptions(projectId: string, draftId: string) {
   });
 }
 
+/** Reads an app again after a draft of it was saved, and what it can use. */
+export function refreshApp(
+  client: QueryClient,
+  projectId: string,
+  appId: string,
+) {
+  const pages = ['page', projectId, appId];
+  client.removeQueries({ queryKey: pages, type: 'inactive' });
+
+  return Promise.all([
+    // An editor keeps the page it has, and loads the new one the next time.
+    client.invalidateQueries({ queryKey: pages, refetchType: 'none' }),
+    client.invalidateQueries({ queryKey: ['pages', projectId, appId] }),
+    client.invalidateQueries({ queryKey: ['assets', projectId] }),
+    client.invalidateQueries({ queryKey: redirectsKey(projectId, appId) }),
+    // It has the names of the apps.
+    client.invalidateQueries({ queryKey: applicationQueryOptions().queryKey }),
+    client.invalidateQueries({
+      queryKey: componentsQueryOptions(projectId).queryKey,
+    }),
+    client.invalidateQueries({
+      queryKey: variablesQueryOptions(projectId).queryKey,
+    }),
+    reloadCollections(client, projectId),
+  ]);
+}
+
 /** Its key lets the preview say why a draft was not added. */
 export function acceptAppDraftMutationOptions(draftId: string) {
   return mutationOptions({
     mutationKey: ['accept-app-draft', draftId],
     mutationFn: acceptAppDraft,
     // Studio must know the app and what its pages use before it opens them.
-    onSuccess: (_app, { data: { projectId } }, _result, { client }) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: applicationQueryOptions().queryKey,
-        }),
-        client.invalidateQueries({
-          queryKey: componentsQueryOptions(projectId).queryKey,
-        }),
-        client.invalidateQueries({
-          queryKey: variablesQueryOptions(projectId).queryKey,
-        }),
-        reloadCollections(client, projectId),
-      ]),
+    onSuccess: ({ id }, { data: { projectId } }, _result, { client }) =>
+      refreshApp(client, projectId, id),
   });
 }
 

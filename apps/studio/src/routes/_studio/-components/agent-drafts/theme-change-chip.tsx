@@ -1,4 +1,4 @@
-import type { ThemeChange } from '@texivora/theme-import/proposal';
+import { changeName, type ThemeChange } from '@texivora/theme-import/proposal';
 import { ArrowRight } from 'lucide-react';
 
 /** One change of a theme at a glance, with a color as it was and will be. */
@@ -19,18 +19,6 @@ export function ThemeChangeChip({ change }: { change: ThemeChange }) {
       {changeName(change)}
     </span>
   );
-}
-
-/** Spacing and radii share names such as “Medium”, so these say what it is. */
-function changeName({ kind, name }: ThemeChange) {
-  switch (kind) {
-    case 'spacing':
-      return `${name} spacing`;
-    case 'radii':
-      return `${name} radius`;
-    default:
-      return name;
-  }
 }
 
 function Swatch({ color }: { color: { light: string; dark: string } }) {

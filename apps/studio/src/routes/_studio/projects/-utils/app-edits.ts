@@ -6,11 +6,7 @@ import {
   reviewAppEdits,
   updateSites,
 } from '../../../../server/functions';
-import { applicationQueryOptions } from '../../-utils/queries';
-import { reloadCollections } from './collections';
-import { componentsQueryOptions } from './components';
-import { redirectsKey } from './redirects';
-import { variablesQueryOptions } from './saved-variables';
+import { refreshApp } from './app-drafts';
 import { withSiteNotice } from './site-notice';
 
 export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
@@ -129,32 +125,15 @@ export function acceptAppEditsMutationOptions(draftId: string) {
       { data: { projectId, draftId } },
       _result,
       { client },
-    ) => {
-      // An editor keeps the page it has. Without one, it loads the new one.
-      client.removeQueries({ queryKey: ['page', projectId, appId] });
-
-      return Promise.all([
-        client.invalidateQueries({ queryKey: ['pages', projectId, appId] }),
-        client.invalidateQueries({ queryKey: ['assets', projectId] }),
-        client.invalidateQueries({ queryKey: redirectsKey(projectId, appId) }),
-        // It has the names of the apps.
-        client.invalidateQueries({
-          queryKey: applicationQueryOptions().queryKey,
-        }),
-        client.invalidateQueries({
-          queryKey: componentsQueryOptions(projectId).queryKey,
-        }),
-        client.invalidateQueries({
-          queryKey: variablesQueryOptions(projectId).queryKey,
-        }),
-        reloadCollections(client, projectId),
+    ) =>
+      Promise.all([
+        refreshApp(client, projectId, appId),
         // Without any left, the draft is gone and so is its review.
         left > 0 &&
           client.invalidateQueries({
             queryKey: appEditsQueryOptions(projectId, draftId).queryKey,
           }),
-      ]);
-    },
+      ]),
   });
 }
 

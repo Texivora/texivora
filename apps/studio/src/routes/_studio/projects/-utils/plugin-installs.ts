@@ -54,7 +54,7 @@ function changeInstall(key: InstallKey, change: Partial<PluginInstall>) {
 /** Tells how many icons were left out, for a pack that had some. */
 function leftOutNotice(leftOut: number) {
   return leftOut > 0
-    ? `${leftOut.toLocaleString()} of its icons were left out, because they use effects that icons here cannot have.`
+    ? `${leftOut.toLocaleString()} of its icons were left out, because they are too large or use effects that icons here cannot have.`
     : undefined;
 }
 
