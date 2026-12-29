@@ -22,10 +22,12 @@ export function UpdateAction({
 }) {
   const core = useCore();
   const [isAsking, setIsAsking] = useState(false);
+  const [isLost, setIsLost] = useState(false);
 
   async function update() {
     const answer = await core.action('refresh', { evenUnsaved: false });
-    setIsAsking(answer === 'unsaved');
+    setIsLost(answer === 'lost');
+    setIsAsking(answer !== 'refreshing');
   }
 
   return (
@@ -36,8 +38,9 @@ export function UpdateAction({
           <AlertDialogHeader>
             <AlertDialogTitle>Refresh with unsaved changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              They are kept in this browser tab and come back after refreshing,
-              but saving them first is safer.
+              {isLost
+                ? 'Some of them are in a form, and refreshing loses those. Save them first to keep them.'
+                : 'They are kept in this browser tab and come back after refreshing, but saving them first is safer.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

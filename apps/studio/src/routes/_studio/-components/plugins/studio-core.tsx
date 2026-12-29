@@ -7,6 +7,7 @@ import {
 import { type ReactNode, useCallback } from 'react';
 import type { z } from 'zod';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
+import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
 import { useStudioTabs } from '../tabs/state';
@@ -36,8 +37,12 @@ export function StudioCore({ children }: { children: ReactNode }) {
           const { evenUnsaved } = refreshInput.parse(input);
           await flushAutosave();
 
+          if (hasUnsavedForms() && !evenUnsaved) {
+            return 'lost';
+          }
+
           if (draftKeys().length > 0 && !evenUnsaved) {
-            return 'unsaved';
+            return 'kept';
           }
 
           reload();

@@ -63,11 +63,14 @@ export const core = definePlugin({
       label: 'See if there is a new version',
       output: versions,
     }),
-    /** Saves what it can first. */
+    /**
+     * Saves what it can first. It does not refresh when that leaves something,
+     * and says whether a refresh would keep it.
+     */
     refresh: action({
       label: 'Get the newest version',
       input: refreshInput,
-      output: z.enum(['refreshing', 'unsaved']),
+      output: z.enum(['refreshing', 'kept', 'lost']),
     }),
   },
 });

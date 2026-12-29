@@ -11,6 +11,9 @@ export function useVersions() {
     queryFn: () => core.query('versions'),
     refetchInterval: checkInterval,
     refetchOnWindowFocus: true,
+    // Offline it fails, rather than wait and look as if it had checked.
+    networkMode: 'always',
+    retry: 1,
   });
 
   return {
