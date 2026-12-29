@@ -1,5 +1,20 @@
 # Decision register
 
+## 2026-12-29 — Plugins get their versions by themselves
+
+- **`pnpm plugins:release` works out the next version of a plugin** that projects can install, by what others can see of it, and writes it to `plugins/<name>/releases.json`. The commit hook runs it for changed plugins, and the push hook and CI fail when a file is out of date. It replaces the `releases.ts` that was written by hand.
+- **It compares with the version on `main`,** so a stack of branches gives a plugin one new version, not one per commit.
+- **Any change to a plugin's code is at least a fix.** What a comparison of definitions can't see, its author says with `version`.
+- **Each version keeps what its elements did,** with the icons drawn, so a project that installed it sees no change.
+- **Only plugins that projects can install have versions.** The others, such as Editor, are always as new as Texivora itself.
+- **Theme toggle starts at 1.0.0.** Projects that have 0.1.0 keep it.
+- **A pack of icons goes up by a minor version,** with the `semver` library, because icons that a page shows can't be taken away.
+
+## 2026-12-29 — Our own plugins may use Texivora's components
+
+- **Plugins that we make may import `@texivora/ui`,** which other plugins can't. Without it, each view would need buttons and dialogs of its own that look like Studio's.
+- **It ends when the UI plugins in `plugins/ui` can replace it.** From then on our plugins use only what every plugin can.
+
 ## 2026-12-29 — Plugins are plain objects, with their own errors
 
 - **A plugin groups what it has by what it is:** `queries`, `actions`, `components`, `placeholders` and `settings`, each a plain object. `offers` and the functions around each part are gone.

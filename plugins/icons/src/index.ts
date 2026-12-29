@@ -18,7 +18,6 @@ export {
   iconPackContents,
   type NewIconPack,
   newIconPack,
-  nextVersion,
   writeCredits,
 } from './packs/define';
 export {

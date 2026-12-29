@@ -17,7 +17,11 @@ import { readProjects } from './tag-releases.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
 /** Checks of the repository itself, before any package's. */
-export const policyCommands = [['test:scripts'], ['format:check']];
+export const policyCommands = [
+  ['test:scripts'],
+  ['format:check'],
+  ['plugins:release', '--check'],
+];
 
 /**
  * Whether these files are only text about the project. The commit hook formats

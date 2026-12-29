@@ -20,11 +20,11 @@ import { installingPlugin } from './agent-access';
 import { Applications } from './applications';
 import { advanceRules, decides } from './checkpoint';
 import { Database } from './database';
+import { elementActionsOf } from './element-actions';
 import { Execution } from './execution';
-import { includedPlugins, newestIncluded } from './included-plugins';
+import { includedPlugins, installedRelease } from './included-plugins';
 import { IncludedServers } from './included-servers';
 import { hasProjectPermission } from './ownership';
-import { elementActionsOf } from './plugin-actions';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import {
@@ -96,7 +96,7 @@ const makePlugins = Effect.gen(function* () {
         isIncluded: false,
         elementActions: elementActionsOf(plugin.plugin),
       })),
-      ...newestIncluded.map(({ icons, ...plugin }) => ({
+      ...includedPlugins.map(({ icons, releases: _, ...plugin }) => ({
         ...plugin,
         isIncluded: true,
         digest: `texivora:${plugin.version}`,
@@ -105,7 +105,6 @@ const makePlugins = Effect.gen(function* () {
         offeredToAll: true,
         editable: undefined,
         drawings: icons,
-        elementActions: elementActionsOf(plugin.plugin, icons),
       })),
     ];
   });
@@ -138,10 +137,6 @@ const makePlugins = Effect.gen(function* () {
             const installation = installed.find(
               ({ pluginId }) => pluginId === id,
             );
-            const pinned = includedPlugins.find(
-              (release) =>
-                release.id === id && release.version === installation?.version,
-            );
 
             return {
               ...plugin.describe(),
@@ -158,9 +153,9 @@ const makePlugins = Effect.gen(function* () {
               /** Icons to show it with, by their name. */
               drawings,
               /** What elements of its pages can do with it. */
-              elementActions: pinned
-                ? elementActionsOf(pinned.plugin, pinned.icons)
-                : elementActions,
+              elementActions:
+                installedRelease(id, installation?.version)?.elementActions ??
+                elementActions,
               installation: installation && {
                 id: installation.id,
                 version: installation.version,

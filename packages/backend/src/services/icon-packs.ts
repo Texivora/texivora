@@ -11,7 +11,6 @@ import {
   type iconPackContents,
   iconsPerFile,
   type NewIconPack,
-  nextVersion,
   packFile,
   packIndex,
   readUsableIcons,
@@ -23,6 +22,7 @@ import {
 } from '@texivora/kernel';
 import { and, eq, gt, lt, or, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { coerce, inc } from 'semver';
 import type { z } from 'zod';
 import { installingPlugin } from './agent-access';
 import { Database } from './database';
@@ -68,6 +68,14 @@ function checkDrawings(icons: Record<string, IconDrawing>) {
   return refused.length > 0
     ? Effect.fail(new WorkspacePluginError({ reason: 'icons' }))
     : Effect.succeed(pack.icons);
+}
+
+/**
+ * The version of a pack that gets other icons. Those that a page shows can't be
+ * taken away, so it never breaks one.
+ */
+function versionAfter(version: string) {
+  return inc(coerce(version) ?? '1.0.0', 'minor') ?? version;
 }
 
 /**
@@ -225,7 +233,7 @@ const makeIconPacks = Effect.gen(function* () {
       {
         workspaceId,
         actorId: actor.id,
-        version: nextVersion(plugin.version),
+        version: versionAfter(plugin.version),
         definition: plugin.definition,
         drawings: JSON.stringify(samples),
         icons: input.icons,
@@ -341,7 +349,7 @@ const makeIconPacks = Effect.gen(function* () {
     const removed = JSON.stringify(before.filter((name) => !kept.has(name)));
     const { drawings, icons, version, digest } = change;
 
-    if (version !== nextVersion(plugin.version)) {
+    if (version !== versionAfter(plugin.version)) {
       return yield* Effect.fail(
         new WorkspacePluginError({ reason: 'changed' }),
       );
