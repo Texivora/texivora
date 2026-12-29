@@ -341,6 +341,23 @@ It says which version is running, checks for a newer one, and updates to it. It 
 - **In an app, the designer places them,** like everything that a plugin offers a site. This needs the last step.
 - **Refreshing stays in the core,** so Studio can still get a fix when a plugin is broken.
 
+### Versions of plugins
+
+A plugin gets its next version by itself. The SDK knows everything that a plugin offers, so it can tell how much changed since the last version, and follows semver:
+
+| What changed                                        | Version   | A project that has it                     |
+| --------------------------------------------------- | --------- | ----------------------------------------- |
+| Nothing that others see, such as a fix or a text    | 1.2.**1** | Can update                                |
+| Something new is offered                            | 1.**3**.0 | Can update                                |
+| Something is gone, or takes or gives something else | **2**.0.0 | Is asked first, and told what would break |
+
+- **`version` in `definePlugin` is optional, and says where a plugin starts.** Without it, that is 1.0.0.
+- **The next version is worked out when a plugin is released,** by comparing it with the last release. So each release keeps its definition.
+- **The author can make the step larger, and never smaller.** The SDK does not see when something works differently behind the same definition.
+- **The plugin creator in Studio does the same,** and says why, such as that an action is gone which two projects use.
+- **Projects keep the version that they have** until they update, as today.
+- **A maintained library compares and raises versions.** `nextVersion` for icon packs goes, which only knows versions that start with 1.
+
 ### Locks
 
 - **A lock covers an element and everything inside it,** or some groups of properties: text, colors, size, position, links. One definition does both, and can leave out a group, such as "everything but the text".
@@ -402,6 +419,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - In the SDK: actions, queries and components that a plugin offers, `defineViews` to draw them, and server code that can work for a workspace and has the plugin's tables.
    - In the core: the checkpoint, the list of actions made from what plugins offer in place of the one in the kernel, and drawing the views of a plugin in a placeholder.
    - Workspace and Editor become plugins that offer the placeholders and actions that Permissions uses. Their screens stay where they are until step 5.
+   - In the SDK, last: [versions](#versions-of-plugins) that follow from what changed, before Permissions gets its first one.
    - **Done when** Notes, which has actions and a table, and [Updates](#the-updates-plugin), which has something to see in Studio, each work with only their own folder and the lockfile changed.
 4. **Permissions, as a plugin**
    - Roles and giving them to people first, then locks, then hiding. Each is a rule in the same table.
