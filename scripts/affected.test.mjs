@@ -229,6 +229,26 @@ test('a plugin that comes with Texivora ships with Studio', () => {
       .deploy,
     ['studio', 'sites'],
   );
+  // Notes has no such file, as a plugin that no longer comes with it.
+  assert.deepEqual(
+    resolveAffected(
+      ['plugins/notes/src/releases.ts'],
+      [
+        { directory: 'plugins/notes', name: 'notes', dependencies: [] },
+        {
+          directory: 'packages/backend',
+          name: '@texivora/backend',
+          dependencies: [],
+        },
+        {
+          directory: 'apps/studio',
+          name: '@texivora/studio',
+          dependencies: ['@texivora/backend'],
+        },
+      ],
+    ).deploy,
+    ['studio'],
+  );
 });
 
 test('real Git baselines preserve validation and independent failed-deploy retries', () => {

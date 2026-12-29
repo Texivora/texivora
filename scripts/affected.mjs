@@ -102,6 +102,13 @@ export function resolveAffected(files, workspace) {
       if (!/\/tests?\/|\/vitest\.[^/]*config\.ts$/.test(file)) {
         addWithDependents(shipped, owner.name);
       }
+
+      // Without this file the plugin no longer ships, which only the backend
+      // notices, and the workspace does not show that it ever did.
+      if (/^plugins\/[^/]+\/src\/releases\.ts$/.test(file)) {
+        addWithDependents(checked, '@texivora/backend');
+        addWithDependents(shipped, '@texivora/backend');
+      }
     } else if (/^tests\/e2e\/website\./.test(file)) {
       e2e.add('website');
     } else if (/^tests\/e2e\//.test(file)) {
