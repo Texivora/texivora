@@ -331,6 +331,16 @@ A rule names an action that some plugin offers, and what it is about:
 | **Permissions** | Keeps roles and rules, answers what counts for someone, and has the screens for them.                                                                            |
 | **Workspace**   | Has the people, and the placeholders for sections of the settings and for what a person can do.                                                                  |
 
+### The Updates plugin
+
+It says which version is running, checks for a newer one, and updates to it. It is small, and has to work both in Studio and in an app that someone makes.
+
+- **The core answers what depends on the place:** the running version, the newest one, what changed, and how to refresh. In Studio these are Studio's releases, and refreshing saves drafts first. In a published app they are what its owner published.
+- **Updates has the rest:** the version, "Check for updates" and "Update", as components and actions. It only asks the core, and never names Studio.
+- **A plugin of its own puts them in Studio,** at the bottom of the settings sidebar and in the side rail. Both offer a placeholder for it.
+- **In an app, the designer places them,** like everything that a plugin offers a site. This needs the last step.
+- **Refreshing stays in the core,** so Studio can still get a fix when a plugin is broken.
+
 ### Locks
 
 - **A lock covers an element and everything inside it,** or some groups of properties: text, colors, size, position, links. One definition does both, and can leave out a group, such as "everything but the text".
@@ -392,7 +402,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - In the SDK: actions, queries and components that a plugin offers, `defineViews` to draw them, and server code that can work for a workspace and has the plugin's tables.
    - In the core: the checkpoint, the list of actions made from what plugins offer in place of the one in the kernel, and drawing the views of a plugin in a placeholder.
    - Workspace and Editor become plugins that offer the placeholders and actions that Permissions uses. Their screens stay where they are until step 5.
-   - **Done when** a trial plugin with an action, a table and a screen works, with only its own folder and the lockfile changed.
+   - **Done when** Notes, which has actions and a table, and [Updates](#the-updates-plugin), which has something to see in Studio, each work with only their own folder and the lockfile changed.
 4. **Permissions, as a plugin**
    - Roles and giving them to people first, then locks, then hiding. Each is a rule in the same table.
    - The rules, screens and tests from the first attempt move into the plugin's folder, and out of the kernel, the backend and Studio.
