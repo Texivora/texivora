@@ -21,8 +21,18 @@ function git(...args: string[]) {
   }).trim();
 }
 
-/** Where the branch left main, which has every version that was released. */
-const base = git('merge-base', 'origin/main', 'HEAD');
+/**
+ * The commit with every version that was released: where the branch left main.
+ * CI on main itself says what main was before the push.
+ */
+function releasedCommit() {
+  const { PREVIOUS_MAIN: previous } = process.env;
+  const left = git('merge-base', 'origin/main', 'HEAD');
+
+  return previous && left === git('rev-parse', 'HEAD') ? previous : left;
+}
+
+const base = releasedCommit();
 
 function parseReleases(text: string) {
   return includedRelease.array().parse(JSON.parse(text));
