@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { createAccount, waitForHydration } from './helpers';
 
 test('the version endpoint reports this version and is never cached', async ({
   request,
@@ -21,4 +22,41 @@ test('the version endpoint reports this version and is never cached', async ({
   });
   const invalid = await request.get('/api/version?since=latest');
   expect(await invalid.json()).toEqual({ version: manifest.version });
+});
+
+test('Studio draws what plugins put in it, and they reach the core', async ({
+  page,
+}) => {
+  await createAccount(
+    page,
+    `updates-${crypto.randomUUID()}@example.test`,
+    'Updates Tester',
+  );
+  await page.goto('/settings/appearance');
+  await waitForHydration(page);
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Check for updates' }).click();
+  await expect(
+    settings.getByText('You have the newest version.'),
+  ).toBeVisible();
+
+  await page.route('**/api/version*', (route) =>
+    route.fulfill({
+      json: {
+        version: '99.0.0',
+        notes: [{ version: '99.0.0', changes: ['Roles are a plugin.'] }],
+        earlier: 0,
+      },
+    }),
+  );
+  await settings.getByRole('button', { name: 'Check for updates' }).click();
+  await expect(
+    settings.getByText('Version 99.0.0 is available.'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  const update = page.getByRole('button', { name: /Refresh to update Studio/ });
+  await update.hover();
+  await expect(page.getByText('Roles are a plugin.')).toBeVisible();
+  await page.unroute('**/api/version*');
+  await Promise.all([page.waitForEvent('load'), update.click()]);
 });

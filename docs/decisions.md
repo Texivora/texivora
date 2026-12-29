@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-29 — Studio draws what plugins put in it
+
+- **Studio's layout is a plugin,** `plugins/studio`, that offers placeholders. The bar on the left and the bottom of the settings are the first two. Studio finds plugins by their files and draws what they contribute, without knowing any of them.
+- **A plugin's views load when they are first drawn,** and an error in one leaves the rest of Studio alone.
+- **Updates is the first plugin with something to see.** It shows the running version, checks for a newer one and updates to it. It never names Studio: `plugins/studio-updates` puts it there, so another app can place it elsewhere.
+- **The core answers what depends on the app:** which versions there are, and how to refresh. In Studio, refreshing saves drafts first, and says so if some could not be saved.
+- **Views reach the core with `useCore`,** from the core's own plugin. The SDK should have this for every plugin that a view uses. That comes with the devtools, which need the SDK too.
+- **Every plugin counts as part of the backend and of Studio** when the checks for a change are chosen, because both find plugins by their files.
+
 ## 2026-12-29 — What people can do is listed by the plugins
 
 The kernel had the only list of what a role can allow. Permissions has to offer rules for plugins it has never heard of, so the list has to come from them.

@@ -20,6 +20,16 @@ const contentDrop = [
 ];
 
 export const coverage = {
+  'update-notice.spec.ts': [
+    'plugins/core/src/react.tsx',
+    'plugins/studio/**',
+    'plugins/studio-updates/**',
+    'plugins/updates/**',
+    'apps/studio/src/lib/plugins.ts',
+    'apps/studio/src/lib/version.ts',
+    'apps/studio/src/routes/_studio/-components/plugins/**',
+    'apps/studio/src/routes/api/version.ts',
+  ],
   'agents.spec.ts': [
     'packages/backend/src/agents/**',
     'packages/backend/src/services/agents.ts',

@@ -30,10 +30,11 @@ import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
+import { StudioCore } from '../plugins/studio-core';
+import { StudioPlaceholder } from '../plugins/studio-placeholder';
 import { StudioCommand } from '../tabs/picker';
 import { useStudioTabs } from '../tabs/state';
 import { StudioHeaderProvider } from './header';
-import { UpdateNotice } from './update-notice';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
@@ -53,7 +54,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <StudioCore>
       <Sidebar
         collapsible={applicationId ? 'none' : 'icon'}
         data-collapsible={applicationId ? 'icon' : undefined}
@@ -137,7 +138,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
               ) : null}
             </div>
             <div className='mt-auto flex flex-col items-center gap-5 pt-5'>
-              <UpdateNotice />
+              <StudioPlaceholder name='rail' />
               <UserMenu />
             </div>
           </aside>
@@ -184,6 +185,6 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           </div>
         </StudioHeaderProvider>
       </SidebarInset>
-    </>
+    </StudioCore>
   );
 }
