@@ -40,6 +40,7 @@ type Calls<Category extends keyof OperationCalls> = Record<
   () => Promise<unknown>
 >;
 // A new operation must be listed here, or the types fail.
+const role = { name: 'Client', startsWith: 'nothing' as const, rules: [] };
 const memberCalls = {
   agents: {
     list: () => operations.agents.list(),
@@ -231,6 +232,13 @@ const memberCalls = {
   members: {
     list: () => operations.members.list({ workspaceId: id }),
     remove: () => operations.members.remove({ workspaceId: id, userId: id }),
+  },
+  roles: {
+    list: () => operations.roles.list({ workspaceId: id }),
+    create: () => operations.roles.create({ workspaceId: id, role }),
+    update: () =>
+      operations.roles.update({ workspaceId: id, roleId: id, role }),
+    delete: () => operations.roles.delete({ workspaceId: id, roleId: id }),
   },
   applicationAccess: {
     list: () => operations.applicationAccess.list({ applicationId: id }),

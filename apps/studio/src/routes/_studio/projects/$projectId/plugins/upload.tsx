@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import { PluginCloseButton } from './-components/close-button';
 import {
@@ -21,7 +21,7 @@ export const Route = createFileRoute(
     );
     const project = projects.find(({ id }) => id === projectId);
 
-    if (!project || !roleAllows(project.role, 'project.manage')) {
+    if (!project || !allowsActions(project.actions, 'project.manage')) {
       throw redirect({
         to: '/projects/$projectId/plugins',
         params: { projectId },

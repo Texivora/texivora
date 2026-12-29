@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  allowsActions,
   type CollectionField,
   type ComponentProp,
   homePageId,
@@ -12,7 +13,6 @@ import {
   pageVariables,
   partId,
   projectTheme,
-  roleAllows,
   sizeClass,
   type Variable,
   type VariableScope,
@@ -150,7 +150,7 @@ const noPlace = refuse(
 export async function designedProjects(operations: OperationCalls) {
   const projects = await operations.projects.list();
 
-  return projects.filter(({ role }) => roleAllows(role, 'pages.edit'));
+  return projects.filter(({ actions }) => allowsActions(actions, 'pages.edit'));
 }
 
 async function findProject(operations: OperationCalls, projectId: string) {

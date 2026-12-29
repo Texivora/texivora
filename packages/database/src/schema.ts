@@ -847,10 +847,14 @@ export const applicationGrants = sqliteTable(
     // until every Studio that writes them is gone, then a migration converts
     // them and drops `client`.
     role: text({ enum: ['client', 'designer', 'editor', 'viewer'] }).notNull(),
+    // A role that the workspace made itself, which goes before `role`. The
+    // Permissions plugin has the table, and the migration ties them together.
+    roleId: text('role_id'),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.userId] }),
     index('application_grants_user_idx').on(table.userId),
+    index('application_grants_role_idx').on(table.roleId),
     check(
       'application_grants_role',
       sql`${table.role} IN ('client', 'designer', 'editor', 'viewer')`,
@@ -870,6 +874,8 @@ export const invitations = sqliteTable(
     role: text({ enum: ['designer', 'editor', 'viewer'] })
       .notNull()
       .default('viewer'),
+    /** One that the workspace made itself, as in a grant. */
+    roleId: text('role_id'),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
     acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
@@ -880,6 +886,7 @@ export const invitations = sqliteTable(
   },
   (table) => [
     index('invitations_application_idx').on(table.applicationId),
+    index('invitations_role_idx').on(table.roleId),
     check(
       'invitations_role',
       sql`${table.role} IN ('designer', 'editor', 'viewer')`,

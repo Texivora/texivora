@@ -10,7 +10,7 @@ import {
 import {
   AccessDeniedError,
   AlreadySharedError,
-  type ProjectRole,
+  projectRole,
 } from '@texivora/kernel';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -18,7 +18,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
-import { grantRoleSql } from './ownership';
+import { grantRoleSql, ownRoleOf } from './ownership';
 
 export async function hashInvitationToken(token: string) {
   const digest = await crypto.subtle.digest(
@@ -55,6 +55,29 @@ function ownsApplication(actorId: string, applicationId: string) {
   return sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${applicationId} AND w.owner_id = ${actorId} AND w.deleted_at IS NULL)`;
 }
 
+/**
+ * The columns for a role that every workspace has, or for the ID of one that
+ * the workspace made. A Studio from before those reads such a person as a
+ * viewer, so they never get more than their role gives.
+ */
+function assignedRole(role: string) {
+  const known = projectRole.safeParse(role);
+
+  return known.success
+    ? { role: known.data, roleId: null }
+    : { role: 'viewer' as const, roleId: role };
+}
+
+/** Whether the role is one of the project's own workspace. */
+function canAssign(
+  { roleId }: ReturnType<typeof assignedRole>,
+  applicationId: string,
+) {
+  return roleId
+    ? sql`EXISTS (SELECT 1 FROM roles r JOIN applications a ON a.workspace_id = r.workspace_id WHERE r.id = ${roleId} AND a.id = ${applicationId})`
+    : sql`1`;
+}
+
 const makeSharing = Effect.gen(function* () {
   const database = yield* Database;
   const execution = yield* Execution;
@@ -68,13 +91,14 @@ const makeSharing = Effect.gen(function* () {
   const invite = Effect.fnUntraced(function* (
     applicationId: string,
     email: string,
-    role: ProjectRole,
+    role: string,
   ) {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
       'project.share',
     );
+    const assigned = assignedRole(role);
     const recipient = email.toLowerCase();
     // Someone with access changes role from the access list; a second
     // invitation would be accepted without changing anything.
@@ -101,7 +125,7 @@ const makeSharing = Effect.gen(function* () {
     const tokenHash = yield* Effect.promise(() => hashInvitationToken(token));
     const invitationId = crypto.randomUUID();
     yield* database.commit(
-      sql`${ownsApplication(actorId, applicationId)} AND NOT ${shared}`,
+      sql`${ownsApplication(actorId, applicationId)} AND NOT ${shared} AND ${canAssign(assigned, applicationId)}`,
       [
         // The newest invitation decides the role, so older ones stop working.
         db
@@ -119,7 +143,7 @@ const makeSharing = Effect.gen(function* () {
           id: invitationId,
           applicationId,
           email: recipient,
-          role,
+          ...assigned,
           tokenHash,
           expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
         }),
@@ -169,6 +193,7 @@ const makeSharing = Effect.gen(function* () {
           applicationId: invitation.applicationId,
           userId: actorId,
           role: invitation.role,
+          roleId: invitation.roleId,
         })
         .onConflictDoNothing(),
       db
@@ -201,6 +226,7 @@ const makeSharing = Effect.gen(function* () {
           name: user.name,
           email: user.email,
           role: grantRoleSql(sql`${applicationGrants.role}`),
+          ownRole: ownRoleOf('application_grants'),
         })
         .from(applicationGrants)
         .innerJoin(user, eq(applicationGrants.userId, user.id))
@@ -217,6 +243,7 @@ const makeSharing = Effect.gen(function* () {
           id: invitations.id,
           email: invitations.email,
           role: invitations.role,
+          ownRole: ownRoleOf('invitations'),
           expiresAt: invitations.expiresAt,
         })
         .from(invitations)
@@ -277,19 +304,20 @@ const makeSharing = Effect.gen(function* () {
   const changeRole = Effect.fnUntraced(function* (
     applicationId: string,
     userId: string,
-    role: ProjectRole,
+    role: string,
   ) {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
       'project.share',
     );
+    const assigned = assignedRole(role);
     yield* database.commit(
-      sql`${ownsApplication(actorId, applicationId)} AND EXISTS (SELECT 1 FROM application_grants WHERE application_id = ${applicationId} AND user_id = ${userId})`,
+      sql`${ownsApplication(actorId, applicationId)} AND ${canAssign(assigned, applicationId)} AND EXISTS (SELECT 1 FROM application_grants WHERE application_id = ${applicationId} AND user_id = ${userId})`,
       [
         db
           .update(applicationGrants)
-          .set({ role })
+          .set(assigned)
           .where(
             and(
               eq(applicationGrants.applicationId, applicationId),

@@ -40,6 +40,7 @@ import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
 import { Queries } from '../services/queries';
 import { Redirects } from '../services/redirects';
+import { Roles } from '../services/roles';
 import { Screenshots } from '../services/screenshots';
 import { Sharing } from '../services/sharing';
 import { SiteData } from '../services/site-data';
@@ -84,6 +85,7 @@ export function createServices(
     Jobs.layer(environment.SAMPLE_JOBS),
     Workspaces.layer,
     Members.layer,
+    Roles.layer,
     Sharing.layer,
     Feedback.layer,
     Notes.layer,

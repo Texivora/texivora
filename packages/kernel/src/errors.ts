@@ -76,6 +76,20 @@ export class AlreadySharedError extends createPlatformError({
     () => 'This person already has access. Change their role instead.',
   ) {}
 
+/** A role that a workspace made could not be saved or deleted. */
+export class RoleError extends createPlatformError({
+  code: 'role_failed',
+  status: 409,
+})
+  .defineContext(z.object({ reason: z.enum(['name', 'used']) }))
+  .implement(
+    ({ reason }) =>
+      ({
+        name: 'This workspace already has a role with this name.',
+        used: 'People or open invitations still have this role. Give them another one first.',
+      })[reason],
+  ) {}
+
 /** Another page of the same project already uses the requested URL slug. */
 export class PageSlugTakenError extends createPlatformError({
   code: 'page_slug_taken',

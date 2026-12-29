@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AccessDeniedError } from './errors';
 
 /** The role a project grant gives someone besides the workspace owner. */
 export const projectRole = z.enum(['designer', 'editor', 'viewer']);
@@ -48,12 +47,17 @@ export const draftActions = [
   'redirects.edit',
 ] as const satisfies readonly ProjectAction[];
 
-export type ApplicationAccess = {
-  isWorkspaceOwner: boolean;
-  applicationRole: ProjectRole | null;
-};
+/**
+ * What a role that a workspace makes itself can be given. Everyone in a
+ * project can open it, and managing or sharing one stays with the owner.
+ */
+export const grantableAction = projectAction.exclude([
+  'project.view',
+  'project.manage',
+  'project.share',
+]);
 
-/** What each role can do. The owner of the workspace can do everything. */
+/** What each role that every workspace has can do. */
 const roleActions: Record<ProjectRole, readonly ProjectAction[]> = {
   designer: [
     'project.view',
@@ -71,30 +75,22 @@ const roleActions: Record<ProjectRole, readonly ProjectAction[]> = {
   viewer: ['project.view'],
 };
 
-/** Whether someone with `role` in a project can do all of `actions` in it. */
-export function roleAllows(role: ProjectAccessRole, actions: RequiredActions) {
-  return (
-    role === 'owner' ||
-    [actions].flat().every((action) => roleActions[role].includes(action))
-  );
+/** What someone with `role` can do. The workspace owner can do everything. */
+export function actionsOf(role: ProjectAccessRole): readonly ProjectAction[] {
+  return role === 'owner' ? projectAction.options : roleActions[role];
 }
 
-/** The grant roles that can do `actions`; the workspace owner always can. */
-export function rolesWith(actions: RequiredActions) {
-  return projectRole.options.filter((role) => roleAllows(role, actions));
-}
-
-export function authorizeApplication(
-  access: ApplicationAccess,
+/** Whether someone who can do `granted` can do all of `actions`. */
+export function allowsActions(
+  granted: readonly ProjectAction[],
   actions: RequiredActions,
 ) {
-  if (
-    access.isWorkspaceOwner ||
-    (access.applicationRole !== null &&
-      roleAllows(access.applicationRole, actions))
-  ) {
-    return;
-  }
+  return [actions].flat().every((action) => granted.includes(action));
+}
 
-  throw new AccessDeniedError(undefined);
+/** The roles every workspace has that can do `actions`, besides its owner. */
+export function rolesWith(actions: RequiredActions) {
+  return projectRole.options.filter((role) =>
+    allowsActions(roleActions[role], actions),
+  );
 }

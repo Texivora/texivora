@@ -1,4 +1,3 @@
-import { projectRole } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { Auth } from '../../auth/auth';
@@ -6,12 +5,13 @@ import { Config } from '../../config/config';
 import { Mailer } from '../../email/mailer';
 import { Execution } from '../../services/execution';
 import { Sharing } from '../../services/sharing';
+import { assignableRole } from './application-access';
 import { define } from './define';
 
 const createInput = z.object({
   applicationId: z.string().min(1),
   email: z.email().transform((value) => value.toLowerCase()),
-  role: projectRole.default('viewer'),
+  role: assignableRole.default('viewer'),
 });
 const getInput = z.object({ token: z.string() });
 const acceptInput = z.object({ token: z.uuid() });

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { loadStudioData } from '../../../../-utils/queries';
 import { domainsQueryOptions } from '../../../-utils/domains';
 import { releasesQueryOptions } from '../../../-utils/releases';
@@ -21,7 +21,7 @@ export const Route = createFileRoute(
       replace: true,
     } as const;
 
-    if (project && !roleAllows(project.role, 'site.address')) {
+    if (project && !allowsActions(project.actions, 'site.address')) {
       throw redirect(releases);
     }
 

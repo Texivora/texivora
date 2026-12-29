@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import {
   isPluginAt,
@@ -25,10 +25,10 @@ export const Route = createFileRoute(
     ]);
     const project = projects.find(({ id }) => id === projectId);
     const canDesign = project
-      ? roleAllows(project.role, 'plugins.install')
+      ? allowsActions(project.actions, 'plugins.install')
       : false;
     const canManage = project
-      ? roleAllows(project.role, 'project.manage')
+      ? allowsActions(project.actions, 'project.manage')
       : false;
     const found = offeredPlugins(plugins, canDesign).some((plugin) =>
       isPluginAt(plugin, pluginId),

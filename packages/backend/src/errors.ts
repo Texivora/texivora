@@ -29,6 +29,7 @@ import type {
   PublishedDataError,
   ReleaseCollectionMissingError,
   RevisionConflictError,
+  RoleError,
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,
@@ -139,6 +140,7 @@ export type BackendError =
   | PayloadTooLargeError
   | PluginInUseError
   | RevisionConflictError
+  | RoleError
   | ScreenshotError
   | SiteDomainError
   | SiteRedirectError

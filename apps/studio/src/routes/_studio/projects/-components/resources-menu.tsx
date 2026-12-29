@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -39,7 +39,7 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
 /** What belongs to the whole project, and the releases of its Web apps. */
 export function ResourcesMenu({ project }: { project: Project }) {
   // Only people who work on pages see releases.
-  const apps = roleAllows(project.role, 'site.publish')
+  const apps = allowsActions(project.actions, 'site.publish')
     ? openWebApps(project.parts)
     : [];
   const { partId } = useParams({ strict: false });

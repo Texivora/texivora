@@ -20,6 +20,7 @@ import { plugins } from './plugins';
 import { projects } from './projects';
 import { queries } from './queries';
 import { redirects } from './redirects';
+import { roles } from './roles';
 import { session } from './session';
 import { sites } from './sites';
 import { themes } from './themes';
@@ -39,6 +40,7 @@ export const operations = {
   items,
   domains,
   redirects,
+  roles,
   drafts,
   feedback,
   icons,

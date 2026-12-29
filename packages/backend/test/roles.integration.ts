@@ -5,15 +5,23 @@ import {
   auditEvents,
   user,
 } from '@texivora/database/schema';
-import { type ProjectRole, starterTheme } from '@texivora/kernel';
-import { and, eq } from 'drizzle-orm';
+import {
+  grantableAction,
+  type ProjectAction,
+  type ProjectRole,
+  projectAction,
+  starterTheme,
+} from '@texivora/kernel';
+import { and, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { hasProjectPermission } from '../src/services/ownership';
 import {
   createManagement,
   createMembers,
   createPages,
   createProjects,
+  createRoles,
   createSharing,
   createThemes,
 } from './helpers';
@@ -377,7 +385,12 @@ describe('project roles', () => {
       id: ids.owner,
       email: `${ids.owner}@example.test`,
     }).invite(second.id, `${ids.editor}@example.test`, 'designer');
-    const designs = { id: project.id, name: 'Shared', role: 'editor' };
+    const designs = {
+      id: project.id,
+      name: 'Shared',
+      role: 'editor',
+      ownRole: null,
+    };
     // What they can open in another workspace is not this owner's to take.
     await db.insert(applicationGrants).values({
       applicationId: other.project.id,
@@ -495,5 +508,196 @@ describe('project roles', () => {
         )
         .run(),
     ).rejects.toThrow(/invitations_role/);
+  });
+});
+
+/** What a write batch lets someone do, asked of the database itself. */
+async function writable(actorId: string, projectId: string) {
+  const allowed: ProjectAction[] = [];
+
+  for (const action of projectAction.options) {
+    const [found] = await db.all<{ allowed: number }>(
+      sql`SELECT ${hasProjectPermission(actorId, projectId, action)} AS allowed`,
+    );
+
+    if (found?.allowed) {
+      allowed.push(action);
+    }
+  }
+
+  return allowed;
+}
+
+describe('roles of a workspace', () => {
+  const writer = {
+    name: 'Writer',
+    startsWith: 'nothing' as const,
+    rules: [{ action: 'theme.edit', allows: true }],
+  };
+
+  it('gives exactly what the role says, for reads, writes and Studio alike', async () => {
+    const { ids, workspace, project } = await fixture();
+    const owner = createSharing(db, { id: ids.owner, email: 'owner' });
+    const roles = createRoles(db, ids.owner);
+    const { id: roleId } = await roles.createRole(workspace.id, writer);
+    const theme = starterTheme();
+
+    await owner.changeRole(project.id, ids.viewer, roleId);
+    expect(await writable(ids.viewer, project.id)).toEqual([
+      'project.view',
+      'theme.edit',
+    ]);
+    expect(await createManagement(db, ids.viewer).listApplications()).toEqual([
+      expect.objectContaining({
+        role: 'viewer',
+        actions: ['project.view', 'theme.edit'],
+      }),
+    ]);
+    await createThemes(db, ids.viewer).saveTheme(project.id, 1, theme);
+    await expect(
+      createPages(db, ids.viewer).listPages(project.id, project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    // A change counts at once for everyone who has the role.
+    await roles.updateRole(workspace.id, roleId, {
+      name: 'Writer',
+      startsWith: 'everything',
+      rules: [{ action: 'theme.edit', allows: false }],
+    });
+    const all = projectAction.options.filter(
+      (action) =>
+        action === 'project.view' ||
+        (action !== 'theme.edit' && grantableAction.safeParse(action).success),
+    );
+    expect(await writable(ids.viewer, project.id)).toEqual(all);
+    await expect(
+      createThemes(db, ids.viewer).saveTheme(project.id, 2, theme),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(
+      await createPages(db, ids.viewer).listPages(project.id, project.id),
+    ).toHaveLength(1);
+
+    // Another role than their own leaves nothing of the old one.
+    await owner.changeRole(project.id, ids.viewer, 'editor');
+    expect(await writable(ids.viewer, project.id)).toEqual([
+      'project.view',
+      'items.edit',
+    ]);
+  });
+
+  it('checks writes of the roles that every workspace has as reads', async () => {
+    const { ids, project } = await fixture();
+
+    for (const role of ['owner', 'designer', 'editor', 'viewer'] as const) {
+      const [listed] = await createManagement(db, ids[role]).listApplications();
+      expect(await writable(ids[role], project.id)).toEqual(listed?.actions);
+    }
+  });
+
+  it('comes with an invitation, and cannot be deleted while someone has it', async () => {
+    const { ids, workspace, project } = await fixture();
+    const email = `${crypto.randomUUID()}@example.test`;
+    const invitedId = crypto.randomUUID();
+    await db.insert(user).values({ id: invitedId, email, name: 'Invited' });
+    const owner = createSharing(db, { id: ids.owner, email: 'owner' });
+    const members = createMembers(db, ids.owner);
+    const roles = createRoles(db, ids.owner);
+    const { id: roleId } = await roles.createRole(workspace.id, writer);
+    const ownRole = { id: roleId, name: 'Writer' };
+
+    const { token } = await owner.invite(project.id, email, roleId);
+    expect((await owner.listAccess(project.id)).pending).toMatchObject([
+      { email, ownRole },
+    ]);
+    await expect(roles.deleteRole(workspace.id, roleId)).rejects.toMatchObject({
+      code: 'role_failed',
+    });
+
+    await createSharing(db, { id: invitedId, email }).accept(token);
+    expect(await writable(invitedId, project.id)).toEqual([
+      'project.view',
+      'theme.edit',
+    ]);
+    await expect(roles.deleteRole(workspace.id, roleId)).rejects.toMatchObject({
+      code: 'role_failed',
+    });
+
+    expect(await members.listMembers(workspace.id)).toContainEqual(
+      expect.objectContaining({
+        id: invitedId,
+        projects: [expect.objectContaining({ name: 'Shared', ownRole })],
+      }),
+    );
+
+    await owner.revoke(project.id, { userId: invitedId });
+    await roles.deleteRole(workspace.id, roleId);
+    expect(await roles.listRoles(workspace.id)).toEqual([]);
+  });
+
+  it('refuses a name that is taken', async () => {
+    const { ids, workspace } = await fixture();
+    const roles = createRoles(db, ids.owner);
+    await roles.createRole(workspace.id, writer);
+
+    for (const name of ['writer', 'Designer']) {
+      await expect(
+        roles.createRole(workspace.id, { ...writer, name }),
+      ).rejects.toMatchObject({ code: 'role_failed' });
+    }
+  });
+
+  it('keeps the roles of a workspace to its owner, and out of other workspaces', async () => {
+    const { ids, workspace, project } = await fixture();
+    const other = await fixture();
+    const { id: roleId } = await createRoles(db, ids.owner).createRole(
+      workspace.id,
+      writer,
+    );
+    const elsewhere = createRoles(db, other.ids.owner);
+    const sharing = createSharing(db, { id: other.ids.owner, email: 'other' });
+    const denied = { code: 'access_denied' };
+
+    for (const actorId of [ids.designer, other.ids.owner]) {
+      const roles = createRoles(db, actorId);
+      await expect(roles.listRoles(workspace.id)).rejects.toMatchObject(denied);
+      await expect(
+        roles.createRole(workspace.id, { ...writer, name: 'Mine' }),
+      ).rejects.toMatchObject(denied);
+      await expect(
+        roles.updateRole(workspace.id, roleId, writer),
+      ).rejects.toMatchObject(denied);
+      await expect(
+        roles.deleteRole(workspace.id, roleId),
+      ).rejects.toMatchObject(denied);
+    }
+
+    // Their own workspace, but a role of the first one.
+    expect(await elsewhere.listRoles(other.workspace.id)).toEqual([]);
+    await expect(
+      elsewhere.updateRole(other.workspace.id, roleId, writer),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      elsewhere.deleteRole(other.workspace.id, roleId),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      sharing.changeRole(other.project.id, other.ids.viewer, roleId),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      sharing.invite(other.project.id, 'new@example.test', roleId),
+    ).rejects.toMatchObject(denied);
+
+    // Even a grant that names it by mistake gives nothing.
+    await db
+      .update(applicationGrants)
+      .set({ roleId })
+      .where(eq(applicationGrants.applicationId, other.project.id));
+    expect(await writable(other.ids.designer, other.project.id)).toEqual([]);
+    await expect(
+      createPages(db, other.ids.designer).listPages(
+        other.project.id,
+        other.project.id,
+      ),
+    ).rejects.toMatchObject(denied);
+    expect(await writable(ids.designer, project.id)).toContain('pages.edit');
   });
 });

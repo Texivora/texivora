@@ -227,6 +227,8 @@ Roles belong to the workspace, so "Client" is made once and given to different p
 | `role_rules`        | Permissions | A role's rules, and who set each one                                           |
 | `role_assignments`  | Permissions | A person, a role, and a project, or no project for the whole workspace         |
 
+Until a role can be for the whole workspace, the grant of a project holds the role, and there is no `role_assignments` yet. Designer, Editor and Viewer stay in the code. The [decision](../docs/decisions.md) says why.
+
 - **One table for all tenants.** It is made when the plugin ships, not when someone installs it. Each row names its workspace, and foreign keys keep a role and its assignments in the same one.
 - **The core adds the tenant to every query.** D1 has no row-level security, so a plugin must not be able to forget it.
 - **A plugin's package has its tables and migrations.** One list still orders all migrations.
@@ -310,4 +312,4 @@ Agreed on 2026-12-28.
 - **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is under way.** Every operation names its action. Roles that a workspace makes itself are next, then giving them to people, and then locks.
+- **Step 3 is under way.** Every operation names its action. The server can store roles that a workspace makes itself, and checks them. The screen to make them and give them to people is next, and then locks.

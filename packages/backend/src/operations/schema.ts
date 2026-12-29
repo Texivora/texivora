@@ -154,6 +154,8 @@ export const operations = [
   ),
   ...registerOperations('workspace_members', 'list'),
   ...registerOperations('workspace_member', 'remove'),
+  ...registerOperations('roles', 'list'),
+  ...registerOperations('role', 'create', 'update', 'delete'),
   ...registerOperations('applications', 'list'),
   ...registerOperations('application', 'save'),
   ...registerOperations('plugin', 'install'),

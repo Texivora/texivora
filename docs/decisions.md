@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-29 — A workspace can make its own roles
+
+Designer, Editor and Viewer cover what most need, but not a client who may change the theme and nothing else.
+
+- **A role starts with everything or with nothing,** and its rules say what is different. A new action that Texivora adds later comes to the first kind by itself, and not to the second.
+- **Designer, Editor and Viewer stay in the code,** and are not copied to every workspace as the plan said. A new action then reaches every Designer without changing any data, and what the three can do today cannot change by accident. Someone who wants another Designer makes a role of their own.
+- **The grant holds the role,** in place of a table for assignments. A role for all projects of a workspace needs that table, and it waits until then.
+- **Opening a project is part of every role.** Managing and sharing one stay with the workspace's owner, and so does making roles, so nobody can give more than they have.
+- **A role that someone has cannot be deleted,** and neither can one that an open invitation gives. A changed role counts at once, also for a save that is under way.
+- **While a new version of Studio is deployed, the old one takes such a person for a viewer.** They never get more than their role gives.
+- **The Permissions plugin has the tables and works out what a role can do.** It names no action itself. The core asks it, and checks every operation in the database as before.
+- **There is no screen for it yet.** It comes next.
+
 ## 2026-12-29 — Every check names an action
 
 Five broad permissions said what a role can do, such as `design` for pages, the theme, images, data and publishing together. A workspace that makes its own roles needs to tell those apart.

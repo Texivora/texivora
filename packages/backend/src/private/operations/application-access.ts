@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { Sharing } from '../../services/sharing';
 import { define } from './define';
 
+/** A role that every workspace has, or the ID of one that it made itself. */
+export const assignableRole = z.union([projectRole, z.uuid()]);
+
 const listInput = z.object({ applicationId: z.string().min(1) });
 const revokeInput = z
   .object({
@@ -14,7 +17,7 @@ const revokeInput = z
 const roleInput = z.object({
   applicationId: z.string().min(1),
   userId: z.string().min(1),
-  role: projectRole,
+  role: assignableRole,
 });
 
 export const applicationAccess = {

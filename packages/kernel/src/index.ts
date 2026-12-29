@@ -16,16 +16,16 @@ export {
   linkTarget,
 } from './appearance';
 export {
-  type ApplicationAccess,
-  authorizeApplication,
+  actionsOf,
+  allowsActions,
   draftActions,
+  grantableAction,
   type ProjectAccessRole,
   type ProjectAction,
   type ProjectRole,
   projectAction,
   projectRole,
   type RequiredActions,
-  roleAllows,
   rolesWith,
 } from './authorization';
 export {
@@ -157,6 +157,7 @@ export {
   PublishedDataError,
   ReleaseCollectionMissingError,
   RevisionConflictError,
+  RoleError,
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,

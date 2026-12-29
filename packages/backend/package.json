@@ -28,6 +28,7 @@
     "@texivora/icons-plugin": "workspace:*",
     "@texivora/kernel": "workspace:*",
     "@texivora/notes-plugin": "workspace:*",
+    "@texivora/permissions-plugin": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
     "@texivora/plugin-sdk": "0.13.0",
     "@texivora/queries": "workspace:*",

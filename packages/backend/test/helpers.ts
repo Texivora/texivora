@@ -35,6 +35,7 @@ import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
 import { Queries } from '../src/services/queries';
 import { Redirects } from '../src/services/redirects';
+import { Roles } from '../src/services/roles';
 import { Sharing } from '../src/services/sharing';
 import { SiteData } from '../src/services/site-data';
 import { SitePages } from '../src/services/site-pages';
@@ -94,6 +95,7 @@ function servicesFor(
   return Layer.mergeAll(
     Workspaces.layer,
     Members.layer,
+    Roles.layer,
     Sharing.layer,
     Notes.layer,
     Projects.layer,
@@ -193,6 +195,15 @@ export function createSharing(
   executionId: string = crypto.randomUUID(),
 ) {
   return promised(Sharing.use(Effect.succeed), db, actor, executionId);
+}
+
+export function createRoles(db: DatabaseClient, actorId: string) {
+  return promised(
+    Roles.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
 }
 
 export function createMembers(db: DatabaseClient, actorId: string) {
