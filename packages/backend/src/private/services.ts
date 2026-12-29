@@ -10,6 +10,7 @@ import { AppDrafts } from '../services/app-drafts';
 import { AppEdits } from '../services/app-edits';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
+import { Checkpoint } from '../services/checkpoint';
 import { Collections } from '../services/collections';
 import { Components } from '../services/components';
 import { Database } from '../services/database';
@@ -29,6 +30,7 @@ import { Execution } from '../services/execution';
 import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
+import { IncludedServers } from '../services/included-servers';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Members } from '../services/members';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
@@ -145,7 +147,13 @@ export function createServices(
         Auth.layer,
       ),
     ),
-    Layer.provideMerge(platform),
+    // Everything that someone does passes the checkpoint.
+    Layer.provideMerge(
+      Checkpoint.layer.pipe(
+        Layer.provideMerge(IncludedServers.layer),
+        Layer.provideMerge(platform),
+      ),
+    ),
   );
 }
 

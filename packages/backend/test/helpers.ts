@@ -8,6 +8,7 @@ import { AppDrafts } from '../src/services/app-drafts';
 import { AppEdits } from '../src/services/app-edits';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
+import { Checkpoint } from '../src/services/checkpoint';
 import { Collections } from '../src/services/collections';
 import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
@@ -26,6 +27,10 @@ import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
+import {
+  type IncludedServer,
+  IncludedServers,
+} from '../src/services/included-servers';
 import { Members } from '../src/services/members';
 import { Pages } from '../src/services/pages';
 import { PluginActions } from '../src/services/plugin-actions';
@@ -67,6 +72,7 @@ function servicesFor(
   sites?: R2Bucket,
   images?: R2Bucket,
   agent?: Execution['Service']['agent'],
+  servers?: readonly IncludedServer[],
 ) {
   const platform = Layer.mergeAll(
     Config.layer({
@@ -134,7 +140,16 @@ function servicesFor(
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
-    Layer.provideMerge(platform),
+    Layer.provideMerge(
+      Checkpoint.layer.pipe(
+        Layer.provideMerge(
+          servers
+            ? Layer.succeed(IncludedServers, servers)
+            : IncludedServers.layer,
+        ),
+        Layer.provideMerge(platform),
+      ),
+    ),
   );
 }
 
@@ -151,6 +166,7 @@ function promised<T extends object>(
   sites?: R2Bucket,
   images?: R2Bucket,
   agent?: Execution['Service']['agent'],
+  servers?: readonly IncludedServer[],
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -166,7 +182,9 @@ function promised<T extends object>(
               return method(...args);
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
-            Effect.provide(servicesFor(db, executionId, sites, images, agent)),
+            Effect.provide(
+              servicesFor(db, executionId, sites, images, agent, servers),
+            ),
           ),
         ),
   });
@@ -208,12 +226,17 @@ export function createPluginServers(
   db: DatabaseClient,
   actorId: string,
   executionId: string = crypto.randomUUID(),
+  servers?: readonly IncludedServer[],
 ) {
   return promised(
     PluginServers.use(Effect.succeed),
     db,
     { id: actorId },
     executionId,
+    undefined,
+    undefined,
+    undefined,
+    servers,
   );
 }
 
@@ -230,8 +253,18 @@ export function createPages(
   db: DatabaseClient,
   actorId: string,
   executionId = crypto.randomUUID(),
+  servers?: readonly IncludedServer[],
 ) {
-  return promised(Pages.use(Effect.succeed), db, { id: actorId }, executionId);
+  return promised(
+    Pages.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
+    undefined,
+    undefined,
+    undefined,
+    servers,
+  );
 }
 
 /** A service, for a person or for an agent that works for them. */

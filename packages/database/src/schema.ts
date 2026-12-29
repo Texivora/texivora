@@ -193,6 +193,8 @@ export const workspaces = sqliteTable(
     linkTarget: text('link_target', { enum: ['current', 'new'] }),
     // How much agents may do by themselves; null uses each person's own choice.
     agentAccess: text('agent_access', { enum: ['draft', 'ask', 'direct'] }),
+    // Goes up when a plugin that decides what people can do changes something.
+    rulesRevision: integer('rules_revision').notNull().default(0),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()

@@ -1,45 +1,22 @@
-import { auditEvents, projectPlugins } from '@texivora/database/schema';
+import {
+  auditEvents,
+  projectPlugins,
+  workspaces,
+} from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
-import type { CapabilityRequest, ExecutionHost } from '@texivora/plugin-sdk';
-import type { DrizzleStorageOptions } from '@texivora/plugin-sdk-drizzle/sqlite';
+import type { CapabilityRequest } from '@texivora/plugin-sdk';
 import { and, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { DatabaseError, InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint, decides } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import { IncludedServers } from './included-servers';
 import { hasProjectPermission, ownsWorkspace } from './ownership';
 import { pluginStorage } from './plugin-storage';
-
-type Tables = DrizzleStorageOptions<unknown, Record<string, never>>['tables'];
-
-/** What a plugin that comes with Texivora runs on the server. */
-type PluginServer = {
-  id: string;
-  /** Goes before its actions in the audit log, such as `notes.create`. */
-  name: string;
-  server: {
-    execute(
-      request: unknown,
-      host: ExecutionHost<Record<string, never>>,
-    ): Promise<unknown>;
-  };
-  /** Where its rows are, by the name that its code uses. */
-  tables: Tables;
-};
-
-/**
- * The server code of the plugins that come with Texivora. Each one has it in
- * `plugins/<name>/src/server.ts`, so adding a plugin changes nothing here.
- */
-const pluginServers = Object.values(
-  import.meta.glob<PluginServer>('../../../../plugins/*/src/server.ts', {
-    eager: true,
-    import: 'server',
-  }),
-);
 
 const refusal = z.object({ code: z.string() });
 
@@ -59,8 +36,10 @@ function failureOf(cause: unknown) {
 
 const makePluginServers = Effect.gen(function* () {
   const applications = yield* Applications;
+  const checkpoint = yield* Checkpoint;
   const database = yield* Database;
   const execution = yield* Execution;
+  const servers = yield* IncludedServers;
   const { db } = database;
 
   /** Runs one query or action of a plugin that the project has. */
@@ -74,7 +53,7 @@ const makePluginServers = Effect.gen(function* () {
       projectId,
       'project.view',
     );
-    const plugin = pluginServers.find(({ id }) => id === pluginId);
+    const plugin = servers.find(({ id }) => id === pluginId);
     const [installation] = yield* database.query(() =>
       db
         .select({ id: projectPlugins.id })
@@ -121,7 +100,12 @@ const makePluginServers = Effect.gen(function* () {
             actor: { id: actor.id },
             scope,
           },
-          authorize: async ({ kind }) => {
+          authorize: async ({ kind, name }) => {
+            await Effect.runPromise(
+              checkpoint
+                .require(projectId, `${plugin.name}.${name}`)
+                .pipe(Effect.provideService(Actor, actor)),
+            );
             const [answer] = await db.all<{ allowed: number }>(
               sql`SELECT (${allowed(kind)}) AS allowed`,
             );
@@ -133,7 +117,7 @@ const makePluginServers = Effect.gen(function* () {
               tables: plugin.tables,
               scope,
               authorized: allowed(kind),
-              audit: () =>
+              after: () => [
                 db.insert(auditEvents).values({
                   id: crypto.randomUUID(),
                   actorId: actor.id,
@@ -143,6 +127,18 @@ const makePluginServers = Effect.gen(function* () {
                   executionId: execution.id,
                   agentId: execution.agent?.id,
                 }),
+                // It may have changed what people can do.
+                ...(decides(plugin)
+                  ? [
+                      db
+                        .update(workspaces)
+                        .set({
+                          rulesRevision: sql`${workspaces.rulesRevision} + 1`,
+                        })
+                        .where(eq(workspaces.id, workspaceId)),
+                    ]
+                  : []),
+              ],
             }),
         }),
       catch: failureOf,

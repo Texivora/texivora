@@ -24,6 +24,7 @@
     "@tanstack/ai": "^1.15.0",
     "@tanstack/ai-openrouter": "^1.4.0",
     "@texivora/database": "workspace:*",
+    "@texivora/core-plugin": "workspace:*",
     "@texivora/editor-plugin": "workspace:*",
     "@texivora/icons-plugin": "workspace:*",
     "@texivora/kernel": "workspace:*",

@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-29 — Plugins decide what people can do, at one checkpoint
+
+Roles are written into the kernel. Before Permissions can be a plugin, the core needs a place to ask one, without knowing which.
+
+- **The core is a plugin too,** `plugins/core`. It offers `checkpoint`, a placeholder that takes a query of the plugin that decides. The query gets a person and a project, and gives what they can't do.
+- **The core asks before every operation on a project,** and before every query and action of a plugin. Those are named after the plugin, such as `notes.create`.
+- **A write also checks that no rule changed since it was asked.** Each workspace counts the changes of plugins that decide (`rules_revision`, migration `0060`), and every write of the request compares that number.
+- **The workspace's owner is never stopped.** If a plugin that decides can't answer, only the owner gets in.
+- **Only a plugin that the whole workspace has is asked,** because only the owner can add and remove one. People could remove one of a project that is there to stop them.
+- **For now a plugin can only take away** from what a role gives. Giving more comes with Permissions, which replaces the fixed roles.
+- **Lists of projects, and jobs that run in the background, don't ask yet.** They follow the fixed roles until Permissions.
+- **No plugin decides anything yet,** so nothing changes for people, and nothing is asked.
+
 ## 2026-12-29 — The backend runs any plugin's server code
 
 The backend had a service, four operations and a fixed source of its own for Notes. Every plugin with server code would have needed the same.

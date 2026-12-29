@@ -359,6 +359,9 @@ importers:
       '@tanstack/ai-openrouter':
         specifier: ^1.4.0
         version: 1.4.0(@tanstack/ai@1.15.0(@opentelemetry/api@1.9.1)(zod@4.6.7))
+      '@texivora/core-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/core
       '@texivora/database':
         specifier: workspace:*
         version: link:../database
@@ -627,6 +630,19 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  plugins/core:
+    dependencies:
+      '@texivora/plugin-sdk':
+        specifier: 0.16.0
+        version: 0.16.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
