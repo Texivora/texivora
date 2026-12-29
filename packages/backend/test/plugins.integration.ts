@@ -702,9 +702,9 @@ it('publishes the icons a page shows, and refuses ones without a pack', async ()
 it('publishes an action of a plugin while the project has it', async () => {
   const { ownerId, owner, project } = await fixture();
   const site = createSites(db, ownerId, sites, crypto.randomUUID(), bucket);
-  const [toggle] = (await owner.listPlugins(project.id)).filter(
-    ({ name }) => name === 'Theme toggle',
-  );
+  // As projects and pages have saved them, so none of these may change.
+  const toggle = '04681cd5-bbb9-458a-ad5e-b558c5611fb7';
+  const savedVersion = '0.1.0';
   const document = createPageDocument();
   document.nodes.push({
     id: 'toggle',
@@ -719,8 +719,17 @@ it('publishes an action of a plugin while the project has it', async () => {
           words: 'colors',
           action: {
             type: 'plugin',
-            plugin: toggle!.id,
-            action: toggle!.elementActions[0]!.name,
+            plugin: toggle,
+            action: 'toggleTheme',
+          },
+        },
+        ' and ',
+        {
+          words: 'more',
+          action: {
+            type: 'plugin',
+            plugin: toggle,
+            action: 'cycleTheme',
           },
         },
       ],
@@ -744,12 +753,17 @@ it('publishes an action of a plugin while the project has it', async () => {
     code: 'plugin_action_missing',
   });
 
-  const { id } = await install(owner, project.id, toggle!.id);
+  const { id } = await install(owner, project.id, toggle);
+  await db
+    .update(pluginInstallations)
+    .set({ releaseVersion: savedVersion })
+    .where(eq(pluginInstallations.id, id));
   const { release } = await publish();
   const html = await (await sites.get(
     releaseKey(project.id, release.id, 'index.html'),
   ))!.text();
   expect(html).toContain('data-schemes="light dark">colors</button>');
+  expect(html).toContain('data-schemes="light dark system">more</button>');
   await expect(owner.removePlugin(project.id, id)).rejects.toMatchObject({
     code: 'plugin_in_use',
   });

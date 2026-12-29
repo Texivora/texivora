@@ -36,7 +36,7 @@ export function readWorkspace() {
     .filter((root) => existsSync(root))
     .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));
 
-  return directories
+  const workspace = directories
     .filter((directory) => existsSync(`${directory}/package.json`))
     .map((directory) => {
       const manifest = JSON.parse(
@@ -52,6 +52,18 @@ export function readWorkspace() {
         }),
       };
     });
+
+  // The backend finds the plugins that come with Texivora by this file, so its
+  // manifest does not name them.
+  const included = workspace
+    .filter(({ directory }) => existsSync(`${directory}/src/releases.ts`))
+    .map(({ name }) => name);
+
+  return workspace.map((project) =>
+    project.name === '@texivora/backend'
+      ? { ...project, dependencies: [...project.dependencies, ...included] }
+      : project,
+  );
 }
 
 export function resolveAffected(files, workspace) {
@@ -89,6 +101,13 @@ export function resolveAffected(files, workspace) {
 
       if (!/\/tests?\/|\/vitest\.[^/]*config\.ts$/.test(file)) {
         addWithDependents(shipped, owner.name);
+      }
+
+      // Without this file the plugin no longer ships, which only the backend
+      // notices, and the workspace does not show that it ever did.
+      if (/^plugins\/[^/]+\/src\/releases\.ts$/.test(file)) {
+        addWithDependents(checked, '@texivora/backend');
+        addWithDependents(shipped, '@texivora/backend');
       }
     } else if (/^tests\/e2e\/website\./.test(file)) {
       e2e.add('website');

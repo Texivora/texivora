@@ -4,6 +4,8 @@ This specification records the plugin design agreed during planning. It describe
 
 ## Agreed boundaries
 
+Two of these boundaries have [changed since](decisions.md#2026-12-28--studio-is-built-from-plugins-that-work-together): plugins will also bring Studio's own UI, and the rules and screens for permissions will move to a plugin. The core still enforces them.
+
 Plugins are headless contracts plus reusable business implementations. They declare capabilities, inputs and outputs, permissions, settings, data models, events and supported extension points. Applications own pages, layouts, navigation, forms and bindings to installed capabilities. Optional starter compositions create editable application configuration; installing a plugin does not inherently create a page.
 
 The platform runtime owns authenticated identity, scope isolation, authorization enforcement, execution, persistence, audit and installation lifecycle. First-party plugins use the same public SDK and publishing/install contracts as third-party plugins. No plugin receives unrestricted database access. UI visibility and installed status never grant authority.

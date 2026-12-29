@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-28 — Studio is built from plugins that work together
+
+Theme toggle, the first plugin that adds an action to elements, needed changes all over the app. The [plugin-first Studio plan](../plans/plugin-first-studio.md) is now the active one, before watching an agent work live. Its first step lets plugins build on each other.
+
+- **Plugins are no longer only headless.** The [plugin foundation design](plugin-design.md) gave applications all presentation. Studio's own screens will come from plugins too, UI included. On a site, a plugin still only offers elements and actions, and the designer places them.
+- **Permission rules and their screens will move to a plugin,** as will sign-in. The core keeps enforcing them, so no plugin can skip the check. Until then, roles and permissions stay as they are.
+- **A plugin says what it `offers`, `uses` and `contributes`.** Theme offers the color scheme as a setting, Editor offers a placeholder for what elements can do, and Theme toggle uses both. The SDK names none of these.
+- **Texivora finds the plugins that come with it** by the `src/releases.ts` in their folder. A new one needs no change outside that folder, apart from the lockfile.
+- **`elementActions` left the SDK.** Theme toggle keeps its release, version and action names, so projects that have it and pages that use it stay as they are.
+- **Plugins can't use each other in a circle,** because one has to be defined before another can use it. Nothing has to look for circles as long as plugins are code.
+- **Actions that plugins share wait** until a plugin needs one. Nothing in the first step would have used them.
+- **Sites still know one setting,** the color scheme. A plugin can offer another, but no site can change it before the renderer supports it.
+
 ## 2026-12-28 — The notifications say what an agent saved by itself
 
 An agent that may save its own work changed a project without the person hearing of it, unless they read the agent's chat.

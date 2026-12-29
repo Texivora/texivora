@@ -2,7 +2,7 @@
 
 Make Studio the first app built from Texivora's plugins. A plugin says what it does and where it goes, plugins work with each other, and people can use the same plugins in the apps they build.
 
-This is a proposal. Nothing in it is built, and it is not the active plan yet.
+This is the active plan. The [status](#status) says what is built.
 
 ## Goal
 
@@ -53,7 +53,7 @@ Everything else can be a plugin, including sign-in, permissions, saving, undo an
 - **A plugin declares up to three things:** what it `offers`, which plugins it `uses`, and what it `contributes` to which placeholder. Each is optional.
 - **The first plugins use nothing.** They only offer things, made with the SDK's `setting`, `action`, `placeholder` and `component`, which are building blocks and not plugins. A `query` is an action that only reads. Every other plugin builds on those below it.
 - **`uses` shares only what a plugin offers,** with its types, and never its internal code. Theme toggle knows that there is a color scheme to change, but not how Theme stores it.
-- **Plugins cannot use each other in a circle.** The core loads them from the bottom up and refuses a circle, naming the plugins in it. If two need each other, what they share moves into a third below them.
+- **Plugins cannot use each other in a circle.** `uses` takes a plugin that is defined already, so a circle cannot be written. If two need each other, what they share moves into a third below them. Plugins that are stored as data will need a check for circles, once they can use others.
 - **The SDK names no feature.** It knows placeholders, settings and actions in general. The plugin that owns one describes it with a schema.
 - **Placeholders and settings belong to plugins,** apart from the empty screen. The editor offers the placeholder "actions of an element", and Theme offers the setting "color scheme".
 - **Contributions add, and do not replace.** Letting a plugin replace a part comes later, one placeholder at a time, because two plugins could want the same one.
@@ -223,7 +223,7 @@ If the Permissions plugin of an app fails or is removed, its limited pages close
 Each step is one or more stacked pull requests, and each leaves `main` deployable.
 
 1. **Placeholders, settings and shared actions**
-   - The SDK's contract for offering, using and contributing, and the part of the core that connects plugins and refuses circles.
+   - The SDK's contract for offering, using and contributing, and the part of the core that connects plugins.
    - Element actions become the first placeholder, and the color scheme the first setting that a plugin offers.
    - Theme toggle moves to it. Plugins that are installed keep working, and so do pages that use them.
    - **Done when** a second plugin with an element action is added without a change outside its folder.
@@ -248,7 +248,7 @@ Steps 1 to 3 give the client example without hiding. Step 6 is the largest and n
 
 ## Tests
 
-- **Connecting plugins:** unit tests that they load from the bottom up, and that a circle or a missing plugin is refused.
+- **Connecting plugins:** unit tests, in the SDK, that a missing plugin and anything that a placeholder does not accept are refused.
 - **Rules:** unit tests for which rule wins, and who can lift it.
 - **Access:** integration tests that every way to write a page respects a lock: Studio, autosave, drafts, agents, components and restoring. Another workspace's roles and rules cannot be read or used.
 - **Moving roles over:** for each old role, the same operations are allowed before and after.
@@ -269,11 +269,16 @@ Steps 1 to 3 give the client example without hiding. Step 6 is the largest and n
 
 ## What this changes
 
-These need an entry in the [decision register](../docs/decisions.md) once the plan is agreed:
+The [decision register](../docs/decisions.md#2026-12-28--studio-is-built-from-plugins-that-work-together) records these:
 
 - [Plugin foundation design](../docs/plugin-design.md) says that plugins are headless and that apps own all presentation. Plugins would bring the parts of Studio, UI included. On a site, a plugin still only offers elements and actions, and the designer places them.
 - It also says that identity and authorization belong to the platform. Their rules and screens would move to plugins, while enforcing them stays in the core.
 
 ## Status
 
-Proposed on 2026-12-28, and not started. Step 1 is next once the plan is agreed.
+Agreed on 2026-12-28.
+
+- **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
+- **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
+- **A new setting still needs the renderer.** Sites can only change the color scheme.
+- **Next is step 2,** members, workspace plugins and tables of plugins.
