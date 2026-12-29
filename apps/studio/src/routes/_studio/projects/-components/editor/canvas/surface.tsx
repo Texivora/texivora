@@ -2,6 +2,7 @@ import type {
   CopyNode,
   PageDocument,
   PageNode,
+  PropertyGroup,
   ScopedPage,
 } from '@texivora/kernel';
 import {
@@ -63,6 +64,7 @@ export function PageCanvas({
   interactive = true,
   surfaceRef,
   dataPage,
+  isLimited,
   propsEditor,
   elementPanel,
   onElementPanel,
@@ -76,6 +78,8 @@ export function PageCanvas({
   /** The copy whose elements are being edited, which keeps the action bar. */
   openCopy?: CopyNode | undefined;
   dataPage?: ScopedPage | undefined;
+  /** Whether the words of an element cannot be edited. */
+  isLimited?: ((id: string, group: PropertyGroup) => boolean) | undefined;
   selectedId: string;
   preview: boolean;
   onSelect: (id: string, additive?: boolean) => void;
@@ -269,7 +273,14 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               choose(node.id);
-              setEditingId(node.id);
+
+              // Its words can still be made links when only they have to stay.
+              if (
+                !isLimited?.(node.id, 'text') ||
+                !isLimited(node.id, 'links')
+              ) {
+                setEditingId(node.id);
+              }
 
               return;
             }
@@ -369,6 +380,9 @@ export function PageCanvas({
                 onFollow={onFollow}
                 onSelect={choose}
                 editingId={editingId}
+                keepsWords={
+                  editingId !== null && isLimited?.(editingId, 'text')
+                }
                 onEditDone={(node, next) => {
                   setEditingId(null);
 

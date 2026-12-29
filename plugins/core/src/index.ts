@@ -15,11 +15,25 @@ export const checkedPerson = z.strictObject({
   ),
 });
 
+/** One thing in a project that someone can't do an action to. */
+export const limit = z.strictObject({
+  action: actionName,
+  /** What it is about, from the outside in, such as a page and an element. */
+  target: z.array(z.string().min(1).max(100)).min(1).max(5),
+  /**
+   * The parts of it, by the names that the plugin of the action gives them.
+   * Without any, it is about all of it.
+   */
+  parts: z.array(z.string().min(1).max(40)).max(50),
+});
+
 /** What they can do in one project: everything or nothing, `except` for these. */
 export const projectAccess = z.strictObject({
   projectId: z.string().min(1),
   startsWith: z.enum(['everything', 'nothing']),
   except: z.array(actionName),
+  /** What they can't do to one thing, though they can to others. */
+  limits: z.array(limit),
 });
 
 /** Something that a person can or can't do. */

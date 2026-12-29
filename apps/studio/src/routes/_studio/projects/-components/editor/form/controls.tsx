@@ -1,3 +1,4 @@
+import { propertyGroup } from '@texivora/kernel';
 import type { ComponentProps } from 'react';
 import { arrangeableCount } from '../../../-utils/alignment';
 import { moveElement } from '../../../-utils/pages';
@@ -10,8 +11,17 @@ import { PageDetails } from './page-details';
 
 /** What the inspector shows and changes of the selected element. */
 export function inspectorControls(editor: PageEditor) {
-  const { kind, document, state, edits, selection, removal, actions, lists } =
-    editor;
+  const {
+    kind,
+    document,
+    state,
+    edits,
+    limits,
+    selection,
+    removal,
+    actions,
+    lists,
+  } = editor;
   const { selected } = selection;
   const { source, commit, update } = edits;
 
@@ -19,7 +29,11 @@ export function inspectorControls(editor: PageEditor) {
     node: selected,
     document,
     savedElement: savedElement(editor),
-    disabled: state.disabled,
+    disabled:
+      state.disabled ||
+      propertyGroup.options.every((group) =>
+        limits.isLimited(source, selected.id, group),
+      ),
     pageDetails: kind === 'component' ? <ComponentDetails /> : <PageDetails />,
     arrangeable: arrangeableCount(document, selection.ids),
     onAction: actions.run,

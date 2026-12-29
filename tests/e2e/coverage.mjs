@@ -25,6 +25,11 @@ export const coverage = {
     'apps/studio/src/routes/_studio/applications/-components/person-role.tsx',
     'apps/studio/src/routes/_studio/workspaces/-components/plugin-settings.tsx',
   ],
+  // Every save checks the locks, so what checks them is not claimed here.
+  'locks.spec.ts': [
+    'plugins/permissions/**',
+    'apps/studio/src/routes/_studio/projects/-components/editor/element-limits.tsx',
+  ],
   'update-notice.spec.ts': [
     'plugins/core/src/react.tsx',
     'plugins/studio/**',

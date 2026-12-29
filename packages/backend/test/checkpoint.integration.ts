@@ -87,6 +87,7 @@ const guardServer: IncludedServer = {
           projectId,
           startsWith: 'everything' as const,
           except: found.map(({ title }) => title),
+          limits: [],
         }));
       },
     },

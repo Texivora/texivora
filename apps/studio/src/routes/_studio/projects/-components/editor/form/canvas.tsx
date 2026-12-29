@@ -58,6 +58,7 @@ export function EditorCanvas({
     edits,
     selection,
     actions,
+    limits,
     placement,
     onSelection,
   } = editor;
@@ -138,6 +139,7 @@ export function EditorCanvas({
               ? undefined
               : (drop, id) => void placement.dropCollection(drop, id)
           }
+          isLimited={(id, group) => limits.isLimited(edits.source, id, group)}
           onChange={controls.onChange}
           onSelect={disabled ? () => undefined : selection.select}
           onFollow={follow}

@@ -40,6 +40,7 @@ import {
   roomInDraft,
 } from './draft-store';
 import { joinedVariables, variableVersion } from './draft-variables';
+import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
 import { savedComponents } from './saved-components';
 import { appPages, savedPages } from './saved-pages';
@@ -128,6 +129,7 @@ const makeDraftRemovals = Effect.gen(function* () {
   const storage = yield* Storage;
   const execution = yield* Execution;
   const variablesService = yield* Variables;
+  const elementLimits = yield* ElementLimits;
   const draftItems = yield* DraftItems;
   const draftData = yield* DraftData;
   const draftCollections = yield* DraftCollections;
@@ -607,6 +609,11 @@ const makeDraftRemovals = Effect.gen(function* () {
         if (kind === 'page') {
           yield* requirePage(projectId, draft.app.id, pages, removed);
         }
+
+        yield* elementLimits.requireKept(projectId, {
+          removed: [id],
+          components: (all) => all.filter((item) => item.id !== id),
+        });
 
         const [used] = yield* usersOf(projectId, [removal], {
           appId: draft.app.id,

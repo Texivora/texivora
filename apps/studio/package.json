@@ -60,6 +60,7 @@
     "@tanstack/react-table": "^9.3.1",
     "@texivora/backend": "workspace:*",
     "@texivora/core-plugin": "workspace:*",
+    "@texivora/editor-plugin": "workspace:*",
     "@texivora/icons-plugin": "workspace:*",
     "@texivora/kernel": "workspace:*",
     "@texivora/page-renderer": "workspace:*",

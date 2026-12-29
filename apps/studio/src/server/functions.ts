@@ -218,6 +218,14 @@ export const listPlugins = createServerFn({ method: 'GET' })
 export const installPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('install'))
   .handler(({ data }) => getOperations().plugins.install(data));
+export const runProjectPlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('run'))
+  .handler(async ({ data }) => {
+    const answer = await getOperations().plugins.run(data);
+
+    // An action can give nothing back.
+    return z.json().parse(answer ?? null);
+  });
 export const runWorkspacePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('runForWorkspace'))
   .handler(async ({ data }) => {
@@ -373,6 +381,9 @@ export const deleteWorkspace = createServerFn({ method: 'POST' })
   .validator(getWorkspaceInput('delete'))
   .handler(({ data }) => getOperations().workspaces.delete(data));
 
+export const listLimits = createServerFn({ method: 'GET' })
+  .validator(getApplicationInput('limits'))
+  .handler(({ data }) => getOperations().applications.limits(data));
 export const saveApplication = createServerFn({ method: 'POST' })
   .validator(getApplicationInput('save'))
   .handler(({ data }) => getOperations().applications.save(data));

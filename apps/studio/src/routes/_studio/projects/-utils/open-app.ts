@@ -3,6 +3,7 @@ import { allowsActions } from '@texivora/kernel';
 import type { listProjects } from '../../../../server/functions';
 import { collectionsQueryOptions } from './collections';
 import { componentsQueryOptions } from './components';
+import { limitsQueryOptions } from './element-limits';
 import { pageQueryOptions, pagesQueryOptions } from './pages';
 import { backendPart } from './parts';
 import { releasesQueryOptions } from './releases';
@@ -94,6 +95,7 @@ export function prefetchEditor(
   for (const loading of [
     queryClient.ensureQueryData(pagesQueryOptions(project.id, partId)),
     queryClient.ensureQueryData(componentsQueryOptions(project.id)),
+    queryClient.ensureQueryData(limitsQueryOptions(project.id)),
     queryClient.ensureQueryData(themeQueryOptions(project.id)),
     queryClient.ensureQueryData(variablesQueryOptions(project.id)),
     allowsActions(project.actions, 'workspace.publishSite') &&

@@ -36,6 +36,8 @@ type Access = {
   isOwner: boolean;
   /** By the names of the actions, such as `workspace.publishSite`. */
   can: (needed: NeededActions) => boolean;
+  /** What they can't do to one thing, though they can to others. */
+  limits: ProjectAccess['limits'];
   workspaceId: string;
   rulesRevision: number;
 };
@@ -255,11 +257,16 @@ const makeCheckpoint = Effect.gen(function* () {
     return new Map(
       projects.map(({ projectId, workspaceId, ownerId, rulesRevision }) => {
         const isOwner = ownerId === actor.id;
+        const decided = answers.get(workspaceId) ?? [];
         const access: Access = {
           isOwner,
-          can: isOwner
-            ? () => true
-            : allowedBy(answers.get(workspaceId) ?? [], projectId),
+          can: isOwner ? () => true : allowedBy(decided, projectId),
+          limits: isOwner
+            ? []
+            : decided
+                .flat()
+                .filter((project) => project.projectId === projectId)
+                .flatMap(({ limits }) => limits),
           workspaceId,
           rulesRevision,
         };
@@ -307,9 +314,15 @@ const makeCheckpoint = Effect.gen(function* () {
     }
   });
 
+  /** What the person can't do to one thing. The owner has no limits. */
+  const limits = Effect.fnUntraced(function* (projectId: string) {
+    return (yield* accessTo(projectId))?.limits ?? [];
+  });
+
   return {
     allows,
     require,
+    limits,
     /** The projects that the person is in, for lists of more than one. */
     listAccess: () => read(),
   };

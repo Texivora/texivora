@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, use, useRef, useState } from 'react';
 import { appearanceQueryOptions } from '../../../../-utils/appearance';
 import { usePageSession } from '../../../../-utils/studio-session';
+import { useElementLimits } from '../../../-hooks/element-limits';
 import type { EditorPage } from '../../../-utils/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { useAutosave } from '../autosave';
@@ -58,7 +59,10 @@ export function usePageEditor({
   const state = usePageState({ initialPage, kind, storage, selectedIds });
   const history = useEditHistory(state.key);
   const shown = useShownPage(state.source, sizes);
+  const limits = useElementLimits(initialPage.id);
   const copy = useSelectedCopy({
+    limits,
+    source: state.source,
     projectId: initialPage.applicationId,
     page: shown.page,
     selectedIds,
@@ -68,6 +72,7 @@ export function usePageEditor({
     history,
   });
   const edits = useEdits({
+    limits,
     state,
     shown,
     sizes,
@@ -165,6 +170,7 @@ export function usePageEditor({
     autosaves,
     sizes,
     lists,
+    limits,
     state,
     history,
     shown,

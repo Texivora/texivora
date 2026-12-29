@@ -2,9 +2,11 @@ import {
   actionName,
   checkedPerson,
   core,
+  limit,
   projectAccess,
   roleId,
 } from '@texivora/core-plugin';
+import { editor } from '@texivora/editor-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 import { workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
@@ -27,23 +29,37 @@ export const role = roleDraft.extend({
 });
 export type Role = z.infer<typeof role>;
 
+/** What nobody with this role can do to one thing. */
+export const rule = limit.extend({
+  /** Without one, it is about everyone but the owner. */
+  role: roleId.nullable(),
+});
+export type Rule = z.infer<typeof rule>;
+
+const elementProps = {
+  projectId: z.string(),
+  target: z.array(z.string()),
+  action: actionName,
+};
 const workspaceProps = { workspaceId: z.string() };
 const roleProps = { ...workspaceProps, role: roleId };
 
-/** Decides what people can do: the roles, and what each of them allows. */
+/** Decides what people can do: with their roles, and with rules about one thing. */
 export const permissions = definePlugin({
   type: 'feature',
   name: 'Permissions',
   author: 'Texivora',
   about: {
     description:
-      'Gives people roles, and lets a workspace make roles of its own.',
+      'Gives people roles, and lets the owner of a workspace make more of them and lock elements.',
   },
-  uses: { core, workspace },
+  uses: { core, workspace, editor },
   queries: {
     roles: { label: 'See roles', output: z.array(role) },
+    /** Those of the project that it runs for. */
+    rules: { label: 'See what is locked', output: z.array(rule) },
     access: {
-      label: 'See what someone’s roles allow',
+      label: 'See what someone can do',
       input: checkedPerson,
       output: z.array(projectAccess),
       internal: true,
@@ -60,6 +76,9 @@ export const permissions = definePlugin({
       label: 'Delete roles',
       input: z.strictObject({ id: roleId }),
     },
+    /** In place of the one about the same, if there is one. */
+    saveRule: { label: 'Lock things', input: rule },
+    deleteRule: { label: 'Unlock things', input: rule.omit({ parts: true }) },
   },
   components: {
     rolesScreen: { props: workspaceProps },
@@ -77,8 +96,18 @@ export const permissions = definePlugin({
     },
     roleName: { props: roleProps },
     roleSummary: { props: roleProps },
+    elementLock: {
+      props: {
+        ...elementProps,
+        parts: z.array(z.strictObject({ name: z.string(), label: z.string() })),
+        onBeforeChange: z.custom<() => Promise<void>>(
+          (value) => typeof value === 'function',
+        ),
+      },
+    },
+    elementMark: { props: elementProps },
   },
-  contributes: ({ core, workspace }, own) => [
+  contributes: ({ core, workspace, editor }, own) => [
     core.checkpoint.add({ key: 'roles', decides: own.access }),
     workspace.settings.add({
       key: 'roles',
@@ -93,5 +122,7 @@ export const permissions = definePlugin({
       name: own.roleName,
       summary: own.roleSummary,
     }),
+    editor.elementControls.add({ key: 'lock', view: own.elementLock }),
+    editor.layerMarks.add({ key: 'lock', view: own.elementMark }),
   ],
 });

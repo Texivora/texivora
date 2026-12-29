@@ -10,7 +10,10 @@ import {
   includedFeatures,
 } from '../../../../lib/plugins';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
-import { runWorkspacePlugin } from '../../../../server/functions';
+import {
+  runProjectPlugin,
+  runWorkspacePlugin,
+} from '../../../../server/functions';
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
@@ -85,15 +88,17 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The same for the settings of one workspace, where the plugins that every
- * workspace has can also use their servers. Only its owner can.
- */
-export function WorkspacePlugins({
-  workspaceId,
+type ServerCall = {
+  pluginId: string;
+  request: Pick<PluginCall, 'kind' | 'name' | 'input'>;
+};
+
+/** The same, where the plugins that everyone has also use their servers. */
+function ServerPlugins({
+  runOnServer,
   children,
 }: {
-  workspaceId: string;
+  runOnServer: (call: ServerCall) => Promise<unknown>;
   children: ReactNode;
 }) {
   const runStudio = useStudioRun();
@@ -107,9 +112,7 @@ export function WorkspacePlugins({
       }
 
       try {
-        return await runWorkspacePlugin({
-          data: { workspaceId, pluginId, request: { kind, name, input } },
-        });
+        return await runOnServer({ pluginId, request: { kind, name, input } });
       } catch (cause) {
         // Only the message of an error gets here from the server. It is written
         // for people, so the plugin can show it.
@@ -124,7 +127,7 @@ export function WorkspacePlugins({
           : cause;
       }
     },
-    [runStudio, workspaceId],
+    [runStudio, runOnServer],
   );
 
   return (
@@ -136,4 +139,37 @@ export function WorkspacePlugins({
       {children}
     </PluginHost>
   );
+}
+
+/** For the settings of one workspace, which only its owner can use. */
+export function WorkspacePlugins({
+  workspaceId,
+  children,
+}: {
+  workspaceId: string;
+  children: ReactNode;
+}) {
+  const runOnServer = useCallback(
+    (call: ServerCall) =>
+      runWorkspacePlugin({ data: { workspaceId, ...call } }),
+    [workspaceId],
+  );
+
+  return <ServerPlugins runOnServer={runOnServer}>{children}</ServerPlugins>;
+}
+
+/** For one project, and everyone who can see it. */
+export function ProjectPlugins({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children: ReactNode;
+}) {
+  const runOnServer = useCallback(
+    (call: ServerCall) => runProjectPlugin({ data: { projectId, ...call } }),
+    [projectId],
+  );
+
+  return <ServerPlugins runOnServer={runOnServer}>{children}</ServerPlugins>;
 }

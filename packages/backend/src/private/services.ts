@@ -26,6 +26,7 @@ import { DraftRemovals } from '../services/draft-removals';
 import { DraftStore } from '../services/draft-store';
 import { Drafts } from '../services/drafts';
 import { DrawnSites } from '../services/drawn-sites';
+import { ElementLimits } from '../services/element-limits';
 import { Execution } from '../services/execution';
 import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
@@ -134,7 +135,7 @@ export function createServices(
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
-    Layer.provideMerge(Variables.layer),
+    Layer.provideMerge(Layer.mergeAll(Variables.layer, ElementLimits.layer)),
     // Queries and variables read the collections they name.
     Layer.provideMerge(Collections.layer),
     // Publishing renders with the project's theme.
