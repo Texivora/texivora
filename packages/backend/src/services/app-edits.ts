@@ -62,7 +62,12 @@ import {
   changePages,
   withChanges,
 } from './draft-pages';
-import { draftExpiry, insertDraft, openAppDrafts } from './draft-records';
+import {
+  draftChangedAt,
+  draftExpiry,
+  insertDraft,
+  openAppDrafts,
+} from './draft-records';
 import {
   DraftRedirects,
   joinedRedirects,
@@ -832,6 +837,7 @@ const makeAppEdits = Effect.gen(function* () {
       appId: app.id,
       name,
       agent: findApprovedAgent(app.agentId)?.name ?? app.agentId,
+      updatedAt: draftChangedAt(app.expiresAt).getTime(),
       version,
       files,
       pages: pages.map((page) => {

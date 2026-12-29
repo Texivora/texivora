@@ -356,19 +356,16 @@ test('someone looks through the app their agent built, and adds it', async ({
     .click();
   await expect(frame.contentFrame().getByText('Who we are')).toBeVisible();
 
-  // What the agent changed since has to be looked at first.
+  // What the agent changes meanwhile shows by itself.
   await toolAnswer(request, token, 'edit_page', {
     ...draft,
     pageId: about.pageId,
     edits: [{ do: 'change', id: 'us', set: { text: 'Who we really are' } }],
   });
-  const add = page.getByRole('button', { name: 'Add to project' });
-  await add.click();
-  await expect(page.getByRole('alert')).toContainText('The draft changed');
-  await expect(
-    frame.contentFrame().getByText('Who we really are'),
-  ).toBeVisible();
-  await add.click();
+  await expect(frame.contentFrame().getByText('Who we really are')).toBeVisible(
+    { timeout: 20000 },
+  );
+  await page.getByRole('button', { name: 'Add to project' }).click();
   await expect(page).toHaveURL(/\/apps\//);
   await expect(page.getByText('Added Portfolio')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);

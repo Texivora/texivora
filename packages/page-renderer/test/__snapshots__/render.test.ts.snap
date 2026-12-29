@@ -13,7 +13,7 @@ body{margin:0;font-family:ui-sans-serif,system-ui,sans-serif;color:#0f172a;backg
 .path a{pointer-events:visiblePainted;cursor:pointer}
 .text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}
 .label{white-space:pre-wrap}
-.link{position:relative;pointer-events:auto;color:inherit;text-decoration:underline}
+.link{position:relative;pointer-events:auto;color:inherit;text-decoration:underline;white-space:pre-line}
 .action{position:absolute;inset:0;display:block}
 .through{pointer-events:none}
 .target{pointer-events:auto}

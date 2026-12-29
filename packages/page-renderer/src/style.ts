@@ -306,6 +306,8 @@ export function fillWindowStyle(
 export function fillWindowChildrenStyle(root: PageNode) {
   return {
     height: undefined,
+    // The window decides how tall the page is, not its frame.
+    minHeight: undefined,
     flex: '1 0 auto',
     ...(root.type === 'rectangle' &&
       root.layout.scroll && {
@@ -353,6 +355,12 @@ export function childrenStyle(
     maxWidth: column === undefined ? undefined : `${column}px`,
     marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
+    // A share of a height that the content decides is none, so what makes the
+    // element taller than its content makes this taller too.
+    minHeight:
+      stack && node.height.mode === 'hug' && node.height.min
+        ? `${node.height.min - 2 * (node.appearance?.borderWidth ?? 0)}px`
+        : undefined,
     overflow: layout.scroll
       ? ('auto' as const)
       : layout.clip

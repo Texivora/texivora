@@ -1,6 +1,7 @@
 import { useMutationState, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
+import { useDraftUpdates } from '../../-hooks/app-edits';
 import {
   acceptAppDraftMutationOptions,
   appDraftQueryOptions,
@@ -17,6 +18,7 @@ export function AppDraftPreview() {
   const { projectId, draftId } = draftRoute.useParams();
   const { page } = draftRoute.useSearch();
   const draft = useQuery(appDraftQueryOptions(projectId, draftId));
+  useDraftUpdates(draftId, draft);
   const { mutationKey } = acceptAppDraftMutationOptions(draftId);
   const notAdded = useMutationState({
     filters: { mutationKey, exact: true },

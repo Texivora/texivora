@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-28 — An open draft follows its agent
+
+- **A draft that is open is read again when its agent changed it.** Studio asks for the notifications every two seconds already, and those say when each draft last changed, so nothing new has to be polled. A change made while the draft is being read is read right after, instead of starting over, so a fast agent does not keep the page from showing anything.
+- **Words with a link drop the space where their line breaks.** Texts keep every space, and the one at the end of a line was underlined past its last word.
+- **A row that is taller than its content centers in all of its height.** A minimum height made only the element taller, and not the box that arranges what is in it.
+
 ## 2026-12-28 — A plugin says part by part what can change about it
 
 A plugin listed the names of what its owner could change, from a fixed set in the SDK. Icons were not in it, so giving a pack other icons needed a function beside `edit`.

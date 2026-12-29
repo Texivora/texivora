@@ -21,7 +21,7 @@ export function TextPieces({
     if (!following) {
       return (
         // biome-ignore lint/suspicious/noArrayIndexKey: pieces are drawn in order.
-        <span key={index} className='underline'>
+        <span key={index} className='whitespace-pre-line underline'>
           {piece.words}
         </span>
       );
@@ -33,7 +33,7 @@ export function TextPieces({
         key={index}
         action={piece.action}
         model={model}
-        className='pointer-events-auto relative inline h-auto cursor-pointer rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-wrap text-inherit underline hover:bg-transparent hover:text-inherit'
+        className='pointer-events-auto relative inline h-auto cursor-pointer rounded-none p-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-line text-inherit underline hover:bg-transparent hover:text-inherit'
         onFollow={onFollow}
       >
         {piece.words}
