@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-28 — A plugin's package has its tables
+
+The Notes table was defined in the core database package, although only Notes uses it.
+
+- **A plugin of ours defines its tables in its own package,** as `src/tables.ts`. Notes is the first. Its data and its migration stay as they are.
+- **The core only gives a plugin the rows of one tenant,** through `tenantTable` in the backend. It adds the project or workspace to every read and write, and to every new row, whatever the query says. D1 has no row-level security, so without it one forgotten condition would show a customer the data of another.
+- **The scope must name a tenant.** TypeScript requires it, and an empty or missing value is refused when it runs.
+- **Migrations stay in one folder for now.** Their order matters for all of them together, and no plugin has a new table yet. The Permissions plugin will be the first.
+
 ## 2026-12-28 — A workspace has members
 
 A workspace had an owner, and people who were each invited to one project. Roles for a whole workspace need to know who belongs to it.

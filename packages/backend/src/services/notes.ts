@@ -1,11 +1,11 @@
 import {
   applications,
   auditEvents,
-  notes,
   pluginInstallations,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
 import { createNotesServer, type NotesStorage } from '@texivora/notes-plugin';
+import { notes } from '@texivora/notes-plugin/tables';
 import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
 import { activePart } from './parts';
+import { tenantTable } from './tenant-table';
 
 // The proof executes this bundled implementation only. This fingerprint identifies
 // its source snapshot; it does not claim a published registry artifact exists.
@@ -147,10 +148,7 @@ const makeNotes = Effect.gen(function* () {
     }
 
     const { installation, workspaceId } = record;
-    const scope = and(
-      eq(notes.applicationId, applicationId),
-      eq(notes.installationId, installationId),
-    );
+    const table = tenantTable(db, notes, { applicationId, installationId });
     const authorized = installationAccess(installation, actor.id, 'write');
 
     function audit(operation: string) {
@@ -169,12 +167,9 @@ const makeNotes = Effect.gen(function* () {
         const cursor = input.cursor
           ? cursorSchema.parse(JSON.parse(input.cursor))
           : undefined;
-        const records = await db
-          .select()
-          .from(notes)
-          .where(
+        const records = await table
+          .select(
             and(
-              scope,
               installationAccess(installation, actor.id, 'read'),
               cursor
                 ? or(
@@ -208,13 +203,10 @@ const makeNotes = Effect.gen(function* () {
         Effect.runPromise(
           Effect.gen(function* () {
             const [, records] = yield* database.commit(authorized, [
-              db
-                .insert(notes)
-                .values({
+              table
+                .insert({
                   ...input,
                   id: crypto.randomUUID(),
-                  applicationId,
-                  installationId,
                   createdAt: Date.now(),
                 })
                 .returning(),
@@ -227,23 +219,18 @@ const makeNotes = Effect.gen(function* () {
       update: (_context, input) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            const current = sql`EXISTS (SELECT 1 FROM notes WHERE id = ${input.id} AND application_id = ${applicationId} AND installation_id = ${installationId} AND revision = ${input.expectedRevision})`;
+            const current = sql`${eq(notes.id, input.id)} AND ${eq(notes.revision, input.expectedRevision)}`;
             const [, records] = yield* database.commit(
-              sql`${authorized} AND ${current}`,
+              sql`${authorized} AND ${table.has(current)}`,
               [
-                db
-                  .update(notes)
-                  .set({
-                    title: input.title,
-                    body: input.body,
-                    revision: sql`${notes.revision} + 1`,
-                  })
-                  .where(
-                    and(
-                      scope,
-                      eq(notes.id, input.id),
-                      eq(notes.revision, input.expectedRevision),
-                    ),
+                table
+                  .update(
+                    {
+                      title: input.title,
+                      body: input.body,
+                      revision: sql`${notes.revision} + 1`,
+                    },
+                    current,
                   )
                   .returning(),
                 audit('note.updated'),

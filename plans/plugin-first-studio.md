@@ -145,7 +145,35 @@ export const openProject = definePlugin({
 - **A plugin's code has up to two parts** beside its definition: what runs on the server (`defineServer`, which the SDK has) and how its components are drawn in the browser (`defineViews`, which is new). A feature needs neither.
 - **Many small plugins are fine.** Installing one also installs what it uses, and the Plugins page shows features first, with the plugins they build on out of the way.
 
-The home screen as plugins:
+### Styling a component
+
+UI plugins are kept together in `plugins/ui`, such as `plugins/ui/card`. Each names the parts that a component is made of, and whoever uses it styles them with CSS:
+
+```ts
+card.card({
+  icon: 'folder',
+  label: 'Open a project',
+  css: {
+    root: `
+      background: linear-gradient(135deg, var(--primary), transparent);
+
+      &:hover { transform: translateY(-2px); }
+      @container (width < 300px) { padding: 0.5rem; }
+    `,
+    icon: `color: var(--primary);`,
+  },
+});
+```
+
+- **It is real CSS,** with states, animations, pseudo-elements and container queries. A fixed list of style options would only get people so far.
+- **It names parts, and never what is inside them.** The core keeps the CSS to its part, so it cannot change the rest of Studio, and a UI plugin can be rebuilt as long as its parts keep their names.
+- **The theme's values are CSS variables.** A UI plugin uses them by default, so it follows the theme until someone chooses otherwise.
+- **Variants are shortcuts:** CSS for common looks, with a name. The CSS of whoever uses the component wins over them.
+- **CSS does not change what a component contains.** A component offers placeholders for that, such as one for a badge. For something else entirely, there is another UI plugin.
+- **CSS of plugins by others is limited.** It cannot load files from other sites, which can track people, or cover anything outside its own spot.
+- **Locks read it too.** The core can tell which properties the CSS sets, and so which groups it changes.
+
+### The home screen, as an example
 
 | On the screen                               | What it is                                               | Plugin                            |
 | ------------------------------------------- | -------------------------------------------------------- | --------------------------------- |
@@ -281,4 +309,4 @@ Agreed on 2026-12-28.
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
 - **`action` is not in the SDK yet.** Nothing in step 1 would use it. It comes with the first plugin that needs it, in step 3 or 5.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
-- **Step 2 is under way.** Workspaces have members, and their owner can remove one. Next are tables of plugins, with queries that always name the tenant, and then plugins that work for a workspace.
+- **Step 2 is under way.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. Next are plugins that work for a workspace.

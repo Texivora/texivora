@@ -4,7 +4,6 @@ import {
   applications,
   auditEvents,
   mutationChecks,
-  notes,
   partTargets,
   pluginInstallations,
   projectPages,
@@ -18,6 +17,7 @@ import {
   pageFrame,
 } from '@texivora/kernel';
 import { note, notePage } from '@texivora/notes-plugin';
+import { notes } from '@texivora/notes-plugin/tables';
 import { and, eq, isNull } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
