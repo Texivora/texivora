@@ -33,6 +33,7 @@ An example to build towards: someone makes an app for a client and invites them.
 | **Contribution** | What a plugin puts in a placeholder                                                                                                                                                                                              |
 | **Action**       | Something that can be done, with a name, an input and what it is done to: `pages.edit`                                                                                                                                           |
 | **Setting**      | A value that a plugin owns and others may change: the theme's color scheme                                                                                                                                                       |
+| **Component**    | A piece of UI that a plugin offers, such as a card. Other plugins give it its content and what it does.                                                                                                                          |
 | **Rule**         | A role can or can't do an action to something                                                                                                                                                                                    |
 | **Lock**         | A rule that stops changes to an element, or to some of its properties                                                                                                                                                            |
 
@@ -50,7 +51,7 @@ Everything else can be a plugin, including sign-in, permissions, saving, undo an
 ### How plugins fit together
 
 - **A plugin declares up to three things:** what it `offers`, which plugins it `uses`, and what it `contributes` to which placeholder. Each is optional.
-- **The first plugins use nothing.** They only offer things, made with the SDK's `setting`, `action` and `placeholder`, which are building blocks and not plugins. Every other plugin builds on those below it.
+- **The first plugins use nothing.** They only offer things, made with the SDK's `setting`, `action`, `placeholder` and `component`, which are building blocks and not plugins. A `query` is an action that only reads. Every other plugin builds on those below it.
 - **`uses` shares only what a plugin offers,** with its types, and never its internal code. Theme toggle knows that there is a color scheme to change, but not how Theme stores it.
 - **Plugins cannot use each other in a circle.** The core loads them from the bottom up and refuses a circle, naming the plugins in it. If two need each other, what they share moves into a third below them.
 - **The SDK names no feature.** It knows placeholders, settings and actions in general. The plugin that owns one describes it with a schema.
@@ -93,9 +94,71 @@ export const themeToggle = definePlugin({
 });
 ```
 
+### UI and what it does
+
+Every part of Studio's screens comes from a plugin, and so does what it does. Three kinds of plugin keep those apart, so each can be used again:
+
+| Kind              | Example        | Knows                                                          |
+| ----------------- | -------------- | -------------------------------------------------------------- |
+| **UI**            | Card           | How a card looks, and nothing about projects                   |
+| **Functionality** | Projects       | How to list, open and create projects, and nothing about cards |
+| **Feature**       | Open a project | Which card, which action, and where it goes                    |
+
+```ts
+export const card = definePlugin({
+  name: 'Card',
+  author: 'Texivora',
+  offers: {
+    card: component({ props: cardProps }),
+  },
+});
+
+export const projects = definePlugin({
+  name: 'Projects',
+  author: 'Texivora',
+  offers: {
+    list: query({ output: z.array(project) }),
+    open: action({ input: projectId }),
+  },
+});
+
+export const openProject = definePlugin({
+  name: 'Open a project',
+  author: 'Texivora',
+  uses: { home, card, picker, projects },
+  contributes: ({ home, card, picker, projects }) => [
+    home.main.add({
+      key: 'openProject',
+      view: card.card({
+        icon: 'folder',
+        label: 'Open a project',
+        onPress: picker.open({ from: projects.list, then: projects.open }),
+      }),
+    }),
+  ],
+});
+```
+
+- **A component is a function of its content.** It returns a description of what to show, which any placeholder that accepts it can hold. The core draws it with the UI plugin's code.
+- **A feature chooses what happens, and does not own it.** Opening a project stays in Projects, so the card, the search and an agent share one action and one permission check.
+- **A placeholder can limit what it accepts.** The home screen takes any component, and the narrow bar on the left only icon buttons, so a plugin cannot break the layout.
+- **A plugin's code has up to two parts** beside its definition: what runs on the server (`defineServer`, which the SDK has) and how its components are drawn in the browser (`defineViews`, which is new). A feature needs neither.
+- **Many small plugins are fine.** Installing one also installs what it uses, and the Plugins page shows features first, with the plugins they build on out of the way.
+
+The home screen as plugins:
+
+| On the screen                               | What it is                                               | Plugin                            |
+| ------------------------------------------- | -------------------------------------------------------- | --------------------------------- |
+| The bar on the left and the panel beside it | Placeholders                                             | Studio's layout                   |
+| An icon in the bar                          | An icon button                                           | The feature whose screen it opens |
+| "Projects" and its list, in the panel       | A list, filled by a query                                | A feature that uses Projects      |
+| Logo and name                               | A component                                              | Branding                          |
+| The four cards                              | The same card, four times                                | One feature for each              |
+| Search                                      | A component, with a placeholder for results and commands | Search                            |
+
 ### Code in plugins
 
-- **Plugins by others only describe what they do.** Texivora can check a description, and an agent can write one. Such a plugin combines what other plugins offer, and cannot do something entirely new.
+- **Plugins by others only describe what they do.** Texivora can check a description, and an agent can write one. Such a plugin combines what other plugins offer, components included, so it can make real screens. It cannot do something entirely new.
 - **Our own plugins may contain code,** because they ship with Texivora and are reviewed with it.
 - **Code by others waits for isolation,** which is a project of its own.
 
@@ -172,7 +235,10 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - A screen to make roles and give them to people.
    - Locks, for whole elements and groups of properties together.
 4. **Can't view, in Studio:** pages first, then elements, then Studio's own screens.
-5. **Studio's screens as plugins,** one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last. The empty screen, Studio's layout plugin and the recovery screen come before the first of them.
+5. **Studio's screens as plugins**
+   - First the empty screen, Studio's layout plugin and the recovery screen, with components in the SDK and installing what a plugin uses.
+   - The home screen is the first to move. It is small, and has UI, functionality and features in it.
+   - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
 6. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
 Steps 1 to 3 give the client example without hiding. Step 6 is the largest and needs a plan of its own.
@@ -197,13 +263,14 @@ Steps 1 to 3 give the client example without hiding. Step 6 is the largest and n
 - **Rules cost time on each request.** A person's rules for a project are read once per request, and saves check that they are still current.
 - **Two versions of Studio run during a deploy.** The old one must still read grants, so columns are removed in a later release.
 - **The SDK is in another repository.** Each contract needs a release there before `main` can use it.
+- **Many small plugins can be hard to follow.** An error names the feature it happened in and the plugin whose code failed, and Studio can show what a plugin uses and what uses it.
 - **Studio could feel slower** when its screens are plugins. Each one still loads only when it is opened.
 
 ## What this changes
 
 These need an entry in the [decision register](../docs/decisions.md) once the plan is agreed:
 
-- [Plugin foundation design](../docs/plugin-design.md) says that plugins are headless and that apps own all presentation. Our plugins would bring their own parts of Studio. On a site, a plugin still only offers elements and actions, and the designer places them.
+- [Plugin foundation design](../docs/plugin-design.md) says that plugins are headless and that apps own all presentation. Plugins would bring the parts of Studio, UI included. On a site, a plugin still only offers elements and actions, and the designer places them.
 - It also says that identity and authorization belong to the platform. Their rules and screens would move to plugins, while enforcing them stays in the core.
 
 ## Open questions
