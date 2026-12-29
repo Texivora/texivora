@@ -21,6 +21,17 @@ function counterpart<Item extends Token>(
   );
 }
 
+/**
+ * A token with its values from `token`, and the ID, name and role of `kept`.
+ * One without a role has no field for it, as spacing can't have one.
+ */
+function withValues<Item extends Token>(token: Item, kept: Token) {
+  const { role: _role, ...values } = token;
+  const { id, name, role } = kept;
+
+  return { ...values, id, name, ...(role && { role }) };
+}
+
 /** A theme someone proposes, and the saved one it started from. */
 export type ThemeProposal = { proposed: ProjectTheme; saved: ProjectTheme };
 
@@ -48,9 +59,7 @@ export function themeChanges({ proposed, saved }: ThemeProposal) {
     (proposed[kind] as Token[]).flatMap((token) => {
       const before = counterpart<Token>(saved[kind], token);
       // Its ID, name and role stay as they are.
-      const after = before
-        ? { ...token, id: before.id, name: before.name, role: before.role }
-        : token;
+      const after = before ? withValues(token, before) : token;
       const same =
         before &&
         Object.entries(after).every(
@@ -117,12 +126,11 @@ function acceptChange(theme: ProjectTheme, change: ThemeChange): ProjectTheme {
       ([field, value]) => before?.[field as keyof Token] !== value,
     ),
   );
-  const { id, name, role } = target;
 
   return {
     ...theme,
     [kind]: tokens.map((token) =>
-      token === target ? { ...token, ...changed, id, name, role } : token,
+      token === target ? withValues({ ...token, ...changed }, target) : token,
     ),
   };
 }
