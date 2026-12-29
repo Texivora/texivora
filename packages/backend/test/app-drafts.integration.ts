@@ -18,6 +18,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import {
   createAppDrafts,
+  createAppEdits,
   createCollections,
   createComponents,
   createDraftCollections,
@@ -193,6 +194,62 @@ it('adds an app that an agent built once its person accepts it', async () => {
     { operation: 'app_draft.changed', agentId },
     { operation: 'app_draft.accepted', agentId: null },
   ]);
+});
+
+it('adds only some pages of an app, and keeps the others in the draft as changes to it', async () => {
+  const { projectId, ownerId, owner, agent } = await setUp();
+  const edits = createAppEdits(db, ownerId);
+  const { draftId, homePageId } = await agent.startDraft(projectId, 'New site');
+  const about = await agent.addPage(projectId, draftId, { name: 'About' });
+  const contact = await agent.addPage(projectId, draftId, {
+    name: 'Contact',
+    edits: [
+      text('about', 'About', {
+        action: { type: 'navigate', pageId: about.id },
+      }),
+    ],
+  });
+  const { version, pages } = await owner.previewDraft(projectId, draftId);
+  expect(pages).toMatchObject([
+    { name: 'Home', file: 'index.html', isHome: true },
+    { name: 'About', file: 'about/index.html', isHome: false },
+    { name: 'Contact', file: 'contact/index.html', isHome: false },
+  ]);
+
+  const accept = (left: string[]) =>
+    owner.acceptDraft(projectId, draftId, version, left);
+  await expect(accept([homePageId])).rejects.toThrow('opens with');
+  await expect(accept([about.id])).rejects.toThrow(
+    'Contact links to About, which is new and left out',
+  );
+  const part = await accept([about.id, contact.id]);
+  expect(part.left).toBe(2);
+
+  const pagesOf = async () =>
+    (
+      await db
+        .select({ id: projectPages.id })
+        .from(projectPages)
+        .where(eq(projectPages.partId, part.id))
+    ).map(({ id }) => id);
+  expect(await pagesOf()).toEqual([homePageId]);
+
+  // The agent goes on with the same draft, and its person with the rest of it.
+  await agent.changePage(projectId, draftId, about.id, { title: 'About us' });
+  const review = await edits.reviewEdits(projectId, draftId);
+  expect(review.name).toBe('New site');
+  expect(review.pages).toMatchObject([
+    { id: about.id, before: undefined },
+    { id: contact.id, before: undefined },
+  ]);
+  expect(
+    await edits.acceptEdits(projectId, draftId, review.version, [
+      about.id,
+      contact.id,
+    ]),
+  ).toMatchObject({ appId: part.id, left: 0 });
+  expect(await pagesOf()).toHaveLength(3);
+  expect(await owner.listDrafts(projectId)).toEqual([]);
 });
 
 it('keeps every edit an agent makes at the same time', async () => {

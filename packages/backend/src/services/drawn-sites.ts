@@ -87,7 +87,7 @@ function servedDocument(
 }
 
 /** The app's first page that has no other task. */
-function homeOf(
+export function homeOf(
   rows: readonly Pick<UndrawnPage, 'id' | 'slug'>[],
   partId: string,
 ) {

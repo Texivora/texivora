@@ -49,7 +49,9 @@ export function useAcceptAppDraft({ projectId, draftId }: DraftIds) {
     onSuccess: async (app, ...rest) => {
       await onSuccess?.(app, ...rest);
 
-      if (isOpen) {
+      const hasLeft = app.left > 0;
+
+      if (isOpen && !hasLeft) {
         await navigate({
           to: '/projects/$projectId/apps/$partId',
           params: { projectId, partId: app.id },
@@ -57,8 +59,19 @@ export function useAcceptAppDraft({ projectId, draftId }: DraftIds) {
         });
       }
 
-      void reloadDrafts(client, projectId);
-      notify.success(`Added ${app.name}`, 'Publish it when you are ready.');
+      // What is left changes the app now, which the list says first.
+      await reloadDrafts(client, projectId);
+
+      if (isOpen && hasLeft) {
+        await navigate({ to: '.', search: {}, replace: true });
+      }
+
+      notify.success(
+        `Added ${app.name}`,
+        hasLeft
+          ? 'The pages you left out stay in the draft.'
+          : 'Publish it when you are ready.',
+      );
     },
     // Where it shows says why. What changed is what the person looks at now.
     onError: () =>

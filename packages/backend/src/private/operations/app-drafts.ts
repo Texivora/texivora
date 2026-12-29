@@ -13,7 +13,7 @@ import {
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
-import { AppDrafts } from '../../services/app-drafts';
+import { AppDrafts, maximumPages } from '../../services/app-drafts';
 import { AppEdits } from '../../services/app-edits';
 import {
   collectionFieldEdits,
@@ -108,6 +108,11 @@ const renameInput = draftInput.extend({ name: partName });
 const photographInput = pageInput.extend(photographOptions.shape);
 const changeInput = draftInput.extend({ id: z.uuid() });
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
+
+const acceptAppInput = acceptInput.extend({
+  /** The pages that stay in the draft. */
+  left: z.array(z.uuid()).max(maximumPages).optional(),
+});
 
 const acceptEditsInput = acceptInput.extend({
   /** Everything to accept. */
@@ -345,10 +350,10 @@ export const appDrafts = {
     ),
   accept: define
     .member('app_draft.accept')
-    .input(acceptInput)
-    .run(({ projectId, draftId, version }) =>
+    .input(acceptAppInput)
+    .run(({ projectId, draftId, version, left }) =>
       AppDrafts.use((service) =>
-        service.acceptDraft(projectId, draftId, version),
+        service.acceptDraft(projectId, draftId, version, left),
       ),
     ),
   reviewEdits: define

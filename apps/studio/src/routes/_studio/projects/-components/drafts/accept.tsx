@@ -19,7 +19,7 @@ import { draftLink } from '../../../-utils/agent-drafts';
 import type { DraftNotification } from '../../../-utils/notifications';
 import { useAcceptAppDraft, useAcceptEdits } from '../../-hooks/accept-draft';
 import { useDraftUpdates } from '../../-hooks/app-edits';
-import { appDraftQueryOptions } from '../../-utils/app-drafts';
+import { addLabel, appDraftQueryOptions } from '../../-utils/app-drafts';
 import {
   type AppEdit,
   type AppEdits,
@@ -58,24 +58,48 @@ export function AcceptDraft({
   );
 }
 
+/** What the person leaves out while the dialog is open. */
+function useChoices() {
+  const [without, setWithout] = useState<string[]>([]);
+
+  return {
+    without,
+    choose: (id: string, isChosen: boolean) =>
+      setWithout((previous) =>
+        isChosen ? previous.filter((item) => item !== id) : [...previous, id],
+      ),
+  };
+}
+
 function AcceptApp({ draft, onClose }: AcceptProps) {
   const { id: draftId, projectId, name, agent } = draft;
   const app = useQuery(appDraftQueryOptions(projectId, draftId));
   useDraftUpdates(draftId, app);
   const accept = useAcceptAppDraft({ projectId, draftId });
+  const { without, choose } = useChoices();
   const { version = '', pages = [] } = app.data ?? {};
+  const left = pages.map(({ id }) => id).filter((id) => without.includes(id));
 
   return (
     <>
       <AlertDialogHeader>
         <AlertDialogTitle>Add {name} to the project?</AlertDialogTitle>
         <AlertDialogDescription>
-          {agent} built this app. It is not published until you do that.
+          {agent} built this app. It is not published until you do that. Pages
+          you leave out stay in the draft.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <DraftContents draft={app} error={accept.error}>
         {pages.map((page) => (
-          <DraftPart key={page.id} name={page.name} change='added' />
+          <DraftPart
+            key={page.id}
+            name={page.name}
+            change='added'
+            chosen={!left.includes(page.id)}
+            // An app opens with its home page, so it always comes along.
+            disabled={page.isHome}
+            onChoose={(isChosen) => choose(page.id, isChosen)}
+          />
         ))}
       </DraftContents>
       <AcceptFooter
@@ -85,12 +109,12 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
         disabled={!app.data || app.isFetching}
         onAccept={() =>
           accept.mutate(
-            { data: { projectId, draftId, version } },
+            { data: { projectId, draftId, version, left } },
             { onSuccess: onClose },
           )
         }
       >
-        Add to project
+        {addLabel(pages.length - left.length, pages.length)}
       </AcceptFooter>
     </>
   );
@@ -107,15 +131,9 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
     appId,
     name: name ?? undefined,
   });
-  const [without, setWithout] = useState<string[]>([]);
+  const { without, choose } = useChoices();
   const edits = review.data ? editsOf(review.data) : [];
   const chosen = edits.filter(({ id }) => !without.includes(id));
-
-  function choose(id: string, isChosen: boolean) {
-    setWithout((previous) =>
-      isChosen ? previous.filter((item) => item !== id) : [...previous, id],
-    );
-  }
 
   return (
     <>
@@ -255,11 +273,13 @@ function DraftPart({
   name,
   change,
   chosen,
+  disabled,
   onChoose,
 }: {
   name: string;
   /** Whether it is accepted too, for one that can be left out. */
   chosen?: boolean;
+  disabled?: boolean;
   onChoose?: (chosen: boolean) => void;
 } & ComponentProps<typeof EditBadge>) {
   return (
@@ -268,6 +288,7 @@ function DraftPart({
         <Label className='min-w-0 flex-1 cursor-pointer font-normal'>
           <Checkbox
             checked={chosen}
+            disabled={disabled}
             onCheckedChange={(checked) => onChoose(checked === true)}
           />
           <span className='truncate'>{name}</span>

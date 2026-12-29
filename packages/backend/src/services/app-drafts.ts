@@ -27,7 +27,7 @@ import {
   partName,
   variableReaches,
 } from '@texivora/kernel';
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
@@ -49,6 +49,7 @@ import {
 } from './draft-records';
 import { DraftRedirects } from './draft-redirects';
 import {
+  countChange,
   type Draft,
   type DraftComponent,
   type DraftContents,
@@ -56,22 +57,23 @@ import {
   type DraftPage,
   DraftStore,
   draftUnchanged,
+  refuse,
   requireKept,
   roomInDraft,
 } from './draft-store';
-import { DrawnSites } from './drawn-sites';
+import { DrawnSites, homeOf } from './drawn-sites';
 import { Icons } from './icons';
 import { parseInput } from './input';
 import { Pages } from './pages';
 import { insertApp } from './parts';
 import { savedComponents, writeComponents } from './saved-components';
 import { SiteData } from './site-data';
-import { SitePages, shownImages, siteFiles } from './site-pages';
+import { pageFile, SitePages, shownImages, siteFiles } from './site-pages';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
 /** How many pages an app has while it is a draft. */
-const maximumPages = 20;
+export const maximumPages = 20;
 /** How many components of its own an app has while it is a draft. */
 const maximumComponents = 30;
 
@@ -916,10 +918,12 @@ const makeAppDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new AppDraftError({ reason: 'missing' }));
     }
 
+    const pages = yield* readPages(draftId);
+    const homeId = homeOf(pages, app.id);
     const { site, drawn } = yield* drawnSites.drawSite(
       project,
       app.id,
-      yield* readPages(draftId),
+      pages,
       yield* readDrafted(draftId, app.id),
     );
     const images = yield* sitePages.libraryImages(
@@ -934,7 +938,15 @@ const makeAppDrafts = Effect.gen(function* () {
       expiresAt: app.expiresAt.toISOString(),
       updatedAt: draftChangedAt(app.expiresAt).getTime(),
       version,
-      pages: site.pages.map(({ id, name, slug }) => ({ id, name, slug })),
+      pages: site.pages.map(({ id, name, slug }) => ({
+        id,
+        name,
+        slug,
+        /** Where the site shows it, unless it has no item to show yet. */
+        file: pageFile(site, drawn, id),
+        /** The page the app opens with, which it cannot do without. */
+        isHome: id === homeId,
+      })),
       collections: collections.map(({ name }) => name),
       redirects: (yield* draftRedirects.readRedirects(draftId)).redirects
         .length,
@@ -1011,13 +1023,67 @@ const makeAppDrafts = Effect.gen(function* () {
   });
 
   /**
-   * Adds the app to the project, all of it or none, if the draft still is what
-   * the person looked at. It publishes nothing.
+   * Refuses pages and components that link to a new page that is left out, and
+   * items of the draft that do, unless they are `left` out themselves.
+   */
+  const requireLinks = Effect.fnUntraced(function* (
+    draftId: string,
+    accepted: readonly { name: string; document: PageDocument }[],
+    leftOut: readonly { id: string; name: string }[],
+    left: readonly string[],
+  ) {
+    function isLeft(pageId: string) {
+      return leftOut.some(({ id }) => id === pageId);
+    }
+
+    function refuseLink(from: string, { name }: { name: string }) {
+      return Effect.fail(
+        new PageEditError({
+          problem: `${from} links to ${name}, which is new and left out. Accept ${name} too.`,
+        }),
+      );
+    }
+
+    if (leftOut.length === 0) {
+      return;
+    }
+
+    for (const { name, document } of accepted) {
+      const link = document.nodes
+        .flatMap(nodeActions)
+        .find((action) => action.type === 'navigate' && isLeft(action.pageId));
+
+      if (link?.type === 'navigate') {
+        return yield* refuseLink(
+          name,
+          leftOut.find(({ id }) => id === link.pageId)!,
+        );
+      }
+    }
+
+    const items = (yield* store.readDocuments(draftId, ['item'])).filter(
+      ({ id }) => !left.includes(id),
+    );
+    const target = leftOut.find(({ id }) =>
+      items.some(({ document }) => document.includes(id)),
+    );
+
+    if (target) {
+      return yield* refuseLink('An item', target);
+    }
+  });
+
+  /**
+   * Adds the app to the project if the draft still is what the person looked
+   * at. Pages can be `left` out, though not its home page. They stay in the
+   * draft, as changes to the app that is there then, and so do redirects,
+   * which could lead to them. It publishes nothing.
    */
   const acceptDraft = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
     version: string,
+    left: readonly string[] = [],
   ) {
     yield* store.requirePerson;
     const { actor, audit, authorized } = yield* scope(projectId, 'manage');
@@ -1028,16 +1094,35 @@ const makeAppDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
-    const pages = yield* readPages(draftId);
+    const all = yield* readPages(draftId);
+    const pages = all.filter(({ id }) => !left.includes(id));
+    const leftOut = all.filter(({ id }) => left.includes(id));
+
+    if (leftOut.length < new Set(left).size) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
+    }
+
+    const homeId = homeOf(all, app.id);
+    const home = leftOut.find(({ id }) => id === homeId);
+
+    if (home) {
+      return yield* refuse(
+        `${home.name} is the page that an app opens with. Accept it too.`,
+      );
+    }
+
+    const drafted = yield* readDrafted(draftId, app.id);
+    yield* requireLinks(
+      draftId,
+      [...pages, ...drafted.components.map(asPage)],
+      leftOut,
+      [],
+    );
     const now = new Date();
     const contents = yield* acceptance(
       projectId,
       draft,
-      {
-        ...(yield* readDrafted(draftId, app.id)),
-        items: noItemEdits,
-        left: [],
-      },
+      { ...drafted, items: noItemEdits, left },
       pages,
       pages,
       { now, actorId: actor.id },
@@ -1062,8 +1147,37 @@ const makeAppDrafts = Effect.gen(function* () {
         addPages(db, accepted),
         addRevisions(db, accepted),
         ...contents.statements,
-        ...draftRedirects.acceptance(draftId, app.id, draft.redirects, now),
-        db.delete(drafts).where(eq(drafts.id, draftId)),
+        ...(leftOut.length > 0
+          ? [
+              countChange(db, draftId),
+              db
+                .update(draftChanges)
+                .set({ kind: 'edits' })
+                .where(
+                  and(
+                    eq(draftChanges.draftId, draftId),
+                    eq(draftChanges.kind, 'app'),
+                  ),
+                ),
+              db
+                .delete(draftChanges)
+                .where(
+                  and(
+                    eq(draftChanges.draftId, draftId),
+                    notInArray(draftChanges.kind, ['edits', 'redirects']),
+                    sql`${draftChanges.resourceId} NOT IN (SELECT value FROM json_each(${JSON.stringify(left)}))`,
+                  ),
+                ),
+            ]
+          : [
+              ...draftRedirects.acceptance(
+                draftId,
+                app.id,
+                draft.redirects,
+                now,
+              ),
+              db.delete(drafts).where(eq(drafts.id, draftId)),
+            ]),
         audit('app_draft.accepted'),
       ],
     ).pipe(
@@ -1075,7 +1189,7 @@ const makeAppDrafts = Effect.gen(function* () {
       ),
     );
 
-    return records[0]!;
+    return { ...records[0]!, left: leftOut.length };
   });
 
   const discardDraft = Effect.fnUntraced(function* (
@@ -1103,6 +1217,7 @@ const makeAppDrafts = Effect.gen(function* () {
     previewDraft,
     acceptance,
     acceptDraft,
+    requireLinks,
     discardDraft,
   };
 });
