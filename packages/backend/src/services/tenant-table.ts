@@ -11,7 +11,9 @@ import {
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 /** The columns that say whose a row is. A table of a plugin has one of them. */
-type TenantColumn = 'applicationId' | 'workspaceId';
+const tenantColumns = ['applicationId', 'workspaceId'] as const;
+
+type TenantColumn = (typeof tenantColumns)[number];
 
 /** Values for some columns of a table, of which one says whose the rows are. */
 type Scope<Table extends SQLiteTable> = {
@@ -38,7 +40,7 @@ export function tenantTable<
       const column = columns[name];
 
       // Without a value, the rows of everyone would match.
-      if (!column || value === undefined || value === null) {
+      if (!column || value === undefined || value === null || value === '') {
         throw new Error(`The scope has no value for ${name}.`);
       }
 
@@ -46,8 +48,8 @@ export function tenantTable<
     }),
   );
 
-  if (!within) {
-    throw new Error('The scope is empty.');
+  if (!tenantColumns.some((name) => name in scope)) {
+    throw new Error('The scope does not say whose the rows are.');
   }
 
   return {

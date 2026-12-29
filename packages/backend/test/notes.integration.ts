@@ -384,14 +384,13 @@ it('reaches only the rows of one tenant, whatever a query asks for', async () =>
   expect(await others.select()).toMatchObject([
     { title: 'Mine', applicationId: other.application.id },
   ]);
-  // @ts-expect-error the scope has to say whose the rows are
-  tenantTable(db, notes, { installationId: other.installation.id });
+  expect(() =>
+    // @ts-expect-error the scope has to say whose the rows are
+    tenantTable(db, notes, { installationId: other.installation.id }),
+  ).toThrow('The scope does not say whose the rows are.');
   expect(() =>
     tenantTable(db, notes, { applicationId: undefined as never }),
   ).toThrow('The scope has no value for applicationId.');
-  expect(() => tenantTable(db, notes, {} as never)).toThrow(
-    'The scope is empty.',
-  );
 });
 
 it('enforces database scope constraints and immutable identities', async () => {
