@@ -15,7 +15,7 @@ import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
-import { askPlugin, installedIn } from './plugin-questions';
+import { askPlugin, installedIn, isAction } from './plugin-questions';
 
 type Described = {
   id: string;
@@ -215,10 +215,7 @@ const makeSiteHeads = Effect.gen(function* () {
 
   /** Whether a request may have changed what a plugin says about sites. */
   function changesHeads(pluginId: string, request: unknown) {
-    return (
-      describing.some(({ id }) => id === pluginId) &&
-      z.object({ kind: z.literal('action') }).safeParse(request).success
-    );
+    return describing.some(({ id }) => id === pluginId) && isAction(request);
   }
 
   return { describe, imageUsers, changesHeads };

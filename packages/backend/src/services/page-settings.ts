@@ -1,5 +1,9 @@
 import { editor } from '@texivora/editor-plugin';
-import type { PageDocument, PageSettings } from '@texivora/kernel';
+import {
+  type PageDocument,
+  type PageSettings,
+  pageSettings,
+} from '@texivora/kernel';
 import { contributionsTo } from '@texivora/plugin-sdk';
 import { Effect } from 'effect';
 import { z } from 'zod';
@@ -85,10 +89,12 @@ export const checkedSettings = Effect.fnUntraced(function* (
     }),
   );
   const filled = kept.filter(([, values]) => Object.keys(values).length > 0);
+  // Together with those that stay, they can be more than a page can have.
+  const all = yield* parseInput(pageSettings, Object.fromEntries(filled));
 
   const checked: PageDocument = {
     ...document,
-    ...(filled.length > 0 && { settings: Object.fromEntries(filled) }),
+    ...(filled.length > 0 && { settings: all }),
   };
 
   return checked;

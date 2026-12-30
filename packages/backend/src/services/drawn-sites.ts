@@ -1,20 +1,19 @@
 import {
   AccessDeniedError,
+  assignSlugs,
+  drawnFonts,
   expandCopies,
   homePageId,
   IconMissingError,
   InvalidPageLinkError,
   iconKey,
-  itemPageAddress,
   missingTokens,
   nodeActions,
   type PageDocument,
   PluginActionMissingError,
   pageIcons,
   pageRoleOf,
-  slugFromName,
   ThemeTokenMissingError,
-  usedFonts,
   usedPluginActions,
 } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
@@ -41,47 +40,6 @@ export type UndrawnPage = {
   /** Whether who asks can't see it, so that nothing tells them its name. */
   hidden?: boolean | undefined;
 };
-
-// Gives each page without a pinned slug a unique one derived from its name.
-function assignSlugs<
-  Page extends {
-    id: string;
-    name: string;
-    slug: string | null;
-    /** For a page made for each item, what its address is made from. */
-    itemsName: string | undefined;
-  },
->(pages: Page[], homeId: string | undefined) {
-  const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
-
-  return pages.map((page) => {
-    // Home is served at `/`. A page that takes over as Home after the first
-    // one was deleted gives up the path it had, in the same release.
-    if (page.id === homeId) {
-      return { ...page, assigned: '', isNew: false, unpin: !!page.slug };
-    }
-
-    if (page.slug) {
-      return { ...page, assigned: page.slug, isNew: false, unpin: false };
-    }
-
-    const base = slugFromName(page.itemsName ?? page.name);
-
-    function address(slug: string) {
-      return page.itemsName === undefined ? slug : itemPageAddress(slug);
-    }
-
-    let candidate = address(base);
-
-    for (let suffix = 2; used.has(candidate); suffix += 1) {
-      candidate = address(`${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`);
-    }
-
-    used.add(candidate);
-
-    return { ...page, assigned: candidate, isNew: true, unpin: false };
-  });
-}
 
 /** A page as an app serves it: home is at the site's own address. */
 function servedDocument(
@@ -224,9 +182,13 @@ const makeDrawnSites = Effect.gen(function* () {
       );
     }
 
-    const { fonts, licenses: fontLicenses } = yield* fontsService.filesOf(
+    const {
+      fonts,
+      licenses: fontLicenses,
+      answer: fontAnswer,
+    } = yield* fontsService.filesOf(
       project,
-      usedFonts([documents, theme.theme.textStyles]),
+      drawnFonts(documents, theme.theme),
     );
     const actions = yield* pluginActions.readActions(project.id, documents);
     const actionless = pages.filter((_, index) =>
@@ -300,6 +262,7 @@ const makeDrawnSites = Effect.gen(function* () {
       site,
       drawn,
       headAnswer: answer,
+      fontAnswer,
       pages,
       documents,
       dataPages,

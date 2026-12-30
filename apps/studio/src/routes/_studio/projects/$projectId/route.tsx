@@ -260,7 +260,7 @@ function Project() {
     <DndProvider backend={MultiBackend} options={canvasBackends}>
       <ProjectCanvasTheme>
         <ProjectPlugins projectId={projectId}>
-          <ProjectFonts projectId={projectId} />
+          <ProjectFonts />
           <section className='h-full min-h-0 min-w-0 overflow-hidden'>
             {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
             <aside

@@ -5,7 +5,12 @@ import {
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import { readThemeFile } from '../src/file';
-import { applyImport, exportTheme, suggestMatches } from '../src/index';
+import {
+  applyImport,
+  exportTheme,
+  suggestMatches,
+  withFonts,
+} from '../src/index';
 
 let ids = 0;
 
@@ -298,4 +303,21 @@ it('says what is wrong with a file it cannot use', () => {
   expect(() => readThemeFile('{"format":"texivora-theme"}')).toThrow(
     'changed after it was exported',
   );
+});
+
+it('uses the fonts of the project, also in text styles', () => {
+  const file = JSON.stringify({
+    title: {
+      $type: 'typography',
+      $value: { fontFamily: ['Lora', 'serif'], fontSize: '32px' },
+    },
+  });
+  const theme = readThemeFile(file);
+
+  expect(theme.textStyles).toMatchObject([
+    { fontFamily: 'serif', originalFont: 'Lora' },
+  ]);
+  expect(withFonts(theme, ['Lora, serif']).textStyles).toMatchObject([
+    { fontFamily: 'Lora, serif' },
+  ]);
 });

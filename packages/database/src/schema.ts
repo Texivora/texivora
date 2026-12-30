@@ -821,6 +821,9 @@ export const projectReleases = sqliteTable(
     // What plugins put in the head of the site, as JSON, to tell when they
     // would say something else. Null in releases from before they did.
     head: text(),
+    // The files of each font its pages use, as JSON, to tell when a plugin has
+    // others now. Null in releases from before fonts came from plugins.
+    fonts: text(),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

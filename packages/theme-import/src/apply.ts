@@ -158,15 +158,21 @@ export function withFonts(
   imported: ImportedTheme,
   families: readonly string[],
 ): ImportedTheme {
+  function ownFont(original: string | undefined) {
+    return families.find(
+      (family) => fontName(family).toLowerCase() === original?.toLowerCase(),
+    );
+  }
+
   return {
     ...imported,
     fonts: imported.fonts.map((font) => ({
       ...font,
-      family:
-        families.find(
-          (family) =>
-            fontName(family).toLowerCase() === font.original.toLowerCase(),
-        ) ?? font.family,
+      family: ownFont(font.original) ?? font.family,
+    })),
+    textStyles: imported.textStyles.map((style) => ({
+      ...style,
+      fontFamily: ownFont(style.originalFont) ?? style.fontFamily,
     })),
   };
 }

@@ -5,7 +5,27 @@ type Value =
   | Pick<ProjectTheme['colors'][number], 'light' | 'dark'>
   | { value: number }
   | Pick<ImportedFont, 'family' | 'original'>
-  | { [Field in 'fontFamily' | 'fontSize' | 'fontWeight']?: unknown };
+  | {
+      [Field in
+        | 'fontFamily'
+        | 'fontSize'
+        | 'fontWeight'
+        | 'originalFont']?: unknown;
+    };
+
+/** The font of a text style, and what it asked for if that is another one. */
+function fontOf(family: unknown, original: unknown) {
+  if (typeof family !== 'string') {
+    return undefined;
+  }
+
+  const name = fontName(family);
+
+  return typeof original === 'string' &&
+    original.toLowerCase() !== name.toLowerCase()
+    ? `${original} as ${name}`
+    : name;
+}
 
 /** A token's value at a glance: its colors, its size or its font. */
 export function ImportValue({
@@ -41,7 +61,7 @@ export function ImportValue({
   return (
     <span className='text-muted-foreground'>
       {[
-        typeof value.fontFamily === 'string' && fontName(value.fontFamily),
+        fontOf(value.fontFamily, value.originalFont),
         value.fontSize && `${value.fontSize}px`,
         value.fontWeight,
       ]

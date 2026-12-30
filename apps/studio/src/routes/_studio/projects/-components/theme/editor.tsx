@@ -499,10 +499,7 @@ export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <FontItems
-                            projectId={projectId}
-                            current={field.state.value}
-                          />
+                          <FontItems current={field.state.value} />
                         </SelectContent>
                       </Select>
                     )}

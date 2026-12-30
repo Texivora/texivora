@@ -44,7 +44,7 @@ export function FontSelect({
         <SelectValue />
       </InspectorSelectTrigger>
       <SelectContent className='z-100'>
-        <FontItems projectId={projectId} current={value} />
+        <FontItems current={value} />
         {canAdd && (
           <>
             <SelectSeparator />

@@ -85,13 +85,11 @@ export function PublishPanel({
         <SitePublishingSkeleton />
       )}
       {/* The same links while it loads, so that one in focus stays so. */}
-      {(loading || releases.data?.siteSlug || domains.data?.available) && (
-        <SiteLinks
-          partId={partId}
-          releases={releases.data?.total}
-          domains={domains.data?.available ? connected.length : undefined}
-        />
-      )}
+      <SiteLinks
+        partId={partId}
+        releases={releases.data?.total}
+        domains={domains.data?.available ? connected.length : undefined}
+      />
     </div>
   );
 }

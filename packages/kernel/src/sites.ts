@@ -151,6 +151,50 @@ export function slugFromName(name: string) {
 }
 
 /**
+ * Gives each page of a site its address: without a pinned slug, a unique one
+ * derived from its name. `pages` are in the order they were made.
+ */
+export function assignSlugs<
+  Page extends {
+    id: string;
+    name: string;
+    slug: string | null;
+    /** For a page made for each item, what its address is made from. */
+    itemsName: string | undefined;
+  },
+>(pages: Page[], homeId: string | undefined) {
+  const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
+
+  return pages.map((page) => {
+    // Home is served at `/`. A page that takes over as Home after the first
+    // one was deleted gives up the path it had, in the same release.
+    if (page.id === homeId) {
+      return { ...page, assigned: '', isNew: false, unpin: !!page.slug };
+    }
+
+    if (page.slug) {
+      return { ...page, assigned: page.slug, isNew: false, unpin: false };
+    }
+
+    const base = slugFromName(page.itemsName ?? page.name);
+
+    function address(slug: string) {
+      return page.itemsName === undefined ? slug : itemPageAddress(slug);
+    }
+
+    let candidate = address(base);
+
+    for (let suffix = 2; used.has(candidate); suffix += 1) {
+      candidate = address(`${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`);
+    }
+
+    used.add(candidate);
+
+    return { ...page, assigned: candidate, isNew: true, unpin: false };
+  });
+}
+
+/**
  * Where one file of a release lives in the sites bucket. Studio writes
  * releases here and the sites Worker serves them, so both use this layout.
  */

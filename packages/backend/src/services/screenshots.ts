@@ -4,6 +4,7 @@ import {
   AccessDeniedError,
   type AppPartKind,
   baseSizeClass,
+  drawnFonts,
   expandCopies,
   IconMissingError,
   iconKey,
@@ -21,7 +22,6 @@ import {
   sizeClass,
   type ThemeScheme,
   ThemeTokenMissingError,
-  usedFonts,
   usedPluginActions,
 } from '@texivora/kernel';
 import { renderPageAlone } from '@texivora/page-renderer';
@@ -348,9 +348,9 @@ const makeScreenshots = Effect.gen(function* () {
       drawn.document,
       page.drafted?.draftId,
     );
-    const drawnFonts = yield* readFonts(
+    const pageFonts = yield* readFonts(
       project,
-      usedFonts([drawn.document, theme.textStyles]),
+      drawnFonts([drawn.document], theme),
     );
     const shown = [...new Set(sizes)];
     const taken = yield* browser.photograph({
@@ -360,8 +360,8 @@ const makeScreenshots = Effect.gen(function* () {
         theme,
         icons: drawn.icons,
         pluginActions: drawn.pluginActions,
-        fonts: drawnFonts.fonts,
-        fontSrc: ({ file }) => drawnFonts.addresses.get(file),
+        fonts: pageFonts.fonts,
+        fontSrc: ({ file }) => pageFonts.addresses.get(file),
         base: baseSizeClass(part.kind),
         page: {
           id: page.id,

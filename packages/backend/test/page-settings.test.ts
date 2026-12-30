@@ -16,3 +16,13 @@ it('keeps what a plugin that is gone has set, whoever saves the page', () => {
     ).toEqual({ gone: { note: 'Kept' } });
   }
 });
+
+it('refuses settings that are too long together with those that stay', () => {
+  const before = pageWith({ gone: { note: 'a'.repeat(19_990) } });
+
+  expect(() =>
+    Effect.runSync(
+      checkedSettings(pageWith({ seo: { title: 'Home' } }), before),
+    ),
+  ).toThrow('The input is invalid.');
+});

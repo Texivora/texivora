@@ -3,6 +3,7 @@ import type { CapabilityRef } from '@texivora/plugin-sdk';
 import { isSamePlugin, resolveCapability } from '@texivora/plugin-sdk';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
+import { z } from 'zod';
 import type { Database } from './database';
 import type { IncludedServer } from './included-servers';
 import { pluginStorage } from './plugin-storage';
@@ -46,6 +47,11 @@ export const installedIn = Effect.fnUntraced(function* (
     return row ? [{ server, installationId: row.id }] : [];
   });
 });
+
+/** Whether a request to a plugin is one that can change what it keeps. */
+export function isAction(request: unknown) {
+  return z.object({ kind: z.literal('action') }).safeParse(request).success;
+}
 
 type Question = {
   /** The query that a plugin put in a placeholder of the core. */

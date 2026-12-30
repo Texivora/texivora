@@ -207,9 +207,11 @@ export function readDesignTokens(file: Json): ImportedTheme {
       const spacing = readLength(dimension(field('letterSpacing')) ?? '');
       const height = field('lineHeight');
       const family = font(field('fontFamily'));
+      const asked = family ? readFont(family) : undefined;
 
       addTextStyle(name, {
-        fontFamily: family ? readFont(family).family : undefined,
+        fontFamily: asked?.family,
+        originalFont: asked?.original,
         fontSize: size && size >= 1 && size <= 1000 ? size : undefined,
         fontWeight: readWeight(field('fontWeight')),
         lineHeight:

@@ -1,6 +1,6 @@
 import { clampChroma, formatHex, parse, wcagContrast } from 'culori';
 import { z } from 'zod';
-import { pageFontFamily } from './fonts';
+import { pageFontFamily, usedFonts } from './fonts';
 import {
   type PageAppearance,
   pageColor,
@@ -378,6 +378,25 @@ function tokenRefs(document: PageDocument) {
 /** Every token a page refers to. */
 export function tokenUses(document: PageDocument) {
   return new Set(tokenRefs(document).map((ref) => ref.token));
+}
+
+/**
+ * The fonts that text of these pages is drawn in, at every size and in every
+ * state. Text styles that none of them use are left out, as another app of the
+ * project can use those, with fonts that are not for everyone.
+ */
+export function drawnFonts(
+  documents: readonly PageDocument[],
+  theme: Pick<ProjectTheme, 'textStyles'>,
+) {
+  const used = new Set(
+    documents.flatMap((document) => [...tokenUses(document)]),
+  );
+
+  return usedFonts([
+    documents,
+    theme.textStyles.filter(({ id }) => used.has(id)),
+  ]);
 }
 
 /**

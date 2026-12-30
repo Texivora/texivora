@@ -35,6 +35,7 @@ export function SitePublishing({
     !live ||
     site.variablesChanged ||
     site.headChanged ||
+    site.fontsChanged ||
     hasUnpublishedChanges(saved, live);
 
   return (
