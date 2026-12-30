@@ -23,7 +23,8 @@ type Summarize = (
 
 export const fallbackChange = 'Fixes and improvements';
 const defaultModel = 'openrouter/free';
-const requestTimeout = 45_000;
+/** Leaves enough of the time for all of them to ask once more. */
+const requestTimeout = 35_000;
 /** The versions of one request, few enough for a small model to keep apart. */
 const versionsAtOnce = 6;
 /** Requests at the same time. A free model refuses more than a few. */
@@ -36,6 +37,8 @@ const completion = z.object({
     .array(z.object({ message: z.object({ content: z.string() }) }))
     .min(1),
 });
+/** How OpenRouter says that a model failed after it answered with status 200. */
+const failedCompletion = z.object({ error: z.object({ code: z.number() }) });
 const instructions = `You write release notes for people who build apps and websites with Texivora Studio.
 You are given the developer changelog entries for one or more versions of Studio.
 Reply with JSON: {"versions": [{"version": "1.2.3", "changes": ["...", "..."]}]}, with every version you are given and at most 8 short sentences in plain language for each.
@@ -171,8 +174,16 @@ export function openRouterSummary({
         return {};
       }
 
-      const content = completion.parse(await response.json()).choices[0]
-        ?.message.content;
+      const body: unknown = await response.json();
+      const failed = failedCompletion.safeParse(body);
+
+      if (failed.success) {
+        warn(`The model answered with error ${failed.data.error.code}.`);
+
+        return {};
+      }
+
+      const content = completion.parse(body).choices[0]?.message.content;
       // Some models wrap JSON in a code fence.
       const json = content?.replace(/^```(?:json)?\s*|\s*```$/g, '') ?? '';
       const asked = new Set(versions.map(({ version }) => version));
@@ -242,9 +253,13 @@ export async function updateReleaseNotes({
   ].sort((left, right) => compareVersions(right.version, left.version));
 }
 
-/** Asks once more for what is missing, after a wait that outlasts rate limits. */
+/**
+ * Asks once more for what is missing, once rate limits are over. The wait counts
+ * from the first request, so one that hung is followed at once.
+ */
 export function retrySummary(summarize: Summarize, wait = 20_000): Summarize {
   return async (versions, signal) => {
+    const startedAt = Date.now();
     const written = await summarize(versions, signal);
     const missing = versions.filter(({ version }) => !written[version]);
 
@@ -253,7 +268,9 @@ export function retrySummary(summarize: Summarize, wait = 20_000): Summarize {
     }
 
     try {
-      await setTimeout(wait, undefined, { signal });
+      await setTimeout(Math.max(0, startedAt + wait - Date.now()), undefined, {
+        signal,
+      });
     } catch {
       // Out of time.
       return written;
