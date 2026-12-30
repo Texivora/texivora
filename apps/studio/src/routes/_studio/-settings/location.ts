@@ -21,13 +21,8 @@ export const settingsSearchSchema = settingsViewSearchSchema.extend({
 });
 
 const scopeSchema = z.object({
-  section: z.enum([
-    'agents',
-    'appearance',
-    'workspaces',
-    'applications',
-    'keybindings',
-  ]),
+  /** The page of a plugin, by its key. Only Studio's own have more in it. */
+  section: z.string().regex(/^[a-z-]+$/),
   workspaceId: z.uuid().optional(),
   applicationId: z.uuid().optional(),
   isNew: z.boolean(),
@@ -62,7 +57,7 @@ export function settingsLocation(pathname: string) {
     scope:
       scope.success &&
       !extra &&
-      !(['agents', 'appearance', 'keybindings'].includes(section) && id)
+      (!id || section === 'workspaces' || section === 'applications')
         ? scope.data
         : undefined,
   };

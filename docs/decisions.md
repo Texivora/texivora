@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — The pages of the settings come from plugins
+
+- **Studio's plugin has a placeholder `settingsPages`.** A page brings its name, one sentence, an icon and what it shows. The settings draw the link, the title and the breadcrumb, the same for each.
+- **The key of a page is its address in the settings.** Those of today stay as they are, so links still work.
+- **They are in the order of their labels,** as in the sidebar and on the home screen.
+- **Agents, Appearance, Keyboard shortcuts, Projects and Workspaces are one plugin inside Studio** (`apps/studio/src/plugins/settings-pages`). Projects and Workspaces have more pages in them, one for each, and say themselves when one is gone.
+
 ## 2026-12-30 — The inspector is made from what plugins put in it
 
 - **Editor has a placeholder `inspectorSections`.** The inspector itself only has the name of the element, its lock and the place for sections. An error in one leaves the others working.

@@ -1,15 +1,10 @@
+import { Icon } from '@texivora/base-ui-plugin';
 import { cn } from '@texivora/ui/lib/utils';
-import {
-  Bot,
-  Boxes,
-  ChevronRight,
-  Keyboard,
-  Layers,
-  Palette,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { StudioPlaceholder } from '../-components/plugins/studio-placeholder';
 import { SettingsLink } from './link';
+import { useSettingsPages } from './pages';
 import { useSettings } from './use-settings';
 
 function SettingsIdentity() {
@@ -60,6 +55,7 @@ function SettingsHubLink({
 
 export function SettingsNavigation() {
   const { section } = useSettings();
+  const pages = useSettingsPages();
 
   return (
     <aside className='flex w-60 shrink-0 flex-col border-r bg-muted/35'>
@@ -70,41 +66,16 @@ export function SettingsNavigation() {
         aria-label='Settings sections'
         className='flex min-h-0 flex-col gap-1 overflow-y-auto px-3 py-4'
       >
-        <SettingsNavigationLink
-          path='keybindings'
-          aria-current={section === 'keybindings' ? 'page' : undefined}
-        >
-          <Keyboard className='size-4' />
-          Keyboard shortcuts
-        </SettingsNavigationLink>
-        <SettingsNavigationLink
-          path='appearance'
-          aria-current={section === 'appearance' ? 'page' : undefined}
-        >
-          <Palette className='size-4' />
-          Appearance
-        </SettingsNavigationLink>
-        <SettingsNavigationLink
-          path='agents'
-          aria-current={section === 'agents' ? 'page' : undefined}
-        >
-          <Bot className='size-4' />
-          Agents
-        </SettingsNavigationLink>
-        <SettingsNavigationLink
-          path='workspaces'
-          aria-current={section === 'workspaces' ? 'page' : undefined}
-        >
-          <Layers className='size-4' />
-          Workspaces
-        </SettingsNavigationLink>
-        <SettingsNavigationLink
-          path='applications'
-          aria-current={section === 'applications' ? 'page' : undefined}
-        >
-          <Boxes className='size-4' />
-          Projects
-        </SettingsNavigationLink>
+        {pages.map(({ id, key, value: { label, icon } }) => (
+          <SettingsNavigationLink
+            key={id}
+            path={key}
+            aria-current={section === key ? 'page' : undefined}
+          >
+            <Icon name={icon} />
+            {label}
+          </SettingsNavigationLink>
+        ))}
       </nav>
       <div className='mt-auto shrink-0 space-y-4 px-6 py-5 empty:hidden'>
         <StudioPlaceholder name='settingsEnd' />
@@ -114,6 +85,8 @@ export function SettingsNavigation() {
 }
 
 export function SettingsHub() {
+  const pages = useSettingsPages();
+
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4'>
       <SettingsIdentity />
@@ -121,46 +94,19 @@ export function SettingsHub() {
         aria-label='Settings sections'
         className='divide-y overflow-hidden rounded-xl border'
       >
-        <SettingsHubLink path='keybindings'>
-          <Keyboard className='size-4 text-muted-foreground' />
-          <span className='flex-1'>Keyboard shortcuts</span>
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4 text-muted-foreground'
-          />
-        </SettingsHubLink>
-        <SettingsHubLink path='appearance'>
-          <Palette className='size-4 text-muted-foreground' />
-          <span className='flex-1'>Appearance</span>
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4 text-muted-foreground'
-          />
-        </SettingsHubLink>
-        <SettingsHubLink path='agents'>
-          <Bot className='size-4 text-muted-foreground' />
-          <span className='flex-1'>Agents</span>
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4 text-muted-foreground'
-          />
-        </SettingsHubLink>
-        <SettingsHubLink path='workspaces'>
-          <Layers className='size-4 text-muted-foreground' />
-          <span className='flex-1'>Workspaces</span>
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4 text-muted-foreground'
-          />
-        </SettingsHubLink>
-        <SettingsHubLink path='applications'>
-          <Boxes className='size-4 text-muted-foreground' />
-          <span className='flex-1'>Projects</span>
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4 text-muted-foreground'
-          />
-        </SettingsHubLink>
+        {pages.map(({ id, key, value: { label, icon } }) => (
+          <SettingsHubLink key={id} path={key}>
+            <Icon
+              name={icon}
+              css={{ root: 'color: var(--muted-foreground);' }}
+            />
+            <span className='flex-1'>{label}</span>
+            <ChevronRight
+              aria-hidden='true'
+              className='size-4 text-muted-foreground'
+            />
+          </SettingsHubLink>
+        ))}
       </nav>
       <div className='mt-auto space-y-4 px-1 empty:hidden'>
         <StudioPlaceholder name='settingsEnd' />

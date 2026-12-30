@@ -23,7 +23,6 @@ import { SharingPanel } from '../applications/-components/sharing';
 import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
-import { ApplicationsSettingsLayout } from './layout';
 import { SettingsLink } from './link';
 import { LinkTargetSetting } from './link-target';
 import { settingsApplicationQueryOptions } from './queries';
@@ -32,14 +31,11 @@ import { SettingsWorkspaceFilter } from './workspace-filter';
 
 /** One of your projects: its details, canvas, sharing and icon. */
 export function ApplicationDetailSettings() {
-  const { application, workspace } = useSettingsApplication();
+  const { application } = useSettingsApplication();
   const queryClient = useQueryClient();
 
   return (
-    <ApplicationsSettingsLayout
-      title={application.name}
-      description={`Manage project details in ${workspace.name}.`}
-    >
+    <>
       <SettingsSection aria-labelledby='application-general'>
         <SettingsTitle id='application-general'>General</SettingsTitle>
         <ApplicationForm key={application.id} />
@@ -123,7 +119,7 @@ export function ApplicationDetailSettings() {
         </SettingsTitle>
         <ApplicationIconPicker key={application.id} />
       </SettingsSection>
-    </ApplicationsSettingsLayout>
+    </>
   );
 }
 
@@ -141,7 +137,7 @@ export function ApplicationListSettings() {
   const matches = results.data ?? [];
 
   return (
-    <ApplicationsSettingsLayout>
+    <>
       <p className='text-sm text-muted-foreground max-md:hidden'>
         {managed.length} applications · Select an application to manage its
         details.
@@ -216,6 +212,6 @@ export function ApplicationListSettings() {
           </p>
         )}
       </div>
-    </ApplicationsSettingsLayout>
+    </>
   );
 }

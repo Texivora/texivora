@@ -103,6 +103,8 @@ export const Text = definePlugin({
 
 /** The icons that there are. `views.tsx` has the drawing of each. */
 export const iconName = z.enum([
+  'bot',
+  'boxes',
   'chevron-right',
   'component',
   'database',
@@ -111,6 +113,7 @@ export const iconName = z.enum([
   'grid',
   'history',
   'image',
+  'keyboard',
   'layers',
   'palette',
   'phone',
