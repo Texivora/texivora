@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-30 — Sidebar, Tabs and Tab link are three plugins
+
+A screen of a project had its place in the sidebar, its tab and its menus written into Studio. Three plugins do that now, and a screen only says that it exists.
+
+- **Sidebar and Tabs know nothing of each other.** An entry can do something else than open a tab, and a tab needs no entry. Tab link joins the two around any component that takes an address.
+- **The menu next to the name of a project is gone,** which replaces the decision of 2026-12-27. What was in it is a group below the apps, so pages still come first. A search finds it, and a click is enough. Someone who does not want it there can fold it.
+- **Entries go by their label.** A plugin can't ask for a place, as it would have to guess those of others.
+- **Which groups someone folded away is kept in their browser,** and not in their account.
+- **Studio's own screens go through the same placeholders,** from a feature inside Studio. Each leaves it once its plugin has the screen itself.
+- **What only a browser does is no permission.** Opening a tab is an action that a plugin offers, but roles don't list it, as the server never does it.
+
 ## 2026-12-30 — Links that plugins draw stay plain links
 
 A UI plugin can't use the router, as sites and other hosts draw it too. Its links are ordinary ones with an address.

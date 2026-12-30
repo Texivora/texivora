@@ -12,8 +12,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@texivora/plugin-sdk": "0.18.0",
-    "@texivora/plugin-sdk-react": "0.5.2",
+    "@texivora/plugin-sdk": "0.23.0",
+    "@texivora/plugin-sdk-react": "0.9.1",
     "@texivora/tabs-plugin": "workspace:*",
     "@texivora/ui": "workspace:*",
     "lucide-react": "^1.84.0",

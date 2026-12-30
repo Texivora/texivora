@@ -2,8 +2,8 @@ import { iconName } from '@texivora/base-ui-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
-/** Such as `theme`. It is a part of the address of the screen. */
-const screen = z.string().regex(/^[a-z][a-z\d-]{0,39}$/);
+/** Its key, such as `theme`, which is a part of the address of the screen. */
+const screen = z.string().regex(/^[a-z][a-z\d]{0,39}$/i);
 
 export const openInput = z.strictObject({ projectId: z.string(), screen });
 

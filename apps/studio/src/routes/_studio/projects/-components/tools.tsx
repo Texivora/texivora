@@ -77,11 +77,6 @@ export function ProjectTools({
             <DraftInbox projectId={project.id} />
           )}
           <SidebarContent>
-            <Groups.projectGroups
-              projectId={project.id}
-              location={pathname}
-              search={query.trim()}
-            />
             <PartTree
               project={project}
               open={canEditPages}
@@ -103,6 +98,11 @@ export function ProjectTools({
                 </>
               )}
             </PartTree>
+            <Groups.projectGroups
+              projectId={project.id}
+              location={pathname}
+              search={query.trim()}
+            />
           </SidebarContent>
           {canManage && !preview && (
             <SidebarFooter>

@@ -12,8 +12,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@texivora/plugin-sdk": "0.18.0",
-    "@texivora/plugin-sdk-react": "0.5.2",
+    "@texivora/plugin-sdk": "0.23.0",
+    "@texivora/plugin-sdk-react": "0.9.1",
     "@texivora/sidebar-ui-plugin": "workspace:*",
     "zod": "^4.6.7"
   },
