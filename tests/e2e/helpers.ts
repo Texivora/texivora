@@ -218,14 +218,13 @@ export async function showProjectTools(page: Page) {
   }).toPass();
 }
 
-/** An item of the menu next to the project's name, such as Theme. */
+/** What the sidebar of a project leads to, such as Theme. */
 export async function projectResource(page: Page, name: string) {
   await showProjectTools(page);
-  await page
-    .getByRole('button', { name: 'Project resources', exact: true })
-    .click();
 
-  return page.getByRole('menuitem', { name, exact: true });
+  return page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name, exact: true });
 }
 
 /** Starts a collection from the sidebar, where the Backend begins closed. */

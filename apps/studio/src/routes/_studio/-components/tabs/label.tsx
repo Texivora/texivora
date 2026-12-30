@@ -1,15 +1,15 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { Icon } from '@texivora/base-ui-plugin';
 import { partNames } from '@texivora/kernel';
+import { useContributions } from '@texivora/plugin-sdk-react';
+import { tabs } from '@texivora/tabs-plugin';
 import {
   CornerDownRight,
   Folder,
   Globe,
   History,
-  ImageIcon,
   Layers,
   LayoutGrid,
-  Palette,
-  Puzzle,
   Sparkles,
   Table2,
   Variable,
@@ -75,6 +75,12 @@ export type ResourceLabel = {
   projectIcon: ReactNode;
 };
 
+type Screen = ReturnType<
+  typeof useContributions<typeof tabs, 'screens'>
+>[number];
+
+const iconSize = 'width: 0.875rem; height: 0.875rem;';
+
 function partKey(resource: TabResource) {
   return 'partId' in resource
     ? `${resource.projectId}/${resource.partId}`
@@ -127,6 +133,7 @@ function getMetaData(options: {
   variables: SavedVariables | undefined;
   plugins: ListedPlugin[];
   siteScreens: SiteScreen[];
+  screens: Screen[];
   part: Project['parts'][number] | undefined;
   project: Project | undefined;
   workspace: Workspace | undefined;
@@ -140,6 +147,7 @@ function getMetaData(options: {
     variables,
     plugins,
     siteScreens,
+    screens,
     part,
     project,
     workspace,
@@ -213,22 +221,20 @@ function getMetaData(options: {
       };
     }
 
-    case 'assets': {
-      return {
-        title: 'Assets',
-        description: 'Project images',
-        icon: <ImageIcon className='size-3.5 shrink-0' />,
-      };
-    }
+    case 'theme':
+    case 'assets':
 
     case 'plugins': {
-      const { pluginId } = resource;
-      const plugin = plugins.find((item) => isPluginAt(item, pluginId));
+      const plugin =
+        resource.kind === 'plugins'
+          ? plugins.find((item) => isPluginAt(item, resource.pluginId))
+          : undefined;
+      const screen = screens.find(({ key }) => key === kind)?.value;
 
       return {
-        title: plugin?.name ?? 'Plugins',
-        description: plugin ? 'Plugin' : 'Project plugins',
-        icon: <Puzzle className='size-3.5 shrink-0' />,
+        title: plugin?.name ?? screen?.title,
+        description: plugin ? 'Plugin' : screen?.summary,
+        icon: screen && <Icon name={screen.icon} css={{ root: iconSize }} />,
       };
     }
 
@@ -259,14 +265,6 @@ function getMetaData(options: {
         )?.name,
         description: 'Variable query',
         icon: <Variable className='size-3.5 shrink-0' />,
-      };
-    }
-
-    case 'theme': {
-      return {
-        title: 'Theme',
-        description: 'Project theme',
-        icon: <Palette className='size-3.5 shrink-0' />,
       };
     }
 
@@ -313,6 +311,7 @@ function getMetaData(options: {
 export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const resources = hrefs.map(tabResource);
   const siteScreens = useAllSiteScreens();
+  const screens = useContributions(tabs, 'screens');
   const projects = useQuery(applicationQueryOptions());
   const workspaces = useQuery(workspaceQueryOptions());
   const pageParts = [
@@ -447,6 +446,7 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
         ...(openPacks.data ?? []),
       ],
       siteScreens,
+      screens,
       part,
       project,
       workspace,
