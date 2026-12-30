@@ -339,10 +339,10 @@ export function testedApps(checks) {
  * still needs tested. Main itself may have failed before: its tree was never
  * better tested than this one.
  */
-export function reusesTestedMerge({ parents, tree, headTree, needed, tested }) {
+export function reusesTestedMerge({ parents, isSame, needed, tested }) {
   return (
     parents.length === 2 &&
-    tree === headTree &&
+    isSame &&
     needed.every((app) => tested.includes(app))
   );
 }
@@ -473,16 +473,20 @@ function readChecks(commit) {
 
 // Fails closed, as below. Browser tests have a rule of their own there, because
 // a PR can have run only some of them.
-function mergeAlreadyPassed() {
-  const [base, head, ...others] = readGit('rev-parse', 'HEAD^@').split('\n');
-  const tree = readGit('rev-parse', 'HEAD^{tree}');
+/**
+ * Whether merging a PR head gave the files that its checks ran with. `main` can
+ * have the versions of an earlier release besides, which nothing tests.
+ */
+function mergesAsTested(head) {
+  return head !== '' && addsOnlyMetadata(head, 'HEAD');
+}
 
-  if (
-    !head ||
-    others.length > 0 ||
-    !tree ||
-    tree !== readGit('rev-parse', `${head}^{tree}`)
-  ) {
+function mergeAlreadyPassed() {
+  const [base, head = '', ...others] = readGit('rev-parse', 'HEAD^@').split(
+    '\n',
+  );
+
+  if (others.length > 0 || !mergesAsTested(head)) {
     return false;
   }
 
@@ -506,14 +510,13 @@ function mergeAlreadyTested(needed) {
   const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
   const merge = {
     parents,
-    tree: readGit('rev-parse', 'HEAD^{tree}'),
-    headTree: parents[1] ? readGit('rev-parse', `${parents[1]}^{tree}`) : '',
+    isSame: mergesAsTested(parents[1] ?? ''),
     needed,
     tested: needed,
   };
 
   // Ask GitHub only once the commits themselves qualify.
-  if (!merge.tree || !reusesTestedMerge(merge)) {
+  if (!reusesTestedMerge(merge)) {
     return false;
   }
 

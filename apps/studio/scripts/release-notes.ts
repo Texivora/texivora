@@ -23,11 +23,13 @@ type Summarize = (
 
 export const fallbackChange = 'Fixes and improvements';
 const defaultModel = 'openrouter/free';
-const requestTimeout = 30_000;
+const requestTimeout = 45_000;
 /** The versions of one request, few enough for a small model to keep apart. */
 const versionsAtOnce = 6;
+/** Requests at the same time. A free model refuses more than a few. */
+const requestsAtOnce = 2;
 /** Notes that failed before are tried again, for as many versions as this. */
-const maximumPending = 60;
+const maximumPending = 12;
 const modelOutput = z.object({ versions: z.array(z.unknown()) });
 const completion = z.object({
   choices: z
@@ -117,10 +119,13 @@ export function openRouterSummary({
   apiKey,
   model = defaultModel,
   request = fetch,
+  warn = () => undefined,
 }: {
   apiKey: string | undefined;
   model?: string | undefined;
   request?: typeof fetch;
+  /** Hears why a request failed, without what was asked or answered. */
+  warn?: (message: string) => void;
 }): Summarize {
   return async (versions, signal) => {
     if (!apiKey) {
@@ -161,6 +166,8 @@ export function openRouterSummary({
       );
 
       if (!response.ok) {
+        warn(`The model answered with status ${response.status}.`);
+
         return {};
       }
 
@@ -178,7 +185,11 @@ export function openRouterSummary({
           .filter(({ version }) => asked.has(version))
           .map(({ version, changes }) => [version, changes]),
       );
-    } catch {
+    } catch (error) {
+      warn(
+        `The request for release notes failed: ${error instanceof Error ? error.name : 'unknown'}.`,
+      );
+
       return {};
     }
   };
@@ -202,10 +213,16 @@ export async function updateReleaseNotes({
     (_, index) =>
       pending.slice(index * versionsAtOnce, (index + 1) * versionsAtOnce),
   );
-  const written: Record<string, string[]> = Object.assign(
-    {},
-    ...(await Promise.all(groups.map((group) => summarize(group)))),
-  );
+  const written: Record<string, string[]> = {};
+
+  /** Takes the next versions until none are left, the newest first. */
+  async function work() {
+    for (let group = groups.shift(); group; group = groups.shift()) {
+      Object.assign(written, await summarize(group));
+    }
+  }
+
+  await Promise.all(Array.from({ length: requestsAtOnce }, work));
   const added = pending.map(({ version }) => {
     const changes = written[version];
 
@@ -264,6 +281,11 @@ export function limitSummaries(
   };
 }
 
+/** A GitHub Actions annotation, shown on the release run. */
+function warn(message: string) {
+  console.log(`::warning::${message}`);
+}
+
 async function main() {
   const root = new URL('../', import.meta.url);
   const notesFile = fileURLToPath(new URL('release-notes.json', root));
@@ -271,13 +293,13 @@ async function main() {
   const summarize = openRouterSummary({
     apiKey,
     model: process.env.OPENROUTER_MODEL || undefined,
+    warn,
   });
   const next = await updateReleaseNotes({
     changelog: readFileSync(new URL('CHANGELOG.md', root), 'utf8'),
     notes: releaseNotes.parse(JSON.parse(readFileSync(notesFile, 'utf8'))),
     summarize: apiKey ? limitSummaries(retrySummary(summarize)) : summarize,
-    // A GitHub Actions annotation, shown on the release run.
-    warn: (message) => console.log(`::warning::${message}`),
+    warn,
   });
 
   writeFileSync(notesFile, `${JSON.stringify(next, null, 2)}\n`);
