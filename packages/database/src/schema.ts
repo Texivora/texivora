@@ -1581,7 +1581,7 @@ export const closedDraftChanges = sqliteTable(
      * page, the theme, or the project's components or variables together.
      */
     revision: integer(),
-    /** As the draft had it. Empty where the revision says the same. */
+    /** As the draft had it, without what the revision says already. */
     document: text(),
     /** What was there, for what does not keep its earlier revisions. */
     before: text(),

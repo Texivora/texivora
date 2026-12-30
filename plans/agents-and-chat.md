@@ -67,7 +67,7 @@ If the agent is not signed in yet, it asks the person to sign in. When its theme
 - **Stacks and tokens, not pixels.** Some of Studio's functions depend on sizes measured in the browser. Agents build with stacks, rows and theme tokens, and get no tool that needs a measured size.
 - **Tools** to create an app, pages, components, and collections with their items, and to upload images, all inside one draft. A new app only appears in the project when the draft is accepted.
 - **Review:** the person looks through the draft page by page, and accepts or discards it as a whole. Accepting saves everything or nothing, runs the same checks as Studio, and never auto publishes.
-- **Uploaded images** get the same checks as in Studio, and are removed again if the draft is discarded or expires.
+- **Uploaded images** get the same checks as in Studio, and are removed again once the draft expires, or 30 days after it is discarded.
 
 An agent reads the old site from its source code, or with a browser of its own. The page a server sends is often not enough, because many sites render their content with JavaScript.
 

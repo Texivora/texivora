@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — A theme that someone accepts stays the agent's in Activity
+
+- **The save says which proposal it is from.** Someone can take only some of the changes, or save them later with their own, and the entry still names the agent. It shows what was saved, and not what was proposed.
+- **A proposal that is gone doesn't stop a save.** The person has the changes in front of them. It is then a save like any other, as nothing says any more who proposed it.
+- **Images of discarded drafts are kept as long as the draft.** Otherwise, someone who looks back at it finds empty places. They stay out of the library, and only that person can open them.
+
 ## 2026-12-30 — Bringing back is an ordinary save
 
 - **It saves as a person does.** Permissions, locks and hidden parts are checked where they always are, and it shows in Activity like any other change, so it can be brought back too.

@@ -11,6 +11,7 @@ import {
   type PageChanges,
   type ProjectAction,
   type ProjectTheme,
+  pageAddressSlug,
   pageChanges,
   type SiteRedirect,
   type Variable,
@@ -29,6 +30,7 @@ import {
   appAt,
   type EntryVersions,
   entryVersions,
+  type PageVersion,
   type Versions,
 } from './activity-versions';
 import { Applications } from './applications';
@@ -130,6 +132,20 @@ function detail(label: string, before: string, after: string): Detail[] {
   return before === after ? [] : [{ label, before, after }];
 }
 
+/**
+ * The address of a page, if a draft gave it another one. Without one, a page
+ * gets its address from its name when it is published.
+ */
+function addressChanged(before: PageVersion, after: PageVersion) {
+  return after.slug && before.slug !== undefined
+    ? detail(
+        'Address',
+        pageAddressSlug(before.slug ?? ''),
+        pageAddressSlug(after.slug),
+      )
+    : [];
+}
+
 /** The things of one kind that differ, by their IDs. */
 export function differing<Item extends { id: string }>({
   before,
@@ -178,6 +194,7 @@ function pagesChanged(
           ? {
               details: [
                 ...detail('Name', before.name, after.name),
+                ...addressChanged(before, after),
                 ...changedSettings(before.document, after.document),
               ],
               elements: pageChanges(seen(before), seen(after)),
@@ -601,6 +618,7 @@ const makeActivityEntries = Effect.gen(function* () {
   ) {
     const {
       project,
+      entry,
       versions,
       seeing: { hidden, canRead },
     } = yield* read(projectId, key, from);
@@ -645,8 +663,11 @@ const makeActivityEntries = Effect.gen(function* () {
         ...changedComponents.map((item) => componentPage(item, visible)),
       ],
       {
-        // It has nothing else of a draft.
-        draftId: '',
+        // The images of a discarded draft are nowhere else.
+        draftId:
+          entry.kind === 'draft' && entry.outcome === 'discarded'
+            ? entry.id
+            : '',
         components,
         variables,
         collections: version === 'after' ? versions.collections : [],

@@ -19,6 +19,7 @@ import {
 } from '@texivora/kernel';
 import { and, asc, desc, eq, lt, lte, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
+import { z } from 'zod';
 import type { ActivityEntry } from './activity';
 import { Database } from './database';
 import { joinedComponents } from './draft-components';
@@ -39,9 +40,12 @@ export type Versions<Item> = { before: Item | null; after: Item | null };
 export type PageVersion = {
   name: string;
   document: PageDocument;
-  /** Its address, for one that only a draft had. */
+  /** Its address, where a draft says it. Revisions don't have one. */
   slug?: string | null | undefined;
 };
+/** What a kept draft has of a page beside its revision. */
+const keptPage = z.object({ slug: z.string().nullable() });
+
 type DraftEntry = Extract<ActivityEntry, { kind: 'draft' }>;
 
 /** Which of the kept revisions to read. */
@@ -329,18 +333,28 @@ const draftVersions = Effect.fnUntraced(function* (
   return result;
 });
 
+/** The address that a kept draft has of a page, before or after it. */
+function keptAddress(stored: string | null) {
+  return stored === null
+    ? Effect.succeed({})
+    : parseInput(keptPage, JSON.parse(stored));
+}
+
 const pageVersions = Effect.fnUntraced(function* (
   projectId: string,
   {
     id,
     at,
     removal,
-    row: { revision, document },
+    row: { revision, document, before: stored },
   }: {
     id: string;
     at: Date;
     removal: unknown;
-    row: { revision: number | null; document: string | null };
+    row: Pick<
+      typeof closedDraftChanges.$inferSelect,
+      'revision' | 'document' | 'before'
+    >;
   },
 ) {
   if (removal) {
@@ -351,9 +365,14 @@ const pageVersions = Effect.fnUntraced(function* (
   }
 
   if (revision !== null) {
+    const [before, after] = [
+      yield* readPage(projectId, id, { below: revision }),
+      yield* readPage(projectId, id, { revision }),
+    ];
+
     return {
-      before: yield* readPage(projectId, id, { below: revision }),
-      after: yield* readPage(projectId, id, { revision }),
+      before: before && { ...before, ...(yield* keptAddress(stored)) },
+      after: after && { ...after, ...(yield* keptAddress(document)) },
     } satisfies Versions<PageVersion>;
   }
 
@@ -362,13 +381,14 @@ const pageVersions = Effect.fnUntraced(function* (
     draftedPage,
     JSON.parse(document!),
   );
+  const before =
+    base === undefined
+      ? null
+      : // Its run of autosaves can have replaced it.
+        yield* readPage(projectId, id, { below: base + 1 });
 
   return {
-    before:
-      base === undefined
-        ? null
-        : // Its run of autosaves can have replaced it.
-          yield* readPage(projectId, id, { below: base + 1 }),
+    before: before && { ...before, ...(yield* keptAddress(stored)) },
     after,
   } satisfies Versions<PageVersion>;
 });

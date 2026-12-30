@@ -239,10 +239,10 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
     'Gold',
   );
 
-  // The theme moved on, so the same proposal no longer opens.
+  // It is saved, so the same proposal no longer opens.
   await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
   await expect(review.getByRole('alert')).toContainText(
-    'The theme changed after this was proposed.',
+    'This proposal is no longer there.',
     { timeout: 20000 },
   );
   await page.keyboard.press('Escape');

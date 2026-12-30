@@ -770,7 +770,10 @@ describe('activity', () => {
       ids.partId,
     );
     await agent.changePage(projectId, draftId, ids.homeId, { name: 'Start' });
-    await agent.changePage(projectId, draftId, ids.pricesId, { name: 'Costs' });
+    await agent.changePage(projectId, draftId, ids.pricesId, {
+      name: 'Costs',
+      slug: 'what-it-costs',
+    });
     const edits = createAppEdits(db, client);
     const { version } = await edits.reviewEdits(projectId, draftId);
     await edits.acceptEdits(projectId, draftId, version, [
@@ -817,7 +820,16 @@ describe('activity', () => {
 
     // Everyone sees what was accepted, and nobody else what was discarded.
     const others = createActivityEntries(db, designer);
-    expect((await others.open(projectId, accepted!)).changes).toHaveLength(2);
+    expect((await others.open(projectId, accepted!)).changes).toMatchObject([
+      { id: ids.homeId },
+      {
+        id: ids.pricesId,
+        details: [
+          { label: 'Name' },
+          { label: 'Address', after: 'what-it-costs' },
+        ],
+      },
+    ]);
     await expect(others.open(projectId, discarded!)).rejects.toMatchObject({
       code: 'access_denied',
     });
