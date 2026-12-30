@@ -1,19 +1,31 @@
 [
   {
     "version": "0.135.3",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Studio shows which plugins will save data before you add an agent-built app.",
+      "It also shows when each plugin last saved something.",
+      "Agents that could save automatically now wait for your approval."
+    ]
   },
   {
     "version": "0.135.2",
-    "changes": ["Fixes and improvements"]
+    "changes": ["Built-in plugins now display their author in one place."]
   },
   {
     "version": "0.135.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "The `⋯` menu closes when you middle-click an entry.",
+      "The Domains section stays inactive until Studio knows if connections are possible.",
+      "A search title made of only spaces is treated as the site's title."
+    ]
   },
   {
     "version": "0.135.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Agents can now use plugin features like setting the site title, icon, share image, and adding fonts.",
+      "Their changes wait in a draft until you accept them.",
+      "The SEO preview now shows the Home page's own content."
+    ]
   },
   {
     "version": "0.134.0",
@@ -504,11 +516,17 @@
   },
   {
     "version": "0.93.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Notices, statuses, and labels are color-coded: green for done, blue for news, amber for warning, red for error."
+    ]
   },
   {
     "version": "0.92.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "The project sidebar expands only the app you're currently in.",
+      "It lists a Backend's collections directly.",
+      "Not found and Error pages are grouped under System pages."
+    ]
   },
   {
     "version": "0.91.0",
@@ -519,7 +537,7 @@
   },
   {
     "version": "0.90.1",
-    "changes": ["Fixes and improvements"]
+    "changes": ["Backend updated to version 0.70.4."]
   },
   {
     "version": "0.90.0",
@@ -530,7 +548,7 @@
   },
   {
     "version": "0.89.5",
-    "changes": ["Fixes and improvements"]
+    "changes": ["Backend updated to version 0.70.2."]
   },
   {
     "version": "0.89.4",
@@ -695,19 +713,27 @@
   },
   {
     "version": "0.75.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Agents’ apps now include their content such as posts, projects, and team members, organized in collections with lists and individual pages you can edit in Studio."
+    ]
   },
   {
     "version": "0.74.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Agents’ apps now include reusable components like header, footer, and cards that you can edit in a single place."
+    ]
   },
   {
     "version": "0.73.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connected agents can create a draft app for you; you can preview the draft in Studio and either add it to your project or discard it, with nothing published until you confirm."
+    ]
   },
   {
     "version": "0.72.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "New apps built by agents are kept as server drafts until you accept them."
+    ]
   },
   {
     "version": "0.72.0",
