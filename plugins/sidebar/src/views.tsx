@@ -13,12 +13,13 @@ import { Entries } from './entries';
 import { type AppProps, type PlaceProps, sidebar } from './index';
 import { useFolded } from './kept';
 
-function foundIn<Listed extends { value: { label: string } }>(
-  entries: readonly Listed[],
-  search: string,
-) {
-  return entries.filter(({ value }) =>
-    value.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+function foundIn<
+  Listed extends { value: { label: string; keywords?: string[] | undefined } },
+>(entries: readonly Listed[], search: string) {
+  return entries.filter(({ value: { label, keywords = [] } }) =>
+    [label, ...keywords].some((name) =>
+      name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    ),
   );
 }
 

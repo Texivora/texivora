@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { isPluginError } from '@texivora/plugin-sdk';
-import { usePlugin } from '@texivora/plugin-sdk-react';
+import { useAllowed, usePlugin } from '@texivora/plugin-sdk-react';
 import { fonts, type UploadedFile } from './index';
 
 function addedKey(projectId: string) {
@@ -20,6 +20,15 @@ export function useAddedFonts(projectId: string) {
     queryKey: addedKey(projectId),
     queryFn: () => query('added'),
   });
+}
+
+/** Whether someone can use the catalog, which shows what is added already. */
+export function useCanSearch() {
+  const canAdd = useAllowed(fonts, 'add');
+  const canFind = useAllowed(fonts, 'find');
+  const canSee = useAllowed(fonts, 'added');
+
+  return canAdd && canFind && canSee;
 }
 
 /** Fonts of the catalog, and some good ones without a search. */

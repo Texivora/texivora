@@ -11,7 +11,12 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { FontDialog } from './font-dialog';
 import { type AddedFont, fonts } from './index';
-import { reasonOf, useAddedFonts, useRemoveFont } from './use-fonts';
+import {
+  reasonOf,
+  useAddedFonts,
+  useCanSearch,
+  useRemoveFont,
+} from './use-fonts';
 
 function RemoveButton(props: ComponentProps<typeof Button>) {
   return (
@@ -125,36 +130,40 @@ function AddedFonts({ projectId }: { projectId: string }) {
 }
 
 function AddFonts({ projectId }: { projectId: string }) {
-  const canAdd = useAllowed(fonts, 'add');
-  const canUpload = useAllowed(fonts, 'upload');
-
   return (
-    (canAdd || canUpload) && (
-      <FontDialog projectId={projectId}>
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='cursor-pointer'
-        >
-          <Plus />
-          Add font
-        </Button>
-      </FontDialog>
-    )
+    <FontDialog projectId={projectId}>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        className='cursor-pointer'
+      >
+        <Plus />
+        Add font
+      </Button>
+    </FontDialog>
   );
 }
 
 /** The fonts of a project, beside the tokens of its theme. */
 export function FontsSection({ projectId }: { projectId: string }) {
+  const canSee = useAllowed(fonts, 'added');
+  const canSearch = useCanSearch();
+  const canUpload = useAllowed(fonts, 'upload');
+  const canAdd = canSearch || canUpload;
+
   return (
-    <SettingsSection title='Fonts'>
-      <SettingsHeader title='Fonts'>
-        <AddFonts projectId={projectId} />
-      </SettingsHeader>
-      <SettingsList>
-        <AddedFonts projectId={projectId} />
-      </SettingsList>
-    </SettingsSection>
+    (canSee || canAdd) && (
+      <SettingsSection title='Fonts'>
+        <SettingsHeader title='Fonts'>
+          {canAdd && <AddFonts projectId={projectId} />}
+        </SettingsHeader>
+        {canSee && (
+          <SettingsList>
+            <AddedFonts projectId={projectId} />
+          </SettingsList>
+        )}
+      </SettingsSection>
+    )
   );
 }

@@ -63,6 +63,8 @@ export function BackendNavigation({ partId }: { partId: string }) {
             if (canCreate) {
               event.dataTransfer.setData(collectionDragType, collection.id);
               event.dataTransfer.effectAllowed = 'copy';
+            } else {
+              event.preventDefault();
             }
           }}
         >

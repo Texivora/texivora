@@ -90,8 +90,14 @@ export function useArranged<Listed extends Entry>(
         placeOf(one) - placeOf(other) ||
         one.value.label.localeCompare(other.value.label),
     ),
-    (ids: readonly string[]) =>
-      // One whose plugin is not here now has a place when it comes back.
-      keep([...ids, ...order.filter((id) => !ids.includes(id))]),
+    (ids: readonly string[]) => {
+      // One whose plugin is not here now keeps its place for when it is back.
+      const next = [...ids];
+      const kept = order.map((id) =>
+        ids.includes(id) ? (next.shift() ?? id) : id,
+      );
+
+      keep([...kept, ...next]);
+    },
   ] as const;
 }

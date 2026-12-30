@@ -105,7 +105,6 @@ export const fonts = definePlugin({
     core.fonts.add({ key: 'project', lists: own.all }),
     theme.sections.add({
       key: 'fonts',
-      needs: own.added,
       title: 'Fonts',
       view: own.section,
     }),

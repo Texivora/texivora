@@ -18,7 +18,13 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CatalogFont, fonts } from './index';
 import { UploadForm } from './upload-form';
-import { reasonOf, useAddedFonts, useAddFont, useCatalog } from './use-fonts';
+import {
+  reasonOf,
+  useAddedFonts,
+  useAddFont,
+  useCanSearch,
+  useCatalog,
+} from './use-fonts';
 
 const rows = 'divide-y rounded-md border';
 const row = 'flex h-15 items-center gap-3 px-3';
@@ -242,7 +248,7 @@ export function FontDialog({
   children: ReactNode;
 }) {
   // Someone who can only upload has no use for the catalog.
-  const canAdd = useAllowed(fonts, 'add');
+  const canAdd = useCanSearch();
   const [isOpen, setIsOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(!canAdd);
 

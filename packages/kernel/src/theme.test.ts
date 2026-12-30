@@ -4,6 +4,7 @@ import { createPageDocument } from './pages';
 import {
   colorStyle,
   colorValue,
+  drawnFonts,
   lowContrast,
   minimumContrast,
   missingTokens,
@@ -165,6 +166,28 @@ describe('project theme', () => {
       'tok_text_body',
     ]);
     expect(missingTokens(document, starterTheme())).toEqual(['tok_gone']);
+  });
+
+  it('leaves out a font that a text style took the place of', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const theme = starterTheme();
+    const body = theme.textStyles.find(({ id }) => id === 'tok_text_body')!;
+    body.fontFamily = 'Lora, serif';
+
+    root.appearance = { fontFamily: 'Mine' };
+    root.overrides = {
+      compact: { appearance: { textStyle: { token: 'tok_text_body' } } },
+    };
+    // The other sizes still have the element's own.
+    expect(drawnFonts([document], theme)).toEqual(['Mine', 'Lora, serif']);
+
+    root.appearance = {
+      fontFamily: 'Mine',
+      textStyle: { token: 'tok_text_body' },
+    };
+    root.overrides = { compact: { appearance: { fontFamily: 'Also mine' } } };
+    expect(drawnFonts([document], theme)).toEqual(['Lora, serif']);
   });
 
   it('counts a token of the wrong kind for its field as missing', () => {

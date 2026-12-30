@@ -1,6 +1,6 @@
 import { clampChroma, formatHex, parse, wcagContrast } from 'culori';
 import { z } from 'zod';
-import { pageFontFamily, usedFonts } from './fonts';
+import { pageFontFamily } from './fonts';
 import {
   type PageAppearance,
   pageColor,
@@ -8,7 +8,7 @@ import {
   pageLetterSpacing,
   pageRadius,
 } from './page-appearance';
-import type { PageDocument, PageLayout } from './pages';
+import type { PageDocument, PageLayout, PageNode } from './pages';
 import { isTokenRef, type TokenRef, tokenId } from './tokens';
 
 type FontWeight = z.infer<typeof pageFontWeight>;
@@ -332,6 +332,14 @@ const appearanceTokenKinds: Partial<Record<keyof PageAppearance, TokenKind>> = {
   textStyle: 'textStyles',
 };
 
+/** What an element changes in every size class and state. */
+function overridesOf(node: PageNode) {
+  return [
+    ...Object.values(node.overrides ?? {}),
+    ...Object.values(node.stateOverrides ?? {}),
+  ];
+}
+
 /** Every token reference in a page, with the kind of token its field takes. */
 function tokenRefs(document: PageDocument) {
   const refs: { kind: TokenKind; token: string }[] = [];
@@ -344,10 +352,7 @@ function tokenRefs(document: PageDocument) {
 
   // An element's own values, and what every size class and state changes.
   for (const node of document.nodes) {
-    const overrides = [
-      ...Object.values(node.overrides ?? {}),
-      ...Object.values(node.stateOverrides ?? {}),
-    ];
+    const overrides = overridesOf(node);
 
     for (const appearance of [
       node.appearance,
@@ -381,6 +386,27 @@ export function tokenUses(document: PageDocument) {
 }
 
 /**
+ * The fonts that an element names itself and is drawn in. It keeps the one it
+ * had when it gets a text style, which `typography` then puts first.
+ */
+function ownFonts(node: PageNode, theme: Pick<ProjectTheme, 'textStyles'>) {
+  const hasStyle = (appearance: PageAppearance | undefined) =>
+    theme.textStyles.some(({ id }) => id === appearance?.textStyle?.token);
+
+  // What a size class or a state changes goes on top of this one.
+  if (hasStyle(node.appearance)) {
+    return [];
+  }
+
+  return [
+    node.appearance,
+    ...overridesOf(node).map((override) => override?.appearance),
+  ].map((appearance) =>
+    hasStyle(appearance) ? undefined : appearance?.fontFamily,
+  );
+}
+
+/**
  * The fonts that text of these pages is drawn in, at every size and in every
  * state. Text styles that none of them use are left out, as another app of the
  * project can use those, with fonts that are not for everyone.
@@ -393,10 +419,16 @@ export function drawnFonts(
     documents.flatMap((document) => [...tokenUses(document)]),
   );
 
-  return usedFonts([
-    documents,
-    theme.textStyles.filter(({ id }) => used.has(id)),
-  ]);
+  const families = [
+    ...documents.flatMap((document) =>
+      document.nodes.flatMap((node) => ownFonts(node, theme)),
+    ),
+    ...theme.textStyles
+      .filter(({ id }) => used.has(id))
+      .map(({ fontFamily }) => fontFamily),
+  ];
+
+  return [...new Set(families.filter((family) => family !== undefined))];
 }
 
 /**
