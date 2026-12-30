@@ -10,6 +10,8 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { SquareArrowOutUpRight } from 'lucide-react';
+import { type ComponentProps, type ReactNode, useEffect } from 'react';
+import { loadViews } from '../../lib/plugins';
 import { NewTabLink } from '../../routes/_studio/-components/tabs/new-tab-link';
 import { applicationQueryOptions } from '../../routes/_studio/-utils/queries';
 import { SplitItem } from '../../routes/_studio/projects/-components/split/split-item';
@@ -18,66 +20,35 @@ import { domainsQueryOptions } from '../../routes/_studio/projects/-utils/domain
 import { openWebApps } from '../../routes/_studio/projects/-utils/parts';
 import { projectScreens } from './index';
 
-/** The first screen of a site that someone can open, which leads to others. */
-function useSiteScreen(projectId: string, appId: string) {
+/** What someone can do with the site of an app, which not every app has. */
+function useSiteActions({ projectId, appId }: AppProps) {
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find(({ id }) => id === projectId);
-  const isSite =
-    !!project && openWebApps(project.parts).some(({ id }) => id === appId);
-  const actions = project?.actions ?? [];
-  const canPublish = allowsActions(actions, 'workspace.publishSite');
-  const [screen] = useSiteScreens(projectId);
-  const domains = useQuery({
-    ...domainsQueryOptions(projectId, appId),
-    // Not every Studio can connect domains.
-    enabled:
-      isSite &&
-      !canPublish &&
-      allowsActions(actions, 'workspace.setSiteAddress'),
-  });
 
-  if (!isSite) {
-    return undefined;
-  }
-
-  if (canPublish) {
-    return { path: 'releases', label: 'Releases' };
-  }
-
-  if (domains.data?.available) {
-    return { path: 'domains', label: 'Domains' };
-  }
-
-  if (allowsActions(actions, 'workspace.editRedirects')) {
-    return { path: 'redirects', label: 'Redirects' };
-  }
-
-  return screen && { path: `site/${screen.key}`, label: screen.value.title };
+  return project && openWebApps(project.parts).some(({ id }) => id === appId)
+    ? project.actions
+    : [];
 }
 
-/** Leads to the releases of a site, and to the screens beside them. */
-function Releases({ projectId, appId, location }: AppProps) {
-  const screen = useSiteScreen(projectId, appId);
-
-  if (!screen) {
-    return null;
-  }
-
-  const app = `/projects/${projectId}/apps/${appId}`;
-  const href = `${app}/${screen.path}`;
+/** Leads to one screen of a site. */
+function SiteLink({
+  site: { projectId, appId, location },
+  path,
+  more,
+  ...item
+}: {
+  site: AppProps;
+  path: string;
+  /** What else its menu has. */
+  more?: ReactNode;
+} & Pick<ComponentProps<typeof SidebarItem>, 'label' | 'icon' | 'isDisabled'>) {
+  const href = `/projects/${projectId}/apps/${appId}/${path}`;
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className='mb-2 flex'>
-          <SidebarItem
-            label={screen.label}
-            icon='history'
-            href={href}
-            isActive={/^\/(releases|domains|redirects|site)\b/.test(
-              location.startsWith(app) ? location.slice(app.length) : '',
-            )}
-          />
+        <div className='flex'>
+          <SidebarItem href={href} isActive={location === href} {...item} />
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
@@ -87,17 +58,98 @@ function Releases({ projectId, appId, location }: AppProps) {
             Open in new tab
           </NewTabLink>
         </ContextMenuItem>
-        {screen.path === 'releases' && (
-          <SplitItem
-            projectId={projectId}
-            pane={{ kind: 'releases', part: appId }}
-          />
-        )}
+        {more}
       </ContextMenuContent>
     </ContextMenu>
   );
 }
 
+function Releases(site: AppProps) {
+  return (
+    allowsActions(useSiteActions(site), 'workspace.publishSite') && (
+      <SiteLink
+        site={site}
+        path='releases'
+        label='Releases'
+        icon='history'
+        more={
+          <SplitItem
+            projectId={site.projectId}
+            pane={{ kind: 'releases', part: site.appId }}
+          />
+        }
+      />
+    )
+  );
+}
+
+function Domains(site: AppProps) {
+  const isAllowed = allowsActions(
+    useSiteActions(site),
+    'workspace.setSiteAddress',
+  );
+  const domains = useQuery({
+    ...domainsQueryOptions(site.projectId, site.appId),
+    enabled: isAllowed,
+  });
+
+  // Not every Studio can connect domains. The others keep their place until
+  // that is known.
+  return (
+    isAllowed &&
+    (domains.isPending || domains.data?.available) && (
+      <SiteLink
+        site={site}
+        path='domains'
+        label='Domains'
+        icon='globe'
+        isDisabled={domains.isPending}
+      />
+    )
+  );
+}
+
+function Redirects(site: AppProps) {
+  return (
+    allowsActions(useSiteActions(site), 'workspace.editRedirects') && (
+      <SiteLink
+        site={site}
+        path='redirects'
+        label='Redirects'
+        icon='redirect'
+      />
+    )
+  );
+}
+
+function SiteScreens(site: AppProps) {
+  const isSite = useSiteActions(site).length > 0;
+  const screens = useSiteScreens(site.projectId);
+
+  // Opening one then shows how the plugin itself loads, and nothing before it.
+  useEffect(() => {
+    for (const { plugin } of screens) {
+      void loadViews(plugin);
+    }
+  }, [screens]);
+
+  return (
+    isSite &&
+    screens.map(({ id, key, value: { title, icon } }) => (
+      <SiteLink
+        key={id}
+        site={site}
+        path={`site/${key}`}
+        label={title}
+        icon={icon}
+      />
+    ))
+  );
+}
+
 export const views = defineViews(projectScreens, {
   releases: Releases,
+  domains: Domains,
+  redirects: Redirects,
+  siteScreens: SiteScreens,
 });

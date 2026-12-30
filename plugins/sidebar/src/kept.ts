@@ -56,20 +56,6 @@ function useKept(name: string) {
   return [names, keep] as const;
 }
 
-/** Whether someone folded a group away. */
-export function useFolded(group: string) {
-  const [folded, keep] = useKept('folded');
-  const isFolded = folded.includes(group);
-
-  return [
-    isFolded,
-    () =>
-      keep(
-        isFolded ? folded.filter((name) => name !== group) : [...folded, group],
-      ),
-  ] as const;
-}
-
 type Entry = { id: string; value: { label: string } };
 
 /**

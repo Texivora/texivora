@@ -12,6 +12,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@texivora/base-ui-plugin": "workspace:*",
     "@texivora/plugin-sdk": "0.23.0",
     "zod": "^4.6.7"
   },

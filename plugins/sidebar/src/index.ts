@@ -12,6 +12,13 @@ export type PlaceProps = z.infer<z.ZodObject<typeof placeProps>>;
 const appProps = { ...placeProps, appId: z.string() };
 export type AppProps = z.infer<z.ZodObject<typeof appProps>>;
 
+export const resourcesProps = {
+  ...placeProps,
+  /** The apps of the project, each with entries of its own. */
+  apps: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+};
+export type ResourcesProps = z.infer<z.ZodObject<typeof resourcesProps>>;
+
 export const backendProps = {
   ...placeProps,
   backendId: z.string(),
@@ -20,12 +27,12 @@ export const backendProps = {
 };
 export type BackendProps = z.infer<z.ZodObject<typeof backendProps>>;
 
-/** What an entry is called decides its place, and what a search finds. */
+/** What an entry is called decides its place. */
 const label = z.string().trim().min(1).max(30);
 
 /**
- * The sidebar of a project. It has the groups and the order in them, and knows
- * nothing of what an entry does.
+ * The sidebar of a project. It has the groups, a menu for the rest, and the
+ * order in them, and knows nothing of what an entry does.
  */
 export const sidebar = definePlugin({
   type: 'feature',
@@ -33,26 +40,19 @@ export const sidebar = definePlugin({
   author: 'Texivora',
   uses: { ...sidebarUi },
   components: {
-    /** The groups that are about all of the project. */
-    projectGroups: { props: { ...placeProps, search: z.string() } },
-    /** What each app has besides its pages. */
-    appEntries: { props: { ...appProps, search: z.string() } },
+    /** A button for the header, with a menu of everything besides the groups. */
+    resources: { props: resourcesProps },
     /** What the Backend that the apps share has. */
     backendGroups: { props: backendProps },
   },
   placeholders: {
     project: {
-      label: 'What the whole project shares',
+      label: 'In the menu of a project',
       accepts: z.strictObject({ label, view: view(placeProps) }),
     },
     app: {
-      label: 'In each app',
-      accepts: z.strictObject({
-        label,
-        /** Other words that a search finds it by. */
-        keywords: z.array(label).optional(),
-        view: view(appProps),
-      }),
+      label: 'In the menu of a project, for each app',
+      accepts: z.strictObject({ label, view: view(appProps) }),
     },
     /** Each is a group, and finds what someone looks for in it itself. */
     backend: {

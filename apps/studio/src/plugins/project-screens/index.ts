@@ -3,9 +3,14 @@ import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
 import { tabs } from '@texivora/tabs-plugin';
+import { workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
 
-const place = { projectId: z.string(), location: z.string() };
+const site = {
+  projectId: z.string(),
+  location: z.string(),
+  appId: z.string(),
+};
 
 /**
  * The screens of a project that Studio still draws itself. Each goes from here
@@ -15,9 +20,13 @@ export const projectScreens = definePlugin({
   type: 'feature',
   name: 'Project screens',
   author: 'Texivora',
-  uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
+  uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs, workspace },
   components: {
-    releases: { props: { ...place, appId: z.string() } },
+    releases: { props: site },
+    domains: { props: site },
+    redirects: { props: site },
+    /** Those that other plugins bring, such as SEO. */
+    siteScreens: { props: site },
   },
   contributes: ({ sidebar, sidebarItem, tabLink, tabs }, own) => [
     tabs.screens.add({
@@ -37,9 +46,18 @@ export const projectScreens = definePlugin({
     sidebar.app.add({
       key: 'releases',
       label: 'Releases',
-      // They are beside it, and it is called that for who can't publish.
-      keywords: ['Domains', 'Redirects'],
       view: own.releases,
+    }),
+    sidebar.app.add({ key: 'domains', label: 'Domains', view: own.domains }),
+    sidebar.app.add({
+      key: 'redirects',
+      label: 'Redirects',
+      view: own.redirects,
+    }),
+    sidebar.app.add({
+      key: 'siteScreens',
+      label: 'Screens of the site',
+      view: own.siteScreens,
     }),
   ],
 });

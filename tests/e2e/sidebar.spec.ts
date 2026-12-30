@@ -6,7 +6,7 @@ import {
   projectResource,
 } from './helpers';
 
-test('someone arranges the sidebar of a project', async ({ page }) => {
+test('someone arranges the menu of a project', async ({ page }) => {
   await createAccount(
     page,
     `sidebar-${crypto.randomUUID()}@example.test`,
@@ -16,7 +16,7 @@ test('someone arranges the sidebar of a project', async ({ page }) => {
   await createApplication(page, workspace, 'Sidebar app', 'website');
   const entries = page.getByRole('link', { name: /^(Assets|Plugins|Theme)$/ });
 
-  // Dragging an entry of the sidebar moves it, and does not follow its link.
+  // Dragging an entry moves it, and does not follow its link.
   const assets = await projectResource(page, 'Assets');
   const theme = await projectResource(page, 'Theme');
   await theme.scrollIntoViewIfNeeded();
@@ -30,6 +30,7 @@ test('someone arranges the sidebar of a project', async ({ page }) => {
   await expect(page).not.toHaveURL(/\/assets$/);
 
   await page.reload();
+  await projectResource(page, 'Assets');
   await expect(entries).toHaveText(['Plugins', 'Theme', 'Assets']);
 
   // With the keyboard too, and a screen reader says how on the link itself.

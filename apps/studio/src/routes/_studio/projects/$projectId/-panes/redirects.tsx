@@ -1,4 +1,3 @@
-import { SiteTabs } from '../../-components/publish/site-tabs';
 import { RedirectsView } from '../../-components/redirects/redirects-view';
 import { RedirectsSkeleton } from '../../-components/redirects/skeleton';
 import {
@@ -31,6 +30,6 @@ export const RedirectsPane = createResourceLayout({
   hostedBy: 'projects',
   resource: 'redirects',
   name: 'RedirectsPane',
-  title: <SiteTabs />,
+  title: 'Redirects',
   subject: 'redirects',
 });
