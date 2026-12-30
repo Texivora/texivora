@@ -190,9 +190,8 @@ export function readSuites() {
  * changes, and a source file runs every spec that claims it in coverage.mjs.
  * Unit tests never run browser specs. The scope says when a source file also
  * runs the whole suite of each app it affects:
- *   chosen   when no spec of that app claims it, for a PR and before a push
- *   whole    always, on main, so a wrong claim is found before a deploy
- *   claimed  never, for a commit, whose push runs the rest
+ *   chosen  when no spec of that app claims it, for a PR and before a push
+ *   whole   always, on main, so a wrong claim is found before a deploy
  */
 export function selectSpecs(
   files,
@@ -233,10 +232,6 @@ export function selectSpecs(
       if (appOf(candidate)) {
         selected.add(candidate);
       }
-    }
-
-    if (scope === 'claimed') {
-      continue;
     }
 
     for (const app of apps) {

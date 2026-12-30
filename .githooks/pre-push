@@ -1,6 +1,6 @@
 #!/bin/sh
-# What covers a whole PR is checked here rather than per commit: its changeset,
-# and the browser tests of every app it affects.
+# Everything but formatting, lint and types is checked here rather than per
+# commit. Text alone, such as plans and docs, needs only its changeset.
 set -e
 
 # Git lists what it pushes. Deleting a branch adds nothing to check.
