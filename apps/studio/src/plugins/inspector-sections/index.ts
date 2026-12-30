@@ -25,6 +25,7 @@ export const inspectorSections = definePlugin({
     layout: section,
     image: section,
     icon: section,
+    element: section,
     content: section,
     appearance: section,
   },
@@ -43,6 +44,7 @@ export const inspectorSections = definePlugin({
         ['layout', 'Layout'],
         ['image', 'Image'],
         ['icon', 'Icon'],
+        ['element', 'Element'],
         ['content', 'Content'],
         ['appearance', 'Appearance'],
       ] as const

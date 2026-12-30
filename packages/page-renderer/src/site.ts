@@ -3,6 +3,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import {
   type BaseSizeClass,
   type ColorScheme,
+  type ElementDrawing,
   type FontFace,
   type FontFiles,
   type IconDrawing,
@@ -27,7 +28,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 23;
+export const rendererVersion = 24;
 
 export type SitePage = {
   id: string;
@@ -227,6 +228,8 @@ type SiteDetails = {
   fontLicenses?: readonly PackLicense[] | undefined;
   /** What the actions of plugins do that its pages use, by their key. */
   pluginActions?: ReadonlyMap<string, PluginAction> | undefined;
+  /** What the elements of plugins on its pages draw, by their key. */
+  elements?: ReadonlyMap<string, ElementDrawing> | undefined;
 };
 
 /** The scheme a site starts in, if something on it lets visitors choose. */
@@ -292,6 +295,7 @@ function drawPage(
     imageSrc: (assetId) => images.get(assetId),
     icons: site.icons,
     pluginActions: site.pluginActions,
+    elements: site.elements,
     pageHref: (pageId, item) => {
       const slug = slugOf(pageId, item);
 

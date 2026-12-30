@@ -44,6 +44,7 @@ export {
 export {
   type Box,
   childrenStyle,
+  elementVariables,
   fillWindowChildrenStyle,
   fillWindowStyle,
   imageStyle,

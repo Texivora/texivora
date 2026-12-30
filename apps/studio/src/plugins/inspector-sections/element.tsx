@@ -30,11 +30,16 @@ import {
 import { InspectorSelectTrigger } from '../../routes/_studio/projects/-components/editor/inspector-select-trigger';
 import { LayoutInspector } from '../../routes/_studio/projects/-components/editor/layout-inspector';
 import { shapeIcons } from '../../routes/_studio/projects/-components/editor/node-icons';
+import { PluginElementInspector } from '../../routes/_studio/projects/-components/editor/plugin-element-inspector';
 import { TextContent } from '../../routes/_studio/projects/-components/editor/text-content';
 import { shapeLabels } from '../../routes/_studio/projects/-utils/shapes';
 
 /** What an element is called until someone names it. */
 function defaultName(node: PageNode) {
+  if (node.type === 'plugin') {
+    return node.plugin.name;
+  }
+
   if (node.type !== 'rectangle') {
     return node.type;
   }
@@ -239,6 +244,23 @@ export function Icon() {
   return (
     node.type === 'icon' && (
       <IconInspector node={node} disabled={disabled} onChange={onChange} />
+    )
+  );
+}
+
+export function Element() {
+  const { node, disabled, onChange } = useInspector();
+
+  return (
+    node.type === 'plugin' && (
+      // The elements are those of every plugin, not only what this one uses.
+      <HostContent>
+        <PluginElementInspector
+          node={node}
+          isDisabled={disabled}
+          onChange={onChange}
+        />
+      </HostContent>
     )
   );
 }

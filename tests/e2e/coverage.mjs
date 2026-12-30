@@ -72,6 +72,14 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/text-pieces.tsx',
   ],
   'components.spec.ts': componentPropEditor,
+  'plugin-elements.spec.ts': [
+    'plugins/elements/**',
+    'plugins/ui/page/**',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/plugin-element.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/plugin-element-inspector.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/plugin-element-picker.tsx',
+    'apps/studio/src/routes/_studio/projects/-hooks/page-elements.ts',
+  ],
   'plugins.spec.ts': [
     'plugins/icons/**',
     'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',

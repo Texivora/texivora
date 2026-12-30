@@ -1,3 +1,4 @@
+import type { PageElement } from '@texivora/editor-plugin/elements';
 import {
   type Component,
   createVariable,
@@ -21,6 +22,7 @@ import {
   addElement,
   addIcon,
   addImage,
+  addPluginElement,
   type DrawnType,
 } from '../../../-utils/layers';
 import { allItemsSql, variableNameFrom } from '../../../-utils/variables';
@@ -289,6 +291,8 @@ export function usePlacement({
       ),
     placeIcon: (icon: IconRef) =>
       place(addIcon(document, containerOf().id, icon, start)),
+    placePluginElement: (element: PageElement) =>
+      place(addPluginElement(document, containerOf().id, element, start)),
     placeComponent: (component: Component) =>
       place(addCopy(document, containerOf().id, component, start)),
     placeCollection,

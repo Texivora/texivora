@@ -1,3 +1,4 @@
+import type { PageElement } from '@texivora/editor-plugin/elements';
 import {
   anchoredPosition,
   type CollectionField,
@@ -607,7 +608,7 @@ export function placeInFree(
 /** The elements the canvas tools draw. The others are picked from a list. */
 export type DrawnType = Exclude<
   PageNode['type'],
-  'image' | 'icon' | 'component'
+  'image' | 'icon' | 'component' | 'plugin'
 >;
 
 /** What the canvas does with the pointer: select, or draw an element. */
@@ -646,6 +647,11 @@ function stackSizes(
     type === 'component'
   ) {
     return { width: fixed(box.width), height: fixed(box.height) };
+  }
+
+  // As tall as what it draws, which its plugin decides.
+  if (type === 'plugin') {
+    return { width: fixed(box.width), height: { mode: 'hug' } };
   }
 
   if (type === 'text') {
@@ -842,6 +848,25 @@ export function addIcon(
     width: iconSize,
     height: iconSize,
   });
+}
+
+/** Places something that a plugin draws. In a stack it flows instead. */
+export function addPluginElement(
+  document: PageDocument,
+  parentId: string,
+  { size, starts }: Pick<PageElement, 'size' | 'starts'>,
+  point: { x: number; y: number },
+) {
+  const created: PageNode = {
+    ...starts,
+    id: crypto.randomUUID(),
+    parentId,
+    type: 'plugin',
+    width: { mode: 'fixed', value: size.width },
+    height: { mode: 'fixed', value: size.height },
+  };
+
+  return insertElement(document, created, { ...point, ...size });
 }
 
 /** Fields a new list's first item shows as words, at most two. */

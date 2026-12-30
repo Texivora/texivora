@@ -37,6 +37,7 @@ import {
 import { and, asc, eq, inArray, isNull, ne, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
+import { InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
@@ -55,6 +56,7 @@ import {
 } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
+import { elementProblems } from './page-elements';
 import { listedPageOrder, pageOrder } from './page-order';
 import { checkedSettings } from './page-settings';
 import { activeAppPart } from './parts';
@@ -437,6 +439,16 @@ const makePages = Effect.gen(function* () {
     );
 
     for (const { id: pageId, document, previous } of pages) {
+      const problems = elementProblems(document, previous);
+
+      if (problems.length > 0) {
+        return yield* Effect.fail(
+          new InvalidInputError(undefined, {
+            cause: new Error(problems.join('\n')),
+          }),
+        );
+      }
+
       const page = { id: pageId, partId };
       const previousLinks = new Map(
         previous?.nodes.map((node) => [node.id, nodeVariables(node)]),

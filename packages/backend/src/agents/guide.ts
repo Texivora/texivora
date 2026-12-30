@@ -1,4 +1,23 @@
+import type { ElementField } from '@texivora/editor-plugin/elements';
 import { maximumFormattedText } from '@texivora/kernel';
+import { includedElements } from '../services/page-elements';
+
+function fieldText(field: ElementField) {
+  const type =
+    field.type === 'choice'
+      ? field.options.map((option) => JSON.stringify(option)).join(' or ')
+      : field.type;
+
+  return `\`${field.name}\` (${type}${field.isOptional ? ', optional' : ''})`;
+}
+
+/** The elements that plugins bring, with what each of them takes. */
+const elementsText = includedElements
+  .map(
+    ({ description, starts, fields, parts }) =>
+      `- \`${JSON.stringify(starts.plugin)}\`: ${description} Its props are ${fields.map(fieldText).join(', ')}, and its parts ${parts.map((part) => `\`${part}\``).join(', ')}.`,
+  )
+  .join('\n');
 
 /** What an agent is told when it connects, before it calls any tool. */
 export const agentInstructions = [
@@ -25,6 +44,7 @@ A page is a tree of up to 100 elements, at most 12 deep. Its root is a rectangle
 - \`icon\`: an icon from an icon pack installed in the project. Use one instead of a picture of an icon, because it takes the color of the text and the theme.
 - \`circle\`: only a shape.
 - \`component\`: a copy of one of the project's components.
+- \`plugin\`: something that a plugin draws, such as a badge.
 
 An element's \`action\` opens a page or an address, writes an email, calls a number, scrolls to an element, or does something that an installed plugin adds.
 
@@ -133,6 +153,12 @@ What each type has of its own:
 - \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. When no installed pack has the icon, find one that does with find_plugins and add it with add_plugin. It takes its color from \`color\`, and is 24 pixels wide and high.
 - \`circle\`: a \`width\` and a \`height\`.
 - \`component\`: \`component\`, the ID of a component, and \`props\` with the values this copy gives it, by the ID of the prop, such as \`{"title": "Our work"}\`. A prop left out keeps its default.  An \`action\` on a copy makes all of it open something. A link prop takes \`{"type": "url", "url": "https://…"}\` or \`{"type": "asset", "assetId": "…"}\`.
+
+### Elements of plugins
+
+A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and \`props\` with the values that it takes. \`css\` changes the look of its parts, by their name, as in \`{"root": "border-radius: 0;"}\`. Its CSS can use the theme with \`var(--background)\`, \`var(--foreground)\`, \`var(--accent)\`, \`var(--primary)\`, \`var(--primary-foreground)\`, \`var(--muted-foreground)\`, \`var(--border)\` and \`var(--radius)\`, and can load no files. \`appearance\` does nothing for these. The elements there are:
+
+${elementsText}
 
 ### Collections and their items
 

@@ -212,6 +212,43 @@ it('publishes saved pages to the bucket and records the release', async () => {
   ).toEqual([{ executionId }]);
 });
 
+it('publishes what plugins draw, and refuses to save what they refuse', async () => {
+  const { owner, pages, project } = await fixture();
+
+  const withBadge = (props: Record<string, string>) => {
+    const home = createPageDocument();
+    home.nodes.push({
+      id: 'badge',
+      parentId: 'root',
+      type: 'plugin',
+      plugin: { name: 'Badge', author: 'Texivora' },
+      props,
+      width: { mode: 'hug' },
+      height: { mode: 'hug' },
+    });
+
+    return { name: 'Home', document: home };
+  };
+
+  const save = (revision: number, props: Record<string, string>) =>
+    pages.savePage(
+      project.id,
+      project.id,
+      project.id,
+      revision,
+      withBadge(props),
+    );
+
+  await expect(save(1, { text: 'New', look: 'huge' })).rejects.toThrow();
+  await save(1, { text: 'New <b>', look: 'solid' });
+  const { release } = await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+  });
+  expect(
+    await body(releaseKey(project.id, release.id, 'index.html')),
+  ).toContain('New &lt;b&gt;</span>');
+});
+
 it('keeps pinned page slugs and numbers releases in order', async () => {
   const { owner, pages, project } = await fixture();
   const about = await pages.createPage(project.id, project.id, 'About');

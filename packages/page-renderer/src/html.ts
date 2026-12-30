@@ -4,6 +4,7 @@ import {
   applyStateOverrides,
   type BaseSizeClass,
   drawnLinkWords,
+  type ElementDrawing,
   type IconDrawing,
   iconKey,
   nodeActions,
@@ -15,6 +16,7 @@ import {
   type PluginAction,
   type ProjectTheme,
   pluginActionKey,
+  pluginElementKey,
   type ResolvedStates,
   readyPageDocument,
   resolveDocument,
@@ -43,6 +45,7 @@ import { optionClass, schemeButton, schemeCss } from './schemes';
 import { shapePath } from './shapes';
 import {
   childrenStyle,
+  elementVariables,
   fillWindowChildrenStyle,
   fillWindowStyle,
   imageStyle,
@@ -79,6 +82,27 @@ const baseCss = [
   '.through{pointer-events:none}',
   '.target{pointer-events:auto}',
 ];
+
+/** The rules of the elements that plugins draw, each once. */
+function elementCss(
+  drawings: readonly ElementDrawing[],
+  theme: ProjectTheme | undefined,
+) {
+  return drawings.length === 0
+    ? []
+    : [
+        `.plugin{display:grid;${declarations(elementVariables(theme))}}`,
+        ...new Set(drawings.flatMap(({ styles }) => styles)),
+      ];
+}
+
+/** The words of an element that a plugin draws, already escaped. */
+function wordsOf({ html }: ElementDrawing = { html: '', styles: [] }) {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export function escapeHtml(value: string) {
   return value
@@ -284,7 +308,7 @@ function boxClass(node: PageNode) {
   }
 
   const bare =
-    ['text', 'image', 'icon'].includes(node.type) ||
+    ['text', 'image', 'icon', 'plugin'].includes(node.type) ||
     (node.type === 'rectangle' && node.operation !== undefined);
 
   return bare ? undefined : 'shape';
@@ -323,6 +347,11 @@ export function renderPage(
      * whose action is missing here does nothing.
      */
     pluginActions?: ReadonlyMap<string, PluginAction> | undefined;
+    /**
+     * What each element of a plugin draws, by its `pluginElementKey`. One
+     * without shows nothing.
+     */
+    elements?: ReadonlyMap<string, ElementDrawing> | undefined;
     /**
      * The state each element is in, for a page drawn with its data. Without
      * them every element shows its Ready design.
@@ -454,6 +483,13 @@ export function renderPage(
     return '';
   }
 
+  /** What an element of a plugin draws, if the page knows it. */
+  function drawingOf(node: PageNode) {
+    return node.type === 'plugin'
+      ? options.elements?.get(pluginElementKey(node))
+      : undefined;
+  }
+
   /** An element's words, those that open something as links. */
   function words(node: Extract<PageNode, { type: 'text' | 'rectangle' }>) {
     const pieces = textPieces(node.links?.text) ?? [node.text];
@@ -494,6 +530,7 @@ export function renderPage(
       boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
+      node.type === 'plugin' ? 'plugin' : undefined,
       around.linked !== undefined && isPressed ? 'target' : undefined,
       around.linked !== undefined && !isPressed ? 'through' : undefined,
     ].filter(Boolean);
@@ -524,7 +561,11 @@ export function renderPage(
     // Each item's link is named by the item, not by the card they share.
     const itemText =
       node.action?.type === 'navigate' && node.action.item && firstText(node);
-    const label = itemText || (node.name ?? (nodeText(node) || 'Open link'));
+    const drawing = drawingOf(node);
+    const label = itemText || (node.name ?? nodeText(node));
+    const labelHtml = label
+      ? escapeHtml(label)
+      : wordsOf(drawing) || 'Open link';
 
     if (changes) {
       parts.push(
@@ -535,7 +576,7 @@ export function renderPage(
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {
       parts.push(
-        `<a class="action" href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}"></a>`,
+        `<a class="action" href="${escapeHtml(link)}" aria-label="${labelHtml}"></a>`,
       );
     }
 
@@ -548,7 +589,7 @@ export function renderPage(
       rule(`.p${index}`, index, (_, resolved) => shapePaint(resolved));
       const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id, theme)}"/>`;
       parts.push(
-        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
+        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${labelHtml}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
       rule(`.c${index}`, index, (view, resolved) => ({
@@ -607,6 +648,8 @@ export function renderPage(
           );
         }
       }
+    } else if (drawing) {
+      parts.push(drawing.html);
     }
 
     return `<div class="${classes.join(' ')}"${id ? ` id="${escapeHtml(id)}"` : ''}>${parts.join('')}</div>`;
@@ -642,6 +685,10 @@ export function renderPage(
         ? articleCss
         : []),
       ...(options.pluginActions?.size ? schemeCss : []),
+      ...elementCss(
+        document.nodes.flatMap((node) => drawingOf(node) ?? []),
+        theme,
+      ),
       ...sheetLines(look, shared),
       ...(pointedLines.length > 0
         ? [`${hoverQuery}{${pointedLines.join('\n')}}`]

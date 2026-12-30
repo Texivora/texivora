@@ -268,6 +268,8 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
         return node.variant;
       case 'component':
         return `copy of ${JSON.stringify(components.get(node.component)?.name ?? 'a deleted component')}`;
+      case 'plugin':
+        return `${node.plugin.name} of plugins`;
       default:
         return node.type;
     }
@@ -302,6 +304,14 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
         ];
       case 'component':
         return copyText(node);
+      case 'plugin':
+        return [
+          ...Object.entries(node.props ?? {}).map(
+            ([name, value]) =>
+              `${name} = ${typeof value === 'number' ? value : propText(value)}`,
+          ),
+          ...Object.keys(node.css ?? {}).map((part) => `own css for ${part}`),
+        ];
       default:
         return [];
     }

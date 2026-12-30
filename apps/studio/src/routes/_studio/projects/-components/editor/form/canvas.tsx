@@ -149,6 +149,7 @@ export function EditorCanvas({
         onImage={placement.placeImage}
         onIcon={placement.placeIcon}
         onComponent={placement.placeComponent}
+        onPluginElement={placement.placePluginElement}
         onCollection={
           isComponent || !canEditData
             ? undefined

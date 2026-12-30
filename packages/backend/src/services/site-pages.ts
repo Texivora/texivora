@@ -5,6 +5,7 @@ import {
   componentsDocument,
   conditionReadsClock,
   dataPage,
+  elementDrawing,
   expandCopies,
   fontFiles,
   type ItemLinks,
@@ -111,6 +112,8 @@ export const releaseSource = z
     fontLicenses: z.array(packLicense).optional(),
     /** What the actions of plugins do, so a release keeps them as well. */
     pluginActions: z.record(z.string(), pluginAction).optional(),
+    /** What the elements of plugins draw, so later versions change nothing. */
+    elements: z.record(z.string(), elementDrawing).optional(),
     theme: projectTheme,
     variables: variablesDocument,
     collections: z.array(
@@ -489,6 +492,7 @@ function siteDetails(
     | 'fonts'
     | 'fontLicenses'
     | 'pluginActions'
+    | 'elements'
   >,
 ) {
   return {
@@ -501,6 +505,7 @@ function siteDetails(
     fonts: site.fonts,
     fontLicenses: site.fontLicenses,
     pluginActions: new Map(Object.entries(site.pluginActions ?? {})),
+    elements: new Map(Object.entries(site.elements ?? {})),
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
   };
@@ -578,6 +583,7 @@ export function siteFiles(
     | 'fonts'
     | 'fontLicenses'
     | 'pluginActions'
+    | 'elements'
   >,
   drawn: readonly DrawnPage[],
   images: readonly LibraryImage[],

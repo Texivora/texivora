@@ -591,6 +591,17 @@ export class PluginActionMissingError extends createPlatformError({
       `A page has an element with an action of a plugin that is not installed: ${pageList(pages)}. Install the plugin or choose another action, then publish.`,
   ) {}
 
+/** A page has an element that no plugin draws, or not with what it was given. */
+export class PluginElementMissingError extends createPlatformError({
+  code: 'plugin_element_missing',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page has an element of a plugin that can’t be drawn: ${pageList(pages)}. Change or remove the element, then publish.`,
+  ) {}
+
 /** A page shows or checks a value its variable does not return. */
 export class PageDataBrokenError extends createPlatformError({
   code: 'page_data_broken',

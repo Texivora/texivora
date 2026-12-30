@@ -1,0 +1,22 @@
+{
+  "name": "@texivora/elements-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/editor-plugin": "workspace:*",
+    "@texivora/page-ui-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

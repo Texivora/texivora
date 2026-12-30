@@ -103,6 +103,31 @@ describe('an element that has to stay as it is', () => {
     },
   );
 
+  it.each(everything)(
+    'keeps what a plugin draws in it when it keeps its %s',
+    (group) => {
+      const badge = changed(text, {
+        type: 'plugin',
+        plugin: { name: 'Badge', author: 'Someone' },
+        props: { text: 'New' },
+      });
+      const limits = [{ elementId: 'footer', groups: [group] }];
+
+      for (const change of [
+        { props: { text: 'Old' } },
+        { css: { root: 'color: red;' } },
+      ]) {
+        expect(
+          brokenLimit(
+            page(hero, footer, badge),
+            page(hero, footer, changed(badge, change)),
+            limits,
+          ),
+        ).toBeDefined();
+      }
+    },
+  );
+
   it('tells words from which of them are links', () => {
     const action = { type: 'openUrl', url: 'https://example.com' };
     const linked = (...parts: unknown[]) =>

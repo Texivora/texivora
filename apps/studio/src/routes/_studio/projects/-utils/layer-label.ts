@@ -20,6 +20,8 @@ export function layerLabel(node: PageNode) {
       return node.isGroup ? 'Group' : node.type;
     }
 
+    case 'plugin':
+      return node.plugin.name;
     default:
       return node.type;
   }
