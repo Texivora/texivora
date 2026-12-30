@@ -24,7 +24,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 21;
+export const rendererVersion = 22;
 
 export type SitePage = {
   id: string;
@@ -38,6 +38,8 @@ export type SitePage = {
   title?: string | null;
   /** Overrides the site description for this page. */
   description?: string | null;
+  /** Goes with links to this page, in place of the site's image. */
+  image?: SiteImage | undefined;
   /**
    * The state each element is in, for a page drawn with its data. Such a
    * page is rendered again when its data changes.
@@ -260,7 +262,9 @@ function drawPage(
             : site.name),
         description: page.description || site.description,
         // Alone, it can fetch nothing, and nobody shares it.
-        head: alone ? undefined : site.head,
+        head: alone
+          ? undefined
+          : { ...site.head, image: page.image ?? site.head?.image },
         stylesheet,
         style,
         theme: site.theme !== undefined && !alone,

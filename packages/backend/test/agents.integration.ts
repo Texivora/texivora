@@ -1520,7 +1520,7 @@ it('builds an app in a draft, which the project only gets once it is accepted', 
   const { value: about } = await useTool(tokens, 'create_page', {
     ...draft,
     name: 'About us',
-    title: 'About our studio',
+    settings: { seo: { title: 'About our studio' } },
   });
 
   const home = { ...draft, pageId: homePageId };
@@ -1765,7 +1765,10 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
     pageId: home,
     edits: [{ do: 'add', elements: [link] }],
   });
-  await use('edit_page', { pageId: about, title: 'About us' });
+  await use('edit_page', {
+    pageId: about,
+    settings: { seo: { title: 'About us' } },
+  });
   expect((await use('read_page', { pageId: home })).text).toContain('Team');
   expect(await read(home)).toMatchObject({ revision: 1 });
 
@@ -1780,14 +1783,21 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
   const review = await person.appDrafts.reviewEdits(draft);
   expect(review.pages).toMatchObject([
     { name: 'Home', elements: { added: [{ id: 'more' }] } },
-    { name: 'About', title: 'About us', before: { changedSince: false } },
+    {
+      name: 'About',
+      settings: [{ label: 'Search title', before: '', after: 'About us' }],
+      before: { changedSince: false },
+    },
     { name: 'Team', before: undefined },
   ]);
   await expect(accept([home])).rejects.toThrow('Accept Team too');
 
   // Nor can one change be swapped for another under the same approval.
   await use('undo_change', { id: about });
-  await use('edit_page', { pageId: about, title: 'Something else' });
+  await use('edit_page', {
+    pageId: about,
+    settings: { seo: { title: 'Something else' } },
+  });
   await expect(
     person.appDrafts.acceptEdits({
       ...draft,
@@ -1795,7 +1805,10 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
       ids: [about],
     }),
   ).rejects.toThrow('changed while you looked at it');
-  await use('edit_page', { pageId: about, title: 'About us' });
+  await use('edit_page', {
+    pageId: about,
+    settings: { seo: { title: 'About us' } },
+  });
 
   // What the person saves meanwhile is never replaced before they see it.
   const saved = await read(about);
@@ -1837,12 +1850,15 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
   expect(await accept([home, team.pageId])).toMatchObject({ left: 1 });
   expect(await read(home)).toMatchObject({ revision: 2 });
   expect(await read(team.pageId)).toMatchObject({ name: 'Team', revision: 1 });
-  expect(await read(about)).toMatchObject({ name: 'About me', title: '' });
+  expect(await read(about)).toMatchObject({ name: 'About me', revision: 2 });
 
   const { pages: left } = await person.appDrafts.reviewEdits(draft);
   expect(left).toMatchObject([{ id: about, before: { changedSince: true } }]);
   expect(await accept([about])).toMatchObject({ left: 0 });
-  expect(await read(about)).toMatchObject({ title: 'About us', revision: 3 });
+  expect(await read(about)).toMatchObject({
+    document: { settings: { seo: { title: 'About us' } } },
+    revision: 3,
+  });
   expect(await person.appDrafts.list({ projectId })).toEqual([]);
 });
 
@@ -2633,7 +2649,13 @@ it('deletes things of a project once the person accepts it, and nothing still us
 
   // The draft no longer has them, and the project still does.
   expect(
-    (await use('edit_page', { pageId: about, title: 'Us', ...next })).error,
+    (
+      await use('edit_page', {
+        pageId: about,
+        settings: { seo: { title: 'Us' } },
+        ...next,
+      })
+    ).error,
   ).toContain('This draft deletes About');
   expect((await use('undo_change', { id: home, ...next })).error).toContain(
     'Home would use About again',
@@ -2998,7 +3020,10 @@ it('keeps the addresses of an app apart in a draft of changes', async () => {
   await move(two, 'c');
   await move(one, 'b');
   await move(two, 'a');
-  await use('edit_page', { pageId: missing, title: 'Lost?' });
+  await use('edit_page', {
+    pageId: missing,
+    settings: { seo: { title: 'Lost?' } },
+  });
   await accept([one, two, missing]);
   const listed = await pages.list(app);
   expect(
@@ -3673,8 +3698,14 @@ it('saves its own changes where the person lets it, without what has to wait', a
     fields: [{ id: crypto.randomUUID(), name: 'Title', type: 'text' }],
   });
 
-  await use('edit_page', { pageId: home, title: 'From the agent' });
-  await use('edit_page', { pageId: about, title: 'About us' });
+  await use('edit_page', {
+    pageId: home,
+    settings: { seo: { title: 'From the agent' } },
+  });
+  await use('edit_page', {
+    pageId: about,
+    settings: { seo: { title: 'About us' } },
+  });
   await use('remove_page', { pageId: old });
   // Someone goes on with a page that the agent has changed.
   const page = await read(home);
@@ -3684,8 +3715,10 @@ it('saves its own changes where the person lets it, without what has to wait', a
     pageId: home,
     expectedRevision: page.revision,
     name: page.name,
-    document: page.document,
-    title: 'From a person',
+    document: {
+      ...page.document,
+      settings: { seo: { title: 'From a person' } },
+    },
   });
   await use('rename_app', { name: 'Name from the agent' });
   await db
@@ -3710,7 +3743,9 @@ it('saves its own changes where the person lets it, without what has to wait', a
   expect(await use('apply_draft', { requested })).toEqual({
     error: expect.stringContaining('only make drafts'),
   });
-  expect((await read(about)).title).not.toBe('About us');
+  expect((await read(about)).document.settings?.seo?.title).not.toBe(
+    'About us',
+  );
 
   await agents.setProjectAccess({ id: projectId, access: 'ask' });
   // Another agent of the same person has no say in it.
@@ -3738,8 +3773,10 @@ it('saves its own changes where the person lets it, without what has to wait', a
       },
     ],
   });
-  expect((await read(about)).title).toBe('About us');
-  expect((await read(home)).title).toBe('From a person');
+  expect((await read(about)).document.settings?.seo?.title).toBe('About us');
+  expect((await read(home)).document.settings?.seo?.title).toBe(
+    'From a person',
+  );
   expect((await read(old)).name).toBe('Old');
   expect(
     await items.list({

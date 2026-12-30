@@ -136,10 +136,6 @@ export function addRevisions(db: Database, pages: AcceptedPages) {
         revision: sql<number>`${projectPages.revision}`.as('page_revision'),
         name: sql<string>`${projectPages.name}`.as('name'),
         document: field('document').as('page_document'),
-        title: sql<string>`nullif(${field('title')}, '')`.as('title'),
-        description: sql<string>`nullif(${field('description')}, '')`.as(
-          'description',
-        ),
         actorId: sql<string>`${actorId}`.as('actor_id'),
         autosaveStartedAt: sql<null>`NULL`.as('autosave_started_at'),
         createdAt: sql<Date>`${now.getTime()}`.as('created_at'),

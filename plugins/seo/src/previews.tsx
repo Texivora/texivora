@@ -142,6 +142,22 @@ export function Previews(shown: Shown) {
   );
 }
 
+/** The same for one page, beside its settings. */
+export function PagePreviews(shown: Shown) {
+  return (
+    <div className='space-y-3'>
+      {shown.isListed && (
+        <Preview label='Search result'>
+          <SearchResult {...shown} />
+        </Preview>
+      )}
+      <Preview label='Shared link'>
+        <SharedLink {...shown} />
+      </Preview>
+    </div>
+  );
+}
+
 export function PreviewsSkeleton() {
   return (
     <PreviewLayout

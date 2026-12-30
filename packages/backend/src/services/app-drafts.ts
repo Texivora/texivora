@@ -18,6 +18,7 @@ import {
   type PageDocument,
   type PageEdit,
   PageEditError,
+  type PageSettings,
   PageSlugTakenError,
   pageAddressSlug,
   pageAssetIds,
@@ -70,6 +71,7 @@ import { DrawnSites, homeOf } from './drawn-sites';
 import { readHidden, wholePage } from './hidden-content';
 import { Icons } from './icons';
 import { parseInput } from './input';
+import { checkedSettings, settingImages, withSettings } from './page-settings';
 import { Pages } from './pages';
 import { insertApp } from './parts';
 import { PluginActions } from './plugin-actions';
@@ -97,8 +99,8 @@ type PageInput = {
   name?: string | undefined;
   /** Empty for the address its name gives it. */
   slug?: string | undefined;
-  title?: string | undefined;
-  description?: string | undefined;
+  /** What to change of what plugins keep about it. */
+  settings?: PageSettings | undefined;
   /** The collection it is made for each item of. Empty for one page. */
   itemsOf?: string | undefined;
   edits?: readonly PageEdit[] | undefined;
@@ -113,7 +115,7 @@ type ComponentInput = {
 /** A page with what is new about it. */
 function changedPage(
   page: DraftPage,
-  { edits, itemsOf, ...details }: PageInput,
+  { edits, itemsOf, settings, ...details }: PageInput,
 ) {
   const edited = editPage(page.document, edits ?? []);
 
@@ -141,7 +143,10 @@ function changedPage(
     ),
     // A page made for each item is served under its slug, not at it.
     slug: (collection && slug ? itemPageAddress(slug) : slug) || null,
-    document: collection ? { ...single, itemsOf: collection } : single,
+    document: withSettings(
+      collection ? { ...single, itemsOf: collection } : single,
+      settings,
+    ),
   });
 }
 
@@ -292,7 +297,10 @@ const makeAppDrafts = Effect.gen(function* () {
     const used = pageIcons(shown);
     const drawings = yield* icons.drawings(projectId, used);
     const actions = yield* pluginActions.readActions(projectId, [shown]);
-    const assets = pageAssetIds(shown);
+    const assets = [
+      ...pageAssetIds(shown),
+      ...pages.flatMap(({ document }) => settingImages(document)),
+    ];
     const library =
       assets.length > 0
         ? yield* sitePages.libraryImages(projectId, assets, drafted.draftId)
@@ -421,14 +429,12 @@ const makeAppDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new AppDraftError({ reason: 'page' }));
     }
 
-    const { name, slug, title, description, document, revision } = page;
+    const { name, slug, document, revision } = page;
 
     return {
       id: pageId,
       name,
       slug,
-      title,
-      description,
       document,
       revision,
       base: revision,
@@ -537,8 +543,6 @@ const makeAppDrafts = Effect.gen(function* () {
             document: JSON.stringify({
               name: 'Home',
               slug: null,
-              title: '',
-              description: '',
               document: createPageDocument(),
             }),
           },
@@ -576,18 +580,20 @@ const makeAppDrafts = Effect.gen(function* () {
           return yield* Effect.fail(new AppDraftError({ reason: 'limit' }));
         }
 
-        const page = yield* changedPage(
+        const added = yield* changedPage(
           {
             id: pageId,
             revision: 1,
             name: input.name,
             slug: null,
-            title: '',
-            description: '',
             document: createPageDocument(),
           },
           input,
         );
+        const page = {
+          ...added,
+          document: yield* checkedSettings(added.document),
+        };
         yield* checkPages(
           projectId,
           app.id,
@@ -640,7 +646,10 @@ const makeAppDrafts = Effect.gen(function* () {
         );
         const page = {
           ...seen,
-          document: yield* wholePage(saved.document, seen.document, hidden),
+          document: yield* checkedSettings(
+            yield* wholePage(saved.document, seen.document, hidden),
+            saved.document,
+          ),
         };
         yield* checkPages(
           projectId,

@@ -485,9 +485,6 @@ export const pageRevisions = sqliteTable(
     revision: integer().notNull(),
     name: text().notNull(),
     document: text().notNull(),
-    // Search title and summary; null uses the defaults when publishing.
-    title: text(),
-    description: text(),
     // Who saved it; empty for revisions from before this was recorded.
     actorId: text('actor_id').references(() => user.id),
     // When the run of autosaves this revision belongs to began. Only these

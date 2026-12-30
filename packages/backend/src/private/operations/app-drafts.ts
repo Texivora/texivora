@@ -4,10 +4,8 @@ import {
   componentName,
   maximumRedirects,
   pageAddress,
-  pageDescription,
   pageEdits,
   pageName,
-  pageTitle,
   partName,
   variableName,
 } from '@texivora/kernel';
@@ -26,6 +24,7 @@ import { DraftItems, namedValues, newItems } from '../../services/draft-items';
 import { DraftName } from '../../services/draft-name';
 import { DraftRedirects } from '../../services/draft-redirects';
 import { DraftRemovals } from '../../services/draft-removals';
+import { pageSettingChanges } from '../../services/page-settings';
 import { Screenshots } from '../../services/screenshots';
 import { define } from './define';
 import { photographOptions } from './pages';
@@ -37,8 +36,7 @@ const draftInput = projectInput.extend({ draftId: z.uuid() });
 const pageInput = draftInput.extend({ pageId: z.uuid() });
 const pageDetails = z.strictObject({
   slug: pageAddress.or(z.literal('')).optional(),
-  title: pageTitle.optional(),
-  description: pageDescription.optional(),
+  settings: pageSettingChanges.optional(),
   itemsOf: z.uuid().or(z.literal('')).optional(),
   edits: pageEdits.optional(),
 });

@@ -66,8 +66,6 @@ export function componentPage(
     name,
     // Nothing links to it, and no page has an address like it.
     slug: id,
-    title: '',
-    description: '',
     dataOf: page?.id,
     document: {
       ...document,

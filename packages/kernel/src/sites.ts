@@ -128,12 +128,6 @@ export function pageAddressSlug(address: string) {
     : address;
 }
 
-/** A page's title in search results and browser tabs. Empty uses the default. */
-export const pageTitle = z.string().trim().max(100);
-
-/** A page's summary in search results. Empty uses the project description. */
-export const pageDescription = z.string().trim().max(300);
-
 /**
  * The page served at a site's own address: the one its app started with,
  * which has the app's ID, or the oldest page left once that is deleted.

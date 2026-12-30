@@ -1,5 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { editor } from '@texivora/editor-plugin';
 import { allowsActions } from '@texivora/kernel';
+import { contributionsTo } from '@texivora/plugin-sdk';
+import { includedFeatures, loadViews } from '../../../../lib/plugins';
 import type { listProjects } from '../../../../server/functions';
 import { collectionsQueryOptions } from './collections';
 import { componentsQueryOptions } from './components';
@@ -109,6 +112,13 @@ export function prefetchEditor(
   partId: string,
 ) {
   const backend = backendPart(project.parts);
+
+  // What plugins draw beside a page is then there with the rest.
+  for (const { plugin } of includedFeatures) {
+    if (contributionsTo(plugin, editor, 'pageSettings').length > 0) {
+      void loadViews(plugin);
+    }
+  }
 
   for (const loading of [
     queryClient.ensureQueryData(pagesQueryOptions(project.id, partId)),

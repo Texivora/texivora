@@ -1,6 +1,6 @@
 import { defineServer, type TableReader } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
-import { type SiteDetails, seo } from './index';
+import { pageDetails, type SiteDetails, seo } from './index';
 import { sites as sitesTable } from './tables';
 
 const stored = fromDrizzle(sitesTable);
@@ -34,7 +34,7 @@ const seoServer = defineServer(seo, {
 
       return { title, description, icon, image, isListed };
     },
-    head: async ({ tables }, { appId }) => {
+    head: async ({ tables }, { appId, pages }) => {
       const site = await findSite(tables.sites, appId);
 
       return {
@@ -43,6 +43,20 @@ const seoServer = defineServer(seo, {
         ...(site?.icon && { icon: site.icon }),
         ...(site?.image && { image: site.image }),
         ...(site?.isListed === false && { isListed: false }),
+        pages: Object.fromEntries(
+          pages.map(({ id, values }) => {
+            const { title, description, image } = pageDetails.parse(values);
+
+            return [
+              id,
+              {
+                ...(title && { title }),
+                ...(description && { description }),
+                ...(image && { image }),
+              },
+            ];
+          }),
+        ),
       };
     },
   },

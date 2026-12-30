@@ -15,8 +15,6 @@ const namedItems = 6;
 const details = [
   { key: 'name', label: 'Name' },
   { key: 'address', label: 'Address' },
-  { key: 'title', label: 'Title' },
-  { key: 'description', label: 'Description' },
 ] as const;
 const elements = [
   { key: 'added', label: 'Added', className: 'text-success' },
@@ -47,6 +45,9 @@ export function PageChanges({ page }: { page: EditedPage }) {
           before={before[key]}
           after={page[key]}
         />
+      ))}
+      {page.settings.map((setting) => (
+        <DetailChange key={setting.label} {...setting} />
       ))}
       <ElementChanges changes={changes} />
     </Changes>

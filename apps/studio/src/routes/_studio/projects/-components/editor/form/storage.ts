@@ -82,8 +82,6 @@ export function usePageStorage({
         name: value.name,
         document: value.document,
         slug: value.slug,
-        title: value.title,
-        description: value.description,
         autosave,
       },
     });

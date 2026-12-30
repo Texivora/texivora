@@ -112,7 +112,7 @@ it('adds an app that an agent built once its person accepts it', async () => {
   const { draftId, homePageId } = await agent.startDraft(projectId, 'New site');
   const about = await agent.addPage(projectId, draftId, {
     name: 'About us',
-    title: 'About Acme',
+    settings: { seo: { title: 'About Acme' } },
     edits: [
       text('back', 'Back', {
         action: { type: 'navigate', pageId: homePageId },
@@ -145,7 +145,9 @@ it('adds an app that an agent built once its person accepts it', async () => {
       .select({
         id: projectPages.id,
         name: pageRevisions.name,
-        title: pageRevisions.title,
+        title: sql<
+          string | null
+        >`${pageRevisions.document} ->> '$.settings.seo.title'`,
         document: pageRevisions.document,
       })
       .from(projectPages)
@@ -247,7 +249,9 @@ it('adds only some pages of an app, and keeps the others in the draft as changes
   expect(await pagesOf()).toEqual([homePageId]);
 
   // The agent goes on with the same draft, and its person with the rest of it.
-  await agent.changePage(projectId, draftId, about.id, { title: 'About us' });
+  await agent.changePage(projectId, draftId, about.id, {
+    settings: { seo: { title: 'About us' } },
+  });
   const review = await edits.reviewEdits(projectId, draftId);
   expect(review.name).toBe('New site');
   expect(review.pages).toMatchObject([

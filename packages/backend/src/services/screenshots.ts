@@ -65,8 +65,6 @@ export type PhotographedPage = {
   id: string;
   partId: string;
   name: string;
-  title: string;
-  description: string;
   document: PageDocument;
   /** The kind of app it is in, for a page of an app that is only a draft. */
   kind?: AppPartKind | undefined;
@@ -326,7 +324,6 @@ const makeScreenshots = Effect.gen(function* () {
           id: page.id,
           name: page.name,
           slug: '',
-          title: page.title,
           document: drawn.document,
           states: drawn.states,
         },

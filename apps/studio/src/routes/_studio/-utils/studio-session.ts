@@ -24,8 +24,6 @@ const pageValues = z.object({
   name: z.string(),
   document: pageDocument,
   slug: z.string(),
-  title: z.string(),
-  description: z.string(),
 });
 const pageDraft = z.object({
   values: pageValues,

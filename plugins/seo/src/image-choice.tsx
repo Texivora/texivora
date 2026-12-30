@@ -1,6 +1,6 @@
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import type { SiteScreenProps } from '@texivora/workspace-plugin';
+import type { ProjectImages } from '@texivora/workspace-plugin';
 import { ImageIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
@@ -33,7 +33,7 @@ export function ImageButtons({
   value,
   onChange,
   imagePicker,
-}: Pick<SiteScreenProps, 'imagePicker'> & {
+}: Pick<ProjectImages, 'imagePicker'> & {
   /** What it is, such as `share image`. */
   name: string;
   value: string | null;

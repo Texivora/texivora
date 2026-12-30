@@ -12,15 +12,11 @@ export function pageFormValues(page: {
   name: string;
   document: PageDocument;
   slug: string | null;
-  title: string;
-  description: string;
 }) {
   return {
     name: page.name,
     document: page.document,
     slug: page.slug ?? '',
-    title: page.title,
-    description: page.description,
   };
 }
 

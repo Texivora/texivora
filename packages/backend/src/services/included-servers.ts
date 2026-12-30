@@ -25,6 +25,13 @@ export type IncludedServer = {
   tables: Tables;
 };
 
+export const includedServers: readonly IncludedServer[] = Object.values(
+  import.meta.glob<IncludedServer>('../../../../plugins/*/src/server.ts', {
+    eager: true,
+    import: 'server',
+  }),
+);
+
 /**
  * The server code of the plugins that come with Texivora. Each one has it in
  * `plugins/<name>/src/server.ts`, so adding a plugin changes nothing here.
@@ -33,13 +40,5 @@ export class IncludedServers extends Context.Service<
   IncludedServers,
   readonly IncludedServer[]
 >()('@texivora/backend/IncludedServers') {
-  static layer = Layer.succeed(
-    IncludedServers,
-    Object.values(
-      import.meta.glob<IncludedServer>('../../../../plugins/*/src/server.ts', {
-        eager: true,
-        import: 'server',
-      }),
-    ),
-  );
+  static layer = Layer.succeed(IncludedServers, includedServers);
 }

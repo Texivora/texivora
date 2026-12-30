@@ -110,8 +110,6 @@ export const appPages = Effect.fnUntraced(function* (
         slug: projectPages.slug,
         revision: projectPages.revision,
         document: pageRevisions.document,
-        title: pageRevisions.title,
-        description: pageRevisions.description,
       })
       .from(projectPages)
       .innerJoin(

@@ -104,6 +104,7 @@ import {
 import { addressedPages, DrawnSites, type UndrawnPage } from './drawn-sites';
 import { knownFields } from './field-conversions';
 import { readHidden } from './hidden-content';
+import { changedSettings } from './page-settings';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
@@ -1040,20 +1041,19 @@ const makeAppEdits = Effect.gen(function* () {
           /** What shows it, unless it is made for items and there are none. */
           file: fileOf(page.id),
           address: pageAddressSlug(page.slug ?? ''),
-          title: page.title,
-          description: page.description,
           before: before && {
             name: before.name,
             address: pageRoleOf(before.slug)
               ? ''
               : pageAddressSlug(before.slug ?? ''),
-            title: before.title ?? '',
-            description: before.description ?? '',
             /** Saved again since the agent started from it. */
             changedSince: before.revision !== page.base,
           },
           elements:
             before && pageChanges(seen(before).document, seen(page).document),
+          settings: before
+            ? changedSettings(before.document, page.document)
+            : [],
         };
       }),
       components: changed.map((item) => {

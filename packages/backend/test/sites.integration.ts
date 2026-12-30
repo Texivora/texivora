@@ -332,24 +332,22 @@ it('publishes edited page URLs and search details from saved revisions', async (
     parentId: 'root',
     action: { type: 'navigate', pageId: about.id },
   });
+  home.settings = {
+    seo: {
+      title: 'Launch <today>',
+      description: 'Everything about the launch',
+    },
+  };
   await pages.savePage(project.id, project.id, project.id, 1, {
     name: 'Home',
     document: home,
-    title: 'Launch <today>',
-    description: 'Everything about the launch',
   });
   const saved = await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'About us',
     document: about.document,
     slug: 'team',
   });
-  expect(saved).toMatchObject({ slug: 'team', title: '', description: '' });
-  expect(await pages.getPage(project.id, project.id, project.id)).toMatchObject(
-    {
-      title: 'Launch <today>',
-      description: 'Everything about the launch',
-    },
-  );
+  expect(saved).toMatchObject({ slug: 'team' });
 
   // Another page cannot take the same URL.
   const contact = await pages.createPage(project.id, project.id, 'Contact');
@@ -470,8 +468,10 @@ it('never publishes autosaved edits by itself, from any save', async () => {
 
   await pages.savePage(project.id, project.id, project.id, 1, {
     name: 'Home',
-    title: 'Unfinished',
-    document: createPageDocument(),
+    document: {
+      ...createPageDocument(),
+      settings: { seo: { title: 'Unfinished' } },
+    },
     autosave: true,
   });
   // Saving the theme, or another page by hand, publishes every page.
@@ -956,6 +956,83 @@ it('publishes what a plugin says about a site, with the images of that', async (
   const without = await owner.publish(id, id, {});
   expect(await home(without.release.id)).not.toMatch(/rel="icon"|robots|og:/);
   await assets.deleteAsset(id, image.id);
+});
+
+it('shows what someone chose for one page, in place of what its site shows', async () => {
+  const { ownerId, owner, assets, pages, project } = await fixture();
+  const other = await fixture();
+  const { id } = project;
+  const images = await Promise.all(
+    [
+      { library: assets, projectId: id },
+      { library: assets, projectId: id },
+      { library: other.assets, projectId: other.project.id },
+    ].map(({ library, projectId }, index) =>
+      library.uploadAsset(projectId, {
+        name: `Image ${index}`,
+        bytes: png,
+        contentType: 'image/png',
+        width: 2,
+        height: 1,
+      }),
+    ),
+  );
+  const [ofSite, ofPage, theirs] = images.map((image) => image.id) as [
+    string,
+    string,
+    string,
+  ];
+  await createPluginServers(db, ownerId).run(id, seoServer.id, {
+    kind: 'action',
+    name: 'saveSite',
+    input: {
+      appId: id,
+      details: {
+        title: '',
+        description: '',
+        icon: null,
+        image: ofSite,
+        isListed: true,
+      },
+    },
+  });
+  await pages.createPage(id, id, 'About');
+  const save = (revision: number, settings: PageDocument['settings']) =>
+    pages.savePage(id, id, id, revision, {
+      name: 'Home',
+      document: { ...createPageDocument(), settings },
+    });
+
+  async function sharedImage(path: string) {
+    const { release } = await owner.publish(id, id, {});
+    const html = (await body(releaseKey(id, release.id, path))) ?? '';
+
+    return html.match(/og:image" content="([^"]*)"/)?.[1];
+  }
+
+  // Empty values are the same as none, and nobody can add any to a plugin
+  // that is not there.
+  const saved = await save(1, {
+    seo: { title: '', image: ofPage },
+    missing: { note: 'Hello' },
+  });
+  expect(saved.document.settings).toEqual({ seo: { image: ofPage } });
+  await expect(save(2, { seo: { color: 'red' } })).rejects.toThrow();
+
+  await owner.publish(id, id, { siteSlug: slug() });
+  expect(await sharedImage('index.html')).toBe(`/_site/images/${ofPage}.png`);
+  expect(await sharedImage('about/index.html')).toBe(
+    `/_site/images/${ofSite}.png`,
+  );
+  await expect(assets.deleteAsset(id, ofPage)).rejects.toMatchObject({
+    code: 'asset_in_use',
+    details: { pages: ['Home'] },
+  });
+
+  // An image of another project is left out, as if none was chosen.
+  await save(2, { seo: { image: theirs } });
+  expect(await sharedImage('index.html')).toBe(`/_site/images/${ofSite}.png`);
+  await assets.deleteAsset(id, ofPage);
 });
 
 it('keeps an image that a page shows only through a copy of a component', async () => {

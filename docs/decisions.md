@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-29 — A page keeps what plugins set of it
+
+Each page can have its own title, description and share image. The SEO plugin brings them, in place of the kernel.
+
+- **They are in the page itself,** under `settings` and the name of the plugin (page document version 25). They are then in its drafts, its earlier versions and undo, and are published with it. In a table of the plugin, a draft of a page could not change them.
+- **The kernel only knows that they are short values.** The Editor plugin has a placeholder `pageSettings`, where a plugin gives a schema and what draws the settings. The backend checks a page against it on every save. Agents get the same schema, so a plugin's settings are open to them without a tool of its own.
+- **A page without its own values shows those of its site.** An empty value is the same as none.
+- **A plugin says which of its values are images.** One that a page uses can't be deleted, and the message names the page. An image of another project is left out.
+- **What a missing plugin left in a page stays there,** and nobody can change it. Putting the plugin back brings its settings back.
+- **The titles and descriptions that pages had moved there** with a migration. The old columns stay until a later one. Pages that were last saved in the first three formats, before layouts, lose theirs.
+
 ## 2026-12-29 — Changing components goes along with changing pages
 
 - **A role that can change components, and no pages, has nothing to open.** Studio opens a component from a page, which shows it in use, so the role's switch says **Change components, along with pages**. A role can still allow pages and not components, which is what someone would choose.
@@ -15,7 +26,7 @@ A site needs an icon, a share image and a say in whether search engines list it.
 - **An image that a plugin shows for a site can't be deleted,** by a person or an agent, until another one is chosen. The message names the plugin.
 - **The address of the share image is made complete when a page is asked for.** Links need the whole address, and one site can have several.
 - **A plugin adds a screen to a site through the Workspace plugin.** Its placeholder `siteScreens` puts the screen beside Releases, Domains and Redirects, only for people who can do what the screen needs.
-- **Titles and descriptions of pages stay in the kernel for now.** Moving them is the next part of the [plan](../plans/plugin-first-studio.md#the-seo-plugin).
+- **Titles and descriptions of pages stayed in the kernel at first.** They moved to the plugin in the next pull request, as described above.
 
 ## 2026-12-29 — A page or an element can be hidden from a role
 

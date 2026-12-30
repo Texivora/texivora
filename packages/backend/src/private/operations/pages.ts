@@ -1,11 +1,9 @@
 import {
   pageAddress,
-  pageDescription,
   pageDocument,
   pageName,
   pageRole,
   pageSlug,
-  pageTitle,
   projectTheme,
   sizeClass,
 } from '@texivora/kernel';
@@ -34,8 +32,6 @@ const saveInput = pageInput.extend({
   document: pageDocument,
   // Omitted details keep their current values; an empty slug clears it.
   slug: pageAddress.or(z.literal('')).optional(),
-  title: pageTitle.optional(),
-  description: pageDescription.optional(),
   // Of the page as it was read, so what is shown again since is not deleted.
   hiddenVersion: z.string().max(64).optional(),
   // Saved by Studio on its own rather than by hand; never publishes.

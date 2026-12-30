@@ -26,8 +26,6 @@ export type EditorPage = {
   partId: string;
   name: string;
   slug: string | null;
-  title: string;
-  description: string;
   revision: number;
   document: PageDocument;
   conversionNotes: PageConversionNote[];
@@ -50,8 +48,6 @@ export function componentPage(
     partId,
     name: component.name,
     slug: null,
-    title: '',
-    description: '',
     revision,
     document: component.design,
     conversionNotes: [],

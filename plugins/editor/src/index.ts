@@ -1,4 +1,6 @@
+import { pageValues } from '@texivora/core-plugin';
 import { definePlugin, settingChangeSchema, view } from '@texivora/plugin-sdk';
+import { projectImages } from '@texivora/workspace-plugin';
 import { z } from 'zod';
 
 const elementAction = z.strictObject({
@@ -26,6 +28,29 @@ const pageProps = {
   /** What shows it, such as `workspace.viewProject`. */
   viewAction: z.string().min(1),
 };
+
+/** What the settings of a page get that a plugin adds. */
+export const pageSettingsProps = {
+  projectId: z.string(),
+  appId: z.string(),
+  pageName: z.string(),
+  /** Whether its site opens with it. */
+  isHome: z.boolean(),
+  /** What the project says about itself. */
+  siteName: z.string(),
+  siteDescription: z.string(),
+  /** Where the page is, once its site was published. */
+  address: z.string().nullable(),
+  /** What the plugin keeps about the page now. */
+  values: pageValues,
+  /** Replaces all of them. It is saved with the page, and can be undone. */
+  onChange: z.custom<(values: PageValues) => void>(
+    (value) => typeof value === 'function',
+  ),
+  ...projectImages,
+};
+type PageValues = z.infer<typeof pageValues>;
+export type PageSettingsProps = z.infer<z.ZodObject<typeof pageSettingsProps>>;
 
 /** Where people build pages, for other plugins to add to. */
 export const editor = definePlugin({
@@ -64,6 +89,24 @@ export const editor = definePlugin({
             (value) => typeof value === 'function',
           ),
         }),
+      }),
+    },
+    /**
+     * What plugins keep about a page, and where people change it. It is saved
+     * in the page, so it is in its drafts and its earlier versions too.
+     */
+    pageSettings: {
+      label: 'Settings of a page',
+      accepts: z.strictObject({
+        title: z.string().trim().min(1).max(30),
+        /**
+         * What the plugin keeps, each with a `title` and a `description` as
+         * its `meta`, for reviews and for agents. All of them are optional.
+         */
+        values: z.custom<z.ZodObject>((value) => value instanceof z.ZodObject),
+        /** The values that are the ID of an image in the library. */
+        images: z.array(z.string()).optional(),
+        view: view(pageSettingsProps),
       }),
     },
     /** In the settings of a page. Only the workspace's owner sees them. */

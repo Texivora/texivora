@@ -21,6 +21,7 @@ import { Database } from './database';
 import { openDrafts } from './draft-records';
 import { Execution } from './execution';
 import { isInProject } from './ownership';
+import { settingImages } from './page-settings';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import { SiteHeads } from './site-heads';
@@ -109,7 +110,7 @@ const makeAssets = Effect.gen(function* () {
     const pages = yield* savedPages(
       projectId,
       // Copies show the images of their components' designs too.
-      sql`(${mentions(assetId ?? '"assetId"')} OR ${mentions('"type":"component"')})`,
+      sql`(${mentions(assetId ?? '"assetId"')} OR ${mentions('"type":"component"')} OR ${mentions('"settings"')})`,
     ).pipe(Effect.provide(reads));
     const saved = yield* savedComponents(projectId).pipe(
       Effect.provideService(Database, database),
@@ -117,9 +118,10 @@ const makeAssets = Effect.gen(function* () {
 
     return pages.map(({ document, ...page }) => ({
       ...page,
-      assetIds: pageAssetIds(
-        expandCopies(document, saved.components.components),
-      ),
+      assetIds: [
+        ...pageAssetIds(expandCopies(document, saved.components.components)),
+        ...settingImages(document),
+      ],
     }));
   });
 

@@ -1,4 +1,5 @@
 import { core, describedSite, siteHead } from '@texivora/core-plugin';
+import { editor, pageSettingsProps } from '@texivora/editor-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 import { siteScreenProps, workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
@@ -15,6 +16,22 @@ export const siteDetails = z.strictObject({
 });
 export type SiteDetails = z.infer<typeof siteDetails>;
 
+/** What someone chose for one page, in place of what its site shows. */
+export const pageDetails = z.strictObject({
+  title: z.string().trim().max(100).optional().meta({
+    title: 'Search title',
+    description: 'What the page is called in browser tabs and search results.',
+  }),
+  description: z.string().trim().max(300).optional().meta({
+    title: 'Search description',
+    description: 'A sentence for search results.',
+  }),
+  image: z.string().max(100).optional().meta({
+    title: 'Share image',
+    description: 'The ID of the image that goes with links to the page.',
+  }),
+});
+
 const site = z.strictObject({ appId: z.string().min(1) });
 
 /** What browsers, search engines and shared links show of a site. */
@@ -24,9 +41,9 @@ export const seo = definePlugin({
   author: 'Texivora',
   about: {
     description:
-      'Gives a site its own title, icon and share image, and decides if search engines can list it.',
+      'Gives a site and its pages their own title and share image, and decides if search engines can list them.',
   },
-  uses: { core, workspace },
+  uses: { core, editor, workspace },
   queries: {
     site: {
       label: 'See how a site shows elsewhere',
@@ -48,8 +65,9 @@ export const seo = definePlugin({
   },
   components: {
     siteScreen: { props: siteScreenProps },
+    pageSettings: { props: pageSettingsProps },
   },
-  contributes: ({ core, workspace }, own) => [
+  contributes: ({ core, editor, workspace }, own) => [
     core.head.add({ key: 'site', describes: own.head }),
     workspace.siteScreens.add({
       key: 'seo',
@@ -57,6 +75,13 @@ export const seo = definePlugin({
       title: 'SEO',
       summary: 'Title, icon and share image',
       view: own.siteScreen,
+    }),
+    editor.pageSettings.add({
+      key: 'page',
+      title: 'Search and sharing',
+      values: pageDetails,
+      images: ['image'],
+      view: own.pageSettings,
     }),
   ],
 });
