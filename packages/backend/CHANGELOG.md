@@ -1,5 +1,13 @@
 # @texivora/backend
 
+## 0.97.2
+
+### Patch Changes
+
+- ef751dd: Keep links on elements of plugins working with any CSS, show their hover in the preview, and say why one can't be saved
+- Updated dependencies [ef751dd]
+  - @texivora/page-renderer@0.24.1
+
 ## 0.97.1
 
 ### Patch Changes
