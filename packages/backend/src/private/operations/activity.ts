@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Activity } from '../../services/activity';
 import { ActivityEntries } from '../../services/activity-entries';
+import { ActivityReturns } from '../../services/activity-returns';
 import { define } from './define';
 
 const listInput = z.strictObject({
@@ -21,6 +22,9 @@ const entryInput = z.strictObject({
   from: z.int().positive().optional(),
 });
 const drawInput = entryInput.extend({ version: z.enum(['before', 'after']) });
+const bringBackInput = drawInput.extend({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(100),
+});
 
 export const activity = {
   list: define
@@ -42,5 +46,11 @@ export const activity = {
       ActivityEntries.use((service) =>
         service.draw(projectId, key, version, from),
       ),
+    ),
+  bringBack: define
+    .member('project_activity.bring_back')
+    .input(bringBackInput)
+    .run(({ projectId, ...wanted }) =>
+      ActivityReturns.use((service) => service.bringBack(projectId, wanted)),
     ),
 };

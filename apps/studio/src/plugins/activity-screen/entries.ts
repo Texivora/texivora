@@ -1,5 +1,15 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
+  infiniteQueryOptions,
+  mutationOptions,
+  queryOptions,
+} from '@tanstack/react-query';
+import { refreshApp } from '../../routes/_studio/projects/-utils/app-drafts';
+import { componentsQueryOptions } from '../../routes/_studio/projects/-utils/components';
+import { publishAfterSave } from '../../routes/_studio/projects/-utils/releases';
+import { variablesQueryOptions } from '../../routes/_studio/projects/-utils/saved-variables';
+import { themeQueryOptions } from '../../routes/_studio/projects/-utils/theme';
+import {
+  bringBackActivity,
   drawActivityEntry,
   listActivity,
   openActivityEntry,
@@ -58,6 +68,48 @@ export function activityDrawingQueryOptions(
   });
 }
 
+/** Saves things as they were, then publishes the apps that do that. */
+async function bringBackAndPublish(
+  input: Parameters<typeof bringBackActivity>[0],
+) {
+  const { returned, appIds } = await bringBackActivity(input);
+  const autoPublished: NonNullable<
+    Awaited<ReturnType<typeof publishAfterSave>>
+  >[] = [];
+
+  for (const appId of appIds) {
+    const outcome = await publishAfterSave(input.data.projectId, appId);
+
+    if (outcome) {
+      autoPublished.push(outcome);
+    }
+  }
+
+  return { returned, appIds, autoPublished };
+}
+
+export function bringBackMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: bringBackAndPublish,
+    // Some of it can be saved also when the rest failed.
+    onSettled: (result, _error, _input, _context, { client }) =>
+      Promise.all([
+        ...(result?.appIds ?? []).map((appId) =>
+          refreshApp(client, projectId, appId),
+        ),
+        client.invalidateQueries({
+          queryKey: activityQueryOptions(projectId).queryKey,
+          exact: true,
+        }),
+        ...[
+          componentsQueryOptions(projectId),
+          variablesQueryOptions(projectId),
+          themeQueryOptions(projectId),
+        ].map(({ queryKey }) => client.invalidateQueries({ queryKey })),
+      ]),
+  });
+}
+
 /** The revision an entry saved, if it can show what that changed. */
 function revisionOf(entry: ActivityEntry) {
   return 'revision' in entry ? entry.revision : undefined;
@@ -95,6 +147,7 @@ const eventTitles: Record<ActivityEvent, string> = {
   'part.renamed': 'Renamed an app',
   'part.copied': 'Copied an app',
   'page.deleted': 'Deleted a page',
+  'page.restored': 'Brought back a deleted page',
   'collection.created': 'Added a collection',
   'collection.saved': 'Changed a collection',
   'collection.deleted': 'Deleted a collection',

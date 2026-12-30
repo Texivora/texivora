@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
   createActivity,
   createActivityEntries,
+  createActivityReturns,
   createAppDrafts,
   createAppEdits,
   createComponents,
@@ -864,6 +865,74 @@ describe('activity', () => {
     );
     expect(before!.pages.map(({ id }) => id)).not.toContain(pageId);
     expect(after!.pages.find(({ id }) => id === pageId)?.file).toMatch(/about/);
+  });
+
+  it('brings back what an entry had, only by who can change that', async () => {
+    const { designer, client, projectId, partId, ...ids } = await fixture();
+    const pages = createPages(db, designer);
+
+    const save = async (
+      pageId: string,
+      name: string,
+      document?: PageDocument,
+    ) => {
+      const page = await pages.getPage(projectId, partId, pageId);
+
+      return pages.savePage(projectId, partId, pageId, page.revision, {
+        name,
+        document: document ?? page.document,
+      });
+    };
+
+    const about = await pages.createPage(projectId, partId, 'About');
+    await save(about.id, 'About us');
+    await pages.deletePage(projectId, partId, about.id, 2);
+    await save(ids.pricesId, 'Costs');
+    const { entries } = await createActivity(db, designer).list(projectId);
+    const keyOf = (name: string) =>
+      entries.find((entry) => entry.kind === 'page' && entry.name === name)!
+        .key;
+    const returns = createActivityReturns(db, designer);
+    const back = (key: string, id: string) => ({
+      key,
+      version: 'before' as const,
+      ids: [id],
+    });
+
+    // One that was deleted since is there again, with its older name.
+    expect(
+      await returns.bringBack(projectId, back(keyOf('About us'), about.id)),
+    ).toEqual({
+      returned: [{ id: about.id, name: 'About', problem: null }],
+      appIds: [partId],
+    });
+    expect(await pages.getPage(projectId, partId, about.id)).toMatchObject({
+      name: 'About',
+      revision: 3,
+    });
+    // What was not there before it can't be, and nothing is deleted for that.
+    await expect(
+      returns.bringBack(projectId, back(keyOf('About'), about.id)),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    // Someone who can't see a page can't change it this way either.
+    await ids.hide(ids.pricesId);
+    await expect(
+      createActivityReturns(db, client).bringBack(
+        projectId,
+        back(keyOf('Costs'), ids.pricesId),
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    const elsewhere = await fixture();
+    await expect(
+      createActivityReturns(db, elsewhere.owner).bringBack(
+        elsewhere.projectId,
+        back(keyOf('Costs'), ids.pricesId),
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(await pages.getPage(projectId, partId, ids.pricesId)).toMatchObject({
+      name: 'Costs',
+    });
   });
 
   it('names pages and items only for those who can know of them', async () => {

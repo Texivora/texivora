@@ -36,7 +36,7 @@ import { parseInput } from './input';
 
 /** Something as an entry of the activity found it, and as it left it. */
 export type Versions<Item> = { before: Item | null; after: Item | null };
-type PageVersion = {
+export type PageVersion = {
   name: string;
   document: PageDocument;
   /** Its address, for one that only a draft had. */

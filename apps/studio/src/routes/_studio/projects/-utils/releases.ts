@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { releaseSiteLabel } from '@texivora/kernel';
 import {
   listReleases,
+  publishSavedSite,
   readRelease,
   type savePage,
 } from '../../../../server/functions';
@@ -126,6 +127,17 @@ export function hasUnpublishedChanges(
 type AutoPublished = NonNullable<
   Awaited<ReturnType<typeof savePage>>['autoPublish']
 >;
+
+/**
+ * Publishes an app if it does that by itself, for a change that is saved
+ * already, whatever becomes of the site.
+ */
+export function publishAfterSave(projectId: string, partId: string) {
+  return publishSavedSite({ data: { projectId, partId } }).catch(() => ({
+    published: false as const,
+    message: 'The site could not be published.',
+  }));
+}
 
 /** Says it for each site, after what happened to the change itself. */
 export function tellPublished(

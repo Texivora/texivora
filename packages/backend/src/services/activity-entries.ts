@@ -9,6 +9,7 @@ import {
   componentChanges,
   type ItemValues,
   type PageChanges,
+  type ProjectAction,
   type ProjectTheme,
   pageChanges,
   type SiteRedirect,
@@ -23,7 +24,7 @@ import {
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
-import { Activity, readUnseen } from './activity';
+import { Activity, type ActivityEntry, readUnseen } from './activity';
 import {
   appAt,
   type EntryVersions,
@@ -100,6 +101,17 @@ const keptRedirects = z.array(
   z.object({ source: z.string(), target: z.string() }),
 );
 
+/**
+ * What can be brought back, and what someone has to be able to do for it. The
+ * other kinds keep no versions.
+ */
+const returnedBy = {
+  page: 'editor.editPages',
+  component: 'editor.editComponents',
+  variable: 'editor.editData',
+  theme: 'theme.edit',
+} as const satisfies Partial<Record<ActivityChange['kind'], ProjectAction>>;
+
 /** What a kept draft deleted, which was checked when it was drafted. */
 function removedKind(document: unknown) {
   return draftedRemoval.parse(document).kind;
@@ -119,7 +131,7 @@ function detail(label: string, before: string, after: string): Detail[] {
 }
 
 /** The things of one kind that differ, by their IDs. */
-function differing<Item extends { id: string }>({
+export function differing<Item extends { id: string }>({
   before,
   after,
 }: Versions<readonly Item[]>) {
@@ -297,8 +309,27 @@ const makeActivityEntries = Effect.gen(function* () {
             ...(yield* readUnseen(projectId).pipe(Effect.provide(reads))),
             canRead: yield* checkpoint.allows(projectId, 'editor.editPages'),
           } satisfies Seeing,
+          restorable: yield* restorableKinds(projectId, entry),
         }
       : yield* Effect.fail(new AccessDeniedError(undefined));
+  });
+
+  /** The kinds that the actor can bring back from an entry. */
+  const restorableKinds = Effect.fnUntraced(function* (
+    projectId: string,
+    entry: ActivityEntry,
+  ) {
+    // What was discarded never was the project's.
+    if (entry.kind === 'draft' && entry.outcome === 'discarded') {
+      return [];
+    }
+
+    const kinds = yield* Effect.filter(
+      Object.entries(returnedBy),
+      ([, needed]) => checkpoint.allows(projectId, needed),
+    );
+
+    return kinds.map(([kind]) => kind);
   });
 
   const itemChanged = Effect.fnUntraced(function* (
@@ -478,7 +509,11 @@ const makeActivityEntries = Effect.gen(function* () {
     key: string,
     from?: number,
   ) {
-    const { entry, versions, seeing } = yield* read(projectId, key, from);
+    const { entry, versions, seeing, restorable } = yield* read(
+      projectId,
+      key,
+      from,
+    );
     const { components, variables, theme } = versions;
     const others = versions.others.filter(
       ({ kind, document }) =>
@@ -509,6 +544,8 @@ const makeActivityEntries = Effect.gen(function* () {
       changes,
       /** Whether `draw` has something for them. */
       isDrawn: seeing.canRead,
+      /** The kinds of them that the person can bring back. */
+      restorable,
     };
   });
 
@@ -651,7 +688,7 @@ const makeActivityEntries = Effect.gen(function* () {
     return { components, variables };
   });
 
-  return { open, draw };
+  return { read, open, draw };
 });
 
 export class ActivityEntries extends Context.Service<ActivityEntries>()(

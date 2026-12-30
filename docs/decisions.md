@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — Bringing back is an ordinary save
+
+- **It saves as a person does.** Permissions, locks and hidden parts are checked where they always are, and it shows in Activity like any other change, so it can be brought back too.
+- **It never deletes.** Before an entry, something that it added was not there. Bringing that moment back leaves it alone, as someone can have built on it since.
+- **One thing that can't be brought back stops no other.** The person is told which one, and why. A page's address can be taken by now, or pages can use a token that an older theme lacks.
+- **Discarded drafts can't be brought back.** What they held never was the project's, and what it was made from has changed since.
+
 ## 2026-12-30 — An entry shows only its own change, before and after
 
 - **Both sides are the app at the same moment.** Only what the entry changed differs between them, so a change that someone else saved meanwhile doesn't show as part of it.

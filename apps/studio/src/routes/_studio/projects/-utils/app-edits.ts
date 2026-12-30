@@ -2,11 +2,11 @@ import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import {
   acceptAppEdits,
   previewSavedApp,
-  publishSavedSite,
   reviewAppEdits,
   updateSites,
 } from '../../../../server/functions';
 import { refreshApp } from './app-drafts';
+import { publishAfterSave } from './releases';
 import { withSiteNotice } from './site-notice';
 
 export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
@@ -96,15 +96,7 @@ async function acceptAndPublish(input: Parameters<typeof acceptAppEdits>[0]) {
   const accepted = await acceptAppEdits(input);
   const { appId, collectionIds, isDrawn } = accepted;
   const { projectId } = input.data;
-  // The changes are saved by now, whatever becomes of the site.
-  const autoPublish = isDrawn
-    ? await publishSavedSite({
-        data: { projectId, partId: appId },
-      }).catch(() => ({
-        published: false as const,
-        message: 'The site could not be published.',
-      }))
-    : null;
+  const autoPublish = isDrawn ? await publishAfterSave(projectId, appId) : null;
 
   const siteUpdate =
     collectionIds.length > 0
