@@ -6,6 +6,7 @@ import { useSiteAddress } from '../../-hooks/site-address';
 import { useSiteScreens } from '../../-hooks/site-screens';
 import { useProjectImages } from '../assets/project-images';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
+import { PluginIsOff } from '../plugin-screen';
 
 const screenRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/site/$screen',
@@ -32,8 +33,12 @@ export function SiteScreen() {
   const address = useSiteAddress(projectId, partId);
   const images = useProjectImages(projectId);
 
-  if (!project || !shown) {
+  if (!project) {
     return null;
+  }
+
+  if (!shown) {
+    return <PluginIsOff />;
   }
 
   const { plugin, value } = shown;

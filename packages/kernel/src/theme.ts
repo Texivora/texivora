@@ -9,6 +9,11 @@ import {
   pageRadius,
 } from './page-appearance';
 import type { PageDocument, PageLayout, PageNode } from './pages';
+import {
+  type BaseSizeClass,
+  resolveNode,
+  sizeClassOrder,
+} from './size-classes';
 import { isTokenRef, type TokenRef, tokenId } from './tokens';
 
 type FontWeight = z.infer<typeof pageFontWeight>;
@@ -389,21 +394,29 @@ export function tokenUses(document: PageDocument) {
  * The fonts that an element names itself and is drawn in. It keeps the one it
  * had when it gets a text style, which `typography` then puts first.
  */
-function ownFonts(node: PageNode, theme: Pick<ProjectTheme, 'textStyles'>) {
+function ownFonts(
+  node: PageNode,
+  { textStyles }: Pick<ProjectTheme, 'textStyles'>,
+  base: BaseSizeClass,
+) {
   const hasStyle = (appearance: PageAppearance | undefined) =>
-    theme.textStyles.some(({ id }) => id === appearance?.textStyle?.token);
+    textStyles.some(({ id }) => id === appearance?.textStyle?.token);
 
-  // What a size class or a state changes goes on top of this one.
-  if (hasStyle(node.appearance)) {
-    return [];
-  }
+  return sizeClassOrder(base).flatMap((size) => {
+    const { appearance } = resolveNode(node, size, base);
 
-  return [
-    node.appearance,
-    ...overridesOf(node).map((override) => override?.appearance),
-  ].map((appearance) =>
-    hasStyle(appearance) ? undefined : appearance?.fontFamily,
-  );
+    // What a state changes goes on top of this one.
+    if (hasStyle(appearance)) {
+      return [];
+    }
+
+    return [
+      appearance,
+      ...Object.values(node.stateOverrides ?? {}).map(
+        (override) => override?.appearance,
+      ),
+    ].map((shown) => (hasStyle(shown) ? undefined : shown?.fontFamily));
+  });
 }
 
 /**
@@ -414,6 +427,7 @@ function ownFonts(node: PageNode, theme: Pick<ProjectTheme, 'textStyles'>) {
 export function drawnFonts(
   documents: readonly PageDocument[],
   theme: Pick<ProjectTheme, 'textStyles'>,
+  base: BaseSizeClass,
 ) {
   const used = new Set(
     documents.flatMap((document) => [...tokenUses(document)]),
@@ -421,7 +435,7 @@ export function drawnFonts(
 
   const families = [
     ...documents.flatMap((document) =>
-      document.nodes.flatMap((node) => ownFonts(node, theme)),
+      document.nodes.flatMap((node) => ownFonts(node, theme, base)),
     ),
     ...theme.textStyles
       .filter(({ id }) => used.has(id))

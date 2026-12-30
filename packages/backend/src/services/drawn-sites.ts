@@ -1,6 +1,7 @@
 import {
   AccessDeniedError,
   assignSlugs,
+  baseSizeClass,
   drawnFonts,
   expandCopies,
   homePageId,
@@ -188,7 +189,8 @@ const makeDrawnSites = Effect.gen(function* () {
       answer: fontAnswer,
     } = yield* fontsService.filesOf(
       project,
-      drawnFonts(documents, theme.theme),
+      // Only web apps are published, and they are designed for desktops.
+      drawnFonts(documents, theme.theme, baseSizeClass('web')),
     );
     const actions = yield* pluginActions.readActions(project.id, documents);
     const actionless = pages.filter((_, index) =>

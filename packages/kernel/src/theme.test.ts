@@ -180,14 +180,25 @@ describe('project theme', () => {
       compact: { appearance: { textStyle: { token: 'tok_text_body' } } },
     };
     // The other sizes still have the element's own.
-    expect(drawnFonts([document], theme)).toEqual(['Mine', 'Lora, serif']);
+    expect(drawnFonts([document], theme, 'expanded')).toEqual([
+      'Mine',
+      'Lora, serif',
+    ]);
+
+    // A phone has the text style of a tablet, so not a font of its own.
+    root.appearance = {};
+    root.overrides = {
+      medium: { appearance: { textStyle: { token: 'tok_text_body' } } },
+      compact: { appearance: { fontFamily: 'Mine' } },
+    };
+    expect(drawnFonts([document], theme, 'expanded')).toEqual(['Lora, serif']);
 
     root.appearance = {
       fontFamily: 'Mine',
       textStyle: { token: 'tok_text_body' },
     };
     root.overrides = { compact: { appearance: { fontFamily: 'Also mine' } } };
-    expect(drawnFonts([document], theme)).toEqual(['Lora, serif']);
+    expect(drawnFonts([document], theme, 'expanded')).toEqual(['Lora, serif']);
   });
 
   it('counts a token of the wrong kind for its field as missing', () => {

@@ -105,8 +105,13 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   // It is the project's, not only this screen's.
   await page.reload();
   await waitForHydration(page);
-  await detail.getByRole('button', { name: 'Remove Harbor' }).click();
-  await expect(
-    detail.getByRole('button', { name: 'Install Harbor' }),
-  ).toBeVisible();
+  // This part of the page can take clicks later than Studio itself.
+  await expect(async () => {
+    await detail
+      .getByRole('button', { name: 'Remove Harbor' })
+      .click({ timeout: 1000 });
+    await expect(
+      detail.getByRole('button', { name: 'Install Harbor' }),
+    ).toBeVisible({ timeout: 5000 });
+  }).toPass();
 });

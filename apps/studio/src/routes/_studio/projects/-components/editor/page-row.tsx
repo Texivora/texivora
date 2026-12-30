@@ -31,7 +31,12 @@ export function PageRow({
   const { pageId } = useParams({ strict: false });
   const { component } = useSearch({ strict: false });
   const router = useRouter();
-  const href = `/projects/${projectId}/apps/${partId}/pages/${page.id}`;
+  // With the canvas view that is chosen now.
+  const { href } = router.buildLocation({
+    to: '/projects/$projectId/apps/$partId/pages/$pageId',
+    params: { projectId, partId, pageId: page.id },
+    search: {},
+  });
 
   return (
     <ContextMenu>
@@ -40,14 +45,7 @@ export function PageRow({
           <SidebarItem
             label={page.name}
             icon='file'
-            // With the canvas view that is chosen now.
-            href={
-              router.buildLocation({
-                to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                params: { projectId, partId, pageId: page.id },
-                search: {},
-              }).href
-            }
+            href={href}
             isActive={page.id === pageId}
           />
           <PageMarks pageId={page.id} />
