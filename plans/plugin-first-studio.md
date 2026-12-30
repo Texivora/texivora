@@ -178,10 +178,10 @@ What `contributes` puts in a placeholder says who gives the props:
 
 ### Styling a component
 
-UI plugins are kept together in `plugins/ui`, such as `plugins/ui/card`. Each names the parts that a component is made of, and whoever uses it styles them with CSS:
+[UI plugins](#ui-plugins) are kept together in `plugins/ui`, such as `plugins/ui/card`. Each has parts with a name, and whoever uses it styles them with CSS:
 
 ```ts
-card.card({
+card({
   icon: 'folder',
   label: 'Open a project',
   css: {
@@ -204,31 +204,83 @@ card.card({
 - **CSS of plugins by others is limited.** It cannot load files from other sites, which can track people, or cover anything outside its own spot.
 - **Locks read it too.** The core can tell which properties the CSS sets, and so which groups it changes.
 
-### The settings screen, as the first UI plugin
+### UI plugins
 
-SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The panel, its sections, the fields and the bar to save are in one UI plugin, and each screen only fills them.
-
-- **A plugin's own screen can use it in its code,** with things inside, and not only place it somewhere. `componentsOf` in the SDK gives the components of a plugin in `uses`.
-- **Its look comes from the pages that Studio has.** SEO moves onto it first, then Fonts and Permissions.
-
-### The Tabs plugin
-
-A feature describes a screen once, and Tabs makes both the button that opens it and the tab that shows it:
+A UI plugin has a type of its own, `ui`. It is one component, and its definition says what it draws:
 
 ```ts
-contributes: ({ tabs }, own) => [
-  tabs.projectScreens.add({
+export const row = definePlugin({
+  type: 'ui',
+  name: 'Row',
+  props: { label: z.string(), onPress: doneBy() },
+  render: ({ html, props }) =>
+    html.button({
+      part: 'root',
+      onClick: props.onPress,
+      css: 'display: flex; gap: 0.5rem;',
+      children: [html.span({ part: 'label', children: props.label })],
+    }),
+});
+
+export const sidebarItem = definePlugin({
+  type: 'ui',
+  name: 'Sidebar item',
+  uses: { row },
+  props: { label: z.string(), onPress: doneBy() },
+  render: ({ row, props }) =>
+    row({
+      label: props.label,
+      onPress: props.onPress,
+      css: { root: 'border-radius: 0.75rem;' },
+    }),
+});
+```
+
+- **It draws elements, or another UI plugin.** Its parts follow from that, so nobody lists them.
+- **What it draws is kept as plain data.** `render` runs once, with `when` and `each` for what depends on a prop. A UI plugin can then be stored, compared and drawn without running its code.
+- **Only elements and attributes that run nothing are there,** and a link can't run code either.
+- **One that needs state or a library leaves out `render`,** such as a dialog or something to drag. Code draws it.
+- **All of ours are made from Base,** in `plugins/ui/base`: a surface, a row, text, an icon, a heading and a stack. A change there changes all of Studio.
+
+### Components that take components
+
+Most of Studio is a component around another one, so a component can be a value:
+
+- **A prop can be a component,** which says what it needs, such as an action and whether it is active.
+- **Some of the props can be filled in,** and the rest left for whoever draws it: `sidebarItem.with({ label: 'Theme' })`.
+- **An action can be given with its input,** such as `tabs.open.with({ screen: 'theme' })`, for a button that takes one without any.
+
+### The settings screen
+
+SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The panel, its sections, the fields and the bar to save are UI plugins, and each screen only fills them.
+
+- **A plugin's own screen can use them in its code,** with things inside, and not only place them somewhere.
+- **Their look comes from the pages that Studio has.** SEO moves onto them first, then Fonts and Permissions.
+
+### The sidebar and tabs
+
+Three plugins, of which the first two know nothing of each other:
+
+- **Sidebar** has a placeholder for each group, such as `design`, and the order in them. Its parts are UI plugins of their own: the item, the group, the search, the header and the footer. Anyone can use them elsewhere.
+- **Tabs** has the screens, and what opens, closes and reopens them. A screen does not need anything in the sidebar: a page or a collection can be one too.
+- **Tab link** joins them. It takes any component that can be pressed and makes it open a tab: a click, a middle click, "Open in new tab", and whether it is the active one.
+
+```ts
+uses: { sidebar, sidebarItem, tabs, tabLink },
+contributes: ({ sidebar, sidebarItem, tabs, tabLink }, own) => [
+  tabs.screens.add({ key: 'theme', title: 'Theme', view: own.themeScreen }),
+  sidebar.design.add({
     key: 'theme',
-    button: { label: 'Theme', icon: 'palette', group: 'design' },
-    tab: { title: 'Theme', view: own.themeScreen },
+    view: tabLink({
+      opens: 'theme',
+      item: sidebarItem.with({ label: 'Theme', icon: 'palette' }),
+    }),
   }),
 ],
 ```
 
-- **Tabs has what every screen does the same way:** a click, a middle click, "Open in new tab", which one is open, and opening one again. No screen has code for it.
-- **Tabs decides the order,** and not the order in which plugins are loaded. What someone arranged by dragging comes first. Otherwise it goes by `group`, of which Tabs has a few, and by label within one. A new plugin joins the end of its group. An entry has no number for its place, as plugins would have to guess each other's.
-- **`button` can be left out.** A page or a collection can be a tab too, without a button of its own in the sidebar.
-- **Neither knows the other.** Tabs does not know which screens there are, and a screen does not know how tabs work.
+- **The sidebar decides the order,** and not the order in which plugins are loaded. What someone arranged by dragging comes first. Otherwise it goes by label within a group, and a new plugin joins the end of its group. An entry has no number for its place, as plugins would have to guess each other's.
+- **No screen has code for tabs,** and Tabs does not know which screens there are.
 
 ### The home screen, as an example
 
@@ -497,11 +549,13 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - They need plugin views in Studio but not roles, so they can go before step 4 if a site needs them sooner.
    - **Done when** a published site has its own favicon, share image and font, and the kernel names none of them.
 6. **Studio's screens as plugins**
-   - First UI plugins, with the [settings screen](#the-settings-screen-as-the-first-ui-plugin) for SEO, Fonts and Permissions.
-   - Then [Tabs](#the-tabs-plugin), because the sidebar and the bar with tabs build on it.
+   - In the SDK: the type for [UI plugins](#ui-plugins).
+   - Then Base, and the [settings screen](#the-settings-screen) for SEO, Fonts and Permissions.
+   - In the SDK: [components that take components](#components-that-take-components).
+   - Then the parts of the sidebar, [Sidebar, Tabs and Tab link](#the-sidebar-and-tabs).
    - Then the empty screen, Studio's layout plugin and the recovery screen, and installing what a plugin uses.
    - The home screen is the first of the others to move. It is small, and has UI, functionality and features in it.
-   - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
+   - Then one at a time: Theme, Assets, Data, the inspector's sections, and the canvas last.
 7. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
 Steps 1 to 4 give the client example. Step 7 is the largest and needs a plan of its own.
