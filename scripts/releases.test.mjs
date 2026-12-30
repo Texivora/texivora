@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkCoverage } from './check-changesets.mjs';
 import { formatChangelogs } from './format-changelogs.mjs';
 import {
+  createReleases,
   planReleaseTags,
   readNotesSince,
   readProjects,
@@ -144,6 +145,38 @@ test('a push that GitHub refuses is tried again, and fails in the end', async ()
     /remote rejected/,
   );
   assert.equal(attempts, 5);
+});
+
+test('releases keep the order of each project, and one that fails stops only its own', async () => {
+  const release = (name, version) => ({ project: { name }, version });
+  const created = [];
+  let waits = 0;
+
+  await assert.rejects(
+    createReleases(
+      [
+        release('a', '1.0.0'),
+        release('a', '1.0.1'),
+        release('a', '1.0.2'),
+        release('b', '2.0.0'),
+        release('b', '2.0.1'),
+      ],
+      async ({ project, version }) => {
+        if (version === '1.0.1') {
+          throw new Error('refused');
+        }
+
+        created.push(`${project.name}@${version}`);
+      },
+      async () => {
+        waits += 1;
+      },
+    ),
+    AggregateError,
+  );
+  assert.deepEqual(created.toSorted(), ['a@1.0.0', 'b@2.0.0', 'b@2.0.1']);
+  assert.ok(created.indexOf('b@2.0.0') < created.indexOf('b@2.0.1'));
+  assert.equal(waits, 4);
 });
 
 test('release notes hold one version only', () => {

@@ -150,6 +150,23 @@ test('only release metadata can reuse an already validated runtime', () => {
     true,
   );
   assert.equal(classify([file, 'pnpm-lock.yaml']), true);
+  const notes = 'apps/studio/release-notes.json';
+
+  for (const [text, isMetadata] of [
+    ['[{"version":"0.2.0","changes":["New"]}]', true],
+    ['[{"version":', false],
+  ]) {
+    assert.equal(
+      isReleaseMetadataOnly(
+        [notes],
+        workspace,
+        () => '[]',
+        () => text,
+      ),
+      isMetadata,
+    );
+  }
+
   assert.equal(classify([]), true);
   assert.equal(classify(undefined), false);
   assert.equal(

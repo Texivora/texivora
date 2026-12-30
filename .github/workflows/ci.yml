@@ -392,10 +392,15 @@ jobs:
         run: |
           git tag --force validated/main "$GITHUB_SHA"
           git push --force origin refs/tags/validated/main
-      - name: Tag and publish released project versions
+      - name: Tag released project versions
+        id: tags
+        run: pnpm release:tag
+      # A release for each version takes minutes, and no deploy waits for them.
+      - name: Start creating their releases
+        if: steps.tags.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm release:tag
+        run: gh workflow run releases.yml --ref main
       - name: Create or update release PR
         id: changesets
         uses: changesets/action@v2.1.2

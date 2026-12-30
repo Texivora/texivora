@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — Releasing takes as long for a large stack as for a small one
+
+- **Every version keeps its tag and its GitHub release.** A stack of 35 pull requests made 445 of them, and creating those one by one held back the deploy for 15 minutes.
+- **Releases are created by a workflow of their own.** The tags are pushed at once before the deploy, and nothing waits for the releases.
+- **They are made as fast as GitHub allows,** beside each other for different projects, and oldest first for each one. A run that stops is continued by the next one.
+- **A version pull request runs no tests again.** It also changes `apps/studio/release-notes.json`, which didn't count as release metadata, so each release ran every test two more times.
+
 ## 2026-12-30 — Plugins bring elements for pages
 
 - **Editor has a placeholder `elements`.** A plugin puts a component of a UI plugin in it, with the props it starts with. **Elements** on the canvas lists them, and the first two are Badge and Callout.
