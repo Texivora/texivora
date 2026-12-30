@@ -20,7 +20,7 @@ The [first plan](plugin-first-studio.md#published-apps) already decided that peo
 
 - **A new plugin, Visitors, has the people of a site.** It has their list in Studio, and says who is asking. Permissions uses it for roles, and knows nothing about signing in.
 - **They have a database of their own,** `texivora-visitors`. Studio and the sites Worker both use it. Each row names its site, and the same email address on two sites is two people.
-- **They sign in with a link by email, and with nothing else at first.** There is no password to leak, to forget or to reset. The link works once, for 15 minutes.
+- **They sign in with a link by email, and with nothing else at first.** There is no password to leak, to forget or to reset. The link works once, for 15 minutes. The write that starts a session is also the one that uses up the link, and it only counts if the link was unused until then. Two uses at the same moment therefore give one session.
 - **The link opens a page with a button.** Programs that check emails open links, and would use it up.
 - **Only people who were added can sign in.** Letting everyone sign up is a setting for later.
 - **The answer is always the same,** whether or not someone was added, so nobody can find out who belongs to a site.
@@ -63,7 +63,7 @@ Each is one stacked pull request and leaves `main` deployable.
 - **Kept apart:** a session, a link and a person of one site do nothing on another one.
 - **Nothing leaks:** for each limit, the HTML, the CSS, the images, the sitemap, an address of an earlier version and the answer to `HEAD` say nothing about it.
 - **Closed by default:** the page is closed if the rules can't be read, and a Worker that doesn't know limited pages can't find one.
-- **Links:** one works once, not after its time, and only on the site it was asked for on.
+- **Links:** one works once, not after its time, and only on the site it was asked for on. Two uses at the same moment start only one session.
 - **One browser journey:** an owner limits a page and adds a client, who signs in and sees it.
 
 ## Risks
