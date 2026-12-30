@@ -106,12 +106,15 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   await page.reload();
   await waitForHydration(page);
   // This part of the page can take clicks later than Studio itself.
+  const remove = detail.getByRole('button', { name: 'Remove Harbor' });
+  const install = detail.getByRole('button', { name: 'Install Harbor' });
+  await expect(remove).toBeVisible();
   await expect(async () => {
-    await detail
-      .getByRole('button', { name: 'Remove Harbor' })
-      .click({ timeout: 1000 });
-    await expect(
-      detail.getByRole('button', { name: 'Install Harbor' }),
-    ).toBeVisible({ timeout: 5000 });
+    // It can be removed by an earlier try that took longer than the check.
+    if (await remove.isVisible()) {
+      await remove.click({ timeout: 1000 });
+    }
+
+    await expect(install).toBeVisible({ timeout: 5000 });
   }).toPass();
 });

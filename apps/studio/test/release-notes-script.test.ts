@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import {
   fallbackChange,
@@ -132,6 +133,28 @@ it('asks once more for the versions without notes', async () => {
     '0.2.0': ['Added sharing'],
   });
   expect(ask.mock.calls[1]?.[0]).toEqual([sharing]);
+});
+
+it('asks again at once after a request that took as long as the wait', async () => {
+  const ask = vi.fn(async () => {
+    await setTimeout(600);
+
+    return {};
+  });
+  // Too little time for the wait to start only after the first request.
+  await limitSummaries(retrySummary(ask, 500), 1_000)([sharing]);
+
+  expect(ask).toHaveBeenCalledTimes(2);
+});
+
+it('says which error came with status 200', async () => {
+  const warn = vi.fn();
+  const request = vi.fn(async () => Response.json({ error: { code: 502 } }));
+
+  expect(
+    await openRouterSummary({ apiKey: 'key', request, warn })([sharing]),
+  ).toEqual({});
+  expect(warn).toHaveBeenCalledWith('The model answered with error 502.');
 });
 
 it('stops asking once its time is up', async () => {
