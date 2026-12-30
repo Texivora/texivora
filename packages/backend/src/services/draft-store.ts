@@ -47,7 +47,9 @@ import { shownPageName } from './saved-pages';
 /** How often a change is made again when another one was saved first. */
 const maximumTries = 3;
 
-const pageChange = z.strictObject({
+// Not strict, as a draft can still have the title and description that pages
+// had of their own before plugins kept them.
+const pageChange = z.object({
   name: pageName,
   // As it is saved, which for a page made for each item says so.
   slug: z

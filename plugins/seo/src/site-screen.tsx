@@ -258,7 +258,9 @@ function SiteForm({
             {(isDefaultValue) => (
               <PanelActions>
                 <p role='status' className='text-xs text-muted-foreground'>
-                  {save.isSuccess && isDefaultValue && 'Saved'}
+                  {save.isSuccess &&
+                    isDefaultValue &&
+                    'Saved. Unless your site publishes by itself, publish it to show this.'}
                 </p>
                 <Button
                   type='submit'
