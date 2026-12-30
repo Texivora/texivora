@@ -204,6 +204,31 @@ card.card({
 - **CSS of plugins by others is limited.** It cannot load files from other sites, which can track people, or cover anything outside its own spot.
 - **Locks read it too.** The core can tell which properties the CSS sets, and so which groups it changes.
 
+### The settings screen, as the first UI plugin
+
+SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The panel, its sections, the fields and the bar to save are in one UI plugin, and each screen only fills them.
+
+- **A plugin's own screen can use it in its code,** with things inside, and not only place it somewhere. `componentsOf` in the SDK gives the components of a plugin in `uses`.
+- **Its look comes from the pages that Studio has.** SEO moves onto it first, then Fonts and Permissions.
+
+### The Tabs plugin
+
+A feature describes a screen once, and Tabs makes both the button that opens it and the tab that shows it:
+
+```ts
+contributes: ({ tabs }, own) => [
+  tabs.projectScreens.add({
+    key: 'theme',
+    button: { label: 'Theme', icon: 'palette' },
+    tab: { title: 'Theme', view: own.themeScreen },
+  }),
+],
+```
+
+- **Tabs has what every screen does the same way:** a click, a middle click, "Open in new tab", which one is open, and opening one again. No screen has code for it.
+- **`button` can be left out.** A page or a collection can be a tab too, without a button of its own in the sidebar.
+- **Neither knows the other.** Tabs does not know which screens there are, and a screen does not know how tabs work.
+
 ### The home screen, as an example
 
 | On the screen                               | What it is                                               | Plugin                            |
@@ -471,8 +496,10 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - They need plugin views in Studio but not roles, so they can go before step 4 if a site needs them sooner.
    - **Done when** a published site has its own favicon, share image and font, and the kernel names none of them.
 6. **Studio's screens as plugins**
-   - First the empty screen, Studio's layout plugin and the recovery screen, with UI plugins and installing what a plugin uses.
-   - The home screen is the first to move. It is small, and has UI, functionality and features in it.
+   - First UI plugins, with the [settings screen](#the-settings-screen-as-the-first-ui-plugin) for SEO, Fonts and Permissions.
+   - Then [Tabs](#the-tabs-plugin), because the sidebar and the bar with tabs build on it.
+   - Then the empty screen, Studio's layout plugin and the recovery screen, and installing what a plugin uses.
+   - The home screen is the first of the others to move. It is small, and has UI, functionality and features in it.
    - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
 7. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
