@@ -31,7 +31,7 @@ An example to build towards: someone makes an app for a client and invites them.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Placeholder**  | A named spot that says what can go in it, such as "actions of an element" or "sections of the inspector". The [components plan](components.md) calls the open spots of a component _slots_, so this plan does not use that word. |
 | **Contribution** | What a plugin puts in a placeholder                                                                                                                                                                                              |
-| **Action**       | Something that can be done, with a name, an input and what it is done to: `pages.edit`                                                                                                                                           |
+| **Action**       | Something that can be done, with a name, an input and what it is done to: `editor.editPages`                                                                                                                                     |
 | **Setting**      | A value that a plugin owns and others may change: the theme's color scheme                                                                                                                                                       |
 | **Component**    | A piece of UI that a plugin offers, such as a card. Other plugins give it its content and what it does.                                                                                                                          |
 | **Rule**         | A role can or can't do an action to something                                                                                                                                                                                    |
@@ -315,12 +315,12 @@ export const permissionsServer = defineServer(permissions, {
 
 A rule names an action that some plugin offers, and what it is about:
 
-| Rule                     | `action`        | `target`   | `parts`    | `allows` |
-| ------------------------ | --------------- | ---------- | ---------- | -------- |
-| Clients can't publish    | `site.publish`  | Everything |            | No       |
-| The footer is locked     | `editor.change` | An element | All        | No       |
-| Only its text can change | `editor.change` | An element | All others | No       |
-| A page is hidden         | `editor.view`   | A page     |            | No       |
+| Rule                     | `action`                | `target`   | `parts`    | `allows` |
+| ------------------------ | ----------------------- | ---------- | ---------- | -------- |
+| Clients can't publish    | `workspace.publishSite` | Everything |            | No       |
+| The footer is locked     | `editor.change`         | An element | All        | No       |
+| Only its text can change | `editor.change`         | An element | All others | No       |
+| A page is hidden         | `editor.view`           | A page     |            | No       |
 
 **Who does what:**
 
@@ -506,5 +506,5 @@ Agreed on 2026-12-28.
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. The core has its checkpoint, where a plugin can take away what someone may do. Next is the list of actions made from what plugins offer. Every operation names its action already, but the kernel has the list of them.
+- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. The core has its checkpoint, where a plugin can take away what someone may do. The list of what people can do comes from the plugins, with a new Workspace plugin beside Editor and Theme. The kernel keeps its own names of them only for the old roles. Next is drawing the views of a plugin in a placeholder, with Updates as the first one to see. Placeholders of Workspace and Editor come with the plugin that first needs each.
 - **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests move into the plugin in step 4.

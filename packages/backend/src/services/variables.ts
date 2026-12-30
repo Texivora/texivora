@@ -153,7 +153,10 @@ const makeVariables = Effect.gen(function* () {
 
   /** The project's variables, for anyone who can read the project. */
   const getVariables = Effect.fnUntraced(function* (projectId: string) {
-    yield* applicationsService.requireApplication(projectId, 'project.view');
+    yield* applicationsService.requireApplication(
+      projectId,
+      'workspace.viewProject',
+    );
 
     return yield* currentVariables(projectId);
   });
@@ -223,7 +226,7 @@ const makeVariables = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'data.edit',
+      'editor.editData',
     );
     const document = yield* parseInput(variablesDocument, input);
     const current = yield* currentVariables(projectId);
@@ -267,7 +270,7 @@ const makeVariables = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'data.edit')} AND coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'editor.editData')} AND coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
           ...writeVariables(db, {
             projectId,

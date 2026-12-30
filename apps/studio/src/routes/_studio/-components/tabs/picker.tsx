@@ -50,14 +50,14 @@ export function StudioCommand() {
   // Projects the account manages, which parts are added to.
   const ownedProjects =
     projects.data?.filter((project) =>
-      roleAllows(project.role, 'project.manage'),
+      roleAllows(project.role, 'workspace.manageProject'),
     ) ?? [];
   // Projects you design with an open app, whose first app new pages are
   // added to.
   const appProjects = (projects.data ?? []).flatMap((project) => {
     const app = selectedApp(project.parts);
 
-    return app && roleAllows(project.role, 'pages.edit')
+    return app && roleAllows(project.role, 'editor.editPages')
       ? [{ ...project, app }]
       : [];
   });

@@ -209,7 +209,7 @@ const listNotes = { kind: 'query', name: 'list', input: { limit: 20 } };
 it('stops what a plugin refuses, for everyone but the owner', async () => {
   const f = await fixture();
   await f.addPage(f.designerId);
-  await f.refuse('pages.edit');
+  await f.refuse('editor.editPages');
   await expect(f.addPage(f.designerId)).rejects.toMatchObject({
     code: 'access_denied',
   });
@@ -225,7 +225,7 @@ it('stops what a plugin refuses, for everyone but the owner', async () => {
 
 it('stops a write when a rule changes after it was checked', async () => {
   const f = await fixture();
-  meanwhile = () => f.refuse('pages.edit');
+  meanwhile = () => f.refuse('editor.editPages');
   await expect(f.addPage(f.designerId)).rejects.toMatchObject({
     code: 'access_denied',
   });
@@ -240,7 +240,7 @@ it('lets only the owner in when the plugin can’t answer', async () => {
 
 it('ignores the plugin once the workspace no longer has it', async () => {
   const f = await fixture();
-  await f.refuse('pages.edit');
+  await f.refuse('editor.editPages');
   await db
     .delete(workspaceInstallations)
     .where(eq(workspaceInstallations.pluginId, guardServer.id));
@@ -311,7 +311,7 @@ it('shows no drafts of live items to who can design but not edit items', async (
   expect((await previewNumber()).changes).toMatchObject([
     { lost: 1, examples: ['Secret'] },
   ]);
-  await f.refuse('items.edit');
+  await f.refuse('editor.editItems');
   await expect(preview('live')).rejects.toMatchObject({
     code: 'access_denied',
   });

@@ -15,7 +15,7 @@ const tab = {
 export function SiteTabs() {
   const { projectId } = projectRoute.useParams();
   const { partId } = useParams({ strict: false });
-  const canManage = useProjectPermission('site.address');
+  const canManage = useProjectPermission('workspace.setSiteAddress');
   const domains = useQuery({
     ...domainsQueryOptions(projectId, partId ?? ''),
     enabled: canManage && !!partId,

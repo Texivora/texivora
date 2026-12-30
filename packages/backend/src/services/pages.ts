@@ -77,7 +77,7 @@ const makePages = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'pages.edit',
+      'editor.editPages',
     );
     const [part] = yield* database.query(() =>
       db
@@ -101,7 +101,7 @@ const makePages = Effect.gen(function* () {
       project,
       actor,
       kind: part.kind,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, 'pages.edit')} AND ${activeAppPart(projectId, partId)}`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, 'editor.editPages')} AND ${activeAppPart(projectId, partId)}`,
     };
   });
 
@@ -154,7 +154,10 @@ const makePages = Effect.gen(function* () {
    */
   const listLinkTargets = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
-    yield* applicationsService.requireApplication(projectId, 'items.edit');
+    yield* applicationsService.requireApplication(
+      projectId,
+      'editor.editItems',
+    );
 
     return yield* database.query(() =>
       db
@@ -178,7 +181,7 @@ const makePages = Effect.gen(function* () {
             inArray(projectParts.kind, [...appPartKinds]),
             isNull(projectParts.archivedAt),
             sql`${pageOrder} = 0`,
-            hasProjectPermission(actor.id, projectId, 'items.edit'),
+            hasProjectPermission(actor.id, projectId, 'editor.editItems'),
           ),
         )
         .orderBy(

@@ -39,7 +39,7 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
 /** What belongs to the whole project, and the releases of its Web apps. */
 export function ResourcesMenu({ project }: { project: Project }) {
   // Only people who work on pages see releases.
-  const apps = roleAllows(project.role, 'site.publish')
+  const apps = roleAllows(project.role, 'workspace.publishSite')
     ? openWebApps(project.parts)
     : [];
   const { partId } = useParams({ strict: false });

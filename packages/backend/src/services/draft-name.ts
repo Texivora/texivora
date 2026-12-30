@@ -23,7 +23,7 @@ const makeDraftName = Effect.gen(function* () {
 
   /** Only who can rename the app in Studio can have an agent do it. */
   const requireOwner = Effect.fnUntraced(function* (projectId: string) {
-    return yield* store.scope(projectId, 'project.manage').pipe(
+    return yield* store.scope(projectId, 'workspace.manageProject').pipe(
       Effect.catchIf(
         (error) => error instanceof AccessDeniedError,
         () => refuse('Only the owner of the workspace can rename an app.'),

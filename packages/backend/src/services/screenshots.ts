@@ -110,7 +110,7 @@ const makeScreenshots = Effect.gen(function* () {
     const operation = 'page.photographed';
 
     yield* commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'pages.edit')} AND ${underHourlyLimit(workspaceId, operation, screenshotsPerHour)}`,
+      sql`${hasProjectPermission(actor.id, projectId, 'editor.editPages')} AND ${underHourlyLimit(workspaceId, operation, screenshotsPerHour)}`,
       [
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
@@ -278,7 +278,7 @@ const makeScreenshots = Effect.gen(function* () {
   ) {
     const project = yield* applications.requireApplication(
       projectId,
-      'pages.edit',
+      'editor.editPages',
     );
     const [part] = page.kind
       ? [page]

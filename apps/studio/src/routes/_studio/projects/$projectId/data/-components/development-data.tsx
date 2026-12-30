@@ -86,7 +86,7 @@ export function DataEnvironmentMenu({
   disabled?: boolean;
 }) {
   const environment = useItemEnvironment();
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
   const navigate = useNavigate();
   const shown = environments.find((item) => item.value === environment)!;
 

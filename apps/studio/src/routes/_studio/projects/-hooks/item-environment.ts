@@ -12,7 +12,7 @@ export function useItemEnvironment(): ItemEnvironment {
     from: '/_studio/projects/$projectId/data',
     shouldThrow: false,
   });
-  const canEditData = useProjectPermission('data.edit');
+  const canEditData = useProjectPermission('editor.editData');
 
   return canEditData && data?.search.env !== 'live' ? 'development' : 'live';
 }
@@ -22,8 +22,8 @@ export function useItemEnvironment(): ItemEnvironment {
  * design, live data content. The server checks every write again.
  */
 export function useCanEditItems(environment: ItemEnvironment) {
-  const canEditData = useProjectPermission('data.edit');
-  const canEdit = useProjectPermission('items.edit');
+  const canEditData = useProjectPermission('editor.editData');
+  const canEdit = useProjectPermission('editor.editItems');
 
   return environment === 'development' ? canEditData : canEdit;
 }

@@ -65,7 +65,7 @@ export function openDrafts(ownerId: string, projectId: string): SQL {
  * project, and changes to one that is there for anyone who designs in it.
  */
 export function openAppDrafts(ownerId: string, projectId: string): SQL {
-  return sql`${openDrafts(ownerId, projectId)} AND (${hasProjectPermission(ownerId, projectId, 'project.manage')} OR (${hasProjectPermission(ownerId, projectId, draftActions)} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
+  return sql`${openDrafts(ownerId, projectId)} AND (${hasProjectPermission(ownerId, projectId, 'workspace.manageProject')} OR (${hasProjectPermission(ownerId, projectId, draftActions)} AND EXISTS (SELECT 1 FROM draft_changes WHERE draft_id = ${drafts}.id AND kind = 'edits')))`;
 }
 
 /**

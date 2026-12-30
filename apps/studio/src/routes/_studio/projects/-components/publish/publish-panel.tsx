@@ -21,7 +21,7 @@ export function PublishPanel({
   partId: string;
 }) {
   const { projectId } = projectRoute.useParams();
-  const canManage = useProjectPermission('site.address');
+  const canManage = useProjectPermission('workspace.setSiteAddress');
   const releases = useQuery(releasesQueryOptions(projectId, partId));
   // Fresh revisions, so a page saved a moment ago counts as a change.
   const pages = useQuery({

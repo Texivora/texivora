@@ -25,10 +25,10 @@ export const Route = createFileRoute(
     ]);
     const project = projects.find(({ id }) => id === projectId);
     const canDesign = project
-      ? roleAllows(project.role, 'plugins.install')
+      ? roleAllows(project.role, 'workspace.installPlugins')
       : false;
     const canManage = project
-      ? roleAllows(project.role, 'project.manage')
+      ? roleAllows(project.role, 'workspace.manageProject')
       : false;
     const found = offeredPlugins(plugins, canDesign).some((plugin) =>
       isPluginAt(plugin, pluginId),

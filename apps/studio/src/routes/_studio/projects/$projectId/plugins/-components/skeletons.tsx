@@ -31,7 +31,7 @@ const icons = Array.from({ length: 6 }, (_, icon) => `icon-${icon}`);
 /** The cards of plugins that are not known yet, for in a `PluginGrid`. */
 export function PluginCardSkeletons({ count }: { count: number }) {
   const row = usePluginPanelOpen();
-  const canDesign = useProjectPermission('plugins.install');
+  const canDesign = useProjectPermission('workspace.installPlugins');
 
   return Array.from({ length: count }, (_, card) => (
     <PluginCardFrame key={`card-${card}`} aria-hidden='true'>
@@ -65,7 +65,7 @@ export function PluginCardSkeletons({ count }: { count: number }) {
 
 /** The page of a plugin while it loads. */
 export function PluginDetailSkeleton() {
-  const canDesign = useProjectPermission('plugins.install');
+  const canDesign = useProjectPermission('workspace.installPlugins');
 
   return (
     <PluginDetail role='status' aria-label='Loading the plugin'>

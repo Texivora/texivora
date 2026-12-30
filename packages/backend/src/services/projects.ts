@@ -137,7 +137,7 @@ const makeProjects = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* legacy.requireApplication(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const [part] = yield* database.query(() =>
       db
@@ -245,7 +245,7 @@ const makeProjects = Effect.gen(function* () {
         : yield* parseInput(partName, input.name);
     const project = yield* legacy.requireApplication(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const owned = ownsWorkspace(actor.id, project.workspaceId);
 
@@ -447,7 +447,7 @@ const makeProjects = Effect.gen(function* () {
         : yield* parseInput(partName, input.name);
     const project = yield* legacy.requireApplication(
       projectId,
-      'project.manage',
+      'workspace.manageProject',
     );
     const [source] = yield* database.query(() =>
       db
@@ -572,7 +572,10 @@ const makeProjects = Effect.gen(function* () {
     canvasView: CanvasView | null,
   ) {
     const actor = yield* Actor;
-    const project = yield* legacy.requireApplication(id, 'project.manage');
+    const project = yield* legacy.requireApplication(
+      id,
+      'workspace.manageProject',
+    );
     yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
       db
         .update(applications)
@@ -589,7 +592,10 @@ const makeProjects = Effect.gen(function* () {
     linkTarget: LinkTarget | null,
   ) {
     const actor = yield* Actor;
-    const project = yield* legacy.requireApplication(id, 'project.manage');
+    const project = yield* legacy.requireApplication(
+      id,
+      'workspace.manageProject',
+    );
     yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
       db
         .update(applications)

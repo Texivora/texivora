@@ -22,7 +22,7 @@ export const detailState = detailFrame.createRenderState({
   state: 'Detail',
   render: function CollectionPage(props, { composables }) {
     const { shown: collection } = useShownCollection();
-    const canEditData = useProjectPermission('data.edit');
+    const canEditData = useProjectPermission('editor.editData');
     const environment = useItemEnvironment();
     const canEdit = useCanEditItems(environment);
 

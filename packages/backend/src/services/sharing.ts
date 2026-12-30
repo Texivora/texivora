@@ -73,7 +73,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'project.share',
+      'workspace.shareProject',
     );
     const recipient = email.toLowerCase();
     // Someone with access changes role from the access list; a second
@@ -192,7 +192,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     yield* applicationsService.requireApplication(
       applicationId,
-      'project.share',
+      'workspace.shareProject',
     );
     const grants = yield* database.query(() =>
       db
@@ -240,7 +240,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'project.share',
+      'workspace.shareProject',
     );
     const recipient = sql`SELECT lower(email) FROM users WHERE id = ${target.userId ?? ''}`;
     yield* database.commit(ownsApplication(actorId, applicationId), [
@@ -282,7 +282,7 @@ const makeSharing = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
-      'project.share',
+      'workspace.shareProject',
     );
     yield* database.commit(
       sql`${ownsApplication(actorId, applicationId)} AND EXISTS (SELECT 1 FROM application_grants WHERE application_id = ${applicationId} AND user_id = ${userId})`,

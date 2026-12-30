@@ -30,7 +30,7 @@ const releasesRoute = getRouteApi(
 export function UnpublishSite() {
   const { projectId, partId } = releasesRoute.useParams();
   const queryClient = useQueryClient();
-  const canPublish = useProjectPermission('site.publish');
+  const canPublish = useProjectPermission('workspace.publishSite');
   const releases = useQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );

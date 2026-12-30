@@ -14,7 +14,7 @@ const tiles = Array.from({ length: 48 }, (_, tile) => `tile-${tile}`);
 
 /** The image library while it loads. */
 export function AssetsSkeleton() {
-  const canEdit = useProjectPermission('images.edit');
+  const canEdit = useProjectPermission('editor.editImages');
 
   return (
     <ProjectPaneSkeleton label='images'>

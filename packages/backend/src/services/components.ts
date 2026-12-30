@@ -68,7 +68,10 @@ const makeComponents = Effect.gen(function* () {
 
   /** The project's components, for anyone who can read the project. */
   const getComponents = Effect.fnUntraced(function* (projectId: string) {
-    yield* applicationsService.requireApplication(projectId, 'project.view');
+    yield* applicationsService.requireApplication(
+      projectId,
+      'workspace.viewProject',
+    );
 
     return yield* currentComponents(projectId);
   });
@@ -101,7 +104,7 @@ const makeComponents = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'components.edit',
+      'editor.editComponents',
     );
     const document = yield* parseInput(componentsDocument, input);
     const current = yield* currentComponents(projectId);
@@ -154,7 +157,7 @@ const makeComponents = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'components.edit')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'editor.editComponents')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
           ...writeComponents(db, {
             projectId,

@@ -103,7 +103,7 @@ const makeAgentSaves = Effect.gen(function* () {
             hasProjectPermission(
               actor.id,
               sql`${applications.id}`,
-              'pages.edit',
+              'editor.editPages',
             ),
           ),
         )

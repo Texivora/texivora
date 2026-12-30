@@ -115,7 +115,7 @@ export const collections = {
     .run(({ projectId, collectionIds }) =>
       Effect.gen(function* () {
         yield* Applications.use((service) =>
-          service.requireApplication(projectId, 'items.edit'),
+          service.requireApplication(projectId, 'editor.editItems'),
         );
 
         return yield* SiteData.use((service) =>

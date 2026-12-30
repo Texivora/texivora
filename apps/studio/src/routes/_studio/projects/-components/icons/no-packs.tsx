@@ -7,7 +7,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 /** Says where icons come from, in a project without a pack. */
 export function NoPacks() {
   const { projectId } = projectRoute.useParams();
-  const canInstall = useProjectPermission('plugins.install');
+  const canInstall = useProjectPermission('workspace.installPlugins');
 
   return (
     <div className='flex flex-col items-center gap-3 py-4 text-center text-sm text-balance text-muted-foreground'>

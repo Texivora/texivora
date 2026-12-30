@@ -51,7 +51,7 @@ const makePluginServers = Effect.gen(function* () {
     const actor = yield* Actor;
     const { workspaceId } = yield* applications.requireApplication(
       projectId,
-      'project.view',
+      'workspace.viewProject',
     );
     const plugin = servers.find(({ id }) => id === pluginId);
     const [installation] = yield* database.query(() =>
@@ -86,7 +86,7 @@ const makePluginServers = Effect.gen(function* () {
     function allowed(kind: CapabilityRequest['kind']) {
       const person =
         kind === 'query'
-          ? hasProjectPermission(actor.id, projectId, 'project.view')
+          ? hasProjectPermission(actor.id, projectId, 'workspace.viewProject')
           : ownsWorkspace(actor.id, workspaceId);
 
       return sql`${person} AND EXISTS (SELECT 1 FROM project_plugins WHERE id = ${scope.installationId} AND application_id = ${projectId} AND plugin_id = ${pluginId}) AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE id = ${scope.installationId} AND enabled = 0)`;
