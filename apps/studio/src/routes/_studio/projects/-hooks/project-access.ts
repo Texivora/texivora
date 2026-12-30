@@ -1,8 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { core } from '@texivora/core-plugin';
 import { allowsActions, type RequiredActions } from '@texivora/kernel';
-import type { CapabilityRef, FeaturePlugin } from '@texivora/plugin-sdk';
-import { actionNameOf } from '../../../../lib/plugins';
+import {
+  type CapabilityRef,
+  type FeaturePlugin,
+  isSamePlugin,
+} from '@texivora/plugin-sdk';
+import type { AskedCapability } from '@texivora/plugin-sdk-react';
+import { useCallback } from 'react';
+import { actionNameOf, builtInId } from '../../../../lib/plugins';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -43,7 +50,24 @@ export function usePermissionIn(projectId: string, actions: RequiredActions) {
   return project ? allowsActions(project.actions, actions) : false;
 }
 
-/** Of what plugins contribute, the things that your role in a project can use. */
+/** Tells plugins which of their queries and actions you can use in a project. */
+export function useAllowsIn(projectId: string) {
+  const projects = useQuery(applicationQueryOptions());
+  const actions = projects.data?.find((item) => item.id === projectId)?.actions;
+
+  return useCallback(
+    ({ plugin, name }: AskedCapability) =>
+      // What the core offers is for everyone.
+      isSamePlugin(plugin, core) ||
+      (actions?.includes(`${builtInId(plugin)}.${name}`) ?? false),
+    [actions],
+  );
+}
+
+/**
+ * Of what plugins contribute, the things that your role can use in a project
+ * that is not the one around it. `useContributions` does that there.
+ */
 export function useAllowedIn<
   Contribution extends {
     plugin: FeaturePlugin;

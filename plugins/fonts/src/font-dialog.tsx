@@ -1,4 +1,5 @@
 import { useDebouncedValue } from '@tanstack/react-pacer';
+import { useAllowed } from '@texivora/plugin-sdk-react';
 import { Button } from '@texivora/ui/components/button';
 import {
   ResponsiveDialog,
@@ -15,7 +16,7 @@ import { SearchInput } from '@texivora/ui/components/search-input';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import type { CatalogFont } from './index';
+import { type CatalogFont, fonts } from './index';
 import { UploadForm } from './upload-form';
 import { reasonOf, useAddedFonts, useAddFont, useCatalog } from './use-fonts';
 
@@ -182,6 +183,7 @@ function Catalog({
   projectId: string;
   onUpload: () => void;
 }) {
+  const canUpload = useAllowed(fonts, 'upload');
   const [search, setSearch] = useState('');
   const [wanted] = useDebouncedValue(search.trim(), { wait: 200 });
 
@@ -190,15 +192,21 @@ function Catalog({
       <ResponsiveDialogHeader>
         <ResponsiveDialogTitle>Add a font</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
-          Open fonts, free for any site. Or{' '}
-          <button
-            type='button'
-            className='cursor-pointer underline underline-offset-4 hover:text-foreground'
-            onClick={onUpload}
-          >
-            upload your own
-          </button>
-          .
+          Open fonts, free for any site.
+          {canUpload && (
+            <>
+              {' '}
+              Or{' '}
+              <button
+                type='button'
+                className='cursor-pointer underline underline-offset-4 hover:text-foreground'
+                onClick={onUpload}
+              >
+                upload your own
+              </button>
+              .
+            </>
+          )}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <div className='max-sm:px-4'>
@@ -233,17 +241,29 @@ export function FontDialog({
   /** The button that opens it. */
   children: ReactNode;
 }) {
-  const [isUploading, setIsUploading] = useState(false);
+  // Someone who can only upload has no use for the catalog.
+  const canAdd = useAllowed(fonts, 'add');
+  const [isOpen, setIsOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(!canAdd);
+
+  /** Back to the catalog, or closed for someone who can't use it. */
+  function leaveUpload() {
+    setIsUploading(!canAdd);
+    setIsOpen(canAdd);
+  }
 
   return (
-    <ResponsiveDialog onOpenChange={() => setIsUploading(false)}>
+    <ResponsiveDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        setIsUploading(!canAdd);
+      }}
+    >
       <ResponsiveDialogTrigger asChild>{children}</ResponsiveDialogTrigger>
       <ResponsiveDialogContent>
         {isUploading ? (
-          <UploadForm
-            projectId={projectId}
-            onDone={() => setIsUploading(false)}
-          />
+          <UploadForm projectId={projectId} onDone={leaveUpload} />
         ) : (
           <Catalog
             projectId={projectId}

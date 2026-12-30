@@ -84,6 +84,7 @@ export const coverage = {
   ],
   'publishing.spec.ts': [
     'plugins/seo/**',
+    'plugins/ui/settings/**',
     'apps/studio/src/routes/_studio/projects/$projectId/-panes/site-screens.tsx',
     'apps/studio/src/routes/_studio/projects/$projectId/apps/$partId/site/**',
     'apps/studio/src/routes/_studio/projects/-components/publish/site-screen.tsx',
@@ -101,6 +102,7 @@ export const coverage = {
   ],
   'theme.spec.ts': [
     'plugins/fonts/**',
+    'plugins/ui/settings/**',
     'apps/studio/src/routes/_studio/projects/-components/theme/plugin-sections.tsx',
     'apps/studio/src/routes/_studio/projects/-components/theme/sortable-row.tsx',
   ],

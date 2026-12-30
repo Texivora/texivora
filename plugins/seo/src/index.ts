@@ -1,6 +1,7 @@
 import { core, describedSite, siteHead } from '@texivora/core-plugin';
 import { editor, pageSettingsProps } from '@texivora/editor-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
+import * as settingsUi from '@texivora/settings-ui-plugin';
 import { siteScreenProps, workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
 
@@ -43,7 +44,7 @@ export const seo = definePlugin({
     description:
       'Gives a site and its pages their own title and share image, and decides if search engines can list them.',
   },
-  uses: { core, editor, workspace },
+  uses: { core, editor, workspace, ...settingsUi },
   queries: {
     site: {
       label: 'See how a site shows elsewhere',

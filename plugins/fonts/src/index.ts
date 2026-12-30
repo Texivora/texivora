@@ -1,5 +1,6 @@
 import { core, font } from '@texivora/core-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
+import * as settingsUi from '@texivora/settings-ui-plugin';
 import { theme } from '@texivora/theme-plugin';
 import { z } from 'zod';
 
@@ -74,7 +75,7 @@ export const fonts = definePlugin({
     description:
       'Adds fonts to a project, from a catalog of open ones or your own files.',
   },
-  uses: { core, theme },
+  uses: { core, theme, ...settingsUi },
   queries: {
     find: {
       label: 'Search the font catalog',
@@ -104,7 +105,7 @@ export const fonts = definePlugin({
     core.fonts.add({ key: 'project', lists: own.all }),
     theme.sections.add({
       key: 'fonts',
-      needs: own.add,
+      needs: own.added,
       title: 'Fonts',
       view: own.section,
     }),

@@ -253,10 +253,10 @@ Most of Studio is a component around another one, so a component can be a value:
 
 ### The settings screen
 
-SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The panel, its sections, the fields and the bar to save are UI plugins, and each screen only fills them.
+SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The two sides, the sections, the fields and the bar to save are UI plugins in `plugins/ui/settings`, and each screen only fills them.
 
 - **A plugin's own screen can use them in its code,** with things inside, and not only place them somewhere.
-- **Their look comes from the pages that Studio has.** SEO moves onto them first, then Fonts and Permissions.
+- **Their look comes from the pages that Studio has.** SEO and Fonts use them. Permissions waits until the pages of the settings move, as its section has to look like the others there.
 
 ### The sidebar and tabs
 
@@ -551,7 +551,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - **Done when** a published site has its own favicon, share image and font, and the kernel names none of them.
 6. **Studio's screens as plugins**
    - In the SDK: the type for [UI plugins](#ui-plugins).
-   - Then Base, and the [settings screen](#the-settings-screen) for SEO, Fonts and Permissions.
+   - Then Base, and the [settings screen](#the-settings-screen) for SEO and Fonts.
    - In the SDK: [components that take components](#components-that-take-components).
    - Then the parts of the sidebar, [Sidebar, Tabs and Tab link](#the-sidebar-and-tabs).
    - Then the empty screen, Studio's layout plugin and the recovery screen, and installing what a plugin uses.
@@ -601,4 +601,5 @@ Agreed on 2026-12-28.
 - **Step 3 is built,** apart from picking an element in the devtools, which is left for later. The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. The core has its checkpoint, where plugins decide what someone may do. The list of what people can do comes from the plugins, with a new Workspace plugin beside Editor and Theme. Studio draws the views that plugins put in its placeholders. Updates is the first one, at the bottom of the settings and in the bar on the left. Placeholders of Workspace and Editor come with the plugin that first needs each. A view can use the queries and actions of every plugin in its `uses`, and the devtools show the plugins of a page during development. Plugins are defined with plain objects, and each has its own errors. Plugins that projects can install get their versions from what changed in them.
 - **Step 4 is built.** Roles are in `plugins/permissions`, and a workspace can make its own. The kernel, the backend and Studio have none anymore, so without that folder only the owner gets in. What a role allows is in its own row, because it is about no element or page. The owner can also lock elements, or some groups of their properties, which is the table of rules. The same table has which pages and elements are hidden from a role.
 - **Step 5 is built.** The core has a placeholder for the head of a site, and `plugins/seo` answers it with a title, a description, an icon, a share image and whether search engines may list the site. Its screen is beside the releases of a site, through a placeholder of the Workspace plugin. Each page has its own title, description and share image, which the plugin keeps in the page through the placeholder `pageSettings` of the Editor plugin. Taking these from the fields of a collection is left. The core also has a placeholder for fonts, and `plugins/fonts` fills it with what every device has, open fonts from a catalog and uploaded files. Its part of the Theme page is the first thing in the placeholder `sections` of the Theme plugin.
+- **Step 6 is under way.** The SDK has UI plugins, and components that take components. Base is in `plugins/ui/base`, so far with a stack, a surface, a heading and text: a row and an icon come with the sidebar. The settings screen is made from it, and SEO and Fonts from that. Each button of Fonts now shows only to people who can use it.
 - **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests moved into the plugin in step 4.

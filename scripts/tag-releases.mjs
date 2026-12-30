@@ -3,8 +3,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
+/** The folders that have the projects of the workspace. */
+export const projectFolders = ['apps', 'packages', 'plugins', 'plugins/ui'];
+
 export function readProjects(root = new URL('../', import.meta.url)) {
-  return ['apps', 'packages', 'plugins']
+  return projectFolders
     .filter((group) => existsSync(new URL(`${group}/`, root)))
     .flatMap((group) =>
       readdirSync(new URL(`${group}/`, root), { withFileTypes: true })

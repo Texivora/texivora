@@ -28,17 +28,17 @@ function useLock({ projectId, target, action }: Target) {
 
 /** Chooses what others have to leave as it is. */
 export function ElementLock({
-  parts,
+  elementParts,
   onBeforeChange,
   ...about
 }: Target & {
-  parts: { name: string; label: string }[];
+  elementParts: { name: string; label: string }[];
   onBeforeChange: () => Promise<void>;
 }) {
   const id = useId();
   const { lock, rule } = useLock(about);
   const change = useRuleChange(about.projectId);
-  const names = parts.map(({ name }) => name);
+  const names = elementParts.map(({ name }) => name);
   const isWhole = rule?.parts.length === 0;
   const locked = isWhole ? names : (rule?.parts ?? []);
   const title = rule ? 'Change lock' : 'Lock element';
@@ -86,7 +86,7 @@ export function ElementLock({
           Everything
         </Label>
         <div className='grid gap-2.5 pl-6'>
-          {parts.map(({ name, label }) => (
+          {elementParts.map(({ name, label }) => (
             <Label
               key={name}
               htmlFor={`${id}-${name}`}
