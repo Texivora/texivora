@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { PluginView } from '@texivora/plugin-sdk-react';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
-import { Skeleton } from '@texivora/ui/components/skeleton';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
 import { type ReactNode, useState } from 'react';
 import {
@@ -14,37 +12,20 @@ import { assetUrl } from '../../-utils/asset-files';
 import { releasesQueryOptions, siteUrl } from '../../-utils/releases';
 import { AssetPicker } from '../assets/picker';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
-import { SiteSection } from '../site-section';
 
 const screenRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/site/$screen',
 );
 
-const rows = ['w-12', 'w-24', 'w-16', 'w-20'];
-
-/** A screen while its plugin loads. What is in it is up to the plugin. */
+/** The whole screen is up to its plugin, so nothing of it shows before that. */
 function ContentSkeleton() {
-  return (
-    <SettingsGroup aria-hidden='true'>
-      {rows.map((width) => (
-        <SettingsRow key={width}>
-          <div className='space-y-2'>
-            <Skeleton className={`h-3.5 ${width}`} />
-            <Skeleton className='h-3 w-56 max-w-full' />
-          </div>
-          <Skeleton className='h-9 w-full' />
-        </SettingsRow>
-      ))}
-    </SettingsGroup>
-  );
+  return <div aria-hidden='true' className='flex-1' />;
 }
 
 export function SiteScreenSkeleton() {
   return (
     <ProjectPaneSkeleton label='site'>
-      <SiteSection>
-        <ContentSkeleton />
-      </SiteSection>
+      <ContentSkeleton />
     </ProjectPaneSkeleton>
   );
 }
@@ -100,7 +81,10 @@ export function SiteScreen() {
   const { plugin, value } = shown;
 
   return (
-    <SiteSection aria-label={value.title}>
+    <section
+      aria-label={value.title}
+      className='flex min-h-0 flex-1 flex-col text-sm'
+    >
       <PluginView
         // Another site has its own values, so nothing of this one stays.
         key={partId}
@@ -118,8 +102,12 @@ export function SiteScreen() {
           } satisfies SiteScreenProps
         }
         loading={<ContentSkeleton />}
-        failed={<p role='alert'>This screen can’t be shown right now.</p>}
+        failed={
+          <p role='alert' className='p-4'>
+            This screen can’t be shown right now.
+          </p>
+        }
       />
-    </SiteSection>
+    </section>
   );
 }
