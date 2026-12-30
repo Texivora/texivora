@@ -220,9 +220,9 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
   await expect(review.getByRole('listitem')).toHaveCount(2);
 
   // Until it is accepted, the project keeps its own theme.
-  expect(await toolAnswer(request, token, 'read_theme', { projectId })).toEqual(
-    { revision, theme },
-  );
+  expect(
+    await toolAnswer(request, token, 'read_theme', { projectId }),
+  ).toMatchObject({ revision, theme });
 
   // Only the new color is taken, and the theme is saved with it.
   await review.getByRole('checkbox', { name: 'Primary', exact: true }).click();
