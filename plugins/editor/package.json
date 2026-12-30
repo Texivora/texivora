@@ -1,7 +1,7 @@
 {
   "name": "@texivora/editor-plugin",
   "private": true,
-  "version": "0.9.3",
+  "version": "0.9.4",
   "type": "module",
   "sideEffects": false,
   "exports": {

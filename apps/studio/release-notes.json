@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.138.0",
+    "changes": [
+      "The new Activity screen shows what changed in a project, naming the author and the agent who performed the change."
+    ]
+  },
+  {
+    "version": "0.137.0",
+    "changes": [
+      "You can now recover a page or an entire Activity entry to its previous or updated state."
+    ]
+  },
+  {
+    "version": "0.136.1",
+    "changes": [
+      "Activity names the agent whose theme you accepted.",
+      "It displays the images of a draft you discarded.",
+      "It states when a draft redirected a page to another address.",
+      "A page marked deleted can be recovered from its deletion entry.",
+      "Restoring a theme publishes the sites that use it on their own."
+    ]
+  },
+  {
+    "version": "0.136.0",
+    "changes": [
+      "Opening an Activity entry now shows the before-and-after changes."
+    ]
+  },
+  {
+    "version": "0.135.4",
+    "changes": [
+      "Studio remembers the drafts of agents you accept or discard for the history of future projects."
+    ]
+  },
+  {
     "version": "0.135.3",
     "changes": [
       "Studio shows which plugins will save data before you add an agent-built app.",
@@ -737,27 +771,51 @@
   },
   {
     "version": "0.72.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can connect Claude via claude.ai and its apps, not only Claude Code and Codex.",
+      "If an agent is not yet compatible with Texivora, a page warns you and lists the agents that do work with it."
+    ]
   },
   {
     "version": "0.71.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connected agents can now view a page on phone, tablet, and laptop simultaneously instead of requesting each separately.",
+      "Studio waits for the screenshot browser when busy, so agents don't need to retry."
+    ]
   },
   {
     "version": "0.70.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connected agents can now view your pages and take screenshots as visitors would see them on phone, tablet, or laptop.",
+      "Agents are informed about text that is cut off, overlaps, or is hard to read.",
+      "You can ask agents what to fix on a page or have them try a theme before proposing it."
+    ]
   },
   {
     "version": "0.69.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can now tell your agent what your theme should look like using your own words.",
+      "Describe a look, name a website you like, point to your code, or combine them.",
+      "Agents read real colors, fonts, and corners from websites through Texivora.",
+      "Agents ask for clarification when you leave the prompt open."
+    ]
   },
   {
     "version": "0.68.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connected agents can now read your projects including pages, components, variables, and collections.",
+      "Agents see short outlines with any part available in full.",
+      "Agents get a guide to how Texivora works, so you can ask how a page is built or where content comes from.",
+      "Agents still make no changes without your review."
+    ]
   },
   {
     "version": "0.67.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can now have your agent create themes by choosing \"For your agent\" when importing a theme.",
+      "Paste the prompt into Claude Code or Codex.",
+      "The theme opens for review as soon as your agent finishes."
+    ]
   },
   {
     "version": "0.66.0",

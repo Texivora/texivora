@@ -1,5 +1,12 @@
 # @texivora/home-plugin
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [fb9f772]
+  - @texivora/base-ui-plugin@0.6.2
+
 ## 0.1.3
 
 ### Patch Changes

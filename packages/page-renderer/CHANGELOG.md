@@ -1,5 +1,19 @@
 # @texivora/page-renderer
 
+## 0.24.3
+
+### Patch Changes
+
+- Updated dependencies [fb9f772]
+  - @texivora/kernel@0.70.0
+
+## 0.24.2
+
+### Patch Changes
+
+- Updated dependencies [b1dee7f]
+  - @texivora/kernel@0.69.1
+
 ## 0.24.1
 
 ### Patch Changes
