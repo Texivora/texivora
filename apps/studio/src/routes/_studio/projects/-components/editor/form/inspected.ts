@@ -10,7 +10,7 @@ import {
 import { sizeClassLabels } from '../../../-utils/size-preview';
 import type { SavedElement } from '../../../-utils/tokens';
 import type { SizePreview } from '../canvas/size';
-import type { ElementVisibility } from '../inspector';
+import type { ElementVisibility } from '../inspector-context';
 import type { InspectorSizeClass } from '../override-marker';
 import type { Edits } from './edits';
 import { withNode } from './nodes';

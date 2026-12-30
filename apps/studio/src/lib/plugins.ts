@@ -23,7 +23,7 @@ const views = import.meta.glob<DefinedViews>(
 );
 
 /** Draws a plugin at once if its views were loaded before, unlike `lazy`. */
-function drawnWith(load: () => Promise<DefinedViews>) {
+export function drawnWith(load: () => Promise<DefinedViews>) {
   let loading: Promise<DefinedViews> | undefined;
   let loaded: DefinedViews | undefined;
 

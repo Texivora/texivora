@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — The inspector is made from what plugins put in it
+
+- **Editor has a placeholder `inspectorSections`.** The inspector itself only has the name of the element, its lock and the place for sections. An error in one leaves the others working.
+- **Every section gets every element,** and draws nothing for one that it isn't for. So the inspector knows nothing about which elements have which settings.
+- **They are in the order that their plugin lists them,** and not by their label, as size belongs beside position.
+- **Studio's own sections are one plugin inside Studio** (`apps/studio/src/plugins/inspector-sections`), and read the element from the editor around them. How a plugin from elsewhere reads and changes an element is decided with the first one that needs it.
+- **Only the editor loads their code,** so the other screens are not slower.
+
 ## 2026-12-30 — Data is a screen that a plugin brings
 
 - **It keeps its own routes,** `data` and `data/$collectionId`, as `/projects/$projectId/$screen` has one address per screen. A route says which screen it shows in its `staticData`, and the rest works as for the others.
