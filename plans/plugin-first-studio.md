@@ -219,13 +219,14 @@ A feature describes a screen once, and Tabs makes both the button that opens it 
 contributes: ({ tabs }, own) => [
   tabs.projectScreens.add({
     key: 'theme',
-    button: { label: 'Theme', icon: 'palette' },
+    button: { label: 'Theme', icon: 'palette', group: 'design' },
     tab: { title: 'Theme', view: own.themeScreen },
   }),
 ],
 ```
 
 - **Tabs has what every screen does the same way:** a click, a middle click, "Open in new tab", which one is open, and opening one again. No screen has code for it.
+- **Tabs decides the order,** and not the order in which plugins are loaded. What someone arranged by dragging comes first. Otherwise it goes by `group`, of which Tabs has a few, and by label within one. A new plugin joins the end of its group. An entry has no number for its place, as plugins would have to guess each other's.
 - **`button` can be left out.** A page or a collection can be a tab too, without a button of its own in the sidebar.
 - **Neither knows the other.** Tabs does not know which screens there are, and a screen does not know how tabs work.
 
