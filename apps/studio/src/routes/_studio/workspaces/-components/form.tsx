@@ -1,20 +1,23 @@
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { workspaceInput } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   Field,
-  FieldContent,
-  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
   FieldSet,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
 import { FormActions } from '../../-components/forms/actions';
@@ -24,8 +27,6 @@ import { useSettings } from '../../-settings/use-settings';
 export function WorkspaceForm() {
   const { selected: workspace, isOpen, close } = useSettings();
   const navigate = useNavigate();
-  const Row = isOpen ? SettingsRow : Field;
-  const Group = isOpen ? SettingsGroup : FieldGroup;
 
   function onCancel() {
     if (isOpen) {
@@ -84,37 +85,44 @@ export function WorkspaceForm() {
       }}
     >
       <FieldSet disabled={!isHydrated}>
-        <Group>
-          <form.Field name='name'>
-            {(field) => (
-              <Row data-invalid={field.state.meta.errors.length > 0}>
-                <FieldContent>
-                  <FieldLabel htmlFor='workspace-name'>
+        <form.Field name='name'>
+          {(field) => {
+            const problem = field.state.meta.errors[0]?.message;
+            const input = (
+              <Input
+                id='workspace-name'
+                autoFocus
+                required
+                aria-invalid={Boolean(problem)}
+                maxLength={100}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.target.value)}
+                placeholder='e.g. jfdevelops'
+              />
+            );
+
+            return isOpen ? (
+              <SettingsGroup>
+                <ActionRow>
+                  <ActionRowTitle controlId='workspace-name'>
                     Workspace name
-                  </FieldLabel>
-                  {isOpen && (
-                    <FieldDescription>
-                      The name shown in your workspace switcher and projects.
-                    </FieldDescription>
-                  )}
-                </FieldContent>
-                <div className='space-y-2'>
-                  <Input
-                    id='workspace-name'
-                    autoFocus
-                    required
-                    maxLength={100}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    placeholder='e.g. jfdevelops'
-                  />
-                  <FieldError errors={field.state.meta.errors} />
-                </div>
-              </Row>
-            )}
-          </form.Field>
-        </Group>
+                  </ActionRowTitle>
+                  <ActionRowDescription>
+                    The name shown in your workspace switcher and projects.
+                  </ActionRowDescription>
+                  <ActionRowAction problem={problem}>{input}</ActionRowAction>
+                </ActionRow>
+              </SettingsGroup>
+            ) : (
+              <Field data-invalid={Boolean(problem)}>
+                <FieldLabel htmlFor='workspace-name'>Workspace name</FieldLabel>
+                {input}
+                <FieldError>{problem}</FieldError>
+              </Field>
+            );
+          }}
+        </form.Field>
         {error ? (
           <Alert variant='destructive'>
             <AlertDescription>{error}</AlertDescription>

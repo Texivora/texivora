@@ -1,12 +1,12 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import type { PageDocument, PageNode } from '@texivora/kernel';
 import { Switch } from '@texivora/ui/components/switch';
 import { displayNumber } from '../../-utils/layers';
 import { inputNumber } from '../../-utils/number-input';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { NumberInput } from './number-input';
 import { useStickyRoom } from './sticky-room';
 
@@ -25,9 +25,9 @@ export function StickyRows({
 
   return (
     <>
-      <InspectorRow>
-        <InspectorRowLabel>Stay in view</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Stay in view</ActionRowTitle>
+        <ActionRowAction>
           <Switch
             aria-label='Stay in view'
             checked={Boolean(sticky)}
@@ -36,12 +36,12 @@ export function StickyRows({
               onChange(checked ? { ...rest, sticky: { top: 0 } } : rest);
             }}
           />
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       {sticky && (
-        <InspectorRow>
-          <InspectorRowLabel>From top</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>From top</ActionRowTitle>
+          <ActionRowAction>
             <NumberInput
               aria-label='Distance from top'
               max={10000}
@@ -54,8 +54,8 @@ export function StickyRows({
                 }
               }}
             />
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
       {sticky && !hasRoom && (
         <p role='status' className='pt-1 text-xs text-muted-foreground'>

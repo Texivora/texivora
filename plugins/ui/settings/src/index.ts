@@ -5,9 +5,6 @@ import { z } from 'zod';
 
 const author = 'Texivora';
 
-/** Draws a line above everything in a group but the first. */
-const line = '&:not(:first-child) { border-top: 1px solid var(--border); }';
-
 /**
  * Settings with a preview beside them. In a narrow pane, the preview is below
  * them, and all of it scrolls together.
@@ -156,82 +153,6 @@ export const SettingsGroup = definePlugin({
     }),
 });
 
-const labelCss =
-  'font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; width: fit-content;';
-
-/** One setting: what it is called and for, beside what changes it. */
-export const SettingsField = definePlugin({
-  type: 'ui',
-  name: 'Settings field',
-  author,
-  uses: { stack: Stack, surface: Surface, text: Text },
-  props: {
-    label: z.string(),
-    hint: z.string().optional(),
-    /** The ID of the control, for one that the label belongs to. */
-    controlId: z.string().optional(),
-    problem: z.string().optional(),
-  },
-  children: true,
-  render: ({ html, stack, surface, text, props, children }) =>
-    surface({
-      part: 'root',
-      css: {
-        root: `
-          display: grid;
-          gap: 0.5rem 1.5rem;
-          padding: 0.75rem;
-          ${line}
-
-          @container (width >= 32rem) {
-            grid-template-columns: minmax(0, 1fr) minmax(12rem, 20rem);
-          }
-        `,
-      },
-      children: [
-        stack({
-          gap: 'small',
-          children: [
-            when(
-              props.controlId,
-              html.label({
-                part: 'label',
-                htmlFor: props.controlId,
-                css: labelCss,
-                children: props.label,
-              }),
-              html.span({
-                part: 'label',
-                css: labelCss,
-                children: props.label,
-              }),
-            ),
-            when(props.hint, (hint) =>
-              text({ size: 'small', tone: 'muted', content: hint }),
-            ),
-          ],
-        }),
-        stack({
-          part: 'control',
-          gap: 'small',
-          children: [
-            children,
-            when(props.problem, (problem) =>
-              html.div({
-                role: 'alert',
-                children: text({
-                  size: 'small',
-                  tone: 'problem',
-                  content: problem,
-                }),
-              }),
-            ),
-          ],
-        }),
-      ],
-    }),
-});
-
 /** A list of things that a section has, such as fonts. */
 export const SettingsList = definePlugin({
   type: 'ui',
@@ -251,14 +172,7 @@ export const SettingsItem = definePlugin({
   render: ({ html, children }) =>
     html.li({
       part: 'root',
-      css: `
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        min-height: 3rem;
-        padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-        ${line}
-      `,
+      css: '&:not(:first-child) { border-top: 1px solid var(--border); }',
       children,
     }),
 });

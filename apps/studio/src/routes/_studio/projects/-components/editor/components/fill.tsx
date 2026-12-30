@@ -1,5 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   type Component,
   type ComponentFill,
   type ComponentProp,
@@ -47,11 +52,6 @@ import {
   variableNameFrom,
 } from '../../../-utils/variables';
 import { BarButton } from '../bar-button';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../inspector-row';
 import { ValueDisplayInput } from '../links/display';
 import { NewVariableLink } from '../links/new-variable';
 import { usePageSource } from '../states/source';
@@ -280,9 +280,11 @@ function FilledProp({
   const column = columns.find((item) => item.key === value?.column);
 
   return (
-    <InspectorRow>
-      <InspectorRowLabel title={prop.name}>{prop.name}</InspectorRowLabel>
-      <InspectorRowControl>
+    <ActionRow isSmall>
+      <ActionRowTitle>
+        <span title={prop.name}>{prop.name}</span>
+      </ActionRowTitle>
+      <ActionRowAction>
         <Select
           value={value ? `${columnPrefix}${value.column}` : ''}
           onValueChange={(key) =>
@@ -339,7 +341,7 @@ function FilledProp({
               </PopoverContent>
             </Popover>
           )}
-      </InspectorRowControl>
-    </InspectorRow>
+      </ActionRowAction>
+    </ActionRow>
   );
 }

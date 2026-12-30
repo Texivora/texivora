@@ -4,10 +4,15 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import {
   SettingsGroup,
-  SettingsRow,
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
@@ -208,9 +213,11 @@ export function WorkspaceDetailSettings() {
               {!applications.data.some(
                 (project) => project.workspaceId === workspace.id,
               ) && (
-                <p className='p-4 text-sm text-muted-foreground'>
-                  No projects in this workspace yet.
-                </p>
+                <ActionRow>
+                  <ActionRowTitle isMuted>
+                    No projects in this workspace yet.
+                  </ActionRowTitle>
+                </ActionRow>
               )}
             </>
           )}
@@ -230,14 +237,12 @@ export function WorkspaceDetailSettings() {
       <SettingsSection aria-labelledby='workspace-danger'>
         <SettingsTitle id='workspace-danger'>Access and deletion</SettingsTitle>
         <SettingsGroup>
-          <SettingsRow>
-            <div className='space-y-1'>
-              <h4 className='text-sm font-medium'>Delete workspace</h4>
-              <p className='text-sm text-muted-foreground'>
-                Revoke access to this workspace and all its projects.
-              </p>
-            </div>
-            <div className='flex sm:justify-end'>
+          <ActionRow>
+            <ActionRowTitle>Delete workspace</ActionRowTitle>
+            <ActionRowDescription>
+              Revoke access to this workspace and all its projects.
+            </ActionRowDescription>
+            <ActionRowAction>
               <Button variant='destructive' asChild>
                 <Link
                   to='/workspaces/$workspaceId'
@@ -248,8 +253,8 @@ export function WorkspaceDetailSettings() {
                   Delete workspace
                 </Link>
               </Button>
-            </div>
-          </SettingsRow>
+            </ActionRowAction>
+          </ActionRow>
         </SettingsGroup>
       </SettingsSection>
     </>

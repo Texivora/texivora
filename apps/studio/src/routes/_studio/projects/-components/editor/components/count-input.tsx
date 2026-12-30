@@ -1,9 +1,9 @@
-import { inputNumber } from '../../../-utils/number-input';
 import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../inspector-row';
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import { inputNumber } from '../../../-utils/number-input';
 import { NumberInput } from '../number-input';
 
 /** A labelled whole number of at least one; empty means no set number. */
@@ -24,9 +24,9 @@ export function CountInput({
   onChange: (value: number | undefined) => void;
 }) {
   return (
-    <InspectorRow>
-      <InspectorRowLabel>{label}</InspectorRowLabel>
-      <InspectorRowControl>
+    <ActionRow isSmall>
+      <ActionRowTitle>{label}</ActionRowTitle>
+      <ActionRowAction>
         <NumberInput
           aria-label={label}
           min={1}
@@ -44,7 +44,7 @@ export function CountInput({
             }
           }}
         />
-      </InspectorRowControl>
-    </InspectorRow>
+      </ActionRowAction>
+    </ActionRow>
   );
 }

@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   type PageLayout,
   type PageNode,
   paddingValue,
@@ -15,11 +20,6 @@ import { ArrowDown, ArrowRight, MousePointer2, Scan } from 'lucide-react';
 import { useState } from 'react';
 import { AlignmentGrid, AlignmentGridCell } from './alignment-grid';
 import { useCanvasTheme } from './canvas/theme';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { OverrideMarker } from './override-marker';
 import { SpacingInput } from './size';
@@ -132,9 +132,9 @@ export function LayoutInspector({
         <InspectorSectionTitle>Layout</InspectorSectionTitle>
         <OverrideMarker group='layout' />
       </div>
-      <InspectorRow>
-        <InspectorRowLabel>Direction</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Direction</ActionRowTitle>
+        <ActionRowAction>
           <RadioGroup
             aria-label='Layout direction'
             value={layout.direction}
@@ -179,20 +179,20 @@ export function LayoutInspector({
               <ArrowRight className='size-3.5' />
             </RadioGroupItem>
           </RadioGroup>
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       {node.parentId !== null && (
-        <InspectorRow>
-          <InspectorRowLabel>Scroll contents</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Scroll contents</ActionRowTitle>
+          <ActionRowAction>
             <Switch
               aria-label='Scroll contents'
               checked={layout.scroll === true}
               disabled={disabled}
               onCheckedChange={(scroll) => change({ scroll })}
             />
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
       {layout.scroll && node.height.mode === 'hug' && (
         <p className='text-xs text-muted-foreground'>
@@ -202,9 +202,9 @@ export function LayoutInspector({
       )}
       {stack && (
         <>
-          <InspectorRow className='items-start py-1'>
-            <InspectorRowLabel className='pt-1'>Alignment</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Alignment</ActionRowTitle>
+            <ActionRowAction>
               <AlignmentGrid aria-label='Alignment'>
                 {places.map((row) =>
                   places.map((column) => {
@@ -229,11 +229,11 @@ export function LayoutInspector({
                   }),
                 )}
               </AlignmentGrid>
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Space between</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Space between</ActionRowTitle>
+            <ActionRowAction>
               <Switch
                 aria-label='Space between'
                 checked={spaced}
@@ -242,11 +242,11 @@ export function LayoutInspector({
                   change({ justify: checked ? 'space-between' : 'start' })
                 }
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Stretch children</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Stretch children</ActionRowTitle>
+            <ActionRowAction>
               <Switch
                 aria-label='Stretch children'
                 checked={stretched}
@@ -257,11 +257,11 @@ export function LayoutInspector({
                     : change({ align: checked ? 'stretch' : 'start' })
                 }
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Gap</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Gap</ActionRowTitle>
+            <ActionRowAction>
               <TokenField
                 label='Gap'
                 value={layout.gap}
@@ -278,24 +278,24 @@ export function LayoutInspector({
                   onChange={(gap) => change({ gap })}
                 />
               </TokenField>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           {layout.direction === 'horizontal' && (
-            <InspectorRow>
-              <InspectorRowLabel>Wrap</InspectorRowLabel>
-              <InspectorRowControl>
+            <ActionRow isSmall>
+              <ActionRowTitle>Wrap</ActionRowTitle>
+              <ActionRowAction>
                 <Switch
                   aria-label='Wrap'
                   checked={layout.wrap}
                   disabled={disabled}
                   onCheckedChange={(wrap) => change({ wrap })}
                 />
-              </InspectorRowControl>
-            </InspectorRow>
+              </ActionRowAction>
+            </ActionRow>
           )}
-          <InspectorRow>
-            <InspectorRowLabel>Padding</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Padding</ActionRowTitle>
+            <ActionRowAction>
               {!perSide && (
                 <TokenField
                   label='Padding'
@@ -330,13 +330,15 @@ export function LayoutInspector({
               >
                 <Scan className='size-3.5' />
               </Button>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           {perSide &&
             sides.map(([side, label]) => (
-              <InspectorRow key={side}>
-                <InspectorRowLabel className='pl-3'>{label}</InspectorRowLabel>
-                <InspectorRowControl>
+              <ActionRow isSmall key={side}>
+                <ActionRowTitle>
+                  <span className='pl-3'>{label}</span>
+                </ActionRowTitle>
+                <ActionRowAction>
                   <TokenField
                     label={`Padding ${label.toLowerCase()}`}
                     value={layout.padding[side]}
@@ -364,16 +366,16 @@ export function LayoutInspector({
                       }
                     />
                   </TokenField>
-                </InspectorRowControl>
-              </InspectorRow>
+                </ActionRowAction>
+              </ActionRow>
             ))}
         </>
       )}
       {node.parentId === null && (
         <>
-          <InspectorRow>
-            <InspectorRowLabel>Content width</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Content width</ActionRowTitle>
+            <ActionRowAction>
               <SpacingInput
                 label='Content width'
                 value={layout.contentWidth ?? 0}
@@ -381,8 +383,8 @@ export function LayoutInspector({
                   change({ contentWidth: Math.round(value) })
                 }
               />
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           <p className='text-xs text-muted-foreground'>
             The widest the page's content gets, centered on wider screens. 0
             uses the full width.

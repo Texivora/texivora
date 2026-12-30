@@ -1,5 +1,11 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import type { PageSettingsProps } from '@texivora/editor-plugin';
-import { Field, FieldLabel } from '@texivora/ui/components/field';
+import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useId } from 'react';
@@ -9,6 +15,40 @@ import { useSite } from './use-site';
 
 function textOf(value: PageSettingsProps['values'][string] | undefined) {
   return typeof value === 'string' ? value : '';
+}
+
+/** Whether a value is the page's own, and what gives it the site's again. */
+function Inheritance({
+  name,
+  isOwn,
+  onInherit,
+}: {
+  name: string;
+  isOwn: boolean;
+  onInherit: () => void;
+}) {
+  return (
+    <ActionRowDescription>
+      {isOwn ? (
+        <span className='flex items-center justify-between gap-2'>
+          Only for this page
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            aria-label={`Inherit ${name}`}
+            title={`Use the site’s ${name}`}
+            className='h-auto cursor-pointer p-0 text-xs'
+            onClick={onInherit}
+          >
+            Inherit
+          </Button>
+        </span>
+      ) : (
+        'Inherited from the site'
+      )}
+    </ActionRowDescription>
+  );
 }
 
 /** How one page shows elsewhere. What it leaves empty is as its site has it. */
@@ -38,57 +78,70 @@ export function PageSettings({
 
   return (
     <div className='space-y-3'>
-      <Field className='gap-1'>
-        <FieldLabel htmlFor={`${id}-title`} className='text-xs'>
-          Search title
-        </FieldLabel>
-        <Input
-          id={`${id}-title`}
-          value={title}
-          maxLength={100}
-          placeholder={usualTitle}
-          onChange={(event) =>
-            onChange({ ...values, title: event.target.value })
-          }
+      <ActionRow isSmall isStacked>
+        <ActionRowTitle controlId={`${id}-title`}>Search title</ActionRowTitle>
+        <ActionRowAction>
+          <Input
+            id={`${id}-title`}
+            value={title}
+            maxLength={100}
+            placeholder={usualTitle}
+            onChange={(event) =>
+              onChange({ ...values, title: event.target.value })
+            }
+          />
+        </ActionRowAction>
+        <Inheritance
+          name='title'
+          isOwn={title !== ''}
+          onInherit={() => onChange({ ...values, title: '' })}
         />
-      </Field>
-      <Field className='gap-1'>
-        <FieldLabel htmlFor={`${id}-description`} className='text-xs'>
+      </ActionRow>
+      <ActionRow isSmall isStacked>
+        <ActionRowTitle controlId={`${id}-description`}>
           Search description
-        </FieldLabel>
-        <Textarea
-          id={`${id}-description`}
-          value={description}
-          maxLength={300}
-          rows={3}
-          placeholder={usualDescription || 'Uses the site’s description'}
-          onChange={(event) =>
-            onChange({ ...values, description: event.target.value })
-          }
+        </ActionRowTitle>
+        <ActionRowAction>
+          <Textarea
+            id={`${id}-description`}
+            value={description}
+            maxLength={300}
+            rows={3}
+            placeholder={usualDescription || 'Uses the site’s description'}
+            onChange={(event) =>
+              onChange({ ...values, description: event.target.value })
+            }
+          />
+        </ActionRowAction>
+        <Inheritance
+          name='description'
+          isOwn={description !== ''}
+          onInherit={() => onChange({ ...values, description: '' })}
         />
-      </Field>
-      <div className='space-y-1'>
-        <p className='text-xs font-medium'>Share image</p>
-        <div className='flex items-center gap-3'>
+      </ActionRow>
+      <ActionRow isSmall>
+        <ActionRowTitle>Share image</ActionRowTitle>
+        <ActionRowAction>
           <ChosenImage
             src={shownImage ? imageUrl(shownImage) : undefined}
-            className='aspect-[1.91] h-10'
+            className='aspect-[1.91] h-8'
           />
           <ImageButtons
             name='share image'
             value={image || null}
+            isRemovable={false}
             onChange={(assetId) =>
               onChange({ ...values, image: assetId ?? '' })
             }
             imagePicker={imagePicker}
           />
-        </div>
-        {!image && (
-          <p className='text-xs text-muted-foreground'>
-            Links show the site’s share image, unless you choose one.
-          </p>
-        )}
-      </div>
+        </ActionRowAction>
+        <Inheritance
+          name='share image'
+          isOwn={image !== ''}
+          onInherit={() => onChange({ ...values, image: '' })}
+        />
+      </ActionRow>
       <PagePreviews
         title={title.trim() || usualTitle}
         description={description.trim() || usualDescription}

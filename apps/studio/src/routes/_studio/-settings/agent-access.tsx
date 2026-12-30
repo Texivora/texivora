@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { type AgentAccess, agentAccess } from '@texivora/kernel';
 import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@texivora/ui/components/field';
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import { type AgentAccess, agentAccess } from '@texivora/kernel';
 import {
   Select,
   SelectContent,
@@ -12,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 
 const accessTexts: Record<AgentAccess, { label: string; about: string }> = {
   draft: {
@@ -56,12 +57,16 @@ export function AgentAccessSetting({
 
   return (
     <SettingsGroup>
-      <SettingsRow>
-        <FieldContent>
-          <FieldLabel htmlFor={id}>How agents work</FieldLabel>
-          <FieldDescription>{about}</FieldDescription>
-        </FieldContent>
-        <div className='space-y-2'>
+      <ActionRow>
+        <ActionRowTitle controlId={id}>How agents work</ActionRowTitle>
+        <ActionRowDescription>{about}</ActionRowDescription>
+        <ActionRowAction
+          problem={
+            save.isError
+              ? 'Unable to save how agents work. Choose it again to retry.'
+              : undefined
+          }
+        >
           <Select
             value={value ?? inherit}
             disabled={save.isPending}
@@ -83,13 +88,8 @@ export function AgentAccessSetting({
               ))}
             </SelectContent>
           </Select>
-          {save.isError && (
-            <p role='alert' className='text-sm text-destructive'>
-              Unable to save how agents work. Choose it again to retry.
-            </p>
-          )}
-        </div>
-      </SettingsRow>
+        </ActionRowAction>
+      </ActionRow>
     </SettingsGroup>
   );
 }

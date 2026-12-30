@@ -1,4 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { type ImageNode, imageFit } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -10,11 +15,6 @@ import { ImageIcon } from 'lucide-react';
 import { useState } from 'react';
 import { assetUrl } from '../../-utils/asset-files';
 import { AssetPicker } from '../assets/picker';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -66,9 +66,9 @@ export function ImageInspector({
           </Button>
         </AssetPicker>
       </div>
-      <InspectorRow>
-        <InspectorRowLabel>Fit</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Fit</ActionRowTitle>
+        <ActionRowAction>
           <RadioGroup
             aria-label='Image fit'
             value={node.fit}
@@ -93,8 +93,8 @@ export function ImageInspector({
               </RadioGroupItem>
             ))}
           </RadioGroup>
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       <AltText
         key={node.id}
         node={node}

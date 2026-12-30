@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   colorValue,
   type PageDocument,
   type PageHover,
@@ -56,11 +61,6 @@ import { useCanvasTheme } from './canvas/theme';
 import { useComponentDesign } from './components/design';
 import { FontSelect } from './font-select';
 import { useHoverDesign } from './hover-design';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { ActionInput } from './links/action-input';
@@ -268,9 +268,9 @@ export function AppearanceInspector({
               </SegmentedControl>
             )}
           </div>
-          <InspectorRow>
-            <InspectorRowLabel>Fill</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Fill</ActionRowTitle>
+            <ActionRowAction>
               <TokenField
                 label='Fill'
                 value={look?.fill}
@@ -302,12 +302,12 @@ export function AppearanceInspector({
                   </ColorInputContent>
                 </ColorInput>
               </TokenField>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           {!combined && (
-            <InspectorRow>
-              <InspectorRowLabel>{colorLabel}</InspectorRowLabel>
-              <InspectorRowControl>
+            <ActionRow isSmall>
+              <ActionRowTitle>{colorLabel}</ActionRowTitle>
+              <ActionRowAction>
                 <TokenField
                   label={colorLabel}
                   value={look?.color}
@@ -342,13 +342,13 @@ export function AppearanceInspector({
                     </ColorInputContent>
                   </ColorInput>
                 </TokenField>
-              </InspectorRowControl>
-            </InspectorRow>
+              </ActionRowAction>
+            </ActionRow>
           )}
           {!combined && !hovering && (
-            <InspectorRow>
-              <InspectorRowLabel>Corner radius</InspectorRowLabel>
-              <InspectorRowControl>
+            <ActionRow isSmall>
+              <ActionRowTitle>Corner radius</ActionRowTitle>
+              <ActionRowAction>
                 <TokenField
                   label='Corner radius'
                   value={node.appearance?.radius}
@@ -374,12 +374,12 @@ export function AppearanceInspector({
                     }}
                   />
                 </TokenField>
-              </InspectorRowControl>
-            </InspectorRow>
+              </ActionRowAction>
+            </ActionRow>
           )}
-          <InspectorRow>
-            <InspectorRowLabel>Opacity</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Opacity</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 max={100}
                 value={Math.round((look?.opacity ?? 1) * 100)}
@@ -392,11 +392,11 @@ export function AppearanceInspector({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Border width</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Border width</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 max={100}
                 value={look?.borderWidth ?? 0}
@@ -409,11 +409,11 @@ export function AppearanceInspector({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Border color</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Border color</ActionRowTitle>
+            <ActionRowAction>
               <TokenField
                 label='Border color'
                 value={look?.borderColor}
@@ -445,8 +445,8 @@ export function AppearanceInspector({
                   </ColorInputContent>
                 </ColorInput>
               </TokenField>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           {hovering && hasHover(node) && (
             <Button
               type='button'
@@ -465,9 +465,9 @@ export function AppearanceInspector({
         (node.type === 'rectangle' && !combined)) && (
         <InspectorSection>
           <InspectorSectionTitle>Typography</InspectorSectionTitle>
-          <InspectorRow>
-            <InspectorRowLabel>Style</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Style</ActionRowTitle>
+            <ActionRowAction>
               <Select
                 value={node.appearance?.textStyle?.token ?? 'none'}
                 onValueChange={(value) => {
@@ -490,20 +490,20 @@ export function AppearanceInspector({
                   ))}
                 </SelectContent>
               </Select>
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Font</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Font</ActionRowTitle>
+            <ActionRowAction>
               <FontSelect
                 value={type.fontFamily ?? 'sans-serif'}
                 onChange={(fontFamily) => typeChange({ fontFamily })}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Size</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Size</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 aria-label='Font size'
                 min={1}
@@ -520,11 +520,11 @@ export function AppearanceInspector({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Weight</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Weight</ActionRowTitle>
+            <ActionRowAction>
               <Select
                 value={type.fontWeight ?? '400'}
                 onValueChange={(value) => {
@@ -549,11 +549,11 @@ export function AppearanceInspector({
                     ))}
                 </SelectContent>
               </Select>
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Line height</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Line height</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 aria-label='Line height'
                 step={0.1}
@@ -568,11 +568,11 @@ export function AppearanceInspector({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Letter spacing</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Letter spacing</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 aria-label='Letter spacing'
                 min={-100}
@@ -586,11 +586,11 @@ export function AppearanceInspector({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Align</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Align</ActionRowTitle>
+            <ActionRowAction>
               <div className='flex flex-wrap gap-1'>
                 <SegmentedControl
                   aria-label='Text alignment'
@@ -693,8 +693,8 @@ export function AppearanceInspector({
                   </SegmentedControl>
                 )}
               </div>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
         </InspectorSection>
       )}
       {node.parentId !== null && (

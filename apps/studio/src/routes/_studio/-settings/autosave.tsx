@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { defaultAppearance } from '@texivora/kernel';
 import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@texivora/ui/components/field';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import { defaultAppearance } from '@texivora/kernel';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Switch } from '@texivora/ui/components/switch';
 import { saveAppearance } from '../../../server/functions';
 import { appearanceQueryOptions } from '../-utils/appearance';
@@ -24,15 +25,21 @@ export function AutosaveSetting() {
 
   return (
     <SettingsGroup>
-      <SettingsRow>
-        <FieldContent>
-          <FieldLabel htmlFor='autosave'>Autosave</FieldLabel>
-          <FieldDescription id='autosave-description'>
+      <ActionRow>
+        <ActionRowTitle controlId='autosave'>Autosave</ActionRowTitle>
+        <ActionRowDescription>
+          <span id='autosave-description'>
             Save pages and components as you edit them. Autosaved changes go
             live only when you publish.
-          </FieldDescription>
-        </FieldContent>
-        <div className='space-y-2'>
+          </span>
+        </ActionRowDescription>
+        <ActionRowAction
+          problem={
+            save.isError
+              ? 'Unable to change autosave. Please try again.'
+              : undefined
+          }
+        >
           <Switch
             id='autosave'
             aria-describedby='autosave-description'
@@ -40,13 +47,8 @@ export function AutosaveSetting() {
             disabled={save.isPending}
             onCheckedChange={(autosave) => save.mutate(autosave)}
           />
-          {save.isError && (
-            <p role='alert' className='text-sm text-destructive'>
-              Unable to change autosave. Please try again.
-            </p>
-          )}
-        </div>
-      </SettingsRow>
+        </ActionRowAction>
+      </ActionRow>
     </SettingsGroup>
   );
 }

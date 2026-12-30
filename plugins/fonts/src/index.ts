@@ -1,3 +1,4 @@
+import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, font } from '@texivora/core-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 import * as settingsUi from '@texivora/settings-ui-plugin';
@@ -75,7 +76,7 @@ export const fonts = definePlugin({
     description:
       'Adds fonts to a project, from a catalog of open ones or your own files.',
   },
-  uses: { core, theme, ...settingsUi },
+  uses: { core, theme, ...actionRowUi, ...settingsUi },
   queries: {
     find: {
       label: 'Search the font catalog',

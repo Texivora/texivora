@@ -1,3 +1,4 @@
+import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { editor, inspectorSectionProps } from '@texivora/editor-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 
@@ -11,7 +12,7 @@ export const inspectorSections = definePlugin({
   type: 'feature',
   name: 'Inspector sections',
   author: 'Texivora',
-  uses: { editor },
+  uses: { editor, ...actionRowUi },
   components: {
     alignment: section,
     layer: section,

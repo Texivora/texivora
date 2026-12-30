@@ -1,3 +1,8 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { iconTitle } from '@texivora/icons-plugin';
 import type { IconNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
@@ -5,11 +10,6 @@ import { Input } from '@texivora/ui/components/input';
 import { useShownIcon } from '../../-hooks/icon-drawing';
 import { PackIcon } from '../icons/drawing';
 import { IconPicker } from '../icons/picker';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 
 /** Which icon an icon element shows, and what it says to screen readers. */
@@ -51,9 +51,9 @@ export function IconInspector({
           choose another icon before publishing.
         </p>
       )}
-      <InspectorRow>
-        <InspectorRowLabel>Label</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Label</ActionRowTitle>
+        <ActionRowAction>
           <Input
             // Shows the document's label once it changes elsewhere.
             key={`${node.id} ${node.label}`}
@@ -70,8 +70,8 @@ export function IconInspector({
               }
             }}
           />
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       <p className='text-xs text-muted-foreground'>
         For people who can’t see it. Leave it empty if the icon is only
         decoration.

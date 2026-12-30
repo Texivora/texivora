@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   actionLink,
   linkAction,
   type PageAction,
@@ -23,11 +29,6 @@ import {
   usePluginActions,
 } from '../../../-hooks/plugin-actions';
 import { pagesQueryOptions } from '../../../-utils/pages';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../inspector-row';
 import { InspectorSelectTrigger } from '../inspector-select-trigger';
 
 type ActionType = 'none' | 'url' | 'page' | 'plugin';
@@ -98,9 +99,9 @@ export function ActionInput({
 
   return (
     <>
-      <InspectorRow>
-        <InspectorRowLabel>Action</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Action</ActionRowTitle>
+        <ActionRowAction>
           <Select
             value={action?.type === 'plugin' ? pluginActionKey(action) : type}
             onValueChange={(value) => {
@@ -148,8 +149,13 @@ export function ActionInput({
               )}
             </SelectContent>
           </Select>
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+        {pluginAction && (
+          <ActionRowDescription>
+            {pluginAction.description}
+          </ActionRowDescription>
+        )}
+      </ActionRow>
       {type === 'url' && (
         <div className='space-y-1 pt-1'>
           <Input
@@ -175,9 +181,9 @@ export function ActionInput({
         </div>
       )}
       {type === 'page' && (
-        <InspectorRow>
-          <InspectorRowLabel>Page</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Page</ActionRowTitle>
+          <ActionRowAction>
             <Select
               value={target?.id ?? ''}
               onValueChange={(pageId) => onChange({ type: 'navigate', pageId })}
@@ -199,13 +205,8 @@ export function ActionInput({
                 ))}
               </SelectContent>
             </Select>
-          </InspectorRowControl>
-        </InspectorRow>
-      )}
-      {pluginAction && (
-        <p className='text-xs text-muted-foreground'>
-          {pluginAction.description}
-        </p>
+          </ActionRowAction>
+        </ActionRow>
       )}
       {isMissing && (
         <p role='alert' className='text-xs text-destructive'>

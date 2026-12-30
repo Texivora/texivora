@@ -1,16 +1,16 @@
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { applicationInput } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
-import {
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldSet,
-} from '@texivora/ui/components/field';
+import { FieldSet } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -142,16 +142,16 @@ export function ApplicationForm() {
           {!workspaceId && (
             <form.Field name='workspaceId'>
               {(field) => (
-                <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldContent>
-                    <FieldLabel htmlFor='application-workspace'>
-                      Workspace
-                    </FieldLabel>
-                    <FieldDescription>
-                      Choose the workspace that owns this project.
-                    </FieldDescription>
-                  </FieldContent>
-                  <div className='space-y-2'>
+                <ActionRow>
+                  <ActionRowTitle controlId='application-workspace'>
+                    Workspace
+                  </ActionRowTitle>
+                  <ActionRowDescription>
+                    Choose the workspace that owns this project.
+                  </ActionRowDescription>
+                  <ActionRowAction
+                    problem={field.state.meta.errors[0]?.message}
+                  >
                     <Select
                       value={field.state.value}
                       onValueChange={field.handleChange}
@@ -171,26 +171,24 @@ export function ApplicationForm() {
                         ))}
                       </SelectContent>
                     </Select>
-                    <FieldError errors={field.state.meta.errors} />
-                  </div>
-                </SettingsRow>
+                  </ActionRowAction>
+                </ActionRow>
               )}
             </form.Field>
           )}
           <form.Field name='name'>
             {(field) => (
-              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                <FieldContent>
-                  <FieldLabel htmlFor='application-name'>
-                    Project name
-                  </FieldLabel>
-                  <FieldDescription>
-                    The name shown in project navigation and sharing.
-                  </FieldDescription>
-                </FieldContent>
-                <div className='space-y-2'>
+              <ActionRow>
+                <ActionRowTitle controlId='application-name'>
+                  Project name
+                </ActionRowTitle>
+                <ActionRowDescription>
+                  The name shown in project navigation and sharing.
+                </ActionRowDescription>
+                <ActionRowAction problem={field.state.meta.errors[0]?.message}>
                   <Input
                     id='application-name'
+                    aria-invalid={field.state.meta.errors.length > 0}
                     autoFocus
                     required
                     maxLength={100}
@@ -199,59 +197,54 @@ export function ApplicationForm() {
                     onChange={(event) => field.handleChange(event.target.value)}
                     placeholder='e.g. Client website'
                   />
-                  <FieldError errors={field.state.meta.errors} />
-                </div>
-              </SettingsRow>
+                </ActionRowAction>
+              </ActionRow>
             )}
           </form.Field>
           <form.Field name='externalUrl'>
             {(field) => (
-              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                <FieldContent>
-                  <FieldLabel htmlFor='application-url'>
-                    External URL
-                  </FieldLabel>
-                  <FieldDescription>
-                    Connect an existing site by its public address.
-                  </FieldDescription>
-                </FieldContent>
-                <div className='space-y-2'>
+              <ActionRow>
+                <ActionRowTitle controlId='application-url'>
+                  External URL
+                </ActionRowTitle>
+                <ActionRowDescription>
+                  Connect an existing site by its public address.
+                </ActionRowDescription>
+                <ActionRowAction problem={field.state.meta.errors[0]?.message}>
                   <Input
                     id='application-url'
+                    aria-invalid={field.state.meta.errors.length > 0}
                     type='url'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
                     placeholder='https://example.com'
                   />
-                  <FieldError errors={field.state.meta.errors} />
-                </div>
-              </SettingsRow>
+                </ActionRowAction>
+              </ActionRow>
             )}
           </form.Field>
           <form.Field name='description'>
             {(field) => (
-              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                <FieldContent>
-                  <FieldLabel htmlFor='application-description'>
-                    Description
-                  </FieldLabel>
-                  <FieldDescription>
-                    Describe what this project is for.
-                  </FieldDescription>
-                </FieldContent>
-                <div className='space-y-2'>
+              <ActionRow>
+                <ActionRowTitle controlId='application-description'>
+                  Description
+                </ActionRowTitle>
+                <ActionRowDescription>
+                  Describe what this project is for.
+                </ActionRowDescription>
+                <ActionRowAction problem={field.state.meta.errors[0]?.message}>
                   <Textarea
                     id='application-description'
+                    aria-invalid={field.state.meta.errors.length > 0}
                     maxLength={1000}
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
                     placeholder='What is this project for?'
                   />
-                  <FieldError errors={field.state.meta.errors} />
-                </div>
-              </SettingsRow>
+                </ActionRowAction>
+              </ActionRow>
             )}
           </form.Field>
         </SettingsGroup>

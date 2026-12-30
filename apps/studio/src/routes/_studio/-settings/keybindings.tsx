@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   SettingsGroup,
   SettingsSection,
   SettingsTitle,
@@ -16,13 +21,12 @@ export function KeybindingsSettings() {
             {studioList
               .filter((binding) => binding.scope === scope)
               .map((binding) => (
-                <div
-                  key={`${binding.label}-${binding.key}`}
-                  className='flex items-center justify-between gap-4 p-4 text-sm'
-                >
-                  <span>{binding.label}</span>
-                  <Shortcut hotkey={binding.key} />
-                </div>
+                <ActionRow key={`${binding.label}-${binding.key}`}>
+                  <ActionRowTitle>{binding.label}</ActionRowTitle>
+                  <ActionRowAction>
+                    <Shortcut hotkey={binding.key} />
+                  </ActionRowAction>
+                </ActionRow>
               ))}
           </SettingsGroup>
         </SettingsSection>

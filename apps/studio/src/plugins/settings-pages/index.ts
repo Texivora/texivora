@@ -1,3 +1,4 @@
+import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
 import { studio } from '@texivora/studio-plugin';
 
@@ -6,7 +7,7 @@ export const settingsPages = definePlugin({
   type: 'feature',
   name: 'Settings pages',
   author: 'Texivora',
-  uses: { studio },
+  uses: { studio, ...actionRowUi },
   components: {
     agents: {},
     appearance: {},

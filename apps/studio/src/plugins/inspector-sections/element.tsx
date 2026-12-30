@@ -1,3 +1,9 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { type PageNode, pageNode, shapeOperation } from '@texivora/kernel';
 import { HostContent } from '@texivora/plugin-sdk-react';
 import { Button } from '@texivora/ui/components/button';
@@ -18,11 +24,6 @@ import { ListSection } from '../../routes/_studio/projects/-components/editor/co
 import { IconInspector } from '../../routes/_studio/projects/-components/editor/icon-inspector';
 import { ImageInspector } from '../../routes/_studio/projects/-components/editor/image-inspector';
 import { useInspector } from '../../routes/_studio/projects/-components/editor/inspector-context';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../../routes/_studio/projects/-components/editor/inspector-row';
 import {
   InspectorSection,
   InspectorSectionTitle,
@@ -59,9 +60,9 @@ export function Layer() {
   return (
     <InspectorSection>
       <InspectorSectionTitle>Layer</InspectorSectionTitle>
-      <InspectorRow>
-        <InspectorRowLabel>Name</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Name</ActionRowTitle>
+        <ActionRowAction>
           <Input
             aria-label='Layer name'
             key={node.id}
@@ -74,12 +75,12 @@ export function Layer() {
               onChange({ ...node, name: name || undefined });
             }}
           />
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       {!isRoot && (
-        <InspectorRow>
-          <InspectorRowLabel>Order</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Order</ActionRowTitle>
+          <ActionRowAction>
             <Button
               type='button'
               size='icon-sm'
@@ -127,8 +128,8 @@ export function Layer() {
             >
               <Trash2 />
             </Button>
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
     </InspectorSection>
   );
@@ -146,9 +147,9 @@ export function Shape() {
   return (
     <InspectorSection>
       <InspectorSectionTitle>Shape</InspectorSectionTitle>
-      <InspectorRow>
-        <InspectorRowLabel>Operation</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Operation</ActionRowTitle>
+        <ActionRowAction>
           <Select
             value={operation}
             onValueChange={(value) => {
@@ -179,12 +180,12 @@ export function Shape() {
               })}
             </SelectContent>
           </Select>
-        </InspectorRowControl>
-      </InspectorRow>
-      <p className='pt-1 text-xs text-muted-foreground'>
-        The bottom shape is the base. Ungroup to edit the shapes on their own
-        again.
-      </p>
+        </ActionRowAction>
+        <ActionRowDescription>
+          The bottom shape is the base. Ungroup to edit the shapes on their own
+          again.
+        </ActionRowDescription>
+      </ActionRow>
     </InspectorSection>
   );
 }
@@ -276,9 +277,9 @@ export function Content() {
     <InspectorSection>
       <InspectorSectionTitle>Content</InspectorSectionTitle>
       {node.type === 'text' && (
-        <InspectorRow>
-          <InspectorRowLabel>Style</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Style</ActionRowTitle>
+          <ActionRowAction>
             <RadioGroup
               aria-label='Text style'
               value={node.variant}
@@ -308,8 +309,8 @@ export function Content() {
                 Text
               </RadioGroupItem>
             </RadioGroup>
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
       <TextContent node={node} onChange={onChange} />
     </InspectorSection>

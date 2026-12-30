@@ -1,4 +1,10 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   type PageFrame,
   pageFrame,
   pageFrames,
@@ -20,11 +26,6 @@ import {
   Tablet,
 } from 'lucide-react';
 import { useInspector } from '../../routes/_studio/projects/-components/editor/inspector-context';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../../routes/_studio/projects/-components/editor/inspector-row';
 import {
   InspectorSection,
   InspectorSectionTitle,
@@ -55,21 +56,21 @@ export function Responsive() {
   return (
     <InspectorSection>
       <InspectorSectionTitle>Responsive</InspectorSectionTitle>
-      <InspectorRow>
-        <InspectorRowLabel>Adapt automatically</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Adapt automatically</ActionRowTitle>
+        <ActionRowAction>
           <Switch
             aria-label='Adapt automatically'
             checked={adapt.on}
             onCheckedChange={adapt.onChange}
           />
-        </InspectorRowControl>
-      </InspectorRow>
-      <p className='text-xs text-muted-foreground'>
-        {adapt.on
-          ? 'Rows stack on phones, wide elements fit the screen, and large text and spacing shrink. Changes you make on Tablet or Phone win.'
-          : 'Tablets and phones show this page as designed, scaled to fit, plus any changes you make there.'}
-      </p>
+        </ActionRowAction>
+        <ActionRowDescription>
+          {adapt.on
+            ? 'Rows stack on phones, wide elements fit the screen, and large text and spacing shrink. Changes you make on Tablet or Phone win.'
+            : 'Tablets and phones show this page as designed, scaled to fit, plus any changes you make there.'}
+        </ActionRowDescription>
+      </ActionRow>
     </InspectorSection>
   );
 }
@@ -92,9 +93,9 @@ export function Frame() {
   return (
     <InspectorSection>
       <InspectorSectionTitle>Frame</InspectorSectionTitle>
-      <InspectorRow>
-        <InspectorRowLabel>Device</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Device</ActionRowTitle>
+        <ActionRowAction>
           <Select
             value={frame ?? ''}
             onValueChange={(value) => {
@@ -140,12 +141,12 @@ export function Frame() {
               })}
             </SelectContent>
           </Select>
-        </InspectorRowControl>
-      </InspectorRow>
-      <p className='pt-1 text-xs text-muted-foreground'>
-        The frame is where the design starts. Published pages fill the window,
-        and elements follow it as they are pinned.
-      </p>
+        </ActionRowAction>
+        <ActionRowDescription>
+          The frame is where the design starts. Published pages fill the window,
+          and elements follow it as they are pinned.
+        </ActionRowDescription>
+      </ActionRow>
     </InspectorSection>
   );
 }

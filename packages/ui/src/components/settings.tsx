@@ -1,4 +1,3 @@
-import { Field } from '@texivora/ui/components/field';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
@@ -27,7 +26,7 @@ function SettingsGroup({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot='settings-group'
       className={cn(
-        '@container/settings divide-y overflow-hidden rounded-xl border bg-card/30',
+        'divide-y overflow-hidden rounded-xl border bg-card/30',
         className,
       )}
       {...props}
@@ -35,17 +34,4 @@ function SettingsGroup({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-function SettingsRow({ className, ...props }: ComponentProps<typeof Field>) {
-  return (
-    <Field
-      data-slot='settings-row'
-      className={cn(
-        'grid gap-4 p-4 @lg/settings:grid-cols-[minmax(0,1fr)_minmax(12rem,18rem)] @lg/settings:items-start',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export { SettingsGroup, SettingsRow, SettingsSection, SettingsTitle };
+export { SettingsGroup, SettingsSection, SettingsTitle };

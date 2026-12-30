@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   anchoredPosition,
   type PageDocument,
   type PageNode,
@@ -16,11 +21,6 @@ import {
 import { Switch } from '@texivora/ui/components/switch';
 import { AlignmentBar } from '../../routes/_studio/projects/-components/editor/alignment';
 import { useInspector } from '../../routes/_studio/projects/-components/editor/inspector-context';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../../routes/_studio/projects/-components/editor/inspector-row';
 import {
   InspectorSection,
   InspectorSectionTitle,
@@ -155,9 +155,9 @@ export function Position() {
         <OverrideMarker group='position' />
       </div>
       {inStack && (
-        <InspectorRow>
-          <InspectorRowLabel>Absolute position</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Absolute position</ActionRowTitle>
+          <ActionRowAction>
             <Switch
               aria-label='Absolute position'
               checked={!!node.position}
@@ -184,8 +184,8 @@ export function Position() {
                 }
               }}
             />
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
       {inStack && !node.position && (
         <StickyRows node={node} document={page} onChange={onChange} />
@@ -193,9 +193,9 @@ export function Position() {
       {node.position && (
         <>
           {(['x', 'y'] as const).map((axis) => (
-            <InspectorRow key={axis}>
-              <InspectorRowLabel>{axis.toUpperCase()}</InspectorRowLabel>
-              <InspectorRowControl>
+            <ActionRow isSmall key={axis}>
+              <ActionRowTitle>{axis.toUpperCase()}</ActionRowTitle>
+              <ActionRowAction>
                 <NumberInput
                   aria-label={`Position ${axis.toUpperCase()}`}
                   min={-100000}
@@ -212,12 +212,12 @@ export function Position() {
                     }
                   }}
                 />
-              </InspectorRowControl>
-            </InspectorRow>
+              </ActionRowAction>
+            </ActionRow>
           ))}
-          <InspectorRow>
-            <InspectorRowLabel>Rotation</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Rotation</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 aria-label='Rotation'
                 min={-360}
@@ -232,11 +232,11 @@ export function Position() {
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Pin horizontally</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Pin horizontally</ActionRowTitle>
+            <ActionRowAction>
               <Select
                 value={node.position.horizontal}
                 onValueChange={(value) => {
@@ -265,11 +265,11 @@ export function Position() {
                   ))}
                 </SelectContent>
               </Select>
-            </InspectorRowControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Pin vertically</InspectorRowLabel>
-            <InspectorRowControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Pin vertically</ActionRowTitle>
+            <ActionRowAction>
               <Select
                 value={node.position.vertical}
                 onValueChange={(value) => {
@@ -298,8 +298,8 @@ export function Position() {
                   ))}
                 </SelectContent>
               </Select>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
         </>
       )}
     </InspectorSection>
@@ -319,9 +319,9 @@ export function Size() {
         <InspectorSectionTitle>Size</InspectorSectionTitle>
         <OverrideMarker group='size' />
       </div>
-      <InspectorRow>
-        <InspectorRowLabel>Width</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Width</ActionRowTitle>
+        <ActionRowAction>
           <SizeInput
             label='Width'
             value={node.width}
@@ -329,11 +329,11 @@ export function Size() {
             measure={measured(node.id, 'offsetWidth')}
             onChange={(width) => onChange({ ...node, width })}
           />
-        </InspectorRowControl>
-      </InspectorRow>
-      <InspectorRow>
-        <InspectorRowLabel>Height</InspectorRowLabel>
-        <InspectorRowControl>
+        </ActionRowAction>
+      </ActionRow>
+      <ActionRow isSmall>
+        <ActionRowTitle>Height</ActionRowTitle>
+        <ActionRowAction>
           <SizeInput
             label='Height'
             value={node.height}
@@ -341,8 +341,8 @@ export function Size() {
             measure={measured(node.id, 'offsetHeight')}
             onChange={(height) => onChange({ ...node, height })}
           />
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
     </InspectorSection>
   );
 }

@@ -1,4 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
@@ -12,7 +18,7 @@ import {
 } from '@texivora/ui/components/alert-dialog';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { cn } from '@texivora/ui/lib/utils';
@@ -62,7 +68,7 @@ function MemberAccess({
 function MemberRow({ children }: { children: ReactNode }) {
   return (
     <li>
-      <SettingsRow>{children}</SettingsRow>
+      <ActionRow>{children}</ActionRow>
     </li>
   );
 }
@@ -73,17 +79,15 @@ function MembersSkeleton() {
       <ul aria-hidden='true' className='divide-y'>
         {['w-44', 'w-36'].map((width) => (
           <MemberRow key={width}>
-            <div className='min-w-0'>
-              <div className='flex h-5 items-center'>
-                <Skeleton className={cn('h-3.5', width)} />
-              </div>
-              <div className='flex h-4 items-center'>
-                <Skeleton className='h-3 w-56 max-w-full' />
-              </div>
-            </div>
-            <div className='flex sm:justify-end'>
+            <ActionRowTitle>
+              <Skeleton className={cn('my-0.75 h-3.5', width)} />
+            </ActionRowTitle>
+            <ActionRowDescription>
+              <Skeleton className='my-0.5 h-3 w-56 max-w-full' />
+            </ActionRowDescription>
+            <ActionRowAction>
               <Skeleton className='h-8 w-20' />
-            </div>
+            </ActionRowAction>
           </MemberRow>
         ))}
       </ul>
@@ -177,19 +181,17 @@ export function WorkspaceMembers() {
           <ul className='divide-y'>
             {members.data.map((member) => (
               <MemberRow key={member.id}>
-                <div className='min-w-0'>
-                  <p className='truncate text-sm'>{member.email}</p>
-                  <div className='text-xs text-muted-foreground'>
-                    <MemberAccess workspaceId={workspace.id} member={member} />
-                  </div>
-                </div>
-                <div className='flex sm:justify-end'>
+                <ActionRowTitle>{member.email}</ActionRowTitle>
+                <ActionRowDescription>
+                  <MemberAccess workspaceId={workspace.id} member={member} />
+                </ActionRowDescription>
+                <ActionRowAction>
                   {member.isOwner ? (
                     <Badge variant='secondary'>Owner</Badge>
                   ) : (
                     <RemoveMember member={member} />
                   )}
-                </div>
+                </ActionRowAction>
               </MemberRow>
             ))}
           </ul>
