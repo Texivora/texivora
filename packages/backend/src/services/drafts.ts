@@ -32,6 +32,7 @@ import { Actor } from './actor';
 import { type Applying, readAgentAccess } from './agent-access';
 import { Applications } from './applications';
 import { Checkpoint } from './checkpoint';
+import { closeDraft, closingIn } from './closed-drafts';
 import { Database } from './database';
 import {
   draftChangedAt,
@@ -267,6 +268,10 @@ const makeDrafts = Effect.gen(function* () {
         // The person can discard it in the meantime.
         allowed: sql`${allowed} AND EXISTS (SELECT 1 FROM ${drafts} WHERE ${drafts.id} = ${draftId} AND ${openDrafts(actor.id, projectId)})`,
         statements: [
+          ...closeDraft(
+            db,
+            closingIn(execution, draftId, 'accepted', new Date()),
+          ),
           db.delete(drafts).where(eq(drafts.id, draftId)),
           ...record({
             kind: 'theme',
@@ -419,6 +424,7 @@ const makeDrafts = Effect.gen(function* () {
     }
 
     yield* commit(isInProject(actor.id, projectId), [
+      ...closeDraft(db, closingIn(execution, draftId, 'discarded', new Date())),
       db.delete(drafts).where(theme),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),

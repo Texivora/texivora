@@ -38,6 +38,7 @@ import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { Checkpoint } from './checkpoint';
+import { closeDraft } from './closed-drafts';
 import { Database } from './database';
 import { DraftActions, isOutdated } from './draft-actions';
 import { componentVersion, joinedComponents } from './draft-components';
@@ -1172,7 +1173,7 @@ const makeAppDrafts = Effect.gen(function* () {
       applying?: Applying;
     },
   ) {
-    const { actor, audit, authorized } = yield* scope(
+    const { actor, audit, closing, authorized } = yield* scope(
       projectId,
       'workspace.manageProject',
     );
@@ -1228,6 +1229,12 @@ const makeAppDrafts = Effect.gen(function* () {
       actorId: actor.id,
       now,
     };
+    const closed = closing(draftId, 'accepted', now);
+    const staying = JSON.stringify([
+      ...left,
+      ...actions.map(({ id }) => id),
+      ...(leftOut.length > 0 && draft.redirects ? [draft.redirects.id] : []),
+    ]);
     const [, records] = yield* commit(
       sql`${authorized} AND ${applying?.allowed ?? sql`TRUE`} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${contents.guard}`,
       [
@@ -1237,6 +1244,11 @@ const makeAppDrafts = Effect.gen(function* () {
           kind: 'web',
           name: app.name,
         }),
+        ...closeDraft(
+          db,
+          closed,
+          sql`${draftChanges.resourceId} NOT IN (SELECT value FROM json_each(${staying}))`,
+        ),
         addPages(db, accepted),
         addRevisions(db, accepted),
         ...contents.statements,
@@ -1289,7 +1301,7 @@ const makeAppDrafts = Effect.gen(function* () {
 
     const { failed } =
       chosen.length > 0
-        ? yield* draftActions.run(projectId, draft, chosen, applying)
+        ? yield* draftActions.run(projectId, draft, chosen, closed, applying)
         : { failed: [] };
 
     return {
@@ -1332,9 +1344,10 @@ const makeAppDrafts = Effect.gen(function* () {
     draftId: string,
   ) {
     yield* store.requirePerson;
-    const { audit, authorized } = yield* scope(projectId);
+    const { audit, closing, authorized } = yield* scope(projectId);
     yield* readDraft(projectId, draftId);
     yield* commit(authorized, [
+      ...closeDraft(db, closing(draftId, 'discarded', new Date())),
       db.delete(drafts).where(eq(drafts.id, draftId)),
       audit('app_draft.discarded'),
     ]);

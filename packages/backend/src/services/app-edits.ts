@@ -36,6 +36,7 @@ import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Checkpoint } from './checkpoint';
+import { closeDraft } from './closed-drafts';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
 import { DraftActions, type DraftedAction, isOutdated } from './draft-actions';
@@ -1339,7 +1340,7 @@ const makeAppEdits = Effect.gen(function* () {
       statements = [],
     }: { applying?: Applying; statements?: BatchItem<'sqlite'>[] } = {},
   ) {
-    const { actor, audit, authorized } = yield* scope(projectId);
+    const { actor, audit, closing, authorized } = yield* scope(projectId);
     const {
       draft,
       saved,
@@ -1523,11 +1524,17 @@ const makeAppEdits = Effect.gen(function* () {
     );
     const collectionsUnchanged = sql`NOT EXISTS (SELECT 1 FROM json_each(${edited}) seen JOIN project_collections ON project_collections.id = seen.value ->> '$.id' WHERE project_collections.revision <> seen.value ->> '$.revision')`;
     const kept = JSON.stringify([...leftIds, ...actions.map(({ id }) => id)]);
+    const isGoing = sql`${draftChanges.resourceId} NOT IN (SELECT value FROM json_each(${kept}))`;
+    const closed = closing(draftId, 'accepted', now);
 
     yield* commit(
       sql`${authorized} AND ${applying?.allowed ?? sql`TRUE`} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
+        // Plugins can be all that is accepted, which `run` keeps.
+        ...(count + addedBeside(opened).length > 0
+          ? closeDraft(db, closed, isGoing)
+          : []),
         // Before the pages, so that new ones can take the addresses.
         ...deletion.statements,
         ...changePages(
@@ -1558,7 +1565,7 @@ const makeAppEdits = Effect.gen(function* () {
                 and(
                   eq(draftChanges.draftId, draftId),
                   ne(draftChanges.kind, 'edits'),
-                  sql`${draftChanges.resourceId} NOT IN (SELECT value FROM json_each(${kept}))`,
+                  isGoing,
                 ),
               )
           : db.delete(drafts).where(eq(drafts.id, draftId)),
@@ -1575,7 +1582,13 @@ const makeAppEdits = Effect.gen(function* () {
     yield* draftRemovals.deleteFiles(chosenRemovals);
     const { done, failed } =
       chosenActions.length > 0
-        ? yield* draftActions.run(projectId, draft, chosenActions, applying)
+        ? yield* draftActions.run(
+            projectId,
+            draft,
+            chosenActions,
+            closed,
+            applying,
+          )
         : { done: [], failed: [] };
 
     return {

@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — Drafts are kept once someone decided on them
+
+- **They are copied, and the draft itself still goes.** Everything that opens, changes or lists drafts stays as it is, and a draft that is accepted in parts gets an entry for each time.
+- **What the project remembers anyway is not kept twice.** Pages, components, the theme and variables have all of their revisions, so an entry only names the one it became. Items, collections, redirects and names have none, so it keeps what was there.
+- **Discarded drafts are for one person and for 30 days.** Nobody else saw them, and most are never opened again. Accepted ones stay, as the history of the project.
+
 ## 2026-12-30 — Our plugins are defined with one `definePlugin`
 
 - **What all of our plugins have is said once.** `@texivora/define-plugin` gives a `definePlugin` with Texivora as the author, made with `createDefinePlugin` of the plugin SDK. Developers can make their own in the same way.
