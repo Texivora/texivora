@@ -395,6 +395,7 @@ test('checks are chosen and deploys announced without installed packages', () =>
   try {
     for (const file of [
       'scripts/affected.mjs',
+      'scripts/tag-releases.mjs',
       'scripts/worker-config.mjs',
       'tests/e2e/coverage.mjs',
       'tests/e2e/durations.mjs',

@@ -54,9 +54,10 @@ const drawnFeatures = features.map(({ plugin, path }) => {
  * one changes nothing here. The views load when one is first drawn, or before
  * that with `loadViews`.
  */
-export const includedFeatures: readonly HostedPlugin[] = drawnFeatures.map(
-  ({ plugin, View }) => ({ plugin, ...(View && { View }) }),
-);
+export const includedFeatures = drawnFeatures.map(({ plugin, View }) => ({
+  plugin,
+  ...(View && { View }),
+})) satisfies readonly HostedPlugin[];
 
 /**
  * Loads what draws a plugin, so its own loading state is there at once. Not

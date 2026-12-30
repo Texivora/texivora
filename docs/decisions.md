@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-29 — Interface plugins say what they draw
+
+What screens are made of are plugins too, in `plugins/ui`. SEO had put its own layout together and did not match the other screens, so there is now one set of parts for that.
+
+- **A UI plugin is plain data:** elements, texts and CSS, with conditions on its props. It needs no code of its own, so it can be stored, compared, and drawn by Studio or a site.
+- **It uses plain CSS and not Tailwind.** Tailwind only makes the classes that it finds in our files during a build, and a plugin can be made after that. Whoever uses a part can add CSS to it, which wins, and the SDK refuses CSS that reaches anything else. The colors and rounding come from the variables of the theme.
+- **All of ours are made from Base,** so a change there reaches every screen.
+- **Ours are defined with the React package of the SDK,** where a UI plugin is a React component as well. One definition is then enough for other plugins and for the code of a screen.
+- **Controls stay code for now.** Inputs, buttons and dialogs come from `@texivora/ui`, and go inside the parts.
+- **A screen asks what someone can do.** Studio answers from their role, and leaves out what they can't use. The server still checks every call.
+
 ## 2026-12-29 — Fonts come from plugins, and sites serve them
 
 Text could only use seven fonts that devices have. The Fonts plugin in `plugins/fonts` adds others, and the kernel has no list anymore.

@@ -49,7 +49,9 @@ const pageProps = {
 };
 const elementControlProps = {
   ...elementProps,
-  parts: z.array(z.strictObject({ name: z.string(), label: z.string() })),
+  elementParts: z.array(
+    z.strictObject({ name: z.string(), label: z.string() }),
+  ),
   onBeforeChange: z.custom<() => Promise<void>>(
     (value) => typeof value === 'function',
   ),

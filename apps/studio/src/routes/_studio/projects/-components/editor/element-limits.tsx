@@ -89,7 +89,7 @@ function ElementControls({ elementId }: { elementId: string }) {
 
   const props = {
     ...useElementProps(elementId),
-    parts: elementParts,
+    elementParts,
     onBeforeChange: saveFirst,
   };
 

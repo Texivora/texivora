@@ -1,7 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { core, refreshInput, type versions } from '@texivora/core-plugin';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
-import { type PluginCall, PluginHost } from '@texivora/plugin-sdk-react';
+import {
+  type AskedCapability,
+  type PluginCall,
+  PluginHost,
+} from '@texivora/plugin-sdk-react';
 import { type ReactNode, useCallback } from 'react';
 import type { z } from 'zod';
 import { pluginInspector } from '../../../../lib/plugin-inspector';
@@ -18,6 +22,7 @@ import {
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
+import { useAllowsIn } from '../../projects/-hooks/project-access';
 import { refreshSites } from '../../projects/-utils/domains';
 import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
@@ -100,9 +105,11 @@ type ServerCall = {
 /** The same, where the plugins that everyone has also use their servers. */
 function ServerPlugins({
   runOnServer,
+  allows,
   children,
 }: {
   runOnServer: (call: ServerCall) => Promise<unknown>;
+  allows?: (capability: AskedCapability) => boolean;
   children: ReactNode;
 }) {
   const runStudio = useStudioRun();
@@ -138,6 +145,7 @@ function ServerPlugins({
     <PluginHost
       plugins={includedFeatures}
       run={run}
+      allows={allows}
       observer={pluginInspector?.observer}
     >
       {children}
@@ -191,5 +199,9 @@ export function ProjectPlugins({
     [projectId, queryClient],
   );
 
-  return <ServerPlugins runOnServer={runOnServer}>{children}</ServerPlugins>;
+  return (
+    <ServerPlugins runOnServer={runOnServer} allows={useAllowsIn(projectId)}>
+      {children}
+    </ServerPlugins>
+  );
 }

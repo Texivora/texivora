@@ -1,19 +1,17 @@
+import { useAllowed } from '@texivora/plugin-sdk-react';
+import {
+  SettingsHeader,
+  SettingsItem,
+  SettingsList,
+  SettingsSection,
+} from '@texivora/settings-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { FontDialog } from './font-dialog';
-import type { AddedFont } from './index';
+import { type AddedFont, fonts } from './index';
 import { reasonOf, useAddedFonts, useRemoveFont } from './use-fonts';
-
-function Row(props: ComponentProps<'li'>) {
-  return (
-    <li
-      className='flex min-h-12 items-center gap-3 py-2 pr-2 pl-3'
-      {...props}
-    />
-  );
-}
 
 function RemoveButton(props: ComponentProps<typeof Button>) {
   return (
@@ -29,9 +27,9 @@ function RemoveButton(props: ComponentProps<typeof Button>) {
   );
 }
 
-function AddedFontRow({
+function RemoveFont({
   projectId,
-  font: { id, name, family, license },
+  font: { id, name },
 }: {
   projectId: string;
   font: AddedFont;
@@ -39,15 +37,7 @@ function AddedFontRow({
   const remove = useRemoveFont(projectId);
 
   return (
-    <Row>
-      <span
-        className='min-w-0 truncate text-base'
-        // Studio loads the fonts of the project.
-        style={{ fontFamily: `"${name}", ${family.split(', ').at(-1)}` }}
-      >
-        {name}
-      </span>
-      <span className='shrink-0 text-xs text-muted-foreground'>{license}</span>
+    <>
       {remove.isError && (
         <span role='alert' className='text-xs text-destructive'>
           {reasonOf(remove.error)}
@@ -59,16 +49,42 @@ function AddedFontRow({
         disabled={remove.isPending}
         onClick={() => remove.mutate(id)}
       />
-    </Row>
+    </>
+  );
+}
+
+function AddedFontItem({
+  projectId,
+  font,
+}: {
+  projectId: string;
+  font: AddedFont;
+}) {
+  const { name, family, license } = font;
+  const canRemove = useAllowed(fonts, 'remove');
+
+  return (
+    <SettingsItem>
+      <span
+        className='min-w-0 truncate text-base'
+        // Studio loads the fonts of the project.
+        style={{ fontFamily: `"${name}", ${family.split(', ').at(-1)}` }}
+      >
+        {name}
+      </span>
+      <span className='shrink-0 text-xs text-muted-foreground'>{license}</span>
+      {canRemove && <RemoveFont projectId={projectId} font={font} />}
+    </SettingsItem>
   );
 }
 
 function AddedFonts({ projectId }: { projectId: string }) {
   const { data: added, isError, refetch } = useAddedFonts(projectId);
+  const canRemove = useAllowed(fonts, 'remove');
 
   if (isError) {
     return (
-      <Row>
+      <SettingsItem>
         <span role='alert'>Unable to load the project’s fonts.</span>
         <Button
           type='button'
@@ -78,58 +94,67 @@ function AddedFonts({ projectId }: { projectId: string }) {
         >
           Retry
         </Button>
-      </Row>
+      </SettingsItem>
     );
   }
 
   if (!added) {
     return (
-      <Row aria-hidden='true'>
+      <SettingsItem>
         <Skeleton className='h-5 w-32' />
         <Skeleton className='h-4 w-24' />
-        <RemoveButton disabled />
-      </Row>
+        {canRemove && <RemoveButton aria-label='Remove' disabled />}
+      </SettingsItem>
     );
   }
 
   if (added.length === 0) {
     return (
-      <Row>
+      <SettingsItem>
         <span className='text-xs text-muted-foreground'>
-          Text can use the fonts that every device has. Add others here.
+          Text can use the fonts that every device has. Others that you add show
+          here.
         </span>
-      </Row>
+      </SettingsItem>
     );
   }
 
   return added.map((font) => (
-    <AddedFontRow key={font.id} projectId={projectId} font={font} />
+    <AddedFontItem key={font.id} projectId={projectId} font={font} />
   ));
+}
+
+function AddFonts({ projectId }: { projectId: string }) {
+  const canAdd = useAllowed(fonts, 'add');
+  const canUpload = useAllowed(fonts, 'upload');
+
+  return (
+    (canAdd || canUpload) && (
+      <FontDialog projectId={projectId}>
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          className='cursor-pointer'
+        >
+          <Plus />
+          Add font
+        </Button>
+      </FontDialog>
+    )
+  );
 }
 
 /** The fonts of a project, beside the tokens of its theme. */
 export function FontsSection({ projectId }: { projectId: string }) {
   return (
-    <section aria-labelledby='project-fonts' className='space-y-2'>
-      <div className='flex items-center justify-between gap-2'>
-        <h2 id='project-fonts' className='text-sm font-semibold'>
-          Fonts
-        </h2>
-        <FontDialog projectId={projectId}>
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='cursor-pointer'
-          >
-            <Plus />
-            Add font
-          </Button>
-        </FontDialog>
-      </div>
-      <ul className='divide-y rounded-md border'>
+    <SettingsSection title='Fonts'>
+      <SettingsHeader title='Fonts'>
+        <AddFonts projectId={projectId} />
+      </SettingsHeader>
+      <SettingsList>
         <AddedFonts projectId={projectId} />
-      </ul>
-    </section>
+      </SettingsList>
+    </SettingsSection>
   );
 }

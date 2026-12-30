@@ -1,12 +1,17 @@
 import { useForm } from '@tanstack/react-form';
+import {
+  SettingsBar,
+  SettingsField,
+  SettingsGroup,
+  SettingsHeader,
+  SettingsMain,
+  SettingsPreview,
+  SettingsScreen,
+  SettingsSection,
+  SettingsSections,
+} from '@texivora/settings-ui-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
@@ -16,15 +21,6 @@ import type { SiteScreenProps } from '@texivora/workspace-plugin';
 import { type ReactNode, useId } from 'react';
 import { ChosenImage, ImageButtons } from './image-choice';
 import { type SiteDetails, siteDetails } from './index';
-import {
-  Canvas,
-  CanvasBar,
-  CanvasContent,
-  Panel,
-  PanelActions,
-  PanelFields,
-  ScreenLayout,
-} from './layout';
 import { Previews, PreviewsSkeleton } from './previews';
 import { reasonOf, useSaveSite, useSite } from './use-site';
 
@@ -32,92 +28,50 @@ import { reasonOf, useSaveSite, useSite } from './use-site';
 const fields = {
   title: {
     label: 'Title',
-    description: 'What the site is called in tabs and search results.',
+    hint: 'What the site is called in tabs and search results.',
   },
   description: {
     label: 'Description',
-    description: 'For pages that have none of their own.',
-  },
-  icon: {
-    label: 'Icon',
-    description: 'For browser tabs and bookmarks. Best when it is square.',
-  },
-  image: {
-    label: 'Share image',
-    description: 'Goes with links to the site. Best at 1200 × 630.',
+    hint: 'For pages that have none of their own.',
   },
   isListed: {
     label: 'Show in search engines',
-    description: 'Off, search engines are asked to leave the site out.',
+    hint: 'Off, search engines are asked to leave the site out.',
+  },
+  icon: {
+    label: 'Icon',
+    hint: 'For browser tabs and bookmarks. Best when it is square.',
+  },
+  image: {
+    label: 'Share image',
+    hint: 'Goes with links to the site. Best at 1200 × 630.',
   },
 };
-type FieldName = keyof typeof fields;
 
-function Label({ name, controlId }: { name: FieldName; controlId?: string }) {
-  const { label } = fields[name];
-
-  return controlId ? (
-    <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
-  ) : (
-    <p className='text-sm leading-snug font-medium'>{label}</p>
-  );
+function SiteField({
+  name,
+  ...props
+}: {
+  name: keyof typeof fields;
+  controlId?: string;
+  problem?: string | undefined;
+  children: ReactNode;
+}) {
+  return <SettingsField {...fields[name]} {...props} />;
 }
 
-function Hint({ name }: { name: FieldName }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <FieldDescription className='text-xs'>
-      {fields[name].description}
-    </FieldDescription>
+    <SettingsSection title={title}>
+      <SettingsHeader title={title} />
+      <SettingsGroup>{children}</SettingsGroup>
+    </SettingsSection>
   );
 }
 
 /** A small image beside the buttons that change it. */
-function ImageField({
-  name,
-  image,
-  children,
-}: {
-  name: 'icon' | 'image';
-  image: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <Field className='gap-1.5'>
-      <Label name={name} />
-      <div className='flex items-center gap-3'>
-        {image}
-        {children}
-      </div>
-      <Hint name={name} />
-    </Field>
-  );
-}
-
-function ListedField({
-  controlId,
-  children,
-}: {
-  controlId?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Field className='gap-1.5'>
-      <div className='flex items-center justify-between gap-3'>
-        <Label name='isListed' {...(controlId && { controlId })} />
-        {children}
-      </div>
-      <Hint name='isListed' />
-    </Field>
-  );
-}
-
-function PreviewBar({ children }: { children?: ReactNode }) {
-  return (
-    <CanvasBar>
-      <h2 className='text-sm font-semibold'>Preview</h2>
-      {children}
-    </CanvasBar>
-  );
+function ImageControl({ children }: { children: ReactNode }) {
+  return <div className='flex items-center gap-3'>{children}</div>;
 }
 
 function SiteForm({
@@ -146,122 +100,121 @@ function SiteForm({
   });
 
   return (
-    <ScreenLayout>
-      <Panel>
+    <SettingsScreen>
+      <SettingsMain>
         <form
-          className='flex min-h-0 flex-1 flex-col'
+          className='contents'
           onSubmit={(event) => {
             event.preventDefault();
             void form.handleSubmit();
           }}
         >
-          <PanelFields>
-            <form.Field name='title'>
-              {({ state, handleBlur, handleChange }) => (
-                <Field
-                  className='gap-1.5'
-                  data-invalid={state.meta.errors.length > 0}
-                >
-                  <Label name='title' controlId={`${id}-title`} />
-                  <Input
-                    id={`${id}-title`}
-                    maxLength={100}
-                    placeholder={siteName}
-                    value={state.value}
-                    onBlur={handleBlur}
-                    onChange={(event) => handleChange(event.target.value)}
-                  />
-                  <Hint name='title' />
-                  <FieldError errors={state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
-            <form.Field name='description'>
-              {({ state, handleBlur, handleChange }) => (
-                <Field
-                  className='gap-1.5'
-                  data-invalid={state.meta.errors.length > 0}
-                >
-                  <Label name='description' controlId={`${id}-description`} />
-                  <Textarea
-                    id={`${id}-description`}
-                    rows={3}
-                    maxLength={300}
-                    placeholder={siteDescription}
-                    value={state.value}
-                    onBlur={handleBlur}
-                    onChange={(event) => handleChange(event.target.value)}
-                  />
-                  <Hint name='description' />
-                  <FieldError errors={state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
-            <form.Field name='icon'>
-              {({ state: { value }, handleChange }) => (
-                <ImageField
-                  name='icon'
-                  image={
-                    <ChosenImage
-                      src={value ? imageUrl(value) : undefined}
-                      className='size-10'
+          <SettingsSections>
+            <Section title='Details'>
+              <form.Field name='title'>
+                {({ state, handleBlur, handleChange }) => (
+                  <SiteField
+                    name='title'
+                    controlId={`${id}-title`}
+                    problem={state.meta.errors[0]?.message}
+                  >
+                    <Input
+                      id={`${id}-title`}
+                      aria-invalid={state.meta.errors.length > 0}
+                      maxLength={100}
+                      placeholder={siteName}
+                      value={state.value}
+                      onBlur={handleBlur}
+                      onChange={(event) => handleChange(event.target.value)}
                     />
-                  }
-                >
-                  <ImageButtons
-                    name='icon'
-                    value={value}
-                    onChange={handleChange}
-                    imagePicker={imagePicker}
-                  />
-                </ImageField>
-              )}
-            </form.Field>
-            <form.Field name='image'>
-              {({ state: { value }, handleChange }) => (
-                <ImageField
-                  name='image'
-                  image={
-                    <ChosenImage
-                      src={value ? imageUrl(value) : undefined}
-                      className='aspect-[1.91] h-10'
+                  </SiteField>
+                )}
+              </form.Field>
+              <form.Field name='description'>
+                {({ state, handleBlur, handleChange }) => (
+                  <SiteField
+                    name='description'
+                    controlId={`${id}-description`}
+                    problem={state.meta.errors[0]?.message}
+                  >
+                    <Textarea
+                      id={`${id}-description`}
+                      aria-invalid={state.meta.errors.length > 0}
+                      rows={3}
+                      maxLength={300}
+                      placeholder={siteDescription}
+                      value={state.value}
+                      onBlur={handleBlur}
+                      onChange={(event) => handleChange(event.target.value)}
                     />
-                  }
-                >
-                  <ImageButtons
-                    name='share image'
-                    value={value}
-                    onChange={handleChange}
-                    imagePicker={imagePicker}
-                  />
-                </ImageField>
-              )}
-            </form.Field>
-            <form.Field name='isListed'>
-              {({ state, handleChange }) => (
-                <ListedField controlId={`${id}-listed`}>
-                  <Switch
-                    id={`${id}-listed`}
-                    checked={state.value}
-                    onCheckedChange={handleChange}
-                  />
-                </ListedField>
-              )}
-            </form.Field>
+                  </SiteField>
+                )}
+              </form.Field>
+              <form.Field name='isListed'>
+                {({ state, handleChange }) => (
+                  <SiteField name='isListed' controlId={`${id}-listed`}>
+                    <Switch
+                      id={`${id}-listed`}
+                      checked={state.value}
+                      onCheckedChange={handleChange}
+                    />
+                  </SiteField>
+                )}
+              </form.Field>
+            </Section>
+            <Section title='Images'>
+              <form.Field name='icon'>
+                {({ state: { value }, handleChange }) => (
+                  <SiteField name='icon'>
+                    <ImageControl>
+                      <ChosenImage
+                        src={value ? imageUrl(value) : undefined}
+                        className='size-10'
+                      />
+                      <ImageButtons
+                        name='icon'
+                        value={value}
+                        onChange={handleChange}
+                        imagePicker={imagePicker}
+                      />
+                    </ImageControl>
+                  </SiteField>
+                )}
+              </form.Field>
+              <form.Field name='image'>
+                {({ state: { value }, handleChange }) => (
+                  <SiteField name='image'>
+                    <ImageControl>
+                      <ChosenImage
+                        src={value ? imageUrl(value) : undefined}
+                        className='aspect-[1.91] h-10'
+                      />
+                      <ImageButtons
+                        name='share image'
+                        value={value}
+                        onChange={handleChange}
+                        imagePicker={imagePicker}
+                      />
+                    </ImageControl>
+                  </SiteField>
+                )}
+              </form.Field>
+            </Section>
             {save.isError && (
               <Alert variant='destructive'>
                 <AlertDescription>{reasonOf(save.error)}</AlertDescription>
               </Alert>
             )}
-          </PanelFields>
+          </SettingsSections>
           <form.Subscribe selector={({ isDefaultValue }) => isDefaultValue}>
             {(isDefaultValue) => (
-              <PanelActions>
-                <p role='status' className='text-xs text-muted-foreground'>
-                  {save.isSuccess &&
-                    isDefaultValue &&
-                    'Saved. Unless your site publishes by itself, publish it to show this.'}
-                </p>
+              <SettingsBar
+                message={
+                  save.isSuccess && isDefaultValue
+                    ? 'Saved. Unless your site publishes by itself, publish it to show this.'
+                    : undefined
+                }
+              >
                 <Button
                   type='submit'
                   size='sm'
@@ -270,73 +223,72 @@ function SiteForm({
                   {save.isPending && <Spinner />}
                   Save
                 </Button>
-              </PanelActions>
+              </SettingsBar>
             )}
           </form.Subscribe>
         </form>
-      </Panel>
-      <Canvas>
-        <PreviewBar />
-        <CanvasContent>
-          <form.Subscribe selector={({ values }) => values}>
-            {({ title, description, icon, image, isListed }) => (
-              <Previews
-                title={title.trim() || siteName}
-                description={description.trim() || siteDescription}
-                icon={icon ? imageUrl(icon) : undefined}
-                image={image ? imageUrl(image) : undefined}
-                isListed={isListed}
-                address={address ?? 'Your site’s address'}
-              />
-            )}
-          </form.Subscribe>
-        </CanvasContent>
-      </Canvas>
-    </ScreenLayout>
+      </SettingsMain>
+      <SettingsPreview label='Preview'>
+        <form.Subscribe selector={({ values }) => values}>
+          {({ title, description, icon, image, isListed }) => (
+            <Previews
+              title={title.trim() || siteName}
+              description={description.trim() || siteDescription}
+              icon={icon ? imageUrl(icon) : undefined}
+              image={image ? imageUrl(image) : undefined}
+              isListed={isListed}
+              address={address ?? 'Your site’s address'}
+            />
+          )}
+        </form.Subscribe>
+      </SettingsPreview>
+    </SettingsScreen>
   );
 }
 
 function ScreenSkeleton() {
   return (
-    <ScreenLayout role='status' aria-label='Loading SEO'>
-      <Panel aria-hidden='true'>
-        <PanelFields>
-          <Field className='gap-1.5'>
-            <Label name='title' />
-            <Skeleton className='h-9 w-full' />
-            <Hint name='title' />
-          </Field>
-          <Field className='gap-1.5'>
-            <Label name='description' />
-            <Skeleton className='h-20 w-full' />
-            <Hint name='description' />
-          </Field>
-          <ImageField name='icon' image={<Skeleton className='size-10' />}>
-            <Skeleton className='h-8 w-18' />
-          </ImageField>
-          <ImageField
-            name='image'
-            image={<Skeleton className='aspect-[1.91] h-10' />}
-          >
-            <Skeleton className='h-8 w-18' />
-          </ImageField>
-          <ListedField>
-            <Switch disabled />
-          </ListedField>
-        </PanelFields>
-        <PanelActions className='justify-end'>
-          <Button size='sm' disabled>
-            Save
-          </Button>
-        </PanelActions>
-      </Panel>
-      <Canvas>
-        <PreviewBar />
-        <CanvasContent>
+    <div role='status' aria-label='Loading SEO' className='contents'>
+      <SettingsScreen>
+        <SettingsMain>
+          <SettingsSections>
+            <Section title='Details'>
+              <SiteField name='title'>
+                <Skeleton className='h-9 w-full' />
+              </SiteField>
+              <SiteField name='description'>
+                <Skeleton className='h-20 w-full' />
+              </SiteField>
+              <SiteField name='isListed'>
+                <Switch disabled />
+              </SiteField>
+            </Section>
+            <Section title='Images'>
+              <SiteField name='icon'>
+                <ImageControl>
+                  <Skeleton className='size-10' />
+                  <Skeleton className='h-8 w-18' />
+                </ImageControl>
+              </SiteField>
+              <SiteField name='image'>
+                <ImageControl>
+                  <Skeleton className='aspect-[1.91] h-10' />
+                  <Skeleton className='h-8 w-18' />
+                </ImageControl>
+              </SiteField>
+            </Section>
+          </SettingsSections>
+          <SettingsBar>
+            <Button size='sm' disabled>
+              Save
+            </Button>
+          </SettingsBar>
+        </SettingsMain>
+        <SettingsPreview label='Preview'>
           <PreviewsSkeleton />
-        </CanvasContent>
-      </Canvas>
-    </ScreenLayout>
+        </SettingsPreview>
+      </SettingsScreen>
+    </div>
   );
 }
 

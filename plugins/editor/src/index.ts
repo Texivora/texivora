@@ -81,7 +81,7 @@ export const editor = definePlugin({
         view: view({
           ...elementProps,
           /** What an element is made of, for rules about some of it. */
-          parts: z.array(
+          elementParts: z.array(
             z.strictObject({ name: z.string().min(1), label: z.string() }),
           ),
           /** Saves the element, so that a rule can be about it. */

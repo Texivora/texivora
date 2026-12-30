@@ -23,6 +23,7 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { coverage } from '../tests/e2e/coverage.mjs';
 import { durations } from '../tests/e2e/durations.mjs';
+import { projectFolders } from './tag-releases.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
 const apps = ['studio', 'website'];
@@ -32,7 +33,7 @@ const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
 
 export function readWorkspace() {
-  const directories = ['apps', 'packages', 'plugins']
+  const directories = projectFolders
     .filter((root) => existsSync(root))
     .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));
 
@@ -54,9 +55,9 @@ export function readWorkspace() {
     });
 
   // The backend and Studio, which depends on it, find plugins by their files, so
-  // no manifest names them.
+  // no manifest names them. Those in `plugins/ui` are only used by others.
   const included = workspace
-    .filter(({ directory }) => directory.startsWith('plugins/'))
+    .filter(({ directory }) => /^plugins\/[^/]+$/.test(directory))
     .map(({ name }) => name);
 
   return workspace.map((project) =>

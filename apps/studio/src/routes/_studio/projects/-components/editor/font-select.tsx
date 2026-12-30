@@ -1,4 +1,6 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useContributions } from '@texivora/plugin-sdk-react';
+import { theme } from '@texivora/theme-plugin';
 import {
   Select,
   SelectContent,
@@ -7,14 +9,13 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { FontItems } from '../fonts';
-import { useThemeSections } from '../theme/plugin-sections';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 // No font has a name that starts like this.
 const more = '#more';
 
-/** The font of some text. Others are added where the theme is. */
+/** The font of some text. Those of the project are where the theme is. */
 export function FontSelect({
   value,
   onChange,
@@ -24,7 +25,7 @@ export function FontSelect({
 }) {
   const { projectId } = projectRoute.useParams();
   const navigate = useNavigate();
-  const canAdd = useThemeSections(projectId).length > 0;
+  const hasOwn = useContributions(theme, 'sections').length > 0;
 
   return (
     <Select
@@ -45,11 +46,11 @@ export function FontSelect({
       </InspectorSelectTrigger>
       <SelectContent className='z-100'>
         <FontItems current={value} />
-        {canAdd && (
+        {hasOwn && (
           <>
             <SelectSeparator />
             <SelectItem value={more} className='cursor-pointer'>
-              Add more fonts…
+              See the project’s fonts…
             </SelectItem>
           </>
         )}
