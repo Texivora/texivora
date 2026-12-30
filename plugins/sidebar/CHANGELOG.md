@@ -1,5 +1,20 @@
 # @texivora/sidebar-plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/define-plugin@0.0.1
+  - @texivora/sidebar-ui-plugin@0.1.7
+
+## 0.4.1
+
+### Patch Changes
+
+- d60930e: The ⋯ menu closes when you open an entry with a middle click, and Domains leads nowhere until Studio knows whether it can connect them. A search title of only spaces counts as the one of the site
+
 ## 0.4.0
 
 ### Minor Changes

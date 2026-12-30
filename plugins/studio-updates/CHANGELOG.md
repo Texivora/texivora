@@ -1,5 +1,15 @@
 # @texivora/studio-updates-plugin
 
+## 0.1.16
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/define-plugin@0.0.1
+  - @texivora/studio-plugin@0.3.2
+  - @texivora/updates-plugin@0.1.12
+
 ## 0.1.15
 
 ### Patch Changes

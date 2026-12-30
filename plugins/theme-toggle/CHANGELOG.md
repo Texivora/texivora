@@ -1,5 +1,21 @@
 # @texivora/theme-toggle-plugin
 
+## 0.3.18
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/define-plugin@0.0.1
+  - @texivora/editor-plugin@0.9.3
+  - @texivora/theme-plugin@0.4.1
+
+## 0.3.17
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.9.2
+
 ## 0.3.16
 
 ### Patch Changes

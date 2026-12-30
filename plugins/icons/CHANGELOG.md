@@ -1,5 +1,11 @@
 # @texivora/icons-plugin
 
+## 0.10.16
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+
 ## 0.10.15
 
 ### Patch Changes

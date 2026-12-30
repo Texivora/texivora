@@ -1,5 +1,58 @@
 # @texivora/studio
 
+## 0.135.3
+
+### Patch Changes
+
+- dcc11d4: Studio shows what plugins will save before you add a new app that an agent built, and says when something was saved with the plugin since. An agent that may save by itself then leaves it to you
+- Updated dependencies [dcc11d4]
+  - @texivora/backend@0.98.2
+
+## 0.135.2
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/backend@0.98.1
+  - @texivora/base-ui-plugin@0.6.1
+  - @texivora/card-ui-plugin@0.1.3
+  - @texivora/core-plugin@0.10.1
+  - @texivora/define-plugin@0.0.1
+  - @texivora/editor-plugin@0.9.3
+  - @texivora/home-plugin@0.1.3
+  - @texivora/icons-plugin@0.10.16
+  - @texivora/search-plugin@0.1.3
+  - @texivora/sidebar-plugin@0.4.2
+  - @texivora/sidebar-ui-plugin@0.1.7
+  - @texivora/studio-plugin@0.3.2
+  - @texivora/tab-link-plugin@0.1.8
+  - @texivora/tabs-plugin@0.2.3
+  - @texivora/theme-plugin@0.4.1
+  - @texivora/workspace-plugin@0.6.1
+
+## 0.135.1
+
+### Patch Changes
+
+- d60930e: The ⋯ menu closes when you open an entry with a middle click, and Domains leads nowhere until Studio knows whether it can connect them. A search title of only spaces counts as the one of the site
+- Updated dependencies [d60930e]
+  - @texivora/sidebar-plugin@0.4.1
+  - @texivora/backend@0.98.0
+
+## 0.135.0
+
+### Minor Changes
+
+- 55cd9c1: Agents can use what your plugins do, such as setting the title, icon and share image of a site or adding fonts. It waits in their draft until you accept it. The preview of SEO now shows what Home has of its own
+
+### Patch Changes
+
+- Updated dependencies [55cd9c1]
+  - @texivora/backend@0.98.0
+  - @texivora/workspace-plugin@0.6.0
+  - @texivora/editor-plugin@0.9.2
+
 ## 0.134.0
 
 ### Minor Changes
