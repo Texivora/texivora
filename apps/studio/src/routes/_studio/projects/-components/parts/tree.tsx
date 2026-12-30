@@ -14,7 +14,6 @@ import { backendPart, openParts, sortParts } from '../../-utils/parts';
 import { appHref } from '../../-utils/project-href';
 import { ExplorerGroup } from '../explorer';
 import { SplitLink } from '../split/split-link';
-import { BackendNavigation } from './backend-navigation';
 import { PartRow, PartRowActions } from './part-row';
 
 const icons: Record<PartKind, IconName> = {
@@ -42,7 +41,7 @@ export function PartTree({
   open: boolean;
   /** Whether parts can be renamed and archived from here. */
   manage: boolean;
-  /** What is in an app. */
+  /** What is in an app or the Backend. */
   children?: (part: Project['parts'][number]) => ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
@@ -109,10 +108,7 @@ export function PartTree({
                   )
                 }
               >
-                {isAppPart(part.kind) && children?.(part)}
-                {part.kind === 'backend' && (
-                  <BackendNavigation partId={part.id} />
-                )}
+                {part.kind !== 'content' && children?.(part)}
                 {part.kind === 'content' && (
                   <SidebarNote content='Coming soon' />
                 )}

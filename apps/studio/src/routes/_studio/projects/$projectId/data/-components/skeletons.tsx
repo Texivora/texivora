@@ -26,8 +26,6 @@ import {
   CollectionHeader,
   CollectionView,
 } from '../../../-components/collection-frame';
-import { ScreenHeaderLoading } from '../../../-components/header-loading';
-import { ProjectPane, ProjectPaneContent } from '../../../-components/pane';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import {
   CollectionBody,
@@ -162,8 +160,7 @@ export function DataSkeleton() {
   const canEditData = useProjectPermission('editor.editData');
 
   return (
-    <DataLayout role='status' aria-label='Loading collections'>
-      <ScreenHeaderLoading />
+    <DataLayout>
       <CollectionNav>
         <SidebarContent>
           <SidebarGroup>
@@ -203,19 +200,5 @@ export function DataSkeleton() {
       </CollectionNav>
       <CollectionSkeleton />
     </DataLayout>
-  );
-}
-
-/**
- * The whole Data pane while its code and collections load, so the screen
- * keeps its shape from the first frame.
- */
-export function DataPaneSkeleton() {
-  return (
-    <ProjectPane>
-      <ProjectPaneContent>
-        <DataSkeleton />
-      </ProjectPaneContent>
-    </ProjectPane>
   );
 }

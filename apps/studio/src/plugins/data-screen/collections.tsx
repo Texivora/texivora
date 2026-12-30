@@ -1,24 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useMatch, useParams, useRouter } from '@tanstack/react-router';
+import type { BackendProps } from '@texivora/sidebar-plugin';
 import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
-import { use } from 'react';
-import { usePermissionIn } from '../../-hooks/project-access';
-import { collectionsQueryOptions, freshView } from '../../-utils/collections';
-import { collectionDragType } from '../editor/canvas/content-drop';
+import { collectionDragType } from '../../routes/_studio/projects/-components/editor/canvas/content-drop';
+import { ExplorerGroup } from '../../routes/_studio/projects/-components/explorer';
+import { usePermissionIn } from '../../routes/_studio/projects/-hooks/project-access';
 import {
-  ExplorerGroup,
-  ExplorerProjectContext,
-  useExplorerSearch,
-} from '../explorer';
+  collectionsQueryOptions,
+  freshView,
+} from '../../routes/_studio/projects/-utils/collections';
 
 const names = ['w-20', 'w-28', 'w-16'];
 
-export function BackendNavigation({ partId }: { partId: string }) {
-  const projectId = use(ExplorerProjectContext);
+/** The group of them in the sidebar. */
+export function Collections({
+  projectId,
+  backendId,
+  search,
+}: Omit<BackendProps, 'location'>) {
   const canCreate = usePermissionIn(projectId, 'editor.editData');
   const data = useMatch({
     from: '/_studio/projects/$projectId/data',
@@ -26,8 +29,8 @@ export function BackendNavigation({ partId }: { partId: string }) {
   });
   const env =
     data?.params.projectId === projectId ? data.search.env : undefined;
-  const collections = useQuery(collectionsQueryOptions(projectId, partId));
-  const query = useExplorerSearch();
+  const collections = useQuery(collectionsQueryOptions(projectId, backendId));
+  const query = search.toLocaleLowerCase();
   const router = useRouter();
   const { collectionId } = useParams({ strict: false });
   const shown = collections.data?.filter((item) =>
@@ -36,7 +39,7 @@ export function BackendNavigation({ partId }: { partId: string }) {
 
   return (
     <ExplorerGroup
-      groupId={`${partId}:collections`}
+      groupId={`${backendId}:collections`}
       label='Collections'
       actions={
         canCreate && (

@@ -10,7 +10,12 @@ import {
   SidebarGroupTrigger,
 } from '@texivora/sidebar-ui-plugin';
 import { Entries } from './entries';
-import { type AppProps, type PlaceProps, sidebar } from './index';
+import {
+  type AppProps,
+  type BackendProps,
+  type PlaceProps,
+  sidebar,
+} from './index';
 import { useFolded } from './kept';
 
 function foundIn<
@@ -65,7 +70,20 @@ function AppEntries({ search, ...place }: AppProps & { search: string }) {
   );
 }
 
+function BackendGroups(props: BackendProps) {
+  const groups = useContributions(sidebar, 'backend');
+
+  return (
+    <Entries placeholder='backend' entries={groups} isFixed>
+      {({ plugin, value }) => (
+        <PluginView plugin={plugin} view={value.view} props={props} />
+      )}
+    </Entries>
+  );
+}
+
 export const views = defineViews(sidebar, {
   projectGroups: ProjectGroups,
   appEntries: AppEntries,
+  backendGroups: BackendGroups,
 });

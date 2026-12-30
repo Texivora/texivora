@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { itemFilters } from '@texivora/kernel';
 import { z } from 'zod';
+import { loadStudioScreen } from '../../../../../plugins/screens';
 import { querySearch } from '../../-utils/query-search';
 import { renderProjectPane } from '../-layout';
-import { loadCollections } from './-utils/load-collections';
 
-export const renderData = renderProjectPane.forResource('data');
+const renderScreen = renderProjectPane.forResource('screens');
 
 /** How the shown collection's items are viewed; it is named by the path. */
 const dataSearch = z.object({
@@ -34,13 +34,15 @@ const dataSearch = z.object({
 });
 
 /**
- * The collections of the project's Backend, and the items of the one at
- * `data/$collectionId`, or of the first at `data` itself.
+ * The Data screen, which a plugin draws. It has a route of its own because it
+ * has more addresses: `data/$collectionId` shows the items of that collection,
+ * and `data` itself those of the first.
  */
 export const Route = createFileRoute('/_studio/projects/$projectId/data')({
   validateSearch: dataSearch,
-  loader: async ({ context, params }) => {
-    await loadCollections(context.queryClient, params.projectId);
+  staticData: { screen: 'data' },
+  loader: async ({ context: { queryClient }, params: { projectId } }) => {
+    await loadStudioScreen('data', { queryClient, projectId });
   },
-  ...renderData({ component: '*' }),
+  ...renderScreen({ component: '*' }),
 });

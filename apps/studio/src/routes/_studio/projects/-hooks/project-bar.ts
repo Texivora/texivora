@@ -13,7 +13,7 @@ import { useOpenProject } from './project-access';
 
 // Every screen fills the project's content area itself, except its overview
 // and those that open over it.
-const contentScreens = ['canvas', 'app', 'plugins', 'data', 'drafts'];
+const contentScreens = ['canvas', 'app', 'plugins', 'drafts'];
 
 /** The screen of the project that is open. */
 export function useProjectScreen() {
@@ -40,7 +40,7 @@ export function useProjectBar() {
     !!zones?.some((zone) => zone?.kind === 'page' || zone?.kind === 'theme');
   const showsPublished =
     screen !== undefined &&
-    (drawn?.value.changesSites || ['canvas', 'app', 'data'].includes(screen));
+    (drawn?.value.changesSites || ['canvas', 'app'].includes(screen));
   // Designers edit pages and publish; only owners change the project.
   const canPublish = project
     ? allowsActions(project.actions, 'workspace.publishSite')

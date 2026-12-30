@@ -11,7 +11,6 @@ import {
   Layers,
   LayoutGrid,
   Sparkles,
-  Table2,
   Variable,
   Workflow,
 } from 'lucide-react';
@@ -249,14 +248,15 @@ function getMetaData(options: {
         };
       }
 
+      const screen = screens.find(({ key }) => key === 'data')?.value;
       const collection = collections?.find(
         ({ id }) => id === resource.collectionId,
       );
 
       return {
-        title: collection?.name ?? 'Data',
-        description: collection ? 'Collection' : 'Project collections',
-        icon: <Table2 className='size-3.5 shrink-0' />,
+        title: collection?.name ?? screen?.title,
+        description: collection ? 'Collection' : screen?.summary,
+        icon: screen && <Icon name={screen.icon} css={{ root: iconSize }} />,
       };
     }
 

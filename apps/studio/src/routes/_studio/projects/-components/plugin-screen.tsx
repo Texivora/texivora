@@ -1,9 +1,16 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useMatches, useParams } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
 import { tabs } from '@texivora/tabs-plugin';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../-components/shell/header-slot';
 import { ProjectPane, ProjectPaneActions, ProjectPaneTitle } from './pane';
+
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    /** The screen of a plugin that this route shows, if its path has no name of one. */
+    screen?: string;
+  }
+}
 
 /** A screen of a project that a plugin draws. */
 export type PluginScreen = NonNullable<ReturnType<typeof usePluginScreen>>;
@@ -17,8 +24,13 @@ export function usePluginScreen(screen: string | undefined) {
 
 function useOpenScreen() {
   const { projectId = '', screen } = useParams({ strict: false });
+  const own = useMatches({
+    select: (matches) =>
+      matches.findLast(({ staticData }) => staticData.screen)?.staticData
+        .screen,
+  });
 
-  return { projectId, screen: usePluginScreen(screen) };
+  return { projectId, screen: usePluginScreen(own ?? screen) };
 }
 
 /** Its buttons in the project bar, which do nothing yet. */

@@ -1,95 +1,78 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { getRouteApi, Link, notFound } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Plus, Server, Table2 } from 'lucide-react';
-import { StudioHeaderSlot } from '../../../../../../-components/shell/header-slot';
-import { QueryWorkbench } from '../../../../../-components/query/workbench';
-import { useBackendPart } from '../../../../../-hooks/backend-part';
+import { Plus, Settings2 } from 'lucide-react';
+import {
+  useCanEditItems,
+  useItemEnvironment,
+} from '../../../../../-hooks/item-environment';
 import { useProjectPermission } from '../../../../../-hooks/project-access';
-import { PaneEmpty, paneState } from '../../../../-layout';
-import { CollectionDialog } from '../../../-components/collection-dialog';
-import { CollectionMenu } from '../../../-components/collection-menu';
-import { DataEnvironmentMenu } from '../../../-components/development-data';
-import { DataLayout } from '../../../-components/layout';
-import { LiveEditDialog } from '../../../-components/live-edit-dialog';
+import { DevelopmentDataMenu } from '../../../-components/development-data';
+import { ItemPanel } from '../../../-components/item-panel';
+import { ItemsTable } from '../../../-components/items-table';
+import { CollectionBody, ItemsArea } from '../../../-components/layout';
 import { useShownCollection } from '../../../-hooks/shown-collection';
+import { collectionFrame } from './frame';
 
-/** The Backend's collections beside the chosen one. */
-function Collections() {
-  const canEditData = useProjectPermission('editor.editData');
-  const { collections, shown, named } = useShownCollection();
+const collectionRoute = getRouteApi(
+  '/_studio/projects/$projectId/data/$collectionId',
+);
 
-  return (
-    <>
-      {/* In the project bar: which data the screen shows. */}
-      <StudioHeaderSlot name='heading'>
-        <DataEnvironmentMenu />
-      </StudioHeaderSlot>
-      {collections.length === 0 && !named ? (
-        <PaneEmpty
-          icon={<Table2 />}
-          title='No collections yet'
-          description={
-            canEditData
-              ? 'A collection holds content such as blog posts, products or team members, for pages to show.'
-              : 'The project’s owners and designers have not added any collections.'
-          }
-        >
-          {canEditData && (
-            <Button asChild size='sm'>
-              <Link
-                to='.'
-                search={(previous) => ({ ...previous, fields: 'new' })}
-              >
-                <Plus className='size-4' />
-                New collection
-              </Link>
-            </Button>
-          )}
-        </PaneEmpty>
-      ) : (
-        <QueryWorkbench>
-          <DataLayout>
-            <CollectionMenu collections={collections} shown={shown} />
-            <Outlet />
-          </DataLayout>
-        </QueryWorkbench>
-      )}
-      <CollectionDialog collection={shown} />
-      <LiveEditDialog />
-    </>
-  );
-}
-
-/** The collections of the project's Backend, or how to get one. */
-export const defaultState = paneState.createRenderState({
+/** One collection's items in a table, each opening its form. */
+export const defaultState = collectionFrame.createRenderState({
   state: 'default',
-  render: function DataPage(props, { composables }) {
-    const backend = useBackendPart();
-    const canManage = useProjectPermission('workspace.manageProject');
+  render: function CollectionPage(props, { composables }) {
+    const { shown: collection } = useShownCollection();
+    const canEditData = useProjectPermission('editor.editData');
+    const environment = useItemEnvironment();
+    const canEdit = useCanEditItems(environment);
+
+    // The route's loader found it, so it has been deleted since.
+    if (!collection) {
+      throw notFound({ routeId: collectionRoute.id });
+    }
 
     return (
-      <composables.Ref {...props}>
-        {backend ? (
-          <Collections />
-        ) : (
-          <PaneEmpty
-            icon={<Server />}
-            title='No Backend'
-            description='Collections live in a Backend, which every app of the project shares.'
-          >
-            {canManage && (
-              <Button asChild size='sm'>
+      <composables.Ref
+        {...props}
+        key={collection.id}
+        heading={collection.name}
+        address={`/${collection.slug}`}
+        buttons={
+          <>
+            {environment === 'development' && (
+              <DevelopmentDataMenu collection={collection} />
+            )}
+            {canEditData && (
+              <Button asChild size='sm' variant='outline'>
                 <Link
                   to='.'
-                  search={(previous) => ({ ...previous, panel: 'add-part' })}
+                  search={(previous) => ({ ...previous, fields: 'edit' })}
                 >
-                  <Plus className='size-4' />
-                  Add a Backend
+                  <Settings2 className='size-4' />
+                  Fields
                 </Link>
               </Button>
             )}
-          </PaneEmpty>
-        )}
+            {canEdit && (
+              <Button asChild size='sm'>
+                <Link
+                  to='.'
+                  search={(previous) => ({ ...previous, item: 'new' })}
+                >
+                  <Plus className='size-4' />
+                  New item
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      >
+        <CollectionBody>
+          <ItemsArea>
+            <ItemsTable collection={collection} />
+          </ItemsArea>
+          <ItemPanel collection={collection} />
+        </CollectionBody>
       </composables.Ref>
     );
   },

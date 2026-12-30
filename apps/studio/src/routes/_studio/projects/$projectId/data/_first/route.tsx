@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { renderData } from '../route';
+import { renderProjectPane } from '../../-layout';
 
-const renderCollection = renderData.forResource('detail');
+const renderCollection = renderProjectPane.forResource('collections');
 
 /**
  * The first collection, for the addresses that name none: `data` itself, and

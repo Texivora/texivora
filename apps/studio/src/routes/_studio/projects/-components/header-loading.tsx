@@ -13,10 +13,8 @@ import type { ComponentProps, ComponentType } from 'react';
 import type { HeaderSlot } from '../../-components/shell/header-context';
 import { StudioHeaderSlot } from '../../-components/shell/header-slot';
 import { appearanceQueryOptions } from '../../-utils/appearance';
-import { useBackendPart } from '../-hooks/backend-part';
 import { useProjectPermission } from '../-hooks/project-access';
 import { useProjectScreen } from '../-hooks/project-bar';
-import { DataEnvironmentMenu } from '../$projectId/data/-components/development-data';
 import { PluginSearch } from '../$projectId/plugins/-components/search';
 import { UploadIconsLink } from '../$projectId/plugins/-components/upload-link';
 import { PluginViewOptions } from '../$projectId/plugins/-components/view-options';
@@ -36,17 +34,15 @@ function DisabledButton(props: ComponentProps<typeof Button>) {
   return <Button type='button' size='sm' disabled {...props} />;
 }
 
-/** The page's name, or which data is shown. */
+/** The page's name. */
 function HeadingLoading() {
   const screen = useProjectScreen();
   const canEditPages = useProjectPermission('editor.editPages');
-  const backend = useBackendPart();
 
-  if (screen === 'canvas' && canEditPages) {
-    return <Skeleton aria-hidden='true' className='h-8 w-54' />;
-  }
-
-  return screen === 'data' && backend ? <DataEnvironmentMenu disabled /> : null;
+  return (
+    screen === 'canvas' &&
+    canEditPages && <Skeleton aria-hidden='true' className='h-8 w-54' />
+  );
 }
 
 /** What the screen is called, for those that say so in the bar. */
