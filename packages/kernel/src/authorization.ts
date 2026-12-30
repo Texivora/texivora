@@ -71,6 +71,13 @@ export const pageReaders = {
   ],
 } as const satisfies RequiredActions;
 
+/** Who can look back at what changed in a project, as whoever changes it can. */
+export const historyReaders = {
+  anyOf: projectAction.options.filter(
+    (action) => action !== 'workspace.viewProject',
+  ),
+} as const satisfies RequiredActions;
+
 /** Whether someone who `can` do some things can do what is needed. */
 export function canDo(
   can: (action: string) => boolean,

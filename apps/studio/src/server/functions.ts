@@ -30,6 +30,7 @@ import {
   getDomainInput,
   getDraftInput,
   getFontInput,
+  getHistoryInput,
   getIconInput,
   getInvitationInput,
   getItemInput,
@@ -165,6 +166,9 @@ export const saveRedirect = createServerFn({ method: 'POST' })
 export const removeRedirect = createServerFn({ method: 'POST' })
   .validator(getRedirectInput('remove'))
   .handler(({ data }) => getOperations().redirects.remove(data));
+export const listHistory = createServerFn({ method: 'GET' })
+  .validator(getHistoryInput('list'))
+  .handler(({ data }) => getOperations().history.list(data));
 export const getTheme = createServerFn({ method: 'GET' })
   .validator(getThemeInput('get'))
   .handler(({ data }) => getOperations().themes.get(data));

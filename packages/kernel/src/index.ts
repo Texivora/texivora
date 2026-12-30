@@ -20,6 +20,7 @@ export {
   allowsActions,
   canDo,
   draftActions,
+  historyReaders,
   type NeededActions,
   ownerActions,
   type ProjectAction,

@@ -30,6 +30,7 @@ import { DrawnSites } from '../src/services/drawn-sites';
 import { ElementLimits } from '../src/services/element-limits';
 import { Execution } from '../src/services/execution';
 import { Fonts } from '../src/services/fonts';
+import { History } from '../src/services/history';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
@@ -115,6 +116,7 @@ function servicesFor(
     Domains.layer,
     Redirects.layer,
     DomainUpkeep.layer,
+    History.layer,
     Assets.layer,
     Plugins.layer,
     IconPacks.layer,
@@ -441,6 +443,15 @@ export function commitMutation<
     Database.use((database) => database.commit(authorized, statements)).pipe(
       Effect.provide(Database.layer(db.$client)),
     ),
+  );
+}
+
+export function createHistory(db: DatabaseClient, actorId: string) {
+  return promised(
+    History.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
   );
 }
 
