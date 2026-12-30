@@ -38,6 +38,7 @@ import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Checkpoint } from './checkpoint';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
+import { DraftActions } from './draft-actions';
 import {
   convertedValues,
   fieldEdits,
@@ -630,6 +631,7 @@ const makeAppEdits = Effect.gen(function* () {
   const draftRemovals = yield* DraftRemovals;
   const draftRedirects = yield* DraftRedirects;
   const draftName = yield* DraftName;
+  const draftActions = yield* DraftActions;
   const variablesService = yield* Variables;
   const collectionsService = yield* Collections;
   const drawnSites = yield* DrawnSites;
@@ -738,6 +740,7 @@ const makeAppEdits = Effect.gen(function* () {
       },
       states,
     );
+    const actions = yield* draftActions.read(draftId);
     const settings: Settings = {
       name: draft.renamed && {
         id: draft.renamed.id,
@@ -769,6 +772,7 @@ const makeAppEdits = Effect.gen(function* () {
       items,
       removals,
       settings,
+      actions,
       states,
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
@@ -963,6 +967,7 @@ const makeAppEdits = Effect.gen(function* () {
       items,
       removals,
       settings,
+      actions,
       pages,
       drafted,
       version,
@@ -1231,6 +1236,8 @@ const makeAppEdits = Effect.gen(function* () {
         before: {},
         changes: redirectEdits(settings.redirects),
       },
+      /** What plugins do once it is accepted, in this order. */
+      actions: yield* draftActions.describe(projectId, draft, actions),
       added: {
         components: drafted.components
           .filter((item) => !isChange(item))
@@ -1316,18 +1323,19 @@ const makeAppEdits = Effect.gen(function* () {
 
   /**
    * Saves what is chosen of the changes in a draft, with everything new that
-   * the draft has for them to use. The others stay in the draft.
+   * the draft has for them to use. The others stay in the draft. Plugins do
+   * their part last, so that it can use what was saved.
    */
   const accept = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
     opened: Effect.Success<ReturnType<typeof open>>,
     ids: readonly string[],
-    /** What else has to be true, and what else is saved, with the changes. */
+    /** What else is saved with the changes, when an agent saves them. */
     {
-      allowed = sql`TRUE`,
+      applying,
       statements = [],
-    }: { allowed?: SQL; statements?: BatchItem<'sqlite'>[] } = {},
+    }: { applying?: Applying; statements?: BatchItem<'sqlite'>[] } = {},
   ) {
     const { actor, audit, authorized } = yield* scope(projectId);
     const {
@@ -1341,6 +1349,7 @@ const makeAppEdits = Effect.gen(function* () {
       items,
       removals,
       settings,
+      actions,
       states,
       pages,
       drafted: contained,
@@ -1373,7 +1382,9 @@ const makeAppEdits = Effect.gen(function* () {
     const left = [...pages, ...changed].filter((item) => !isChosen(item));
     const count = pages.length + changed.length - left.length;
 
-    if (count !== new Set(ids).size) {
+    const chosenActions = actions.filter(isChosen);
+
+    if (count + chosenActions.length !== new Set(ids).size) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
     }
 
@@ -1509,10 +1520,10 @@ const makeAppEdits = Effect.gen(function* () {
       }),
     );
     const collectionsUnchanged = sql`NOT EXISTS (SELECT 1 FROM json_each(${edited}) seen JOIN project_collections ON project_collections.id = seen.value ->> '$.id' WHERE project_collections.revision <> seen.value ->> '$.revision')`;
-    const kept = JSON.stringify(leftIds);
+    const kept = JSON.stringify([...leftIds, ...actions.map(({ id }) => id)]);
 
     yield* commit(
-      sql`${authorized} AND ${allowed} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
+      sql`${authorized} AND ${applying?.allowed ?? sql`TRUE`} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${variablesUnchanged} AND ${collectionsUnchanged} AND ${contents.guard} AND ${unused} AND ${itemsUnchanged(states)} AND ${deletion.guard} AND ${renaming?.guard ?? sql`TRUE`} AND ${redirecting ? draftRedirects.siteUnchanged(partId, redirecting.before) : sql`TRUE`}`,
       [
         audit('app_draft.edits_accepted'),
         // Before the pages, so that new ones can take the addresses.
@@ -1538,7 +1549,7 @@ const makeAppEdits = Effect.gen(function* () {
         ...(renaming?.statements ?? []),
         ...draftRedirects.acceptance(draftId, partId, redirecting, now),
         countChange(db, draftId),
-        left.length > 0
+        left.length + actions.length > 0
           ? db
               .delete(draftChanges)
               .where(
@@ -1560,12 +1571,20 @@ const makeAppEdits = Effect.gen(function* () {
       ),
     );
     yield* draftRemovals.deleteFiles(chosenRemovals);
+    const { done, failed } =
+      chosenActions.length > 0
+        ? yield* draftActions.run(projectId, draft, chosenActions, applying)
+        : { done: [], failed: [] };
 
     return {
       appId: partId,
-      left: left.length,
+      left: left.length + actions.length - done.length,
+      /** What plugins did, and what they could not do. */
+      done,
+      failed,
       /** Whether the site shows any of it, or it is about the app itself. */
-      isDrawn: count > (renaming ? 1 : 0) + (redirecting ? 1 : 0),
+      isDrawn:
+        done.length > 0 || count > (renaming ? 1 : 0) + (redirecting ? 1 : 0),
       /** Whose items changed, which sites show as they are now. */
       collectionIds: [
         ...new Set([
@@ -1588,7 +1607,10 @@ const makeAppEdits = Effect.gen(function* () {
 
     const isEmpty =
       ids.length === 0 &&
-      opened.pages.length + changesBeside(opened).length > 0;
+      opened.pages.length +
+        changesBeside(opened).length +
+        opened.actions.length >
+        0;
 
     if (opened.version !== version || isEmpty) {
       return yield* Effect.fail(new AppDraftError({ reason: 'changed' }));
@@ -1604,27 +1626,32 @@ const makeAppEdits = Effect.gen(function* () {
   const applyEdits = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    { allowed, record }: Applying,
+    applying: Applying,
   ) {
     const opened = yield* open(projectId, draftId);
     const waiting = waitingChanges(opened);
     const changes = [...opened.pages, ...changesBeside(opened)];
     const chosen = changes.filter(({ id }) => !waiting.has(id));
     const names = [...chosen, ...addedBeside(opened)].map(({ name }) => name);
-    const isSaved = names.length > 0 || waiting.size === 0;
+    const { actions } = opened;
+    const isSaved = names.length + actions.length > 0 || waiting.size === 0;
     const { app } = opened.draft;
+    let did: {
+      done: string[];
+      failed: { id: string; name: string; why: string }[];
+    } = { done: [], failed: [] };
 
     if (isSaved) {
-      yield* accept(
+      did = yield* accept(
         projectId,
         draftId,
         opened,
-        chosen.map(({ id }) => id),
+        [...chosen, ...actions].map(({ id }) => id),
         {
-          allowed,
+          applying,
           statements:
             names.length > 0
-              ? record({
+              ? applying.record({
                   kind: 'edits',
                   resourceId: app.id,
                   name: app.name,
@@ -1645,12 +1672,15 @@ const makeAppEdits = Effect.gen(function* () {
 
     return {
       appId: app.id,
-      saved: names,
-      waiting: changes.flatMap(({ id, name }) => {
-        const why = waiting.get(id);
+      saved: [...names, ...did.done],
+      waiting: [
+        ...changes.flatMap(({ id, name }) => {
+          const why = waiting.get(id);
 
-        return why ? [{ id, name, why }] : [];
-      }),
+          return why ? [{ id, name, why }] : [];
+        }),
+        ...did.failed,
+      ],
     };
   });
 

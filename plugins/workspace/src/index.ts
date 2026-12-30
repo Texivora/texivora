@@ -34,6 +34,14 @@ export const siteScreenProps = {
   siteDescription: z.string(),
   /** Where the site is, once it was published. */
   address: z.string().nullable(),
+  /** The page that the site opens with, unless it can't be read. */
+  home: z
+    .strictObject({
+      name: z.string(),
+      /** What the plugin keeps about it, as it was last saved. */
+      values: z.record(z.string(), z.unknown()),
+    })
+    .optional(),
   ...projectImages,
 };
 export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;

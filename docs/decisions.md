@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — Agents can do what plugins do
+
+- **A plugin defines its queries and actions once, for people and agents.** Agents get three tools: one lists what the plugins of a project offer, one asks a query, and one adds an action to a draft. A new plugin needs nothing else for them.
+- **An action waits in the draft like any other change.** It is done after everything else in the draft is saved, so it can use an image that comes with it. Where the person lets agents save their work, `apply_draft` does it.
+- **The checks are those of people.** The action runs as the person, with the same permissions and the same record of who did it. What decides who can do what is not offered to agents at all.
+- **Nothing is done twice.** An action leaves the draft before it starts. One that fails comes back, with the reason.
+- **SEO shows what Home shows.** Home can have its own title, description and share image, and the preview of the site left that out.
+
 ## 2026-12-30 — What a project has besides its pages is in one menu
 
 - **The sidebar keeps what people work on: pages, components and data.** Theme, Assets, Plugins and the screens of a site are in the menu beside the project's name, which leaves room for long lists of pages.

@@ -39,6 +39,7 @@ import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
+import { DraftActions } from './draft-actions';
 import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
@@ -227,6 +228,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const { scope, readDraft, readPages, readDrafted, retried } = store;
   const draftData = yield* DraftData;
   const draftImages = yield* DraftImages;
+  const draftActions = yield* DraftActions;
   const draftRedirects = yield* DraftRedirects;
   const themes = yield* Themes;
   const fonts = yield* Fonts;
@@ -498,6 +500,8 @@ const makeAppDrafts = Effect.gen(function* () {
         collections: ofKind(draftId, 'collection'),
         items: ofKind(draftId, 'item'),
         variables: ofKind(draftId, 'variable'),
+        /** What plugins do once the person accepts it. */
+        actions: ofKind(draftId, 'action'),
         /** What it changes about an app that is there, besides its pages. */
         settings:
           kind === 'edits'
@@ -527,6 +531,7 @@ const makeAppDrafts = Effect.gen(function* () {
     );
     const app = yield* parseInput(appChange, { name });
     const id = crypto.randomUUID();
+    const appId = crypto.randomUUID();
     const pageId = crypto.randomUUID();
     const now = new Date();
 
@@ -537,7 +542,7 @@ const makeAppDrafts = Effect.gen(function* () {
         [
           {
             kind: 'app',
-            resourceId: crypto.randomUUID(),
+            resourceId: appId,
             revision: 1,
             document: JSON.stringify(app),
           },
@@ -558,6 +563,8 @@ const makeAppDrafts = Effect.gen(function* () {
 
     return {
       draftId: id,
+      /** What the app will have as its ID once it is there. */
+      appId,
       homePageId: pageId,
       access: yield* readAgentAccess(projectId).pipe(
         Effect.provideService(Database, database),
@@ -1010,6 +1017,7 @@ const makeAppDrafts = Effect.gen(function* () {
         collections: draft.collections.map(({ name }) => name),
         variables: draft.variables.map(({ name }) => name),
         images: draft.images.map(({ name }) => name),
+        actions: draft.actions.map(({ name }) => name),
       },
       /** How many it has, which wait until no page is left out. */
       redirects: (yield* draftRedirects.readRedirects(draftId)).redirects
@@ -1141,7 +1149,8 @@ const makeAppDrafts = Effect.gen(function* () {
    * Adds the app to the project if the draft still is what the person looked
    * at. Pages can be `left` out, though not its home page. They stay in the
    * draft, as changes to the app that is there then, and so do redirects,
-   * which could lead to them. It publishes nothing.
+   * which could lead to them. Plugins do their part once the app is there. It
+   * publishes nothing.
    */
   const accept = Effect.fnUntraced(function* (
     projectId: string,
@@ -1192,6 +1201,7 @@ const makeAppDrafts = Effect.gen(function* () {
       leftOut,
       [],
     );
+    const actions = yield* draftActions.read(draftId);
     const now = new Date();
     const contents = yield* acceptance(
       projectId,
@@ -1222,6 +1232,9 @@ const makeAppDrafts = Effect.gen(function* () {
         addRevisions(db, accepted),
         ...contents.statements,
         ...(leftOut.length > 0
+          ? []
+          : draftRedirects.acceptance(draftId, app.id, draft.redirects, now)),
+        ...(leftOut.length + actions.length > 0
           ? [
               countChange(db, draftId),
               db
@@ -1238,20 +1251,16 @@ const makeAppDrafts = Effect.gen(function* () {
                 .where(
                   and(
                     eq(draftChanges.draftId, draftId),
-                    notInArray(draftChanges.kind, ['edits', 'redirects']),
+                    notInArray(draftChanges.kind, [
+                      'edits',
+                      'action',
+                      ...(leftOut.length > 0 ? ['redirects' as const] : []),
+                    ]),
                     sql`${draftChanges.resourceId} NOT IN (SELECT value FROM json_each(${JSON.stringify(left)}))`,
                   ),
                 ),
             ]
-          : [
-              ...draftRedirects.acceptance(
-                draftId,
-                app.id,
-                draft.redirects,
-                now,
-              ),
-              db.delete(drafts).where(eq(drafts.id, draftId)),
-            ]),
+          : [db.delete(drafts).where(eq(drafts.id, draftId))]),
         audit('app_draft.accepted'),
         ...(applying?.record({
           kind: 'app',
@@ -1269,7 +1278,17 @@ const makeAppDrafts = Effect.gen(function* () {
       ),
     );
 
-    return { ...records[0]!, left: leftOut.length };
+    const { failed } =
+      actions.length > 0
+        ? yield* draftActions.run(projectId, draft, actions, applying)
+        : { failed: [] };
+
+    return {
+      ...records[0]!,
+      left: leftOut.length + failed.length,
+      /** What a plugin could not do, which stays in the draft. */
+      failed,
+    };
   });
 
   const acceptDraft = Effect.fnUntraced(function* (
@@ -1289,9 +1308,11 @@ const makeAppDrafts = Effect.gen(function* () {
     draftId: string,
     applying: Applying,
   ) {
-    const { id, name } = yield* accept(projectId, draftId, { applying });
+    const { id, name, failed } = yield* accept(projectId, draftId, {
+      applying,
+    });
 
-    return { appId: id, saved: [name], waiting: [] };
+    return { appId: id, saved: [name], waiting: failed };
   });
 
   const discardDraft = Effect.fnUntraced(function* (

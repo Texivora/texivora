@@ -110,7 +110,9 @@ export type DraftKind =
   // What the app is called from then on, for one the project has.
   | 'name'
   // Whatever of the project it deletes, which says what that is.
-  | 'removal';
+  | 'removal'
+  // Something a plugin does once it is accepted.
+  | 'action';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
 export type DraftComponent = DraftedComponent & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
@@ -340,6 +342,7 @@ const makeDraftStore = Effect.gen(function* () {
       redirects: ofKind('redirects')[0],
       renamed: ofKind('name')[0],
       removed: ofKind('removal'),
+      actions: ofKind('action'),
       changes,
       version: versionOf(changes),
     };

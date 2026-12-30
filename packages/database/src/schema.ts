@@ -1492,6 +1492,7 @@ export const draftChanges = sqliteTable(
         'redirects',
         'name',
         'removal',
+        'action',
       ],
     }).notNull(),
     /**

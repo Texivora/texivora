@@ -1,5 +1,6 @@
 import { useMutationState, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import { Checkbox } from '@texivora/ui/components/checkbox';
 import {
@@ -30,6 +31,7 @@ import {
   ItemChanges,
   NameChanges,
   PageChanges,
+  PluginValues,
   VariableChanges,
 } from './changes';
 import { CollectionChanges } from './collection-changes';
@@ -92,6 +94,7 @@ function Edits() {
     items,
     rename,
     redirects,
+    actions,
     added,
     current,
   } = useShownEdit();
@@ -255,6 +258,26 @@ function Edits() {
             )}
           </EditGroup>
         )}
+        {actions.length > 0 && (
+          <EditGroup
+            title='Plugins'
+            description='Plugins do these as soon as you accept them.'
+          >
+            {actions.map((act) => (
+              <EditItem
+                key={act.id}
+                aria-current={act === current ? 'page' : undefined}
+              >
+                <EditBar>
+                  <ChooseEdit edit={act} />
+                  <OpenEdit edit={act} />
+                  <Badge variant='secondary'>{act.plugin}</Badge>
+                </EditBar>
+                <PluginValues act={act} />
+              </EditItem>
+            ))}
+          </EditGroup>
+        )}
         <AddedWithEdits added={added} />
       </EditsList>
       <EditComparison />
@@ -287,6 +310,7 @@ function useShownEdit() {
     removed = [],
     rename,
     redirects,
+    actions = [],
     added,
   } = review.data ?? {};
   const { page: linked, change, version: asked } = draftRoute.useSearch();
@@ -317,6 +341,7 @@ function useShownEdit() {
     items,
     rename,
     redirects,
+    actions,
     added,
     current,
     /** Whether the changes leave nothing of it to see. */
@@ -389,6 +414,18 @@ function EditComparison() {
 
   if (current && 'changes' in current) {
     return <RedirectsComparison redirects={current} />;
+  }
+
+  if (current && 'values' in current) {
+    return (
+      <EditPreview>
+        <p className='text-sm font-medium'>{current.name}</p>
+        <p className='text-sm text-muted-foreground'>
+          {current.plugin} does this once you accept it, so there is nothing to
+          look at yet.
+        </p>
+      </EditPreview>
+    );
   }
 
   if (current && 'after' in current) {

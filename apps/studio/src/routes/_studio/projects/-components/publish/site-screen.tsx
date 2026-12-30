@@ -1,9 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import type { FeaturePlugin } from '@texivora/plugin-sdk';
 import { PluginView } from '@texivora/plugin-sdk-react';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
+import { builtInId } from '../../../../../lib/plugins';
 import { useOpenProject } from '../../-hooks/project-access';
 import { useSiteAddress } from '../../-hooks/site-address';
 import { useSiteScreens } from '../../-hooks/site-screens';
+import { pageQueryOptions, pagesQueryOptions } from '../../-utils/pages';
 import { useProjectImages } from '../assets/project-images';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
 import { PluginIsOff } from '../plugin-screen';
@@ -25,6 +29,25 @@ export function SiteScreenSkeleton() {
   );
 }
 
+/** What a plugin keeps about the page that a site opens with. */
+function useHome(
+  projectId: string,
+  partId: string,
+  plugin: FeaturePlugin | undefined,
+) {
+  const pages = useQuery(pagesQueryOptions(projectId, partId));
+  const homeId = pages.data?.find(({ isHome }) => isHome)?.id;
+  const { data: page } = useQuery({
+    ...pageQueryOptions(projectId, partId, homeId ?? ''),
+    enabled: homeId !== undefined,
+  });
+  const key = plugin && builtInId(plugin);
+
+  return page && key
+    ? { name: page.name, values: page.document.settings?.[key] ?? {} }
+    : undefined;
+}
+
 /** The screen of a site that a plugin draws. */
 export function SiteScreen() {
   const { projectId, partId, screen } = screenRoute.useParams();
@@ -32,6 +55,7 @@ export function SiteScreen() {
   const shown = useSiteScreens(projectId).find(({ key }) => key === screen);
   const address = useSiteAddress(projectId, partId);
   const images = useProjectImages(projectId);
+  const home = useHome(projectId, partId, shown?.plugin);
 
   if (!project) {
     return null;
@@ -60,6 +84,7 @@ export function SiteScreen() {
             siteName: project.name,
             siteDescription: project.description,
             address,
+            home,
             ...images,
           } satisfies SiteScreenProps
         }

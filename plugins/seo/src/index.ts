@@ -12,9 +12,14 @@ const image = z.string().min(1).nullable();
 export const siteDetails = z.strictObject({
   title: z.string().trim().max(100, 'Use up to 100 characters.'),
   description: z.string().trim().max(300, 'Use up to 300 characters.'),
-  icon: image,
-  image,
-  isListed: z.boolean(),
+  icon: image.meta({
+    description: 'The ID of an image. A square one is best.',
+  }),
+  image: image.meta({
+    title: 'Share image',
+    description: 'The ID of the image that goes with links to the site.',
+  }),
+  isListed: z.boolean().meta({ title: 'Show in search engines' }),
 });
 export type SiteDetails = z.infer<typeof siteDetails>;
 
@@ -34,7 +39,9 @@ export const pageDetails = z.strictObject({
   }),
 });
 
-const site = z.strictObject({ appId: z.string().min(1) });
+const site = z.strictObject({
+  appId: z.string().min(1).meta({ title: 'App' }),
+});
 
 /** What browsers, search engines and shared links show of a site. */
 export const seo = definePlugin({

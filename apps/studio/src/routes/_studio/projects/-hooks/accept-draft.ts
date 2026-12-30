@@ -45,6 +45,13 @@ function reloadDrafts(client: QueryClient, projectId: string) {
   ]);
 }
 
+/** Says what plugins could not do, which stays in the draft. */
+function notifyFailed(failed: readonly { name: string; why: string }[]) {
+  for (const { name, why } of failed) {
+    notify.warning(`Not done: ${name}`, why);
+  }
+}
+
 /** Adds the app an agent built. Its own page moves on to the app. */
 export function useAcceptAppDraft({
   projectId,
@@ -82,9 +89,10 @@ export function useAcceptAppDraft({
       notify.success(
         `Added ${app.name}`,
         hasLeft
-          ? 'The pages you left out stay in the draft.'
+          ? 'What is left stays in the draft.'
           : 'Publish it when you are ready.',
       );
+      notifyFailed(app.failed);
     },
     // Where it shows says why. What changed is what the person looks at now.
     onError: () =>
@@ -111,7 +119,7 @@ export function useAcceptEdits({
     onSuccess: async (accepted, ...rest) => {
       onAccepted?.();
       await onSuccess?.(accepted, ...rest);
-      const { left, autoPublish } = accepted;
+      const { left, failed, autoPublish } = accepted;
 
       if (isOpen) {
         await (left > 0
@@ -132,6 +140,7 @@ export function useAcceptEdits({
         );
       }
 
+      notifyFailed(failed);
       await afterSave(autoPublish, { offers: isOpen && left === 0 });
     },
     // Where it shows says why. What changed is what the person looks at now.

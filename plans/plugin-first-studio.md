@@ -568,6 +568,12 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - Then one at a time: Theme, Assets, Data, the inspector's sections, the pages of the settings, and the canvas last.
    - On the canvas, each element remembers which plugin and component it came from, with the props and CSS it was given. Only the HTML or styles that result would not be enough for a [code editor](#later-a-code-editor).
 7. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
+8. **The history of a project,** as [agents and chat](agents-and-chat.md#6-working-beside-you) describes.
+9. **The landing page of Texivora,** last, as it matters least (asked for on 2026-12-30):
+   - It is made of the UI plugins, so it looks like the product.
+   - Two columns: text on the left and the product on the right. It opens with the hero text and image.
+   - As someone scrolls, the text changes and the image with it, to show the next part of the product. What now shows editing in a section of its own becomes part of that image.
+   - On a small screen, and for people who asked for less motion, each part shows below the other.
 
 Steps 1 to 4 give the client example. Step 7 is the largest and has a [plan of its own](published-apps.md).
 

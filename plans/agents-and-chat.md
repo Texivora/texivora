@@ -100,6 +100,11 @@ An agent's work was easy to miss, and an agent could only propose themes and new
 - **Drafts of what is there already.** An agent can change existing pages, components and data, not only build new apps. Pages are first, then components, then collections with their items. In the end it can do everything that the person can.
 - **How much an agent may do** is a setting with three choices: always make drafts, make drafts unless the person says otherwise in their request, or work directly. It has a default, which a workspace or a project can override. An agent can never change its own permission.
 - **Watching an agent work,** with its changes appearing as it makes them.
+- **A history of what changed** (asked for on 2026-12-30, steps proposed), by people and by agents. A draft is deleted once it is accepted or discarded, so nobody can look back at it. Pages, components, the theme and variables keep every saved version, but not which of them belong together.
+  1. Keep drafts that were accepted or discarded, with the agent that made them and the versions they led to.
+  2. A History plugin with a screen of its own: everything that happened in a project, newest first, with who did it.
+  3. Opening an entry shows it before and after, as a review does, and steps through its pages.
+  4. Bringing back one page, or everything in an entry.
 
 ## 7. The add command and plugins for agents
 
@@ -191,3 +196,4 @@ Agreed on 2026-12-24.
 - **The choice how much an agent may do is built:** a default for each person, which a workspace or a project can override. Adding plugins follows it.
 - **Saving its own draft is built:** where the person allows it, an agent saves a theme, a new app or its changes with `apply_draft`. What deletes something or shows on a published site at once still waits for the person. The notifications say what was saved, with the words that the agent passed on.
 - **Deleting is built:** an agent deletes pages, components, collections, items, variables and images that nothing uses any more, once the person accepts it.
+- **Using plugins is built:** an agent does what the plugins of a project offer, such as setting the title, icon and share image of a site. It waits in the draft, and the plugin does it once the person accepts. A plugin can't say yet that an action deletes something, so where a person lets agents save by themselves, those don't wait.

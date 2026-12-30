@@ -186,6 +186,21 @@ const memberCalls = {
       operations.appDrafts.prepareUpload({ projectId: id, draftId: id }),
     listImages: () =>
       operations.appDrafts.listImages({ projectId: id, draftId: id }),
+    listPluginActions: () =>
+      operations.appDrafts.listPluginActions({ projectId: id }),
+    askPlugin: () =>
+      operations.appDrafts.askPlugin({
+        projectId: id,
+        pluginId: 'seo',
+        query: 'site',
+      }),
+    usePlugin: () =>
+      operations.appDrafts.usePlugin({
+        projectId: id,
+        draftId: id,
+        pluginId: 'seo',
+        action: 'saveSite',
+      }),
     changeRedirects: () =>
       operations.appDrafts.changeRedirects({ projectId: id, draftId: id }),
     removeImage: () =>

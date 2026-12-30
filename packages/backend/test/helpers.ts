@@ -17,6 +17,7 @@ import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
+import { DraftActions } from '../src/services/draft-actions';
 import { DraftCollections } from '../src/services/draft-collections';
 import { DraftData } from '../src/services/draft-data';
 import { DraftImages } from '../src/services/draft-images';
@@ -146,6 +147,7 @@ function servicesFor(
         DraftImages.layer,
         DraftRedirects.layer,
         DraftName.layer,
+        DraftActions.layer,
       ),
     ),
     Layer.provideMerge(DraftStore.layer),

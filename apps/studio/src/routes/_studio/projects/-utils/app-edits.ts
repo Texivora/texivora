@@ -18,6 +18,7 @@ export type EditedItem = AppEdits['items'][number];
 export type RemovedThing = AppEdits['removed'][number];
 export type EditedName = NonNullable<AppEdits['rename']>;
 export type EditedRedirects = NonNullable<AppEdits['redirects']>;
+export type PluginAct = AppEdits['actions'][number];
 /** Something that a draft changes or deletes. */
 export type AppEdit =
   | EditedPage
@@ -27,6 +28,7 @@ export type AppEdit =
   | EditedItem
   | EditedName
   | EditedRedirects
+  | PluginAct
   | RemovedThing;
 
 /** Everything a person decides on by itself. */
@@ -39,6 +41,7 @@ export function editsOf({
   removed,
   rename,
   redirects,
+  actions,
 }: AppEdits): AppEdit[] {
   return [
     ...removed,
@@ -48,6 +51,7 @@ export function editsOf({
     ...collections,
     ...items,
     ...[rename, redirects].filter((edit) => edit !== undefined),
+    ...actions,
   ];
 }
 
@@ -121,13 +125,15 @@ export function acceptAppEditsMutationOptions(draftId: string) {
     mutationKey: ['accept-app-edits', draftId],
     mutationFn,
     onSuccess: (
-      { appId, left },
+      { appId, left, done },
       { data: { projectId, draftId } },
       _result,
       { client },
     ) =>
       Promise.all([
         refreshApp(client, projectId, appId),
+        // Only a plugin knows where it keeps what it did.
+        done.length > 0 && client.invalidateQueries(),
         // Without any left, the draft is gone and so is its review.
         left > 0 &&
           client.invalidateQueries({
