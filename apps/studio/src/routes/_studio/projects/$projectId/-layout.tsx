@@ -25,6 +25,7 @@ import {
   ProjectPaneTitle,
   ProjectPaneToolbar,
 } from '../-components/pane';
+import { SiteScreenSkeleton } from '../-components/publish/site-screen';
 import { RedirectsSkeleton } from '../-components/redirects/skeleton';
 import { ReleasesSkeleton } from '../-components/releases-skeleton';
 import { ThemeSkeleton } from '../-components/theme/skeleton';
@@ -45,6 +46,7 @@ export const {
     'releases',
     'domains',
     'redirects',
+    'siteScreens',
     'drafts',
   ],
   host: { resources: ['projects'] },
@@ -300,6 +302,12 @@ const RedirectsPane = defineResourceLayout.lazy({
   states: { Loading: RedirectsSkeleton },
 });
 
+const SiteScreensPane = defineResourceLayout.lazy({
+  resource: 'siteScreens',
+  load: () => import('./-panes/site-screens'),
+  states: { Loading: SiteScreenSkeleton },
+});
+
 const DraftsPane = defineResourceLayout.lazy({
   resource: 'drafts',
   load: () => import('./-panes/drafts'),
@@ -326,6 +334,9 @@ export const projectPaneConfig = createResourceConfig({
   releases: createResourceConfig.fromPage(ReleasesPane, { states: paneStates }),
   domains: createResourceConfig.fromPage(DomainsPane, { states: paneStates }),
   redirects: createResourceConfig.fromPage(RedirectsPane, {
+    states: paneStates,
+  }),
+  siteScreens: createResourceConfig.fromPage(SiteScreensPane, {
     states: paneStates,
   }),
   drafts: createResourceConfig.fromPage(DraftsPane, { states: paneStates }),

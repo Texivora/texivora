@@ -14,6 +14,7 @@ import {
   type ResolvedStates,
   rolePageDocument,
   rolePages,
+  shareImageTag,
 } from '@texivora/kernel';
 import { adaptsToSize, escapeHtml, renderPage } from './html';
 import { schemeScript } from './schemes';
@@ -23,7 +24,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 20;
+export const rendererVersion = 21;
 
 export type SitePage = {
   id: string;
@@ -50,6 +51,16 @@ export type SiteFile = { path: string; contentType: string; body: string };
 
 /** A library image a release publishes, as its pages refer to it. */
 export type SiteImage = { assetId: string; contentType: string };
+
+/** What a site has in its head besides its name and description. */
+export type SiteHead = {
+  /** Shown in browser tabs. */
+  icon?: SiteImage | undefined;
+  /** Shown with links to the site, such as in messages. */
+  image?: SiteImage | undefined;
+  /** Whether search engines may list it. They may, unless this is false. */
+  isListed?: boolean | undefined;
+};
 
 const imageExtensions: Record<string, string> = {
   'image/png': 'png',
@@ -116,9 +127,34 @@ function viewportWidth(document: PageDocument) {
   return root.width.mode === 'fixed' ? Math.round(root.width.value) : 1200;
 }
 
+/** The tags for a site's icon, its search results and links to it. */
+function headTags(
+  { icon, image, isListed }: SiteHead,
+  { title, description }: { title: string; description: string },
+) {
+  return [
+    isListed === false ? '<meta name="robots" content="noindex">' : '',
+    icon
+      ? `<link rel="icon" type="${escapeHtml(icon.contentType)}" href="/${siteImagePath(icon)}">`
+      : '',
+    ...(image
+      ? [
+          '<meta property="og:type" content="website">',
+          `<meta property="og:title" content="${escapeHtml(title)}">`,
+          description
+            ? `<meta property="og:description" content="${escapeHtml(description)}">`
+            : '',
+          `${shareImageTag}/${siteImagePath(image)}">`,
+          '<meta name="twitter:card" content="summary_large_image">',
+        ]
+      : []),
+  ];
+}
+
 function shell(options: {
   title: string;
   description: string;
+  head?: SiteHead | undefined;
   stylesheet: string;
   /** The page's own rules, when no file holds them. */
   style?: string | undefined;
@@ -144,6 +180,7 @@ function shell(options: {
     options.description
       ? `<meta name="description" content="${escapeHtml(options.description)}">`
       : '',
+    ...headTags(options.head ?? {}, options),
     options.scheme ? `<script>${schemeScript}</script>` : '',
     options.theme ? `<link rel="stylesheet" href="/${themePath}">` : '',
     options.style === undefined
@@ -161,6 +198,7 @@ function shell(options: {
 type SiteDetails = {
   name: string;
   description: string;
+  head?: SiteHead | undefined;
   theme?: ProjectTheme | undefined;
   /** The size class the pages' own values are for. Desktop by default. */
   base?: BaseSizeClass | undefined;
@@ -221,6 +259,8 @@ function drawPage(
             ? `${role ? rolePages[role].heading : page.name} · ${site.name}`
             : site.name),
         description: page.description || site.description,
+        // Alone, it can fetch nothing, and nobody shares it.
+        head: alone ? undefined : site.head,
         stylesheet,
         style,
         theme: site.theme !== undefined && !alone,

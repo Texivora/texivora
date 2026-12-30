@@ -9,6 +9,8 @@ export type TabResource =
       releaseId?: string | undefined;
     }
   | { kind: 'domains' | 'redirects'; projectId: string; partId: string }
+  /** A screen of a site that a plugin adds. */
+  | { kind: 'site'; projectId: string; partId: string; screen: string }
   | { kind: 'app'; projectId: string; partId: string }
   /** An app an agent built, before it is added. */
   | { kind: 'draft'; projectId: string; draftId: string }
@@ -32,6 +34,8 @@ export type TabResource =
   | { kind: 'workspaces' }
   | { kind: 'projects' };
 
+const siteScreenPath =
+  /^\/projects\/([0-9a-f-]{36})\/apps\/([^/?#]+)\/site\/([^/?#]+)(?:[/?#]|$)/;
 const projectPath =
   /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains|redirects)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const variablePath =
@@ -55,6 +59,14 @@ export function tabResource(href: string): TabResource {
     const [, projectId = '', draftId = ''] = draft;
 
     return { kind: 'draft', projectId, draftId };
+  }
+
+  const siteScreen = siteScreenPath.exec(href);
+
+  if (siteScreen) {
+    const [, projectId = '', partId = '', screen = ''] = siteScreen;
+
+    return { kind: 'site', projectId, partId, screen };
   }
 
   const project = projectPath.exec(href);

@@ -60,6 +60,19 @@ import { maximumItemPages, PublishedQueries } from './published-queries';
 import { SiteStorage } from './site-storage';
 import { assetKey } from './storage';
 
+const siteImage = z
+  .object({ assetId: z.string(), contentType: z.string() })
+  .strict();
+
+/** What a release has in its head besides its name and description. */
+const siteHeadValues = z
+  .object({
+    icon: siteImage.optional(),
+    image: siteImage.optional(),
+    isListed: z.boolean().optional(),
+  })
+  .strict();
+
 /**
  * What a release that shows live data was made from, so it can be rendered
  * again with the same pages, queries, fields and theme when only its data
@@ -70,6 +83,7 @@ export const releaseSource = z
     version: z.literal(1),
     name: z.string(),
     description: z.string(),
+    head: siteHeadValues.optional(),
     /** The Backend part whose collections its queries read, if any. */
     backendId: z.string().nullable(),
     pages: z.array(
@@ -434,12 +448,18 @@ export function shownImages(pages: readonly DrawnPage[]) {
   ];
 }
 
+/** The images in the head of a site, which no page shows. */
+export function headImages({ head }: Pick<ReleaseSource, 'head'>) {
+  return [head?.icon, head?.image].filter((image) => image !== undefined);
+}
+
 /** What every page of a site is rendered with. */
 function siteDetails(
   site: Pick<
     ReleaseSource,
     | 'name'
     | 'description'
+    | 'head'
     | 'theme'
     | 'icons'
     | 'iconLicenses'
@@ -449,6 +469,7 @@ function siteDetails(
   return {
     name: site.name,
     description: site.description,
+    head: site.head,
     theme: site.theme,
     icons: new Map(Object.entries(site.icons ?? {})),
     iconLicenses: site.iconLicenses,
@@ -520,7 +541,13 @@ export function pageFiles(
 export function siteFiles(
   site: Pick<
     ReleaseSource,
-    'name' | 'description' | 'pages' | 'theme' | 'icons' | 'pluginActions'
+    | 'name'
+    | 'description'
+    | 'head'
+    | 'pages'
+    | 'theme'
+    | 'icons'
+    | 'pluginActions'
   >,
   drawn: readonly DrawnPage[],
   images: readonly LibraryImage[],

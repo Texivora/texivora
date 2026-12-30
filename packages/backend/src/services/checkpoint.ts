@@ -12,11 +12,7 @@ import {
   type NeededActions,
   ownerActions,
 } from '@texivora/kernel';
-import {
-  contributionsTo,
-  isSamePlugin,
-  resolveCapability,
-} from '@texivora/plugin-sdk';
+import { contributionsTo } from '@texivora/plugin-sdk';
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -26,7 +22,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { storedRole } from './ownership';
-import { pluginStorage } from './plugin-storage';
+import { askPlugin } from './plugin-questions';
 
 type Person = z.output<typeof checkedPerson>;
 type ProjectAccess = z.output<typeof projectAccess>;
@@ -110,41 +106,23 @@ const makeCheckpoint = Effect.gen(function* () {
 
   /** What one plugin says about the projects of a workspace. */
   async function ask(
-    { plugin, server, tables }: IncludedServer,
+    server: IncludedServer,
     scope: { workspaceId: string; installationId: string },
     person: Person,
   ) {
     const answers = await Promise.all(
-      contributionsTo(plugin, core, 'checkpoint').map(async ({ value }) => {
-        const { owner, name } = resolveCapability(plugin, value.decides);
-
-        // It could name a query of another plugin, which has not said that it
-        // decides.
-        if (!isSamePlugin(owner, plugin)) {
-          throw new Error('A plugin decides with a query of its own.');
-        }
-
-        return answer.parse(
-          await server.execute(
-            { kind: 'query', name, input: person },
-            {
-              context: {
-                executionId: execution.id,
-                actor: { id: person.id },
-                scope,
-              },
-              // The core asks, and not the person.
-              authorize: async () => true,
-              storage: () =>
-                pluginStorage(database, {
-                  tables,
-                  scope,
-                  authorized: sql`0`,
-                }),
-            },
+      contributionsTo(server.plugin, core, 'checkpoint').map(
+        async ({ value }) =>
+          answer.parse(
+            await askPlugin(database, server, {
+              answeredBy: value.decides,
+              input: person,
+              scope,
+              actorId: person.id,
+              executionId: execution.id,
+            }),
           ),
-        );
-      }),
+      ),
     );
 
     return answers;

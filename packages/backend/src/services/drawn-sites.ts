@@ -24,6 +24,7 @@ import { Icons } from './icons';
 import { PluginActions } from './plugin-actions';
 import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
+import { SiteHeads } from './site-heads';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
@@ -137,6 +138,7 @@ const makeDrawnSites = Effect.gen(function* () {
   const pluginActions = yield* PluginActions;
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
+  const siteHeads = yield* SiteHeads;
   const variablesService = yield* Variables;
 
   /**
@@ -146,7 +148,12 @@ const makeDrawnSites = Effect.gen(function* () {
    * to use. It writes nothing.
    */
   const drawSite = Effect.fnUntraced(function* (
-    project: { id: string; name: string; description: string },
+    project: {
+      id: string;
+      workspaceId: string;
+      name: string;
+      description: string;
+    },
     partId: string,
     rows: readonly UndrawnPage[],
     drafted?: Drafted,
@@ -248,9 +255,9 @@ const makeDrawnSites = Effect.gen(function* () {
       dataPages,
     );
     const drawn = yield* siteData.drawPages(dataPages, siteVariables, content);
+    const { answer, ...described } = yield* siteHeads.describe(project, partId);
     const site = {
-      name: project.name,
-      description: project.description,
+      ...described,
       pages: pages.map((page, index) => ({
         id: page.id,
         name: page.name,
@@ -272,6 +279,7 @@ const makeDrawnSites = Effect.gen(function* () {
     return {
       site,
       drawn,
+      headAnswer: answer,
       pages,
       documents,
       dataPages,

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useParams } from '@tanstack/react-router';
 import { useProjectPermission } from '../../-hooks/project-access';
+import { useSiteScreens } from '../../-hooks/site-screens';
 import { domainsQueryOptions } from '../../-utils/domains';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -18,6 +19,7 @@ export function SiteTabs() {
   const canPublish = useProjectPermission('workspace.publishSite');
   const canRedirect = useProjectPermission('workspace.editRedirects');
   const canManage = useProjectPermission('workspace.setSiteAddress');
+  const screens = useSiteScreens(projectId);
   const domains = useQuery({
     ...domainsQueryOptions(projectId, partId ?? ''),
     enabled: canManage && !!partId,
@@ -58,6 +60,16 @@ export function SiteTabs() {
           Redirects
         </Link>
       )}
+      {screens.map(({ id, key, value }) => (
+        <Link
+          key={id}
+          to='/projects/$projectId/apps/$partId/site/$screen'
+          params={{ ...params, screen: key }}
+          {...tab}
+        >
+          {value.title}
+        </Link>
+      ))}
     </span>
   );
 }

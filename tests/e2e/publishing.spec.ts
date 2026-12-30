@@ -298,3 +298,67 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await waitForHydration(page);
   await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
 });
+
+test('an owner chooses how a site shows in browsers, search and shared links', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `seo-${crypto.randomUUID()}@example.test`,
+    'Site owner',
+  );
+  const workspace = await createWorkspace(page, 'Search workspace');
+  await createApplication(page, workspace, 'Bakery');
+  const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
+  const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
+  const dialog = await openPublish(page);
+  await dialog.getByLabel('Site address').fill(slug);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await dialog.getByRole('link', { name: /^SEO/ }).click();
+
+  await page.getByLabel('Title', { exact: true }).fill('Fresh bread');
+  await page
+    .getByLabel('Description', { exact: true })
+    .fill('Baked every morning');
+  await page.getByRole('button', { name: 'Choose share image' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page
+    .getByRole('dialog', { name: 'Image library' })
+    .getByRole('button', { name: /Upload/ })
+    .click();
+  await (await chooser).setFiles({
+    name: 'bread.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(
+    page.getByRole('button', { name: 'Change share image' }),
+  ).toBeVisible();
+  await page.getByRole('switch', { name: 'Show in search engines' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/^Saved\./)).toBeVisible();
+
+  // Auto publish is on, so saving also published it.
+  const site = await context.newPage();
+  await site.goto(siteUrl);
+  await expect(site).toHaveTitle('Fresh bread');
+  await expect(site.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'Baked every morning',
+  );
+  await expect(site.locator('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'noindex',
+  );
+  const image = await site
+    .locator('meta[property="og:image"]')
+    .getAttribute('content');
+  expect(image).toContain(`${siteUrl}/_site/images/`);
+  expect((await site.goto(image ?? ''))?.status()).toBe(200);
+});

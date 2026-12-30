@@ -32,7 +32,10 @@ export function SitePublishing({
   }
 
   const changed =
-    !live || site.variablesChanged || hasUnpublishedChanges(saved, live);
+    !live ||
+    site.variablesChanged ||
+    site.headChanged ||
+    hasUnpublishedChanges(saved, live);
 
   return (
     <>

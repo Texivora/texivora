@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { core, refreshInput, type versions } from '@texivora/core-plugin';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
 import { type PluginCall, PluginHost } from '@texivora/plugin-sdk-react';
@@ -17,6 +18,7 @@ import {
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
+import { refreshSites } from '../../projects/-utils/domains';
 import { useStudioTabs } from '../tabs/state';
 
 async function readVersions() {
@@ -166,9 +168,19 @@ export function ProjectPlugins({
   projectId: string;
   children: ReactNode;
 }) {
+  const queryClient = useQueryClient();
   const runOnServer = useCallback(
-    (call: ServerCall) => runProjectPlugin({ data: { projectId, ...call } }),
-    [projectId],
+    async (call: ServerCall) => {
+      const answer = await runProjectPlugin({ data: { projectId, ...call } });
+
+      // It may have changed what a site shows, or even published it.
+      if (call.request.kind === 'action') {
+        void refreshSites(queryClient, projectId);
+      }
+
+      return answer;
+    },
+    [projectId, queryClient],
   );
 
   return <ServerPlugins runOnServer={runOnServer}>{children}</ServerPlugins>;

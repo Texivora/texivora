@@ -424,6 +424,17 @@ export class AssetInUseError extends createPlatformError({
       `A page still shows this image: ${pageList(pages)}. Remove it from those pages first, then delete the image.`,
   ) {}
 
+/** A plugin shows the image for a whole site, such as in browser tabs. */
+export class SiteImageInUseError extends createPlatformError({
+  code: 'site_image_in_use',
+  status: 409,
+})
+  .defineContext(z.object({ plugin: z.string().min(1) }))
+  .implement(
+    ({ plugin }) =>
+      `${plugin} still uses this image for a site. Choose another one there first, then delete the image.`,
+  ) {}
+
 /** A page shows an image the project's library no longer has. */
 export class ImageMissingError extends createPlatformError({
   code: 'image_missing',

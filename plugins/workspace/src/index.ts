@@ -1,10 +1,35 @@
 import { definePlugin, view } from '@texivora/plugin-sdk';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
 
 const workspaceId = z.string().min(1);
 const role = z.string().min(1);
 const projectId = z.strictObject({ id: z.string().min(1) });
 const project = projectId.extend({ name: z.string().min(1) });
+
+type ImagePicker = (options: {
+  /** The button that opens it. */
+  children: ReactNode;
+  onPick: (assetId: string) => void;
+}) => ReactNode;
+
+/** What a screen of a site gets. */
+export const siteScreenProps = {
+  projectId: z.string(),
+  appId: z.string(),
+  /** What the project says about itself. */
+  siteName: z.string(),
+  siteDescription: z.string(),
+  /** Where the site is, once it was published. */
+  address: z.string().nullable(),
+  /** Where an image of the project's library is, by its ID. */
+  imageUrl: z.custom<(assetId: string) => string>(
+    (value) => typeof value === 'function',
+  ),
+  /** Draws a button that chooses an image from the project's library. */
+  imagePicker: z.custom<ImagePicker>((value) => typeof value === 'function'),
+};
+export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
 
 /**
  * Projects, the people in them and their sites. Each of these is something
@@ -41,6 +66,19 @@ export const workspace = definePlugin({
         title: z.string().trim().min(1).max(60),
         description: z.string().trim().min(1).max(300),
         view: view({ workspaceId }),
+      }),
+    },
+    /**
+     * A screen beside the releases of a site. With `needs`, only people who
+     * can do that get it.
+     */
+    siteScreens: {
+      label: 'Screens of a site',
+      accepts: z.strictObject({
+        title: z.string().trim().min(1).max(30),
+        /** What it is for, in a few words. */
+        summary: z.string().trim().min(1).max(60),
+        view: view(siteScreenProps),
       }),
     },
     /** How to show and choose the role of someone in a project. */

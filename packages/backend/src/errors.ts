@@ -35,6 +35,7 @@ import type {
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,
+  SiteImageInUseError,
   SiteRedirectError,
   ThemeConflictError,
   ThemeProposalError,
@@ -117,6 +118,7 @@ export type BackendError =
   | AccessDeniedError
   | AppDraftError
   | AssetInUseError
+  | SiteImageInUseError
   | AssetLimitError
   | AuthenticationRequiredError
   | AuthProviderError

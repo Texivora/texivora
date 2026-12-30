@@ -198,6 +198,17 @@ it('serves the live release with security headers and no cookies', async () => {
   expect(css.headers.get('Content-Type')).toBe('text/css; charset=utf-8');
 });
 
+it('gives the whole address of the image for shared links', async () => {
+  const { slug } = await publishedSite({
+    'index.html': '<meta property="og:image" content="/_site/images/a.png">',
+  });
+  const page = await get(`https://${slug}.texivora.app/`);
+
+  expect(await page.text()).toBe(
+    `<meta property="og:image" content="https://${slug}.texivora.app/_site/images/a.png">`,
+  );
+});
+
 it('allows the one script that sites are published with now', async () => {
   const { slug } = await publishedSite(siteFiles);
   const home = await get(`https://${slug}.texivora.app/`);

@@ -31,6 +31,7 @@ import { type ComponentProps, useState } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { useThemeProposals } from '../../-utils/agent-drafts';
+import { useSiteScreens } from '../-hooks/site-screens';
 import { domainsQueryOptions } from '../-utils/domains';
 import { openWebApps } from '../-utils/parts';
 import type { PaneResource } from '../-utils/split';
@@ -42,6 +43,7 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
 function useSiteScreen({ id, actions, parts }: Project) {
   const [app] = openWebApps(parts);
   const canPublish = allowsActions(actions, 'workspace.publishSite');
+  const [screen] = useSiteScreens(id);
   const domains = useQuery({
     ...domainsQueryOptions(id, app?.id ?? ''),
     // Not every Studio can connect domains.
@@ -52,16 +54,25 @@ function useSiteScreen({ id, actions, parts }: Project) {
   });
 
   if (canPublish) {
-    return { kind: 'releases', label: 'Releases' } as const;
+    return { kind: 'releases', label: 'Releases', screen: '' } as const;
   }
 
   if (domains.data?.available) {
-    return { kind: 'domains', label: 'Domains' } as const;
+    return { kind: 'domains', label: 'Domains', screen: '' } as const;
   }
 
-  return allowsActions(actions, 'workspace.editRedirects')
-    ? ({ kind: 'redirects', label: 'Redirects' } as const)
-    : undefined;
+  if (allowsActions(actions, 'workspace.editRedirects')) {
+    return { kind: 'redirects', label: 'Redirects', screen: '' } as const;
+  }
+
+  return (
+    screen &&
+    ({
+      kind: 'site/$screen',
+      label: screen.value.title,
+      screen: screen.key,
+    } as const)
+  );
 }
 
 /** What belongs to the whole project, and the releases of its Web apps. */
@@ -180,7 +191,11 @@ export function ResourcesMenu({ project }: { project: Project }) {
                     <DropdownMenuItem asChild className='cursor-pointer'>
                       <Link
                         to={`/projects/$projectId/apps/$partId/${site.kind}`}
-                        params={{ projectId: project.id, partId: app.id }}
+                        params={{
+                          projectId: project.id,
+                          partId: app.id,
+                          screen: site.screen,
+                        }}
                         activeProps={{ className: 'bg-accent' }}
                       >
                         <History />
@@ -197,7 +212,7 @@ export function ResourcesMenu({ project }: { project: Project }) {
                   </ContextMenuTrigger>
                   <ContextMenuContent>
                     <NewTabItem
-                      href={`/projects/${project.id}/apps/${app.id}/${site.kind}`}
+                      href={`/projects/${project.id}/apps/${app.id}/${site.kind.replace('$screen', site.screen)}`}
                       onSelect={close}
                     />
                     {site.kind === 'releases' && (

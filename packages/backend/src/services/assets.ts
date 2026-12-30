@@ -10,6 +10,7 @@ import {
   AssetLimitError,
   expandCopies,
   pageAssetIds,
+  SiteImageInUseError,
 } from '@texivora/kernel';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -22,6 +23,7 @@ import { Execution } from './execution';
 import { isInProject } from './ownership';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
+import { SiteHeads } from './site-heads';
 import { assetKey, Storage } from './storage';
 
 /** The most images one project keeps in its library. */
@@ -62,6 +64,7 @@ const makeAssets = Effect.gen(function* () {
   const applications = yield* Applications;
   const storage = yield* Storage;
   const execution = yield* Execution;
+  const siteHeads = yield* SiteHeads;
   const { db } = database;
 
   // How many images the project's library holds now.
@@ -298,6 +301,16 @@ const makeAssets = Effect.gen(function* () {
 
     if (pages.length > 0) {
       return yield* Effect.fail(new AssetInUseError({ pages }));
+    }
+
+    const user = (yield* siteHeads.imageUsers(projectId)).find(({ assetIds }) =>
+      assetIds.includes(assetId),
+    );
+
+    if (user) {
+      return yield* Effect.fail(
+        new SiteImageInUseError({ plugin: user.plugin }),
+      );
     }
 
     yield* database.commit(

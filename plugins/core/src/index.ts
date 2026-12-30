@@ -63,6 +63,28 @@ export const versions = z.strictObject({
   earlier: z.number().int().nonnegative(),
 });
 
+/** One site of a project, as the project describes it. */
+export const describedSite = z.strictObject({
+  appId: z.string().min(1),
+  name: z.string(),
+  description: z.string(),
+});
+
+/**
+ * What browsers, search engines and links show of a site. Only values, as the
+ * core writes the page. What is left out stays as the project has it.
+ */
+export const siteHead = z.strictObject({
+  title: z.string().min(1).max(100).optional(),
+  description: z.string().min(1).max(300).optional(),
+  /** The image for browser tabs, by its ID in the project's library. */
+  icon: z.string().min(1).optional(),
+  /** The image that goes with links to the site. */
+  image: z.string().min(1).optional(),
+  /** Whether search engines may list it. */
+  isListed: z.boolean().optional(),
+});
+
 export const refreshInput = z.strictObject({
   /** Goes on when some changes could not be saved. */
   evenUnsaved: z.boolean(),
@@ -86,6 +108,16 @@ export const core = definePlugin({
           input: checkedPerson,
           output: z.array(projectAccess),
         }),
+      }),
+    },
+    /**
+     * Asked for a site whenever it is published. Of each value, the first
+     * plugin that gives one decides.
+     */
+    head: {
+      label: 'What browsers and search engines see of a site',
+      accepts: z.strictObject({
+        describes: answeredBy({ input: describedSite, output: siteHead }),
       }),
     },
   },

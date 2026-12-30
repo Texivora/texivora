@@ -1,0 +1,36 @@
+{
+  "name": "@texivora/seo-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./tables": "./src/tables.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-query": "^5.108.4",
+    "@texivora/core-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.17.0",
+    "@texivora/plugin-sdk-drizzle": "0.2.0",
+    "@texivora/plugin-sdk-react": "0.5.1",
+    "@texivora/ui": "workspace:*",
+    "@texivora/workspace-plugin": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "lucide-react": "^1.84.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3"
+  }
+}

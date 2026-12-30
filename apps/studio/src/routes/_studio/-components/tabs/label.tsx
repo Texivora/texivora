@@ -27,6 +27,10 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
+import {
+  type SiteScreen,
+  useAllSiteScreens,
+} from '../../projects/-hooks/site-screens';
 import { appDraftsQueryOptions } from '../../projects/-utils/app-drafts';
 import {
   collectionsQueryOptions,
@@ -122,6 +126,7 @@ function getMetaData(options: {
   collections: ProjectCollection[] | undefined;
   variables: SavedVariables | undefined;
   plugins: ListedPlugin[];
+  siteScreens: SiteScreen[];
   part: Project['parts'][number] | undefined;
   project: Project | undefined;
   workspace: Workspace | undefined;
@@ -134,6 +139,7 @@ function getMetaData(options: {
     collections,
     variables,
     plugins,
+    siteScreens,
     part,
     project,
     workspace,
@@ -182,6 +188,15 @@ function getMetaData(options: {
         title: 'Redirects',
         description: `Redirects of ${appDescription}`,
         icon: <CornerDownRight className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'site': {
+      return {
+        title: siteScreens.find(({ key }) => key === resource.screen)?.value
+          .title,
+        description: `Site of ${appDescription}`,
+        icon: <Globe className='size-3.5 shrink-0' />,
       };
     }
 
@@ -297,6 +312,7 @@ function getMetaData(options: {
 /** Labels for resources by link, each with an icon of what it is. */
 export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const resources = hrefs.map(tabResource);
+  const siteScreens = useAllSiteScreens();
   const projects = useQuery(applicationQueryOptions());
   const workspaces = useQuery(workspaceQueryOptions());
   const pageParts = [
@@ -430,6 +446,7 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
         ...(plugins[pluginProjects.indexOf(projectId ?? '')]?.data ?? []),
         ...(openPacks.data ?? []),
       ],
+      siteScreens,
       part,
       project,
       workspace,
