@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.132.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.132.1",
     "changes": [
       "Resolved review‑reported problems in plugin screens, settings pages, and inspector sections."
@@ -134,39 +138,60 @@
   },
   {
     "version": "0.115.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can lock an element so others can edit the page around it but not the element itself.",
+      "The workspace owner chooses what the lock protects: everything, or only text, colors, size, position, or links.",
+      "Automated agents also respect the lock."
+    ]
   },
   {
     "version": "0.114.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can create custom roles that define exactly what people can do in shared projects."
+    ]
   },
   {
     "version": "0.113.2",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Plugins that projects can install now update themselves based on their own changes."
+    ]
   },
   {
     "version": "0.113.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Plugins can now be defined with plain objects.",
+      "Plugin views can use queries and actions from any plugin they depend on."
+    ]
   },
   {
     "version": "0.113.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Settings now show the current Studio version and include a `Check for updates` button."
+    ]
   },
   {
     "version": "0.112.6",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Project permissions are now listed by the plugins that provide them."
+    ]
   },
   {
     "version": "0.112.5",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "A plugin of a workspace can now decide what people cannot do in its projects."
+    ]
   },
   {
     "version": "0.112.4",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "The backend runs the server code for any plugin that ships with Texivora, so no separate backend code is needed for each plugin."
+    ]
   },
   {
     "version": "0.112.3",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Notes finds and saves its own notes, so the backend no longer needs code for that feature."
+    ]
   },
   {
     "version": "0.112.2",
@@ -220,11 +245,15 @@
   },
   {
     "version": "0.109.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Agents can save their own drafts; Settings lets you choose whether drafts are created, what gets deleted from a project, what visitors see, and what replaces newer work, and drafts are never published."
+    ]
   },
   {
     "version": "0.108.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "You can choose per workspace and per project how much an agent does independently: always make drafts, make drafts unless you override, or work directly."
+    ]
   },
   {
     "version": "0.107.0",
@@ -309,27 +338,45 @@
   },
   {
     "version": "0.102.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "An agent can change the redirects and rename an existing app; you see each redirect and name before and after, and can accept changes alone or together with other edits."
+    ]
   },
   {
     "version": "0.101.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "An agent can delete pages, components, collections, items, variables and images.",
+      "Before you accept, you see what will be removed and nothing that other agents still use can be deleted."
+    ]
   },
   {
     "version": "0.100.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Adding a field to a collection no longer breaks variables that show all of its fields.",
+      "Reordering the fields of a collection no longer breaks those variables.",
+      "A warning about a field changing its type now counts each item separately."
+    ]
   },
   {
     "version": "0.100.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "An agent can change the name, address and fields of collections it already owns.",
+      "It shows each field before and after the change and indicates which values would be emptied before you accept."
+    ]
   },
   {
     "version": "0.99.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "An agent can change the items of collections it already has, add new items, and show or hide them on sites.",
+      "Each value is displayed before and after, and you accept them one by one."
+    ]
   },
   {
     "version": "0.98.2",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Fixed a bug where deleting or publishing an item right after it was saved was sometimes refused because the page still held the previous version.",
+      "The action now succeeds immediately after saving."
+    ]
   },
   {
     "version": "0.98.1",
@@ -370,7 +417,10 @@
   },
   {
     "version": "0.94.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "When an agent proposes a theme or builds an app, Studio notifies you and shows what it changes.",
+      "You can review or discard the proposal from the pop-up, notifications and the Theme page."
+    ]
   },
   {
     "version": "0.93.0",
@@ -439,11 +489,16 @@
   },
   {
     "version": "0.87.1",
-    "changes": ["Fixes and improvements"]
+    "changes": ["Icon packs are now managed through a single icons plugin."]
   },
   {
     "version": "0.87.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "A new bar below the tabs shows actions for the open screen.",
+      "On the Plugins screen it includes search, filters, and the `Add icon pack` button.",
+      "Pressing `Ctrl`+`F` or `Cmd`+`F` focuses the search there and in collections.",
+      "The bar loads completely while the screen loads; only actions that act on the screen are disabled until ready."
+    ]
   },
   {
     "version": "0.86.0",
@@ -508,19 +563,30 @@
   },
   {
     "version": "0.80.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Collections now have a `Formatted text` field that stores Markdown.",
+      "Pages render this field as an article with headings, lists, quotes, tables, code, and links."
+    ]
   },
   {
     "version": "0.79.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Page addresses can now have multiple parts, such as `work/notes`.",
+      "Collection item page prefixes can also be multi-part."
+    ]
   },
   {
     "version": "0.78.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Studio loads faster on first visit by downloading less code upfront."
+    ]
   },
   {
     "version": "0.78.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Projects now show their sidebar and header immediately after clicking.",
+      "The page content loads afterward, even on slow connections."
+    ]
   },
   {
     "version": "0.77.0",
@@ -572,11 +638,15 @@
   },
   {
     "version": "0.66.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connected agents can now propose theme changes. You review and choose what to import before saving."
+    ]
   },
   {
     "version": "0.65.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Connect AI agents like Claude Code or Codex to Texivora. Grant access in the browser, then manage connections in the new Agents section of Settings."
+    ]
   },
   {
     "version": "0.64.2",
@@ -1237,6 +1307,15 @@
   },
   {
     "version": "0.13.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Dragging elements onto a stack now inserts them into the stack's flow with a drop line, and dragging within a stack reorders items.",
+      "Stacks gain layout controls: alignment grid, spacing, stretch, wrap, and per-side padding, with visual shading on hover.",
+      "Absolute positioning lets you pin a child (like a badge) outside the stack's flow.",
+      "New pages default to a vertical stack that stretches across the page; switch to Free position for manual placement.",
+      "Split view is now project-wide: put any pages or releases side by side, choose pane ratios, and each pane keeps its own zoom.",
+      "Studio tabs each show one resource (page, release, etc.), so you can open multiple tabs per project with previews on hover.",
+      "Update notifications appear as a download icon in the side rail with version details; click to refresh after confirming unsaved changes.",
+      "The New Page dialog shows the target app, has a labeled name field, and a header button with a tooltip."
+    ]
   }
 ]

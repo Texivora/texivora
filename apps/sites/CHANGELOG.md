@@ -1,5 +1,12 @@
 # @texivora/sites
 
+## 0.12.13
+
+### Patch Changes
+
+- Updated dependencies [ef751dd]
+  - @texivora/backend@0.97.2
+
 ## 0.12.12
 
 ### Patch Changes
