@@ -190,6 +190,10 @@ export function roomInDraft(
   return sql`(SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = ${kind}) <= ${limit - count}`;
 }
 
+/** Why an agent leaves a change to the person, for one that is outdated. */
+export const savedSince =
+  'Someone saved it again since you started, and this would replace that.';
+
 /** Tells an agent, or the person, what a draft cannot do. */
 export function refuse(problem: string) {
   return Effect.fail(new PageEditError({ problem }));

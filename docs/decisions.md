@@ -9,7 +9,7 @@
 ## 2026-12-30 — Agents can do what plugins do
 
 - **A plugin defines its queries and actions once, for people and agents.** Agents get three tools: one lists what the plugins of a project offer, one asks a query, and one adds an action to a draft. A new plugin needs nothing else for them.
-- **An action waits in the draft like any other change.** It is done after everything else in the draft is saved, so it can use an image that comes with it. Where the person lets agents save their work, `apply_draft` does it.
+- **An action waits in the draft like any other change.** It is done after everything else in the draft is saved, so it can use an image that comes with it. Where the person lets agents save their work, `apply_draft` does it, unless someone used the same plugin in the project since. Only the plugin knows what an action replaces, so the person then decides.
 - **The checks are those of people.** The action runs as the person, with the same permissions and the same record of who did it. What decides who can do what is not offered to agents at all.
 - **Nothing is done twice.** An action leaves the draft before it starts. One that fails comes back, with the reason.
 - **SEO shows what Home shows.** Home can have its own title, description and share image, and the preview of the site left that out.

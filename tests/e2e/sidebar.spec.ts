@@ -6,7 +6,9 @@ import {
   projectResource,
 } from './helpers';
 
-test('someone arranges the menu of a project', async ({ page }) => {
+test('someone arranges the menu of a project and opens a link of it in a new tab', async ({
+  page,
+}) => {
   await createAccount(
     page,
     `sidebar-${crypto.randomUUID()}@example.test`,

@@ -33,7 +33,8 @@ import {
   itemEffects,
 } from '../../-utils/app-edits';
 import { AddedWithEdits } from './edits/added';
-import { EditBadge } from './edits/layout';
+import { PluginActs, PluginValues } from './edits/changes';
+import { EditBadge, EditBar } from './edits/layout';
 
 type AcceptProps = { draft: DraftNotification; onClose: () => void };
 
@@ -87,7 +88,13 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
     onAccepted: onClose,
   });
   const { without, choose } = useChoices();
-  const { version = '', pages = [], added, redirects = 0 } = app.data ?? {};
+  const {
+    version = '',
+    pages = [],
+    added,
+    actions = [],
+    redirects = 0,
+  } = app.data ?? {};
   const left = leftPages(pages, without);
 
   return (
@@ -103,12 +110,15 @@ function AcceptApp({ draft, onClose }: AcceptProps) {
         draft={app}
         error={accept.error}
         also={
-          <AddedWithEdits
-            title='Also added to the project'
-            added={added}
-            redirects={redirects}
-            redirectsWait={left.length > 0}
-          />
+          <>
+            <PluginActs acts={actions} />
+            <AddedWithEdits
+              title='Also added to the project'
+              added={added}
+              redirects={redirects}
+              redirectsWait={left.length > 0}
+            />
+          </>
         }
       >
         {pages.map((page) => (
@@ -177,7 +187,9 @@ function AcceptEdits({ draft, onClose }: AcceptProps) {
               change={changeOf(edit, review.data)}
               chosen={chosen.includes(edit)}
               onChoose={(isChosen) => choose(edit.id, isChosen)}
-            />
+            >
+              {'values' in edit && <PluginValues act={edit} />}
+            </DraftPart>
           ))}
       </DraftContents>
       {review.data && needsLook(review.data, chosen) && (
@@ -304,28 +316,34 @@ function DraftPart({
   chosen,
   disabled,
   onChoose,
+  children,
 }: {
   name: string;
   /** Whether it is accepted too, for one that can be left out. */
   chosen?: boolean;
   disabled?: boolean;
   onChoose?: (chosen: boolean) => void;
+  /** What there is to know before accepting it, under its name. */
+  children?: ReactNode;
 } & ComponentProps<typeof EditBadge>) {
   return (
-    <li className='flex items-center justify-between gap-2'>
-      {onChoose ? (
-        <Label className='min-w-0 flex-1 cursor-pointer font-normal'>
-          <Checkbox
-            checked={chosen}
-            disabled={disabled}
-            onCheckedChange={(checked) => onChoose(checked === true)}
-          />
-          <span className='truncate'>{name}</span>
-        </Label>
-      ) : (
-        <span className='min-w-0 truncate'>{name}</span>
-      )}
-      <EditBadge change={change} />
+    <li className='grid gap-2'>
+      <EditBar>
+        {onChoose ? (
+          <Label className='min-w-0 flex-1 cursor-pointer font-normal'>
+            <Checkbox
+              checked={chosen}
+              disabled={disabled}
+              onCheckedChange={(checked) => onChoose(checked === true)}
+            />
+            <span className='truncate'>{name}</span>
+          </Label>
+        ) : (
+          <span className='min-w-0 truncate'>{name}</span>
+        )}
+        <EditBadge change={change} />
+      </EditBar>
+      {children}
     </li>
   );
 }

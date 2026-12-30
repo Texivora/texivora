@@ -4019,8 +4019,15 @@ it('does what plugins offer once a new app is there', async () => {
     input: { ...input, details: { ...(await readSite()), title: 'My shop' } },
   });
   const { appDrafts } = operationsOf(person.cookie);
-  const { version, added } = await appDrafts.preview(draft);
-  expect(added.actions).toHaveLength(1);
+  const { version, actions } = await appDrafts.preview(draft);
+  // The person sees what it will do before they add the app.
+  expect(actions).toMatchObject([
+    {
+      plugin: 'SEO',
+      before: { changedSince: false },
+      values: expect.arrayContaining([{ label: 'Title', value: 'My shop' }]),
+    },
+  ]);
 
   expect(await appDrafts.accept({ ...draft, version })).toMatchObject({
     left: 0,
@@ -4028,6 +4035,63 @@ it('does what plugins offer once a new app is there', async () => {
   });
   expect(await readSite()).toMatchObject({ title: 'My shop' });
   expect(await appDrafts.list({ projectId })).toEqual([]);
+});
+
+it('leaves what a plugin does to the person once someone used the plugin since', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { agents, plugins, appDrafts } = operationsOf(person.cookie);
+  await agents.setAccess({ access: 'direct' });
+  const seo = { projectId, pluginId: 'seo' };
+  const input = { appId: projectId };
+  const { value: site } = await useTool(tokens, 'ask_plugin', {
+    ...seo,
+    query: 'site',
+    input,
+  });
+  const titled = (title: string) => ({
+    ...input,
+    details: { ...site, title },
+  });
+  const { value: edits } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const draft = { projectId, draftId: edits.draftId as string };
+  const { value: act } = await useTool(tokens, 'use_plugin', {
+    ...draft,
+    pluginId: 'seo',
+    action: 'saveSite',
+    input: titled('From the agent'),
+  });
+  const seen = await appDrafts.reviewEdits(draft);
+  await plugins.run({
+    ...seo,
+    request: {
+      kind: 'action',
+      name: 'saveSite',
+      input: titled('From a person'),
+    },
+  });
+
+  expect((await useTool(tokens, 'apply_draft', draft)).value).toMatchObject({
+    saved: [],
+    waiting: [{ id: act.id, why: expect.stringContaining('since you') }],
+  });
+  const readTitle = async () =>
+    (await useTool(tokens, 'ask_plugin', { ...seo, query: 'site', input }))
+      .value.title;
+  expect(await readTitle()).toBe('From a person');
+
+  // The person has to have seen that, and can still do it.
+  const accept = (version: string) =>
+    appDrafts.acceptEdits({ ...draft, version, ids: [act.id] });
+  await expect(accept(seen.version)).rejects.toThrow('changed');
+  const review = await appDrafts.reviewEdits(draft);
+  expect(review.actions).toMatchObject([{ before: { changedSince: true } }]);
+  expect(await accept(review.version)).toMatchObject({ left: 0, failed: [] });
+  expect(await readTitle()).toBe('From the agent');
 });
 
 it('uses an image of a draft as the icon of a site', async () => {

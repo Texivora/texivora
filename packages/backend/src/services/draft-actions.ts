@@ -1,5 +1,6 @@
 import { decidesAccess } from '@texivora/core-plugin/features';
 import {
+  auditEvents,
   draftChanges,
   drafts,
   projectAssets,
@@ -11,7 +12,7 @@ import {
   PageEditError,
   PluginRefusedError,
 } from '@texivora/kernel';
-import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -46,14 +47,23 @@ const actionChange = z.strictObject({
   pluginId: z.string(),
   action: z.string(),
   input: z.unknown(),
+  /** How often the plugin had changed something in the project by then. */
+  seen: z.int().nonnegative(),
 });
 
 type Kind = 'query' | 'action';
 type Offered = NonNullable<IncludedServer['plugin']['actions']>[string];
-type DraftedAction = z.infer<typeof actionChange> & {
+export type DraftedAction = z.infer<typeof actionChange> & {
   id: string;
   revision: number;
+  /** How often the plugin has changed something in the project by now. */
+  writes: number;
 };
+
+/** Whether the plugin changed something since, which this could replace. */
+export function isOutdated({ seen, writes }: DraftedAction) {
+  return writes !== seen;
+}
 
 /** What a plugin has of a kind for people to use, by name. */
 function offeredBy({ plugin }: IncludedServer, kind: Kind) {
@@ -211,6 +221,34 @@ const makeDraftActions = Effect.gen(function* () {
     });
   });
 
+  /**
+   * How often a plugin changed something in the project, as the audit says.
+   * Only the plugin knows what an action replaces, so any change counts.
+   */
+  const countWrites = Effect.fnUntraced(function* (projectId: string) {
+    const { project } = yield* store.scope(projectId);
+    const rows = yield* query(() =>
+      db
+        .select({ operation: auditEvents.operation, times: count() })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.workspaceId, project.workspaceId),
+            eq(auditEvents.applicationId, projectId),
+          ),
+        )
+        .groupBy(auditEvents.operation),
+    );
+
+    return (pluginId: string) => {
+      const name = servers.find(({ id }) => id === pluginId)?.name;
+
+      return rows
+        .filter(({ operation }) => operation.startsWith(`${name}.`))
+        .reduce((total, { times }) => total + times, 0);
+    };
+  });
+
   /** Puts an action in a draft, to be done once the person accepts it. */
   const add = Effect.fnUntraced(function* (
     projectId: string,
@@ -260,11 +298,13 @@ const makeDraftActions = Effect.gen(function* () {
         }
 
         const id = crypto.randomUUID();
+        const writesOf = yield* countWrites(projectId);
         const document: z.infer<typeof actionChange> = {
           name: offered.label,
           pluginId,
           action,
           input,
+          seen: writesOf(pluginId),
         };
         yield* store.insertChange(
           projectId,
@@ -279,12 +319,28 @@ const makeDraftActions = Effect.gen(function* () {
   });
 
   /** The actions that wait in a draft, in the order they will be done in. */
-  const read = Effect.fnUntraced(function* (draftId: string) {
+  const read = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+  ) {
     const rows = yield* store.readDocuments(draftId, ['action']);
+
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const writesOf = yield* countWrites(projectId);
 
     return yield* Effect.forEach(rows, ({ id, revision, document }) =>
       parseInput(actionChange, JSON.parse(document)).pipe(
-        Effect.map((change): DraftedAction => ({ ...change, id, revision })),
+        Effect.map(
+          (change): DraftedAction => ({
+            ...change,
+            id,
+            revision,
+            writes: writesOf(change.pluginId),
+          }),
+        ),
       ),
     );
   });
@@ -325,7 +381,8 @@ const makeDraftActions = Effect.gen(function* () {
       ),
     );
 
-    return actions.map(({ id, name, pluginId, action, input }) => {
+    return actions.map((drafted) => {
+      const { id, name, pluginId, action, input } = drafted;
       const server = servers.find((item) => item.id === pluginId);
       const schema =
         server &&
@@ -337,7 +394,7 @@ const makeDraftActions = Effect.gen(function* () {
         plugin: server?.plugin.name ?? pluginId,
         /** No page of the draft shows what it does. */
         file: undefined,
-        before: {},
+        before: { changedSince: isOutdated(drafted) },
         values: shownInput(input, schema && describedInput(schema), names),
       };
     });
@@ -373,7 +430,7 @@ const makeDraftActions = Effect.gen(function* () {
   ) {
     const failed: { id: string; name: string; why: string }[] = [];
 
-    for (const { id, revision, ...document } of actions) {
+    for (const { id, revision, writes: _, ...document } of actions) {
       const row = { id, revision };
       yield* change(
         projectId,

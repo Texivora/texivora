@@ -1,5 +1,6 @@
+import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type {
   EditedComponent,
   EditedItem,
@@ -9,6 +10,7 @@ import type {
   PluginAct,
 } from '../../../-utils/app-edits';
 import { textChanges } from '../../../-utils/text-changes';
+import { EditBar, EditGroup, EditItem } from './layout';
 
 /** How many elements or pages are named before the rest are only counted. */
 const namedItems = 6;
@@ -151,6 +153,50 @@ export function PluginValues({ act: { values } }: { act: PluginAct }) {
         </Change>
       ))}
     </Changes>
+  );
+}
+
+/** What plugins do once a new app is there, which nobody decides one by one. */
+export function PluginActs({ acts }: { acts: readonly PluginAct[] }) {
+  if (acts.length === 0) {
+    return null;
+  }
+
+  return (
+    <EditGroup
+      title='Plugins'
+      description='Plugins do these as soon as the app is added.'
+    >
+      {acts.map((act) => (
+        <EditItem key={act.id}>
+          <EditBar>
+            <span className='min-w-0 break-words'>{act.name}</span>
+            <Badge variant='secondary'>{act.plugin}</Badge>
+          </EditBar>
+          <PluginValues act={act} />
+          {act.before.changedSince && <PluginChangedSince />}
+        </EditItem>
+      ))}
+    </EditGroup>
+  );
+}
+
+/** Warns that accepting something replaces what a person saved. */
+export function ChangedSince({
+  children = 'This was saved again after the agent started on it. Accepting replaces what was saved.',
+}: {
+  children?: ReactNode;
+}) {
+  return <p className='rounded-md bg-warning-muted p-2 text-xs'>{children}</p>;
+}
+
+/** The same for a plugin, of which only it knows what it replaces. */
+export function PluginChangedSince() {
+  return (
+    <ChangedSince>
+      Something was saved with this plugin after the agent prepared this.
+      Accepting can replace it.
+    </ChangedSince>
   );
 }
 
