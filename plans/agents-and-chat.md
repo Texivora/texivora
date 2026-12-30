@@ -102,7 +102,7 @@ An agent's work was easy to miss, and an agent could only propose themes and new
 - **Watching an agent work,** with its changes appearing as it makes them.
 - **A history of what changed** (asked for on 2026-12-30, steps proposed), by people and by agents. A draft is deleted once it is accepted or discarded, so nobody can look back at it. Pages, components, the theme and variables keep every saved version, but not which of them belong together.
   1. Keep drafts that were accepted or discarded, with the agent that made them and the versions they led to. **Built.** Discarded ones are kept for 30 days, and drafts that nobody answered are not kept.
-  2. A History plugin with a screen of its own: everything that happened in a project, newest first, with who did it.
+  2. A History plugin with a screen of its own: everything that happened in a project, newest first, with who did it. **Built.** Items and collections are listed without their name, as the audit does not keep it.
   3. Opening an entry shows it before and after, as a review does, and steps through its pages.
   4. Bringing back one page, or everything in an entry.
 

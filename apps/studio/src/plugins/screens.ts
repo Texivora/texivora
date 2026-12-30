@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { historyReaders, type RequiredActions } from '@texivora/kernel';
 import { contributionsTo, type FeaturePlugin } from '@texivora/plugin-sdk';
 import { tabs } from '@texivora/tabs-plugin';
 import { theme } from '@texivora/theme-plugin';
@@ -10,6 +11,8 @@ import { themeQueryOptions } from '../routes/_studio/projects/-utils/theme';
 import { loadCollections } from '../routes/_studio/projects/$projectId/data/-utils/load-collections';
 import { assetsScreen } from './assets-screen';
 import { dataScreen } from './data-screen';
+import { historyScreen } from './history-screen';
+import { historyQueryOptions } from './history-screen/entries';
 import { themeScreen } from './theme-screen';
 
 type Loading = { queryClient: QueryClient; projectId: string };
@@ -20,6 +23,8 @@ type Loading = { queryClient: QueryClient; projectId: string };
  */
 export const studioScreens: readonly {
   plugin: FeaturePlugin;
+  /** What someone has to be able to do, to open it at all. */
+  needs?: RequiredActions;
   load: (loading: Loading) => Promise<unknown>;
 }[] = [
   {
@@ -36,6 +41,15 @@ export const studioScreens: readonly {
       Promise.allSettled([
         import('./data-screen/screen'),
         loadCollections(queryClient, projectId),
+      ]),
+  },
+  {
+    plugin: historyScreen,
+    needs: historyReaders,
+    load: ({ queryClient, projectId }) =>
+      Promise.allSettled([
+        import('./history-screen/screen'),
+        queryClient.ensureInfiniteQueryData(historyQueryOptions(projectId)),
       ]),
   },
   {

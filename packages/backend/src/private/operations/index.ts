@@ -10,6 +10,7 @@ import { domains } from './domains';
 import { drafts } from './drafts';
 import { feedback } from './feedback';
 import { fonts } from './fonts';
+import { history } from './history';
 import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
@@ -42,6 +43,7 @@ export const operations = {
   drafts,
   feedback,
   fonts,
+  history,
   icons,
   invitations,
   members,

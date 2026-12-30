@@ -25,6 +25,7 @@ import { views as assetsScreenViews } from '../../../../plugins/assets-screen/vi
 import { views as brandingViews } from '../../../../plugins/branding/views';
 import { views as canvasToolViews } from '../../../../plugins/canvas-tools/views';
 import { views as dataScreenViews } from '../../../../plugins/data-screen/views';
+import { views as historyScreenViews } from '../../../../plugins/history-screen/views';
 import { views as inspectorSectionViews } from '../../../../plugins/inspector-sections/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import { views as projectViews } from '../../../../plugins/projects/views';
@@ -58,6 +59,7 @@ const ownPlugins: readonly HostedPlugin[] = [
   canvasToolViews,
   coreViews,
   dataScreenViews,
+  historyScreenViews,
   inspectorSectionViews,
   layoutViews,
   projectScreenViews,

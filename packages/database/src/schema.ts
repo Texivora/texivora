@@ -496,6 +496,10 @@ export const pageRevisions = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.pageId, table.revision] }),
+    index('page_revisions_application_idx').on(
+      table.applicationId,
+      table.createdAt,
+    ),
     foreignKey({
       columns: [table.pageId, table.applicationId],
       foreignColumns: [projectPages.id, projectPages.applicationId],
@@ -918,6 +922,7 @@ export const auditEvents = sqliteTable(
   },
   (table) => [
     index('audit_workspace_idx').on(table.workspaceId, table.createdAt),
+    index('audit_application_idx').on(table.applicationId, table.createdAt),
     foreignKey({
       name: 'audit_application_scope_fk',
       columns: [table.applicationId, table.workspaceId],

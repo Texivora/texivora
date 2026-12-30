@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — History reads what is saved already
+
+- **It keeps no list of its own.** Saved pages, components, themes, variables and releases already say who saved them and when, and the audit has the rest. So it shows what happened before it was there, too.
+- **A draft is one entry.** The pages it saved, and what accepting it did, are not listed a second time.
+- **It is for people who can change something in the project.** It names pages, which viewers are not told about. Someone who can't see a page doesn't find it in the history, and discarded drafts are only for the person they were for.
+- **Who can open a project is not in it.** Invitations, roles and what the Permissions plugin does stay in the audit.
+
 ## 2026-12-30 — Drafts are kept once someone decided on them
 
 - **They are copied, and the draft itself still goes.** Everything that opens, changes or lists drafts stays as it is, and a draft that is accepted in parts gets an entry for each time.

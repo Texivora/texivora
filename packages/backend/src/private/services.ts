@@ -30,6 +30,7 @@ import { DrawnSites } from '../services/drawn-sites';
 import { ElementLimits } from '../services/element-limits';
 import { Execution } from '../services/execution';
 import { Fonts } from '../services/fonts';
+import { History } from '../services/history';
 import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
@@ -100,6 +101,7 @@ export function createServices(
     Redirects.layer,
     DomainUpkeep.layer,
     Drafts.layer,
+    History.layer,
     Screenshots.layer,
     Assets.layer,
     OpenPacks.layer(environment.ICON_PACKS),

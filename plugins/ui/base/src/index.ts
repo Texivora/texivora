@@ -100,6 +100,7 @@ export const iconName = z.enum([
   'bot',
   'boxes',
   'chevron-right',
+  'clock',
   'component',
   'database',
   'file',

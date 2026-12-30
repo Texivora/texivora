@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
+  auditEvents,
   projectPages,
   projectParts,
   user,
@@ -21,6 +22,7 @@ import {
   createAppDrafts,
   createAppEdits,
   createComponents,
+  createHistory,
   createManagement,
   createPages,
   createPluginServers,
@@ -634,5 +636,125 @@ describe('hidden pages', () => {
         parts: [],
       },
     ]);
+  });
+});
+
+describe('history', () => {
+  it('names nothing that someone can’t see, and what each person did', async () => {
+    const { owner, designer, client, projectId, partId, ...ids } =
+      await fixture();
+    const agent = createAppDrafts(db, client, agentId);
+    const start = () =>
+      createAppEdits(db, client, agentId).startEdits(projectId, partId);
+    const rename = (draftId: string, pageId: string, name: string) =>
+      agent.changePage(projectId, draftId, pageId, { name });
+
+    // One is accepted with two pages, and another one is discarded.
+    const accepted = await start();
+    await rename(accepted.draftId, ids.homeId, 'Start');
+    await rename(accepted.draftId, ids.pricesId, 'Costs');
+    const edits = createAppEdits(db, client);
+    const review = await edits.reviewEdits(projectId, accepted.draftId);
+    await edits.acceptEdits(projectId, accepted.draftId, review.version, [
+      ids.homeId,
+      ids.pricesId,
+    ]);
+    const discarded = await start();
+    await rename(discarded.draftId, ids.homeId, 'Never');
+    await createAppDrafts(db, client).discardDraft(
+      projectId,
+      discarded.draftId,
+    );
+    await createPages(db, designer).createPage(projectId, partId, 'About');
+    await ids.hide(ids.pricesId);
+
+    const read = async (actorId: string) =>
+      (await createHistory(db, actorId).list(projectId)).entries;
+    const drafts = (entries: Awaited<ReturnType<typeof read>>) =>
+      entries.flatMap((entry) =>
+        entry.kind === 'draft'
+          ? [
+              {
+                outcome: entry.outcome,
+                names: entry.changes.map((c) => c.name),
+              },
+            ]
+          : [],
+      );
+    const all = await read(owner);
+
+    // Nobody but the person a draft was for knows that they discarded it.
+    expect(drafts(all)).toEqual([
+      { outcome: 'accepted', names: ['Start', 'Costs'] },
+    ]);
+    // What the draft saved is not there a second time.
+    expect(
+      all
+        .flatMap((entry) => (entry.kind === 'page' ? [entry.name] : []))
+        .sort(),
+    ).toEqual(['About', 'Prices']);
+    expect(all.find(({ kind }) => kind === 'draft')).toMatchObject({
+      agent: 'Claude Code',
+      person: 'Hidden pages test',
+      byAgent: false,
+      name: expect.any(String),
+    });
+
+    const seen = await read(client);
+    expect(drafts(seen)).toEqual([
+      { outcome: 'discarded', names: ['Never'] },
+      { outcome: 'accepted', names: ['Start'] },
+    ]);
+    expect(JSON.stringify(seen)).not.toMatch(/prices|costs/i);
+  });
+
+  it('goes on where the last part ended, and is not for viewers or strangers', async () => {
+    const { owner, workspaceId, projectId } = await fixture();
+    const [viewer, stranger] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(user).values(
+      [viewer, stranger].map((id) => ({
+        id,
+        email: `${id}@example.test`,
+        name: 'Someone else',
+      })),
+    );
+    await db
+      .insert(applicationGrants)
+      .values({ applicationId: projectId, userId: viewer, role: 'viewer' });
+    // Many in the same moment, as an app with many pages has.
+    const at = new Date();
+
+    for (let part = 0; part < 6; part += 1) {
+      await db.insert(auditEvents).values(
+        Array.from({ length: 11 }, () => ({
+          id: crypto.randomUUID(),
+          actorId: owner,
+          workspaceId,
+          applicationId: projectId,
+          operation: 'item.saved',
+          executionId: crypto.randomUUID(),
+          createdAt: at,
+        })),
+      );
+    }
+
+    const history = createHistory(db, owner);
+    const first = await history.list(projectId);
+    const second = await history.list(projectId, first.next!);
+    const keys = [...first.entries, ...second.entries].map(({ key }) => key);
+    expect(first.entries).toHaveLength(50);
+    expect(second.next).toBeNull();
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(
+      [...first.entries, ...second.entries].filter(
+        (entry) => entry.kind === 'event' && entry.event === 'item.saved',
+      ),
+    ).toHaveLength(66);
+
+    for (const someone of [viewer, stranger]) {
+      await expect(
+        createHistory(db, someone).list(projectId),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
   });
 });

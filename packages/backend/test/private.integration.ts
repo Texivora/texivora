@@ -601,6 +601,9 @@ const memberCalls = {
     read: () =>
       operations.sites.read({ projectId: id, partId: id, releaseId: id }),
   },
+  history: {
+    list: () => operations.history.list({ projectId: id }),
+  },
   themes: {
     get: () => operations.themes.get({ projectId: id }),
     save: () =>
@@ -688,6 +691,7 @@ const memberCalls = {
     | 'domains'
     | 'items'
     | 'pages'
+    | 'history'
     | 'themes'
     | 'variables'
     ? Calls<Category>
