@@ -880,6 +880,95 @@ describe('activity', () => {
     expect(after!.pages.find(({ id }) => id === pageId)?.file).toMatch(/about/);
   });
 
+  it('draws an entry with what its pages used then', async () => {
+    const { owner, projectId, partId, homeId } = await fixture();
+    const pages = createPages(db, owner);
+    const variables = createVariables(db, owner);
+    const entries = createActivityEntries(db, owner);
+    const newest = async () =>
+      (await createActivity(db, owner).list(projectId)).entries[0]!.key;
+    const { variables: start } = await variables.getVariables(projectId);
+    const greeting = (value: string, scope: string[]) => ({
+      ...start,
+      variables: [
+        {
+          id: variableId,
+          name: 'Greeting',
+          source: { type: 'value', value },
+          scope: { project: false, apps: [], pages: scope },
+          loading: 'automatic',
+        },
+      ],
+    });
+    const variableId = crypto.randomUUID();
+    await variables.saveVariables(projectId, 0, greeting('Hello', [homeId]));
+    const { document } = await pages.getPage(projectId, partId, homeId);
+    await pages.savePage(projectId, partId, homeId, 1, {
+      name: 'Home',
+      document: {
+        ...document,
+        nodes: [
+          document.nodes[0]!,
+          {
+            id: 'greeting',
+            parentId: document.nodes[0]!.id,
+            type: 'text',
+            variant: 'paragraph',
+            text: '',
+            ...box,
+            links: { text: [{ variable: variableId, column: 'value' }] },
+          } as PageNode,
+        ],
+      },
+    });
+    const shown = await newest();
+    // The page can no longer use it, which is not how it was.
+    await pages.savePage(projectId, partId, homeId, 2, {
+      name: 'Home',
+      document,
+    });
+    await variables.saveVariables(projectId, 1, greeting('Bye', []));
+    expect(
+      JSON.stringify(await entries.draw(projectId, shown, 'after')),
+    ).toContain('Hello');
+
+    // An address that a draft changed is the older one before that.
+    const about = await pages.createPage(projectId, partId, 'About');
+    const agent = createAppDrafts(db, owner, agentId);
+    const edits = createAppEdits(db, owner);
+
+    for (const slug of ['about', 'about-us']) {
+      const { draftId } = await createAppEdits(db, owner, agentId).startEdits(
+        projectId,
+        partId,
+      );
+      await agent.changePage(projectId, draftId, about.id, { slug });
+      const { version } = await edits.reviewEdits(projectId, draftId);
+      await edits.acceptEdits(projectId, draftId, version, [about.id]);
+    }
+
+    const moved = await newest();
+    const fileOf = async (version: 'before' | 'after') =>
+      (await entries.draw(projectId, moved, version)).pages.find(
+        ({ id }) => id === about.id,
+      )?.file;
+    expect([await fileOf('before'), await fileOf('after')]).toEqual([
+      'about/index.html',
+      'about-us/index.html',
+    ]);
+
+    // A new site that was discarded has pages only in its draft.
+    const { draftId, homePageId } = await agent.startDraft(projectId, 'Shop');
+    await createAppDrafts(db, owner).discardDraft(projectId, draftId);
+    const proposed = await newest();
+    expect(
+      (await entries.draw(projectId, proposed, 'after')).pages,
+    ).toContainEqual({ id: homePageId, file: 'index.html' });
+    expect((await entries.draw(projectId, proposed, 'before')).files).toEqual(
+      [],
+    );
+  });
+
   it('recovers what an entry had, only by who can change that', async () => {
     const { designer, client, projectId, partId, ...ids } = await fixture();
     const pages = createPages(db, designer);

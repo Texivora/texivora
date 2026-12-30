@@ -572,8 +572,18 @@ const makeActivityEntries = Effect.gen(function* () {
    */
   const chooseApp = Effect.fnUntraced(function* (
     projectId: string,
+    entry: ActivityEntry,
     { partId, components, variables }: EntryVersions,
   ) {
+    // The project never got it, but the draft has all of its pages.
+    if (
+      entry.kind === 'draft' &&
+      entry.draft === 'app' &&
+      entry.outcome === 'discarded'
+    ) {
+      return partId;
+    }
+
     const changed = JSON.stringify(
       [
         ...(components ? differing(components) : []),
@@ -628,7 +638,7 @@ const makeActivityEntries = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const partId = yield* chooseApp(projectId, versions);
+    const partId = yield* chooseApp(projectId, entry, versions);
     const app =
       partId === undefined
         ? undefined
@@ -668,8 +678,9 @@ const makeActivityEntries = Effect.gen(function* () {
           entry.kind === 'draft' && entry.outcome === 'discarded'
             ? entry.id
             : '',
-        components,
-        variables,
+        // Where they were offered then, which can have changed since.
+        components: components.map((item) => ({ ...item, hasOwnScope: true })),
+        variables: variables.map((item) => ({ ...item, hasOwnScope: true })),
         collections: version === 'after' ? versions.collections : [],
         removed: [
           ...withoutRemoved(now.components, components),

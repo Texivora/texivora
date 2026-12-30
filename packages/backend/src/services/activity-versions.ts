@@ -67,7 +67,9 @@ const shared = {
  * saved before Studio kept the exact time says only the second.
  */
 function endOf(at: Date) {
-  return new Date(at.getTime() + 999);
+  const isExact = at.getMilliseconds() !== 0;
+
+  return isExact ? at : new Date(at.getTime() + 999);
 }
 
 function wanted(
@@ -549,6 +551,12 @@ const pagesAt = Effect.fnUntraced(function* (
       )
       .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
   );
+  /** The address a page had then, unless another page has that one now. */
+  const addressOf = (id: string, now: string | null, then?: string | null) =>
+    then === undefined ||
+    (then !== null && rows.some((row) => row.id !== id && row.slug === then))
+      ? now
+      : then;
   const saved = yield* Effect.forEach(rows, (row) => {
     const versions = pages.get(row.id);
 
@@ -557,7 +565,7 @@ const pagesAt = Effect.fnUntraced(function* (
           versions[version] && {
             ...row,
             ...versions[version],
-            slug: row.slug,
+            slug: addressOf(row.id, row.slug, versions[version].slug),
           },
         )
       : parseInput(pageDocument, JSON.parse(row.document)).pipe(

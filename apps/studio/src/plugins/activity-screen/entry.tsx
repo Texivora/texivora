@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   SegmentedControl,
@@ -382,19 +383,15 @@ function ChangeComparison() {
           />
         )}
         {site.isError && (
-          <div role='alert' className='space-y-2 text-sm'>
-            <p>
-              This can’t be shown as it was, because something that it used is
-              gone. The list says what changed.
-            </p>
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => void site.refetch()}
-            >
-              Retry
-            </Button>
-          </div>
+          <Alert variant='destructive'>
+            <AlertDescription>
+              Unable to show how this was. Something that it used can be gone.
+              The list still says what changed.
+              <Button variant='link' onClick={() => void site.refetch()}>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
         {site.isSuccess && !file && (
           <p className='text-sm text-muted-foreground'>

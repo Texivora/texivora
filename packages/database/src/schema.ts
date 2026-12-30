@@ -15,11 +15,11 @@ import {
 /**
  * When something happened that Activity lists. The database's own default only
  * knows the second, which puts things that follow each other in the wrong order.
+ * It is not named here, as Drizzle would then use that one.
  */
 function happenedAt() {
   return integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
-    .default(sql`(unixepoch() * 1000)`)
     .$defaultFn(() => new Date());
 }
 
