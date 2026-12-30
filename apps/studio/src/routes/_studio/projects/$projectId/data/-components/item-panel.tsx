@@ -34,6 +34,7 @@ import { dequal } from 'dequal';
 import { Check, EyeOff, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
+import { useUnsavedForm } from '../../../../-hooks/unsaved-form';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import {
   useCanEditItems,
@@ -343,6 +344,7 @@ function ItemForm({
       await saveValues(value);
     },
   });
+  useUnsavedForm(form);
 
   // A newer revision, from this form's save or an edit in the table, or
   // values converted by a change to the collection's fields, moves the form

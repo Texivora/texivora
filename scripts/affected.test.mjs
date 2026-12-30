@@ -230,28 +230,13 @@ test('a plugin that comes with Texivora ships with Studio', () => {
     ['studio', 'sites'],
   );
 
-  // Also once the file is gone, which the workspace does not show.
-  for (const file of ['releases', 'server']) {
-    assert.deepEqual(
-      resolveAffected(
-        [`plugins/notes/src/${file}.ts`],
-        [
-          { directory: 'plugins/notes', name: 'notes', dependencies: [] },
-          {
-            directory: 'packages/backend',
-            name: '@texivora/backend',
-            dependencies: [],
-          },
-          {
-            directory: 'apps/studio',
-            name: '@texivora/studio',
-            dependencies: ['@texivora/backend'],
-          },
-        ],
-      ).deploy,
-      ['studio'],
-    );
-  }
+  // Only Studio draws this one, which no manifest says.
+  assert.ok(
+    resolveAffected(
+      ['plugins/studio-updates/src/index.ts'],
+      readWorkspace(),
+    ).e2e.includes('studio'),
+  );
 });
 
 test('real Git baselines preserve validation and independent failed-deploy retries', () => {

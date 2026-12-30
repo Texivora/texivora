@@ -24,6 +24,7 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { saveApplication } from '../../../../server/functions';
+import { useUnsavedForm } from '../../-hooks/unsaved-form';
 import { useSettingsLink } from '../../-settings/link';
 import { useSettings } from '../../-settings/use-settings';
 import { FormActions } from '../forms/actions';
@@ -123,6 +124,7 @@ export function ApplicationForm() {
       }
     },
   });
+  useUnsavedForm(form);
   useEffect(() => {
     setIsHydrated(true);
   }, []);

@@ -18,6 +18,7 @@ import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
 import { FormActions } from '../../-components/forms/actions';
+import { useUnsavedForm } from '../../-hooks/unsaved-form';
 import { useSettings } from '../../-settings/use-settings';
 
 export function WorkspaceForm() {
@@ -69,6 +70,7 @@ export function WorkspaceForm() {
       }
     },
   });
+  useUnsavedForm(form);
   useEffect(() => {
     setIsHydrated(true);
   }, []);

@@ -8,6 +8,7 @@ import {
   Palette,
 } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { StudioPlaceholder } from '../-components/plugins/studio-placeholder';
 import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
@@ -67,7 +68,7 @@ export function SettingsNavigation() {
       </div>
       <nav
         aria-label='Settings sections'
-        className='flex flex-col gap-1 px-3 py-4'
+        className='flex min-h-0 flex-col gap-1 overflow-y-auto px-3 py-4'
       >
         <SettingsNavigationLink
           path='keybindings'
@@ -105,6 +106,9 @@ export function SettingsNavigation() {
           Projects
         </SettingsNavigationLink>
       </nav>
+      <div className='mt-auto shrink-0 space-y-4 px-6 py-5 empty:hidden'>
+        <StudioPlaceholder name='settingsEnd' />
+      </div>
     </aside>
   );
 }
@@ -158,6 +162,9 @@ export function SettingsHub() {
           />
         </SettingsHubLink>
       </nav>
+      <div className='mt-auto space-y-4 px-1 empty:hidden'>
+        <StudioPlaceholder name='settingsEnd' />
+      </div>
     </div>
   );
 }

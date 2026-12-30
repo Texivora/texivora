@@ -30,8 +30,6 @@ const apps = ['studio', 'website'];
 // links to Studio. The sites Worker has no browser tests of its own.
 const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
-// The versions of a plugin, and what it runs on the server.
-const foundFiles = ['releases.ts', 'server.ts'];
 
 export function readWorkspace() {
   const directories = ['apps', 'packages', 'plugins']
@@ -55,12 +53,10 @@ export function readWorkspace() {
       };
     });
 
-  // The backend finds what the plugins of Texivora bring by these files, so its
-  // manifest does not name them.
+  // The backend and Studio, which depends on it, find plugins by their files, so
+  // no manifest names them.
   const included = workspace
-    .filter(({ directory }) =>
-      foundFiles.some((file) => existsSync(`${directory}/src/${file}`)),
-    )
+    .filter(({ directory }) => directory.startsWith('plugins/'))
     .map(({ name }) => name);
 
   return workspace.map((project) =>
@@ -105,13 +101,6 @@ export function resolveAffected(files, workspace) {
 
       if (!/\/tests?\/|\/vitest\.[^/]*config\.ts$/.test(file)) {
         addWithDependents(shipped, owner.name);
-      }
-
-      // Without this file the plugin no longer ships, which only the backend
-      // notices, and the workspace does not show that it ever did.
-      if (/^plugins\/[^/]+\/src\/(releases|server)\.ts$/.test(file)) {
-        addWithDependents(checked, '@texivora/backend');
-        addWithDependents(shipped, '@texivora/backend');
       }
     } else if (/^tests\/e2e\/website\./.test(file)) {
       e2e.add('website');
