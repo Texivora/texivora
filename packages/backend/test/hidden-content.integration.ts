@@ -246,6 +246,31 @@ describe('hidden elements', () => {
     ).rejects.toMatchObject({ code: 'hidden_content' });
   });
 
+  it('refuses a page that was opened before one was shown again', async () => {
+    const { owner, client, projectId, partId, homeId, roleId, hideSecret } =
+      await pageWithSecret();
+    await hideSecret();
+    const pages = createPages(db, client);
+    const { document, hiddenVersion } = await pages.getPage(
+      projectId,
+      partId,
+      homeId,
+    );
+    const save = (version: string) =>
+      pages.savePage(projectId, partId, homeId, 2, {
+        name: 'Start',
+        document,
+        hiddenVersion: version,
+      });
+    await createHiding(owner).show(projectId, [homeId, 'secret'], roleId);
+
+    await expect(save(hiddenVersion)).rejects.toMatchObject({
+      code: 'revision_conflict',
+    });
+    await hideSecret();
+    await expect(save(hiddenVersion)).resolves.toMatchObject({ revision: 3 });
+  });
+
   it('does not name one that is locked too', async () => {
     const { owner, client, projectId, partId, homeId, hideSecret } =
       await pageWithSecret();
@@ -454,6 +479,35 @@ describe('hidden pages', () => {
     await expect(
       drafts.changePage(projectId, next.draftId, pricesId, { name: 'Costs' }),
     ).rejects.toMatchObject({ code: 'app_draft_failed' });
+  });
+
+  it('changes nothing about the rest of an app when its home page is hidden', async () => {
+    const { client, projectId, partId, homeId, pricesId, hide } =
+      await fixture();
+    const agent = createAppDrafts(db, client, agentId);
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await agent.changePage(projectId, draftId, homeId, { name: 'Start' });
+    await hide(homeId);
+    await agent.changePage(projectId, draftId, pricesId, { name: 'Costs' });
+
+    const [draft] = await agent.listDrafts(projectId);
+    expect(draft?.pages.map(({ name }) => name)).toEqual(['Costs']);
+
+    const pages = createPages(db, client);
+    expect(await pages.listPages(projectId, partId)).toMatchObject([
+      { id: pricesId, isHome: false },
+    ]);
+    const { document } = await pages.createPage(
+      projectId,
+      partId,
+      'Not found',
+      'notFound',
+    );
+    expect(JSON.stringify(document)).toContain(homeId);
+    expect(JSON.stringify(document)).not.toContain(pricesId);
   });
 
   it('shows a changed component without what a hidden page gives it', async () => {

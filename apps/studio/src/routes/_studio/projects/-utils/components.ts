@@ -31,6 +31,8 @@ export type EditorPage = {
   revision: number;
   document: PageDocument;
   conversionNotes: PageConversionNote[];
+  /** Tells the server which elements you were not shown. */
+  hiddenVersion?: string;
   /** A component's props; pages have none. */
   props?: ComponentProp[];
 };

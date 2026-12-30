@@ -45,7 +45,7 @@ export function usePageState({
   const [saved, setSaved] = useState(() =>
     savedPage(
       currentValues({ ...editorValues(initialPage), ...draft?.baseline }),
-      draft?.revision ?? initialPage.revision,
+      draft ?? initialPage,
     ),
   );
   // Saves can follow one another before a render shows the first.
@@ -107,6 +107,7 @@ export function usePageState({
       values: values.get(),
       baseline: latestSaved.current.baseline,
       revision: latestSaved.current.revision,
+      hiddenVersion: latestSaved.current.hiddenVersion,
       selection: selectedIds,
     });
   }
@@ -127,7 +128,7 @@ export function usePageState({
   /** Shows a page as saved, in place of what was being edited. */
   function showSaved(page: EditorPage) {
     const next = editorValues(page);
-    markSaved(savedPage(next, page.revision));
+    markSaved(savedPage(next, page));
     replace(next);
   }
 
@@ -146,7 +147,7 @@ export function usePageState({
       latestSaved.current,
       true,
     );
-    markSaved(savedPage(editorValues(page), page.revision, submitted));
+    markSaved(savedPage(editorValues(page), page, submitted));
 
     if (hasUnsaved()) {
       keepDraft();

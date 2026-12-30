@@ -10,6 +10,7 @@ import {
   appPartKinds,
   conditionReferences,
   createPageDocument,
+  homePageId,
   InvalidPageLinkError,
   isAppPart,
   itemPageAddress,
@@ -48,7 +49,12 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
-import { readHidden, seesPage, wholePage } from './hidden-content';
+import {
+  hiddenVersion,
+  readHidden,
+  seesPage,
+  wholePage,
+} from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
@@ -139,6 +145,32 @@ const makePages = Effect.gen(function* () {
     readHidden(projectId).pipe(Effect.provideService(Checkpoint, checkpoint));
 
   /**
+   * The page that a site opens with, whoever asks. Which one it is does not
+   * depend on what they see.
+   */
+  const readHomeId = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const rows = yield* database.query(() =>
+      db
+        .select({ id: projectPages.id })
+        .from(projectPages)
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, partId),
+            isNull(projectPages.deletedAt),
+            sql`${pageOrder} = 0`,
+          ),
+        )
+        .orderBy(...listedPageOrder),
+    );
+
+    return homePageId(rows, partId);
+  });
+
+  /**
    * The pages of an app that someone sees, in the order they were made, then
    * its role pages.
    */
@@ -146,10 +178,10 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
   ) {
-    const { actor, authorized } = yield* scope(projectId, partId, pageReaders);
+    const { authorized } = yield* scope(projectId, partId, pageReaders);
     const hidden = yield* hiddenFor(projectId);
-
-    return yield* database.query(() =>
+    const homeId = yield* readHomeId(projectId, partId);
+    const pages = yield* database.query(() =>
       db
         .select()
         .from(projectPages)
@@ -164,6 +196,8 @@ const makePages = Effect.gen(function* () {
         )
         .orderBy(...listedPageOrder),
     );
+
+    return pages.map((page) => ({ ...page, isHome: page.id === homeId }));
   });
 
   /**
@@ -308,14 +342,13 @@ const makePages = Effect.gen(function* () {
     pageId: string,
   ) {
     const page = yield* readWhole(projectId, partId, pageId);
-    const document = withoutHidden(
-      page.document,
-      (yield* hiddenFor(projectId)).elementsOf(pageId),
-    );
+    const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
+    const document = withoutHidden(page.document, hidden);
 
     return {
       ...page,
       document,
+      hiddenVersion: hiddenVersion(hidden),
       conversionNotes: page.conversionNotes.filter(({ nodeId }) =>
         document.nodes.some(({ id }) => id === nodeId),
       ),
@@ -339,16 +372,16 @@ const makePages = Effect.gen(function* () {
     const name = yield* parseInput(pageName, input);
     const id = crypto.randomUUID();
     // New pages start in their app's frame: desktop for web, phone for mobile.
-    const [home] = role ? yield* listPages(projectId, partId) : [];
+    const homeId = role ? yield* readHomeId(projectId, partId) : undefined;
 
     // Only sites have addresses that name no page.
-    if (role && (kind !== 'web' || !home)) {
+    if (role && (kind !== 'web' || !homeId)) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     const slug = role ? rolePages[role].slug : null;
     const document = withPageFrame(
-      role && home ? rolePageDocument(role, home.id) : createPageDocument(),
+      role && homeId ? rolePageDocument(role, homeId) : createPageDocument(),
       appFrames[kind],
     );
 
@@ -385,6 +418,7 @@ const makePages = Effect.gen(function* () {
       slug: null,
       partId,
       document,
+      hiddenVersion: hiddenVersion([]),
       conversionNotes: [],
     };
   });
@@ -509,6 +543,8 @@ const makePages = Effect.gen(function* () {
       slug?: unknown;
       title?: unknown;
       description?: unknown;
+      /** The `hiddenVersion` of the page that was changed. */
+      hiddenVersion?: string | undefined;
       /** Saved by Studio on its own, so it may replace the autosave before. */
       autosave?: boolean | undefined;
     },
@@ -516,6 +552,15 @@ const makePages = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(projectId, partId);
     const current = yield* readWhole(projectId, partId, pageId);
     const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
+
+    // Without what is shown again since, saving would delete it.
+    if (
+      input.hiddenVersion !== undefined &&
+      input.hiddenVersion !== hiddenVersion(hidden)
+    ) {
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    }
+
     const name = yield* parseInput(pageName, input.name);
     const parsed = yield* parseInput(pageDocument, input.document);
     const { role } = current.document;
@@ -665,6 +710,7 @@ const makePages = Effect.gen(function* () {
       slug: own,
       partId,
       document: withoutHidden(document, hidden),
+      hiddenVersion: hiddenVersion(hidden),
       title,
       description,
       conversionNotes: [],

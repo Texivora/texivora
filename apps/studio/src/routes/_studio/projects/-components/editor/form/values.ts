@@ -42,6 +42,8 @@ export type PageDesign = Pick<EditorValues, 'document' | 'props'>;
 export type SavedPage = {
   baseline: EditorValues;
   revision: number;
+  /** Which elements it left out, as the server says it. */
+  hiddenVersion?: string | undefined;
   /**
    * The edited values that count as saved. Saving may tidy what was typed,
    * such as a trailing space, which the form keeps while it is edited.
@@ -86,10 +88,10 @@ export function currentValues<T extends { document: unknown }>(values: T): T {
 
 export function savedPage(
   baseline: EditorValues,
-  revision: number,
+  { revision, hiddenVersion }: Pick<SavedPage, 'revision' | 'hiddenVersion'>,
   submitted = baseline,
 ): SavedPage {
-  return { baseline, revision, submitted };
+  return { baseline, revision, hiddenVersion, submitted };
 }
 
 // Pages are large and never changed in place, so each is written out once.

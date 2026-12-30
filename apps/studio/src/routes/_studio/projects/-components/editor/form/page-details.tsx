@@ -1,11 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import {
-  homePageId,
-  type PageDocument,
-  pageAddress,
-  slugFromName,
-} from '@texivora/kernel';
+import { type PageDocument, pageAddress, slugFromName } from '@texivora/kernel';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Textarea } from '@texivora/ui/components/textarea';
@@ -43,8 +38,8 @@ export function PageDetails() {
   );
   // The same page publishing serves at the site's root.
   const isHome =
-    initialPage.id ===
-    homePageId(pages ?? [{ id: initialPage.partId }], initialPage.partId);
+    pages?.find(({ id }) => id === initialPage.id)?.isHome ??
+    initialPage.id === initialPage.partId;
   const itemCollection = collections.find(({ id }) => id === source.itemsOf);
   const fixed = fixedAddress(initialPage.document.role, isHome);
 

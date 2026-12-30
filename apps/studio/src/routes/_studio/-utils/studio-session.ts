@@ -31,6 +31,7 @@ const pageDraft = z.object({
   values: pageValues,
   baseline: pageValues,
   revision: z.number(),
+  hiddenVersion: z.string().optional(),
   selection,
 });
 const pageSession = z.object({

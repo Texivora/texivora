@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   HiddenContentError,
   type PageDocument,
@@ -57,6 +58,19 @@ export const readHidden = Effect.fnUntraced(function* (projectId: string) {
 /** Whether someone can see a page, which says nothing about what else they need. */
 export function seesPage({ pages }: HiddenContent, pageId: SQL) {
   return sql<boolean>`${pageId} NOT IN (SELECT value FROM json_each(${JSON.stringify(pages)}))`;
+}
+
+/**
+ * Tells whether someone's page still has the same elements left out as when
+ * they opened it, without saying which. Nothing is left out of most pages.
+ */
+export function hiddenVersion(elementIds: readonly string[]) {
+  return elementIds.length === 0
+    ? ''
+    : createHash('sha256')
+        .update(JSON.stringify([...elementIds].sort()))
+        .digest('hex')
+        .slice(0, 16);
 }
 
 /** The page that someone changed, with what they can't see of it. */

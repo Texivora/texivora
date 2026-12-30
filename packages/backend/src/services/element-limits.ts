@@ -112,48 +112,49 @@ const makeElementLimits = Effect.gen(function* () {
     const before = changed ? yield* projectComponents(projectId) : [];
     const after = changed?.(before) ?? [];
     const broken = [
-      ...changes.map(
-        ({ id, document, previous }) =>
-          previous && brokenLimit(previous, document, limitsOf(id)),
-      ),
+      ...changes.map(({ id, document, previous }) => ({
+        id,
+        node: previous && brokenLimit(previous, document, limitsOf(id)),
+      })),
       ...pages
         .filter(({ id }) => removed.includes(id))
-        .map(({ id, document }) =>
-          brokenLimit(document, undefined, limitsOf(id)),
-        ),
-      ...before.map((component) =>
-        brokenDesign(
+        .map(({ id, document }) => ({
+          id,
+          node: brokenLimit(document, undefined, limitsOf(id)),
+        })),
+      ...before.map((component) => ({
+        id: component.id,
+        node: brokenDesign(
           component,
           after.find(({ id }) => id === component.id),
           limitsOf(component.id),
         ),
-      ),
+      })),
       ...(changed
         ? [
             ...pages,
             ...before.map(({ id, design }) => ({ id, document: design })),
-          ].map(({ id, document }) =>
-            brokenCopy(document, limitsOf(id), before, after),
-          )
+          ].map(({ id, document }) => ({
+            id,
+            node: brokenCopy(document, limitsOf(id), before, after),
+          }))
         : []),
-    ].find((node) => node !== undefined);
+    ].find(({ node }) => node !== undefined);
 
-    if (broken) {
+    if (broken?.node) {
+      const { id, node } = broken;
       const hidden = hiddenBy(every);
-      const isSeen = !pages.some(
-        ({ id, document }) =>
-          document.nodes.includes(broken) &&
-          (hidden.pages.includes(id) ||
-            !withoutHidden(document, hidden.elementsOf(id)).nodes.includes(
-              broken,
-            )),
-      );
+      const page = pages.find((item) => item.id === id);
+      const isSeen =
+        !page ||
+        (!hidden.pages.includes(id) &&
+          withoutHidden(page.document, hidden.elementsOf(id)).nodes.some(
+            (item) => item.id === node.id,
+          ));
 
       return yield* Effect.fail(
         new ElementLimitedError({
-          name: isSeen
-            ? (broken.name ?? broken.type)
-            : 'something you can’t see',
+          name: isSeen ? (node.name ?? node.type) : 'something you can’t see',
         }),
       );
     }

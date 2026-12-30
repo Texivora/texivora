@@ -4,7 +4,6 @@ import {
   type CollectionField,
   type ComponentProp,
   draftActions,
-  homePageId,
   type ItemValue,
   type ItemValues,
   isAppPart,
@@ -243,14 +242,13 @@ async function readApp(
   { id, name, kind }: Listed['parts'][number],
 ) {
   const pages = await operations.pages.list({ projectId, partId: id });
-  const home = homePageId(pages, id);
 
   function address(page: (typeof pages)[number]) {
     if (kind !== 'web' || pageRoleOf(page.slug)) {
       return undefined;
     }
 
-    if (page.id === home) {
+    if (page.isHome) {
       return '/';
     }
 

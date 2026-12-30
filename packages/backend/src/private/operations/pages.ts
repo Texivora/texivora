@@ -36,6 +36,8 @@ const saveInput = pageInput.extend({
   slug: pageAddress.or(z.literal('')).optional(),
   title: pageTitle.optional(),
   description: pageDescription.optional(),
+  // Of the page as it was read, so what is shown again since is not deleted.
+  hiddenVersion: z.string().max(64).optional(),
   // Saved by Studio on its own rather than by hand; never publishes.
   autosave: z.boolean().optional(),
 });
