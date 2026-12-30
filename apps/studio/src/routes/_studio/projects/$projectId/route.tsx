@@ -53,6 +53,7 @@ import {
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
+import { ProjectPlugins } from '../../-components/plugins/studio-plugins';
 import {
   StudioHeaderSlot,
   useFillsHeader,
@@ -257,74 +258,76 @@ function Project() {
     // Every canvas in the project, in any pane, shares one drag and drop context.
     <DndProvider backend={MultiBackend} options={canvasBackends}>
       <ProjectCanvasTheme>
-        <section className='h-full min-h-0 min-w-0 overflow-hidden'>
-          {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
-          <aside
-            aria-hidden={!sidebarVisible}
-            inert={!sidebarVisible}
-            className={cn(
-              'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
-              sidebarMotion &&
-                'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
-              !sidebarVisible &&
-                'pointer-events-none -translate-x-full opacity-0',
-            )}
-            aria-label='Project tools'
-          >
-            <ProjectTools project={project} />
-          </aside>
-          {contentOpen ? (
-            <SplitView>
-              <Outlet />
-            </SplitView>
-          ) : (
-            <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
-              <div className='max-w-lg space-y-3'>
-                <Icon className='size-8 text-muted-foreground' />
-                <h2 className='text-xl font-semibold'>
-                  {projectSummary(project.parts)}
-                </h2>
-                {project.description && (
+        <ProjectPlugins projectId={projectId}>
+          <section className='h-full min-h-0 min-w-0 overflow-hidden'>
+            {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
+            <aside
+              aria-hidden={!sidebarVisible}
+              inert={!sidebarVisible}
+              className={cn(
+                'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
+                sidebarMotion &&
+                  'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
+                !sidebarVisible &&
+                  'pointer-events-none -translate-x-full opacity-0',
+              )}
+              aria-label='Project tools'
+            >
+              <ProjectTools project={project} />
+            </aside>
+            {contentOpen ? (
+              <SplitView>
+                <Outlet />
+              </SplitView>
+            ) : (
+              <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
+                <div className='max-w-lg space-y-3'>
+                  <Icon className='size-8 text-muted-foreground' />
+                  <h2 className='text-xl font-semibold'>
+                    {projectSummary(project.parts)}
+                  </h2>
+                  {project.description && (
+                    <p className='text-sm text-muted-foreground'>
+                      {project.description}
+                    </p>
+                  )}
                   <p className='text-sm text-muted-foreground'>
-                    {project.description}
+                    Project setup is ready. The visual builder and project tools
+                    are the next implementation phase.
                   </p>
-                )}
-                <p className='text-sm text-muted-foreground'>
-                  Project setup is ready. The visual builder and project tools
-                  are the next implementation phase.
-                </p>
-                {project.externalUrl && (
-                  <Button variant='outline' asChild>
-                    <a
-                      href={project.externalUrl}
-                      target='_blank'
-                      rel='noreferrer'
-                    >
-                      Open connected site
-                    </a>
-                  </Button>
-                )}
+                  {project.externalUrl && (
+                    <Button variant='outline' asChild>
+                      <a
+                        href={project.externalUrl}
+                        target='_blank'
+                        rel='noreferrer'
+                      >
+                        Open connected site
+                      </a>
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-          {!settingsOpen && <SharingDialog />}
-          {canEditPages && app && (
-            <PageCreation
-              app={app}
-              open={!settingsOpen && panel === 'new-page'}
-            />
-          )}
-          {canManage && !settingsOpen && (
-            <PartDialogs project={project} selectedId={app?.id} />
-          )}
-          {canManage && (
-            <AddPart
-              project={project}
-              open={!settingsOpen && panel === 'add-part'}
-            />
-          )}
-          {!contentOpen && <Outlet />}
-        </section>
+            )}
+            {!settingsOpen && <SharingDialog />}
+            {canEditPages && app && (
+              <PageCreation
+                app={app}
+                open={!settingsOpen && panel === 'new-page'}
+              />
+            )}
+            {canManage && !settingsOpen && (
+              <PartDialogs project={project} selectedId={app?.id} />
+            )}
+            {canManage && (
+              <AddPart
+                project={project}
+                open={!settingsOpen && panel === 'add-part'}
+              />
+            )}
+            {!contentOpen && <Outlet />}
+          </section>
+        </ProjectPlugins>
       </ProjectCanvasTheme>
     </DndProvider>
   );

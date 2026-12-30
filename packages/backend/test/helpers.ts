@@ -26,6 +26,7 @@ import { DraftRedirects } from '../src/services/draft-redirects';
 import { DraftRemovals } from '../src/services/draft-removals';
 import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
+import { ElementLimits } from '../src/services/element-limits';
 import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
@@ -139,7 +140,7 @@ function servicesFor(
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
-    Layer.provideMerge(Variables.layer),
+    Layer.provideMerge(Layer.mergeAll(Variables.layer, ElementLimits.layer)),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -321,13 +322,20 @@ export function createAppDrafts(
   return forAgent(AppDrafts.use(Effect.succeed), db, actorId, agentId);
 }
 
-export function createAppEdits(db: DatabaseClient, actorId: string) {
-  return promised(
-    AppEdits.use(Effect.succeed),
-    db,
-    { id: actorId },
-    crypto.randomUUID(),
-  );
+export function createAppEdits(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(AppEdits.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftRemovals(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftRemovals.use(Effect.succeed), db, actorId, agentId);
 }
 
 export function createDraftData(

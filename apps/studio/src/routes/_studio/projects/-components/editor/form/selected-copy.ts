@@ -1,6 +1,7 @@
 import type { CopyNode, PageDocument } from '@texivora/kernel';
 import { useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
+import type { useElementLimits } from '../../../-hooks/element-limits';
 import { openCopy, selectedInside } from '../../../-utils/open-copy';
 import type { SizePreview } from '../canvas/size';
 import { useCopyDesign } from '../components/copy-design';
@@ -12,6 +13,8 @@ import type { EditHistory } from './history';
  */
 export function useSelectedCopy({
   projectId,
+  limits,
+  source,
   page,
   selectedIds,
   sizes,
@@ -20,6 +23,9 @@ export function useSelectedCopy({
   history,
 }: {
   projectId: string;
+  limits: ReturnType<typeof useElementLimits>;
+  /** The page as it is saved. */
+  source: PageDocument;
   /** The page as it is shown. */
   page: PageDocument;
   selectedIds: string[];
@@ -42,6 +48,7 @@ export function useSelectedCopy({
     componentId: copy?.component,
     copyId: copy?.id,
     autosaves,
+    allows: (changed) => limits.keepsCopies(source, saved.components, changed),
     record: (component) => history.record(component.id, { component }),
   });
   const { component } = design;

@@ -150,6 +150,9 @@ importers:
       '@texivora/core-plugin':
         specifier: workspace:*
         version: link:../../plugins/core
+      '@texivora/editor-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/editor
       '@texivora/icons-plugin':
         specifier: workspace:*
         version: link:../../plugins/icons
@@ -757,6 +760,9 @@ importers:
       '@texivora/core-plugin':
         specifier: workspace:*
         version: link:../core
+      '@texivora/editor-plugin':
+        specifier: workspace:*
+        version: link:../editor
       '@texivora/plugin-sdk':
         specifier: 0.17.0
         version: 0.17.0

@@ -42,7 +42,9 @@ import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
 import { type ChangedPage, Components } from './components';
 import { Database } from './database';
+import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
+import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
@@ -68,6 +70,7 @@ const makePages = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
   const componentsService = yield* Components;
+  const elementLimits = yield* ElementLimits;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -322,7 +325,8 @@ const makePages = Effect.gen(function* () {
   });
 
   /**
-   * Checks that pages of an app only show data and components they can reach.
+   * Checks that pages of an app keep what the person can't change, and only show
+   * data and components they can reach.
    * What a page already had stays, even if it could not be chosen now. The
    * guard holds for as long as that is still so, and `expanded` are the pages
    * with their copies drawn.
@@ -409,6 +413,14 @@ const makePages = Effect.gen(function* () {
       pages,
       drafted,
     );
+    yield* elementLimits.requireKept(projectId, {
+      changes: pages,
+      ...(drafted && {
+        removed: drafted.removed.map(({ id }) => id),
+        components: (saved) =>
+          joinedComponents(saved, drafted.components, drafted.removed),
+      }),
+    });
     const validVariables =
       revision === 0
         ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
@@ -604,6 +616,7 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
+    yield* elementLimits.requireKept(projectId, { removed: [pageId] });
     // Without its own Not found or Error page, a site shows the default one.
     // An app keeps at least one other page.
     const role = current.document.role ?? 'page';

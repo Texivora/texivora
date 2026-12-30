@@ -4,7 +4,6 @@ import {
   workspaceInstallations,
 } from '@texivora/database/schema';
 import { AccessDeniedError, PluginRefusedError } from '@texivora/kernel';
-import type { CapabilityRequest } from '@texivora/plugin-sdk';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -50,7 +49,7 @@ type Call = {
   /** Whether the person can use it. It is asked once, before it runs. */
   allows: (action: string) => Effect.Effect<boolean, unknown, Actor>;
   /** What is checked again with every write. */
-  authorized: (kind: CapabilityRequest['kind']) => SQL;
+  authorized: SQL;
 };
 
 const makePluginServers = Effect.gen(function* () {
@@ -80,7 +79,7 @@ const makePluginServers = Effect.gen(function* () {
             actor: { id: actor.id },
             scope,
           },
-          authorize: async ({ kind, name }) => {
+          authorize: async ({ name }) => {
             const isAllowed = await Effect.runPromise(
               allows(`${plugin.name}.${name}`).pipe(
                 Effect.provideService(Actor, actor),
@@ -92,16 +91,16 @@ const makePluginServers = Effect.gen(function* () {
             }
 
             const [answer] = await db.all<{ allowed: number }>(
-              sql`SELECT (${authorized(kind)}) AS allowed`,
+              sql`SELECT (${authorized}) AS allowed`,
             );
 
             return answer?.allowed === 1;
           },
-          storage: (_tables, { kind, name }) =>
+          storage: (_tables, { name }) =>
             pluginStorage(database, {
               tables: plugin.tables,
               scope,
-              authorized: authorized(kind),
+              authorized,
               after: () => [
                 db.insert(auditEvents).values({
                   id: crypto.randomUUID(),
@@ -166,15 +165,9 @@ const makePluginServers = Effect.gen(function* () {
       request,
       scope: { workspaceId, applicationId: projectId, installationId },
       allows: (action) => checkpoint.allows(projectId, action),
-      authorized: (kind) => {
-        // Whoever changes what people can do could give themselves everything.
-        const person =
-          kind === 'action' && decides(plugin)
-            ? ownsWorkspace(actor.id, workspaceId)
-            : isInProject(actor.id, projectId);
-
-        return sql`${person} AND ${isThere}`;
-      },
+      // Whoever changes what people can do could give themselves everything, and
+      // whoever reads it would hear of what they can't see.
+      authorized: sql`${decides(plugin) ? ownsWorkspace(actor.id, workspaceId) : isInProject(actor.id, projectId)} AND ${isThere}`,
     });
   });
 
@@ -218,8 +211,7 @@ const makePluginServers = Effect.gen(function* () {
       request,
       scope: { workspaceId, installationId },
       allows: () => Effect.succeed(true),
-      authorized: () =>
-        sql`${ownsWorkspace(actor.id, workspaceId)} AND ${isThere}`,
+      authorized: sql`${ownsWorkspace(actor.id, workspaceId)} AND ${isThere}`,
     });
   });
 

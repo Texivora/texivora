@@ -13,6 +13,7 @@ import type {
   ComponentsConflictError,
   ComponentUnavailableError,
   DraftImageError,
+  ElementLimitedError,
   FieldCollectionMissingError,
   IconMissingError,
   ImageMissingError,
@@ -139,6 +140,7 @@ export type BackendError =
   | PageEditError
   | PayloadTooLargeError
   | PluginInUseError
+  | ElementLimitedError
   | PluginRefusedError
   | RevisionConflictError
   | ScreenshotError

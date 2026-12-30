@@ -24,6 +24,7 @@ import { autosaveOf, componentsReleased } from './autosaves';
 import { Database } from './database';
 import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
+import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
@@ -59,6 +60,7 @@ const makeComponents = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
+  const elementLimits = yield* ElementLimits;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -136,6 +138,9 @@ const makeComponents = Effect.gen(function* () {
     }
 
     const components = keepComponentScopes(document, apps);
+    yield* elementLimits.requireKept(projectId, {
+      components: () => components.components,
+    });
     const [previous] = yield* database.query(() =>
       db
         .select({

@@ -525,6 +525,17 @@ export class WorkspacePluginError extends createPlatformError({
     }
   }) {}
 
+/** A change to an element that the person has to leave as it is. */
+export class ElementLimitedError extends createPlatformError({
+  code: 'element_limited',
+  status: 409,
+})
+  .defineContext(z.object({ name: z.string() }))
+  .implement(
+    ({ name }) =>
+      `The owner of this workspace locked “${name}”, and this would change it.`,
+  ) {}
+
 /** A plugin refused something, and says why to who asked for it. */
 export class PluginRefusedError extends createPlatformError({
   code: 'plugin_refused',

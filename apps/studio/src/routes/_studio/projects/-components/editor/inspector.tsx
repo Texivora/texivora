@@ -52,6 +52,7 @@ import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
 import { ListSection } from './collections/list-section';
+import { ElementLimits } from './element-limits';
 import { IconInspector } from './icon-inspector';
 import { ImageInspector } from './image-inspector';
 import {
@@ -251,6 +252,7 @@ export function ElementInspector({
         <h2 className='mr-auto text-xs font-semibold capitalize'>
           {isRoot ? 'Page' : operation ? 'Combined shape' : node.type}
         </h2>
+        <ElementLimits node={node} />
         {children}
       </SidebarHeader>
       <SidebarContent className='pb-24'>

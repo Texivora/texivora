@@ -372,6 +372,7 @@ const memberCalls = {
   applications: {
     list: () => operations.applications.list(),
     search: () => operations.applications.search({}),
+    limits: () => operations.applications.limits({ projectId: id }),
     save: () =>
       operations.applications.save({ workspaceId: id, value: application }),
     setIconSource: () =>

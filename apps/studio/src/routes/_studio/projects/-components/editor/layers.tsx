@@ -12,6 +12,7 @@ import { useDrag, useDrop } from 'react-dnd';
 import { layerLabel } from '../../-utils/layer-label';
 import { canCombine } from '../../-utils/shapes';
 import { CanvasMenu, type SelectionAction } from './canvas/menu';
+import { LayerMarks } from './element-limits';
 import { nodeIcon } from './node-icons';
 
 const layerType = 'texivora-layer';
@@ -202,6 +203,7 @@ function LayerRow({
                 {label}
               </Button>
             )}
+            <LayerMarks elementId={node.id} />
             {node.hidden && (
               <EyeOff aria-label='Hidden' className='mr-1 size-3.5 shrink-0' />
             )}

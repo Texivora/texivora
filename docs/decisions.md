@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-29 — An owner can lock elements
+
+An agency that hands a site to a client wants the client to change it, but not the footer or the logo.
+
+- **A lock is for an element and everything inside it,** and names what it keeps: text, colors, size, position, links and everything else. A lock on all but the text lets a client write and nothing more.
+- **Only the owner of the workspace sets and lifts locks, and they hold for everyone else.** Whoever decides what others can do could also decide it for themselves.
+- **The owner's own agent is not held by them,** because an agent can do what its person can. It has no tool to set or lift one.
+- **The Permissions plugin has the rules, and the page format says what they mean.** The checkpoint gives what someone can't do to one thing: the action, the thing and the parts of it. The backend compares pages by that, and knows neither the plugin nor locks. Another plugin can set such limits too.
+- **Studio's editor has placeholders for the controls and the marks,** which only the owner sees. For others, the editor itself says what they can't change.
+- **The element stays where it is among those beside it,** if its position is locked. Others can be added around it, but not moved past it.
+- **A component is checked by its copies.** A change is refused when a locked element would look different by it, also through a component inside that one or the default of a prop.
+- **What surrounds an element is not locked with it.** Its parent can still be hidden, or something be placed over it. "Made with Texivora" therefore needs publishing to add it, as the plan says.
+
 ## 2026-12-29 — Roles come from the Permissions plugin
 
 - **The kernel, the backend and Studio have no roles anymore.** A grant stores the name of one, and only `plugins/permissions` knows what it means. Without its folder, only the owner of a workspace gets in.

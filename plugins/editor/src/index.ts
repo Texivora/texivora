@@ -1,4 +1,4 @@
-import { definePlugin, settingChangeSchema } from '@texivora/plugin-sdk';
+import { definePlugin, settingChangeSchema, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 const elementAction = z.strictObject({
@@ -8,6 +8,15 @@ const elementAction = z.strictObject({
   description: z.string().trim().min(1).max(300),
   does: settingChangeSchema,
 });
+
+/** One element, as what someone can't do to it names it. */
+const elementProps = {
+  projectId: z.string().min(1),
+  /** The page or the component that it is in, and the element. */
+  target: z.array(z.string().min(1)).min(1),
+  /** What changes it, such as `editor.editPages`. */
+  action: z.string().min(1),
+};
 
 /** Where people build pages, for other plugins to add to. */
 export const editor = definePlugin({
@@ -29,6 +38,28 @@ export const editor = definePlugin({
       label: 'What elements can do',
       accepts: elementAction,
       describe: ({ label, description }) => ({ label, value: description }),
+    },
+    /** At the top of the inspector. Only the workspace's owner sees them. */
+    elementControls: {
+      label: 'What the owner decides about an element',
+      accepts: z.strictObject({
+        view: view({
+          ...elementProps,
+          /** What an element is made of, for rules about some of it. */
+          parts: z.array(
+            z.strictObject({ name: z.string().min(1), label: z.string() }),
+          ),
+          /** Saves the element, so that a rule can be about it. */
+          onBeforeChange: z.custom<() => Promise<void>>(
+            (value) => typeof value === 'function',
+          ),
+        }),
+      }),
+    },
+    /** Beside its name in the layers. Only the workspace's owner sees them. */
+    layerMarks: {
+      label: 'What the owner decided, in the layers',
+      accepts: z.strictObject({ view: view(elementProps) }),
     },
   },
 });

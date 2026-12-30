@@ -30,3 +30,31 @@ export const roles = sqliteTable(
     ),
   ],
 );
+
+/**
+ * What people can't do to one thing in a project. It is apart from the thing,
+ * so that no save of that can lift it. The migration also ties each one to its
+ * project and workspace.
+ */
+export const rules = sqliteTable(
+  'rules',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    // Not `applicationId`, as the rules of all projects are read at once.
+    projectId: text('project_id').notNull(),
+    /** Without one, it is about everyone but the owner. */
+    role: text(),
+    action: text().notNull(),
+    target: text({ mode: 'json' }).$type<string[]>().notNull(),
+    parts: text({ mode: 'json' }).$type<string[]>().notNull(),
+  },
+  (table) => [
+    uniqueIndex('rules_target_idx').on(
+      table.projectId,
+      table.target,
+      table.action,
+      sql`coalesce(${table.role}, '')`,
+    ),
+  ],
+);

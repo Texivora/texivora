@@ -12,6 +12,7 @@ const searchInput = z.object({
   query: searchQuery,
   workspace: z.uuid().optional(),
 });
+const limitsInput = z.strictObject({ projectId: z.uuid() });
 const saveInput = z.object({
   id: z.string().optional(),
   workspaceId: z.string(),
@@ -37,6 +38,13 @@ export const applications = {
       Applications.use((service) =>
         service.searchManagedApplications(query, workspace),
       ),
+    ),
+  /** What the person can't do to one thing in a project. */
+  limits: define
+    .member('application.limits')
+    .input(limitsInput)
+    .run(({ projectId }) =>
+      Applications.use((service) => service.listLimits(projectId)),
     ),
   save: define
     .member('application.save')

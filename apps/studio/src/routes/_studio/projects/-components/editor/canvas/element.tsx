@@ -98,6 +98,8 @@ type CanvasElementProps = {
   onFollow?: ((pageId: string) => void) | undefined;
   /** The text element being edited in place, if any. */
   editingId?: string | null;
+  /** Whether the words of the text being edited can't change. */
+  keepsWords?: boolean | undefined;
   onEditDone?: ((node: PageNode, next: PageNode) => void) | undefined;
   /**
    * Draws inside a copy, or one of a list's later rows: outside selection,
@@ -608,6 +610,7 @@ function CanvasShape({
       ) : node.type === 'text' && props.editingId === node.id ? (
         <TextEditor
           node={node}
+          keepsWords={props.keepsWords}
           onDone={(next) => props.onEditDone?.(node, next)}
         />
       ) : node.type === 'text' && skeleton ? (

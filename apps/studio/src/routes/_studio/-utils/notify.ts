@@ -25,8 +25,10 @@ export const notify = {
       duration: durations.warning,
       ...(description ? { description } : {}),
     }),
-  error: (title: string, description?: string) =>
+  /** Another one with the same ID takes its place. */
+  error: (title: string, description?: string, id?: string) =>
     toast.error(title, {
+      ...(id ? { id } : {}),
       duration: durations.error,
       ...(description ? { description } : {}),
     }),

@@ -118,6 +118,15 @@ export {
   pageDataVariables,
 } from './data-pages';
 export {
+  brokenCopy,
+  brokenDesign,
+  brokenLimit,
+  type ElementLimit,
+  elementLimits,
+  type PropertyGroup,
+  propertyGroup,
+} from './element-limits';
+export {
   AccessDeniedError,
   AgentAccessError,
   AlreadySharedError,
@@ -134,6 +143,7 @@ export {
   ComponentsConflictError,
   ComponentUnavailableError,
   DraftImageError,
+  ElementLimitedError,
   FieldCollectionMissingError,
   IconMissingError,
   ImageMissingError,

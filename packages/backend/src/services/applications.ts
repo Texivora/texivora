@@ -137,6 +137,13 @@ const makeApplications = Effect.gen(function* () {
     return application;
   });
 
+  /** What the person can't do to one thing in the project. */
+  const listLimits = Effect.fnUntraced(function* (projectId: string) {
+    yield* checkpoint.require(projectId, 'workspace.viewProject');
+
+    return yield* checkpoint.limits(projectId);
+  });
+
   const listApplications = Effect.fnUntraced(function* () {
     const { id: actorId } = yield* Actor;
     const access = yield* checkpoint.listAccess();
@@ -361,6 +368,7 @@ const makeApplications = Effect.gen(function* () {
 
   return {
     requireApplication,
+    listLimits,
     listApplications,
     searchManagedApplications,
     saveApplication,
