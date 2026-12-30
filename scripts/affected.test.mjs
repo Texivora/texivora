@@ -20,6 +20,7 @@ import {
   announcedApps,
   isReleaseMetadataOnly,
   isStackedLayer,
+  passedWhole,
   readWorkspace,
   resolveAffected,
   reusesTestedMerge,
@@ -209,6 +210,23 @@ test('only release metadata can reuse an already validated runtime', () => {
     ),
     false,
   );
+});
+
+test('a merge reuses the checks of its PR head only if they left nothing out', () => {
+  const checks = [
+    { name: 'CI passed', conclusion: 'success', suite: 1 },
+    // A stacked PR's run succeeds without running anything.
+    { name: 'Choose checks', conclusion: 'success', suite: 2 },
+    { name: 'CI passed', conclusion: 'failure', suite: 3 },
+  ];
+  const isPassed = (event, suite, isBaseValidated = true) =>
+    passedWhole({ checks, runs: [{ event, suite }], isBaseValidated });
+
+  assert.equal(isPassed('workflow_dispatch', 1, false), true);
+  assert.equal(isPassed('pull_request', 1), true);
+  assert.equal(isPassed('pull_request', 1, false), false);
+  assert.equal(isPassed('workflow_dispatch', 2), false);
+  assert.equal(isPassed('workflow_dispatch', 3), false);
 });
 
 test('plugin changes check the plugin and its consumers', () => {

@@ -12,24 +12,32 @@ import {
 
 /** A version's entries in Studio's developer changelog. */
 export type ChangelogVersion = { version: string; entries: string[] };
-/** Notes for one version, or nothing when it failed or `signal` ended it. */
+/**
+ * The changes of these versions, by version. One is left out when its notes
+ * could not be written, and all of them when it failed or `signal` ended it.
+ */
 type Summarize = (
-  version: ChangelogVersion,
+  versions: readonly ChangelogVersion[],
   signal?: AbortSignal,
-) => Promise<string[] | undefined>;
+) => Promise<Readonly<Record<string, string[]>>>;
 
 export const fallbackChange = 'Fixes and improvements';
 const defaultModel = 'openrouter/free';
-const requestTimeout = 60_000;
-const modelOutput = z.object({ changes: releaseNote.shape.changes });
+const requestTimeout = 30_000;
+/** The versions of one request, few enough for a small model to keep apart. */
+const versionsAtOnce = 6;
+/** Notes that failed before are tried again, for as many versions as this. */
+const maximumPending = 60;
+const modelOutput = z.object({ versions: z.array(z.unknown()) });
 const completion = z.object({
   choices: z
     .array(z.object({ message: z.object({ content: z.string() }) }))
     .min(1),
 });
 const instructions = `You write release notes for people who build apps and websites with Texivora Studio.
-You are given the developer changelog entries for one version of Studio.
-Reply with JSON: {"changes": ["...", "..."]}, at most 8 short sentences in plain language.
+You are given the developer changelog entries for one or more versions of Studio.
+Reply with JSON: {"versions": [{"version": "1.2.3", "changes": ["...", "..."]}]}, with every version you are given and at most 8 short sentences in plain language for each.
+- Only describe a change in the version whose entries have it.
 - Describe what people can now do, or what was fixed.
 - Leave out routes, URLs, operation names such as part.add, internal package names and changes with no visible effect.
 - Never add anything that is not in the entries.
@@ -70,7 +78,8 @@ export function readChangelog(markdown: string): ChangelogVersion[] {
 
 /**
  * Versions with changes that have no notes yet: those newer than the newest
- * note, or only the newest version when there are no notes at all.
+ * note, or only the newest version when there are no notes at all. Those whose
+ * notes could not be written before are tried again.
  */
 export function pendingVersions(
   changelog: ChangelogVersion[],
@@ -83,12 +92,27 @@ export function pendingVersions(
     .map((note) => note.version)
     .sort((left, right) => compareVersions(right, left))[0];
 
-  return latest
-    ? withChanges.filter((item) => compareVersions(item.version, latest) > 0)
-    : withChanges.slice(0, 1);
+  if (!latest) {
+    return withChanges.slice(0, 1);
+  }
+
+  const failed = new Set(
+    notes
+      .filter(({ changes }) => changes.join() === fallbackChange)
+      .map(({ version }) => version),
+  );
+  const isNew = ({ version }: ChangelogVersion) =>
+    compareVersions(version, latest) > 0;
+
+  return [
+    ...withChanges.filter(isNew),
+    ...withChanges
+      .filter(({ version }) => failed.has(version))
+      .slice(0, maximumPending),
+  ];
 }
 
-/** Asks an OpenRouter model to rewrite a version's entries for users. */
+/** Asks an OpenRouter model to rewrite the entries of versions for users. */
 export function openRouterSummary({
   apiKey,
   model = defaultModel,
@@ -98,9 +122,9 @@ export function openRouterSummary({
   model?: string | undefined;
   request?: typeof fetch;
 }): Summarize {
-  return async (version, signal) => {
+  return async (versions, signal) => {
     if (!apiKey) {
-      return undefined;
+      return {};
     }
 
     try {
@@ -124,9 +148,12 @@ export function openRouterSummary({
               { role: 'system', content: instructions },
               {
                 role: 'user',
-                content: `Version ${version.version}:\n${version.entries
-                  .map((entry) => `- ${entry}`)
-                  .join('\n')}`,
+                content: versions
+                  .map(
+                    ({ version, entries }) =>
+                      `Version ${version}:\n${entries.map((entry) => `- ${entry}`).join('\n')}`,
+                  )
+                  .join('\n\n'),
               },
             ],
           }),
@@ -134,23 +161,30 @@ export function openRouterSummary({
       );
 
       if (!response.ok) {
-        return undefined;
+        return {};
       }
 
       const content = completion.parse(await response.json()).choices[0]
         ?.message.content;
       // Some models wrap JSON in a code fence.
       const json = content?.replace(/^```(?:json)?\s*|\s*```$/g, '') ?? '';
-      const parsed = modelOutput.safeParse(JSON.parse(json));
+      const asked = new Set(versions.map(({ version }) => version));
 
-      return parsed.success ? parsed.data.changes : undefined;
+      // One that is malformed is left out, and the others are kept.
+      return Object.fromEntries(
+        modelOutput
+          .parse(JSON.parse(json))
+          .versions.flatMap((item) => releaseNote.safeParse(item).data ?? [])
+          .filter(({ version }) => asked.has(version))
+          .map(({ version, changes }) => [version, changes]),
+      );
     } catch {
-      return undefined;
+      return {};
     }
   };
 }
 
-/** Adds notes for every pending version, newest first. */
+/** Writes notes for every pending version, newest first. */
 export async function updateReleaseNotes({
   changelog,
   notes,
@@ -162,63 +196,71 @@ export async function updateReleaseNotes({
   summarize: Summarize;
   warn?: (message: string) => void;
 }) {
-  const added: ReleaseNote[] = [];
-
-  for (const version of pendingVersions(readChangelog(changelog), notes)) {
-    const changes = await summarize(version);
+  const pending = pendingVersions(readChangelog(changelog), notes);
+  const groups = Array.from(
+    { length: Math.ceil(pending.length / versionsAtOnce) },
+    (_, index) =>
+      pending.slice(index * versionsAtOnce, (index + 1) * versionsAtOnce),
+  );
+  const written: Record<string, string[]> = Object.assign(
+    {},
+    ...(await Promise.all(groups.map((group) => summarize(group)))),
+  );
+  const added = pending.map(({ version }) => {
+    const changes = written[version];
 
     if (!changes) {
       warn(
-        `Release notes for Studio ${version.version} could not be generated, so they say "${fallbackChange}". Edit apps/studio/release-notes.json before merging the release pull request.`,
+        `Release notes for Studio ${version} could not be generated, so they say "${fallbackChange}". The next release tries again.`,
       );
     }
 
-    added.push({
-      version: version.version,
-      changes: changes ?? [fallbackChange],
-    });
-  }
+    return { version, changes: changes ?? [fallbackChange] };
+  });
+  const replaced = new Set(added.map(({ version }) => version));
 
-  return [...added, ...notes].sort((left, right) =>
-    compareVersions(right.version, left.version),
-  );
+  return [
+    ...added,
+    ...notes.filter(({ version }) => !replaced.has(version)),
+  ].sort((left, right) => compareVersions(right.version, left.version));
 }
 
-/** Tries a failed summary once more, after a wait that outlasts rate limits. */
-export function retrySummary(summarize: Summarize, wait = 30_000): Summarize {
-  return async (version, signal) => {
-    const changes = await summarize(version, signal);
+/** Asks once more for what is missing, after a wait that outlasts rate limits. */
+export function retrySummary(summarize: Summarize, wait = 20_000): Summarize {
+  return async (versions, signal) => {
+    const written = await summarize(versions, signal);
+    const missing = versions.filter(({ version }) => !written[version]);
 
-    if (changes) {
-      return changes;
+    if (missing.length === 0) {
+      return written;
     }
 
     try {
       await setTimeout(wait, undefined, { signal });
     } catch {
       // Out of time.
-      return undefined;
+      return written;
     }
 
-    return summarize(version, signal);
+    return { ...written, ...(await summarize(missing, signal)) };
   };
 }
 
 /**
  * Stops asking after a while, so a model that is down or slow cannot hold up
- * the release and the CI runs behind it. A request or wait still running then
- * is ended too. The newest versions are asked first.
+ * the release and the deploy behind it. A request or wait still running then is
+ * ended too.
  */
 export function limitSummaries(
   summarize: Summarize,
-  budget = 120_000,
+  budget = 60_000,
 ): Summarize {
   const deadline = Date.now() + budget;
 
-  return async (version) => {
+  return async (versions) => {
     const left = deadline - Date.now();
 
-    return left > 0 ? summarize(version, AbortSignal.timeout(left)) : undefined;
+    return left > 0 ? summarize(versions, AbortSignal.timeout(left)) : {};
   };
 }
 

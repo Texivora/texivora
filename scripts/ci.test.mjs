@@ -110,9 +110,8 @@ test('nothing is deployed unless CI and the release job passed', () => {
   const context = {
     github: { event_name: 'push', ref: 'refs/heads/main' },
     needs: {
-      affected: { outputs: { deploy: '["studio"]' } },
       passed: { result: 'success' },
-      release: { result: 'success' },
+      release: { result: 'success', outputs: { deploy: '["studio"]' } },
     },
     skipped: true,
   };
@@ -128,7 +127,10 @@ test('nothing is deployed unless CI and the release job passed', () => {
       assert.equal(
         jobRuns('deploy', {
           ...context,
-          needs: { ...context.needs, [job]: { result } },
+          needs: {
+            ...context.needs,
+            [job]: { ...context.needs[job], result },
+          },
         }),
         false,
         `${job}: ${result}`,

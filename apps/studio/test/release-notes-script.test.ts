@@ -66,10 +66,19 @@ describe('Studio release notes generation', () => {
     expect(pendingVersions(versions, []).map((item) => item.version)).toEqual([
       '0.13.0',
     ]);
+    // Notes that could not be written are tried again.
+    expect(
+      pendingVersions(versions, [
+        { version: '0.13.0', changes: ['Tabs.'] },
+        { version: '0.12.0', changes: [fallbackChange] },
+      ]).map((item) => item.version),
+    ).toEqual(['0.12.0']);
   });
 
   it('keeps validated model output and falls back otherwise', async () => {
-    const request = reply('```json\n{"changes":["Open pages in tabs."]}\n```');
+    const request = reply(
+      '```json\n{"versions":[{"version":"0.13.0","changes":["Open pages in tabs."]},{"version":"9.0.0","changes":["Not asked for."]},{"version":"0.12.1"}]}\n```',
+    );
     const warn = vi.fn();
     const notes = await updateReleaseNotes({
       changelog,
@@ -89,7 +98,7 @@ describe('Studio release notes generation', () => {
 
     for (const summarize of [
       openRouterSummary({ apiKey: undefined }),
-      openRouterSummary({ apiKey: 'key', request: reply('{"changes":[]}') }),
+      openRouterSummary({ apiKey: 'key', request: reply('{"versions":[]}') }),
       openRouterSummary({ apiKey: 'key', request: reply('not json') }),
     ]) {
       const fallback = await updateReleaseNotes({
@@ -109,42 +118,48 @@ describe('Studio release notes generation', () => {
   });
 });
 
-it('tries a failed summary once more', async () => {
-  const replies = [undefined, ['Added sharing']];
-  const summarize = retrySummary(async () => replies.shift(), 0);
+const sharing = { version: '0.2.0', entries: ['Sharing'] };
+const themes = { version: '0.1.0', entries: ['Themes'] };
 
-  expect(await summarize({ version: '0.2.0', entries: ['Sharing'] })).toEqual([
-    'Added sharing',
-  ]);
+it('asks once more for the versions without notes', async () => {
+  const ask = vi
+    .fn()
+    .mockResolvedValueOnce({ '0.1.0': ['Added themes'] })
+    .mockResolvedValueOnce({ '0.2.0': ['Added sharing'] });
+
+  expect(await retrySummary(ask, 0)([sharing, themes])).toEqual({
+    '0.1.0': ['Added themes'],
+    '0.2.0': ['Added sharing'],
+  });
+  expect(ask.mock.calls[1]?.[0]).toEqual([sharing]);
 });
 
 it('stops asking once its time is up', async () => {
-  const ask = vi.fn(async () => ['Added sharing']);
-  const version = { version: '0.2.0', entries: ['Sharing'] };
+  const written = { '0.2.0': ['Added sharing'] };
+  const ask = vi.fn(async () => written);
 
-  expect(await limitSummaries(ask, 60_000)(version)).toEqual(['Added sharing']);
-  expect(await limitSummaries(ask, 0)(version)).toBeUndefined();
+  expect(await limitSummaries(ask, 60_000)([sharing])).toEqual(written);
+  expect(await limitSummaries(ask, 0)([sharing])).toEqual({});
   expect(ask).toHaveBeenCalledTimes(1);
 });
 
 it('ends a retry that would outlast its time', async () => {
-  const version = { version: '0.2.0', entries: ['Sharing'] };
   // Answers only when it is ended, like a model that hangs.
   const hang = vi.fn(
-    (_: typeof version, signal?: AbortSignal) =>
-      new Promise<undefined>((resolve) =>
-        signal?.addEventListener('abort', () => resolve(undefined)),
+    (_: unknown, signal?: AbortSignal) =>
+      new Promise<Record<string, string[]>>((resolve) =>
+        signal?.addEventListener('abort', () => resolve({})),
       ),
   );
-  const fail = vi.fn(async () => undefined);
+  const fail = vi.fn(async () => ({}));
 
   // The time runs out during the request, then during the wait after one.
+  expect(await limitSummaries(retrySummary(hang, 0), 20)([sharing])).toEqual(
+    {},
+  );
   expect(
-    await limitSummaries(retrySummary(hang, 0), 20)(version),
-  ).toBeUndefined();
-  expect(
-    await limitSummaries(retrySummary(fail, 60_000), 20)(version),
-  ).toBeUndefined();
+    await limitSummaries(retrySummary(fail, 60_000), 20)([sharing]),
+  ).toEqual({});
   expect(hang).toHaveBeenCalledTimes(1);
   expect(fail).toHaveBeenCalledTimes(1);
 });

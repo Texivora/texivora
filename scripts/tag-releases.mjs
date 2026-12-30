@@ -190,34 +190,46 @@ function readTags() {
     .filter(Boolean);
 }
 
+/** How many releases still fit in the hour, given when others were created. */
+export function remainingReleases(createdAt, now = Date.now()) {
+  const recent = createdAt.filter(
+    (time) => now - Date.parse(time) < 60 * 60 * 1000,
+  );
+
+  return Math.max(0, maximumReleases - recent.length);
+}
+
 // A workflow of its own does this, as nothing has to wait for it.
 async function publishReleases() {
-  const published = execFileSync(
+  const existing = execFileSync(
     'gh',
     [
       'api',
       '--paginate',
       'repos/{owner}/{repo}/releases',
       '--jq',
-      '.[].tag_name',
+      '.[] | [.tag_name, .published_at] | @tsv',
     ],
     { encoding: 'utf8' },
   )
     .trim()
-    .split('\n');
+    .split('\n')
+    .map((line) => line.split('\t'));
   const tags = new Set(readTags());
   // A version that has no tag yet is released by the run after its own.
-  const releases = planReleaseTags(readProjects(), published).filter(
-    ({ tag }) => tags.has(tag),
-  );
+  const releases = planReleaseTags(
+    readProjects(),
+    existing.map(([tag]) => tag),
+  ).filter(({ tag }) => tags.has(tag));
+  const allowed = remainingReleases(existing.map(([, time]) => time));
 
-  if (releases.length > maximumReleases) {
+  if (releases.length > allowed) {
     console.warn(
-      `GitHub allows ${maximumReleases} of these ${releases.length} releases in an hour. Run this workflow again after that, or the next release creates the others.`,
+      `GitHub allows ${allowed} of these ${releases.length} releases right now. Run this workflow again in an hour, or the next release creates the others.`,
     );
   }
 
-  await createReleases(releases.slice(0, maximumReleases), createRelease);
+  await createReleases(releases.slice(0, allowed), createRelease);
 }
 
 async function pushTags() {
