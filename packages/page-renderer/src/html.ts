@@ -92,6 +92,8 @@ function elementCss(
     ? []
     : [
         `.plugin{display:grid;${declarations(elementVariables(theme))}}`,
+        // The link comes first, and CSS can put a part above it.
+        '.plugin>.action~*{pointer-events:none}',
         ...new Set(drawings.flatMap(({ styles }) => styles)),
       ];
 }

@@ -642,7 +642,14 @@ function CanvasShape({
         ))
       )}
       {node.type === 'icon' && <CanvasIcon node={node} />}
-      {node.type === 'plugin' && <CanvasPluginElement node={node} />}
+      {node.type === 'plugin' && (
+        <CanvasPluginElement
+          node={node}
+          isLive={
+            following && !shown.action && props.around?.linked === undefined
+          }
+        />
+      )}
       {indicator && <LoadingIndicator icon={indicator} />}
       {missing && (
         <div

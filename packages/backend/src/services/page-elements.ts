@@ -7,9 +7,12 @@ import {
 import {
   type ElementDrawing,
   type PageDocument,
+  PageEditError,
+  type PluginNode,
   pluginElementKey,
   pluginNodes,
 } from '@texivora/kernel';
+import { Effect } from 'effect';
 import { includedFeatures } from './included-features';
 
 type Page = Pick<PageDocument, 'nodes'>;
@@ -43,12 +46,12 @@ export function drawnElements(pages: readonly Page[]) {
  * stay as they are, also when their plugin is gone.
  */
 export function elementProblems(page: Page, previous?: Page) {
-  const before = new Set(
-    pluginNodes(previous ?? { nodes: [] }).map(pluginElementKey),
-  );
+  // Only the same element, as a copy of one that can't be drawn is a new one.
+  const keyOf = (node: PluginNode) => `${node.id} ${pluginElementKey(node)}`;
+  const before = new Set(pluginNodes(previous ?? { nodes: [] }).map(keyOf));
 
   return pluginNodes(page).flatMap((node) => {
-    if (before.has(pluginElementKey(node))) {
+    if (before.has(keyOf(node))) {
       return [];
     }
 
@@ -59,4 +62,17 @@ export function elementProblems(page: Page, previous?: Page) {
 
     return problem ? [`Element "${node.id}": ${problem}`] : [];
   });
+}
+
+/** Refuses pages with elements that no plugin can draw, and says why. */
+export function checkElements(
+  pages: readonly { document: Page; previous?: Page | undefined }[],
+) {
+  const problems = pages.flatMap(({ document, previous }) =>
+    elementProblems(document, previous),
+  );
+
+  return problems.length > 0
+    ? Effect.fail(new PageEditError({ problem: problems.join('\n') }))
+    : Effect.void;
 }

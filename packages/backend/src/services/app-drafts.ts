@@ -73,7 +73,6 @@ import { Fonts } from './fonts';
 import { readHidden, wholePage } from './hidden-content';
 import { Icons } from './icons';
 import { parseInput } from './input';
-import { elementProblems } from './page-elements';
 import { checkedSettings, settingImages, withSettings } from './page-settings';
 import { Pages } from './pages';
 import { insertApp } from './parts';
@@ -262,17 +261,6 @@ const makeAppDrafts = Effect.gen(function* () {
     linked: readonly { id: string }[],
     drafted: Drafted,
   ) {
-    // Said here, as the check of a saved page has no words for an agent.
-    const undrawn = pages.flatMap(({ document, previous }) =>
-      elementProblems(document, previous),
-    );
-
-    if (undrawn.length > 0) {
-      return yield* Effect.fail(
-        new PageEditError({ problem: undrawn.join('\n') }),
-      );
-    }
-
     const { guard, expanded } = yield* pagesService
       .checkContents(projectId, partId, pages, drafted)
       .pipe(
