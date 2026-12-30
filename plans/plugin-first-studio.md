@@ -238,6 +238,7 @@ export const sidebarItem = definePlugin({
 
 - **It draws elements, or another UI plugin.** Its parts follow from that, so nobody lists them.
 - **What it draws is kept as plain data.** `render` runs once, with `when` and `each` for what depends on a prop. A UI plugin can then be stored, compared and drawn without running its code.
+- **CSS is a text or a list,** where `when` and `match` choose by a prop: `css: ['gap: 0.5rem;', when(props.isActive, 'background: var(--accent);')]`. A later one wins, and the CSS of whoever uses it comes last.
 - **Only elements and attributes that run nothing are there,** and a link can't run code either.
 - **One that needs state or a library leaves out `render`,** such as a dialog or something to drag. Code draws it.
 - **All of ours are made from Base,** in `plugins/ui/base`: a surface, a row, text, an icon, a heading and a stack. A change there changes all of Studio.
@@ -271,7 +272,7 @@ contributes: ({ sidebar, sidebarItem, tabs, tabLink }, own) => [
   tabs.screens.add({ key: 'theme', title: 'Theme', view: own.themeScreen }),
   sidebar.design.add({
     key: 'theme',
-    view: tabLink({
+    view: tabLink.link({
       opens: 'theme',
       item: sidebarItem.with({ label: 'Theme', icon: 'palette' }),
     }),
