@@ -38,7 +38,7 @@ import { AppDrafts, asPage, settingNames } from './app-drafts';
 import { Checkpoint } from './checkpoint';
 import { Collections, type SavedCollection, someExamples } from './collections';
 import { Database } from './database';
-import { DraftActions } from './draft-actions';
+import { DraftActions, type DraftedAction, isOutdated } from './draft-actions';
 import {
   convertedValues,
   fieldEdits,
@@ -93,6 +93,7 @@ import {
   DraftStore,
   type DraftVariable,
   refuse,
+  savedSince,
   versionOf,
 } from './draft-store';
 import {
@@ -163,6 +164,7 @@ type OpenedDraft = OpenedChanges & {
   saved: readonly SavedPage[];
   components: readonly Component[];
   variables: readonly Variable[];
+  actions: readonly DraftedAction[];
 };
 
 /** Each redirect that a draft adds, changes or takes out. */
@@ -305,13 +307,10 @@ function waitingChanges(opened: OpenedDraft) {
   );
 
   return new Map([
-    ...outdatedChanges(opened).map(
-      (id) =>
-        [
-          id,
-          'Someone saved it again since you started, and this would replace that.',
-        ] as const,
-    ),
+    ...outdatedChanges(opened).map((id) => [id, savedSince] as const),
+    ...opened.actions
+      .filter(isOutdated)
+      .map(({ id }) => [id, savedSince] as const),
     ...removals.map(({ id }) => [id, 'It deletes something.'] as const),
     ...collections.map(
       ({ id }) =>
@@ -740,7 +739,7 @@ const makeAppEdits = Effect.gen(function* () {
       },
       states,
     );
-    const actions = yield* draftActions.read(draftId);
+    const actions = yield* draftActions.read(projectId, draftId);
     const settings: Settings = {
       name: draft.renamed && {
         id: draft.renamed.id,
@@ -811,7 +810,10 @@ const makeAppEdits = Effect.gen(function* () {
         items,
         removals,
         settings,
-        states,
+        [
+          ...states,
+          ...actions.map(({ id, writes }) => ({ id, state: `${writes}` })),
+        ],
       ),
     };
   });
@@ -1633,7 +1635,7 @@ const makeAppEdits = Effect.gen(function* () {
     const changes = [...opened.pages, ...changesBeside(opened)];
     const chosen = changes.filter(({ id }) => !waiting.has(id));
     const names = [...chosen, ...addedBeside(opened)].map(({ name }) => name);
-    const { actions } = opened;
+    const actions = opened.actions.filter(({ id }) => !waiting.has(id));
     const isSaved = names.length + actions.length > 0 || waiting.size === 0;
     const { app } = opened.draft;
     let did: {
@@ -1674,7 +1676,7 @@ const makeAppEdits = Effect.gen(function* () {
       appId: app.id,
       saved: [...names, ...did.done],
       waiting: [
-        ...changes.flatMap(({ id, name }) => {
+        ...[...changes, ...opened.actions].flatMap(({ id, name }) => {
           const why = waiting.get(id);
 
           return why ? [{ id, name, why }] : [];

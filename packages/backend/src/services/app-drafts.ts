@@ -39,7 +39,7 @@ import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
-import { DraftActions } from './draft-actions';
+import { DraftActions, isOutdated } from './draft-actions';
 import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
 import { DraftImages } from './draft-images';
@@ -67,6 +67,7 @@ import {
   refuse,
   requireKept,
   roomInDraft,
+  savedSince,
   seesChange,
 } from './draft-store';
 import { DrawnSites, homeOf } from './drawn-sites';
@@ -1017,8 +1018,13 @@ const makeAppDrafts = Effect.gen(function* () {
         collections: draft.collections.map(({ name }) => name),
         variables: draft.variables.map(({ name }) => name),
         images: draft.images.map(({ name }) => name),
-        actions: draft.actions.map(({ name }) => name),
       },
+      /** What plugins do once the app is there, with what they are given. */
+      actions: yield* draftActions.describe(
+        projectId,
+        { app, images: draft.images },
+        yield* draftActions.read(projectId, draftId),
+      ),
       /** How many it has, which wait until no page is left out. */
       redirects: (yield* draftRedirects.readRedirects(draftId)).redirects
         .length,
@@ -1201,7 +1207,10 @@ const makeAppDrafts = Effect.gen(function* () {
       leftOut,
       [],
     );
-    const actions = yield* draftActions.read(draftId);
+    const actions = yield* draftActions.read(projectId, draftId);
+    // An agent does not replace what someone saved with a plugin since.
+    const waiting = applying ? actions.filter(isOutdated) : [];
+    const chosen = actions.filter((action) => !waiting.includes(action));
     const now = new Date();
     const contents = yield* acceptance(
       projectId,
@@ -1279,15 +1288,18 @@ const makeAppDrafts = Effect.gen(function* () {
     );
 
     const { failed } =
-      actions.length > 0
-        ? yield* draftActions.run(projectId, draft, actions, applying)
+      chosen.length > 0
+        ? yield* draftActions.run(projectId, draft, chosen, applying)
         : { failed: [] };
 
     return {
       ...records[0]!,
-      left: leftOut.length + failed.length,
-      /** What a plugin could not do, which stays in the draft. */
-      failed,
+      left: leftOut.length + waiting.length + failed.length,
+      /** What a plugin did not do, which stays in the draft. */
+      failed: [
+        ...waiting.map(({ id, name }) => ({ id, name, why: savedSince })),
+        ...failed,
+      ],
     };
   });
 

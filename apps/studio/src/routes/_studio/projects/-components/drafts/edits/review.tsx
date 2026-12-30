@@ -7,7 +7,6 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@texivora/ui/components/segmented-control';
-import type { ReactNode } from 'react';
 import {
   useAppEdits,
   useDraftUpdates,
@@ -27,10 +26,12 @@ import { DraftError } from '../error';
 import { DraftArea, DraftSite } from '../layout';
 import { AddedWithEdits } from './added';
 import {
+  ChangedSince,
   ComponentChanges,
   ItemChanges,
   NameChanges,
   PageChanges,
+  PluginChangedSince,
   PluginValues,
   VariableChanges,
 } from './changes';
@@ -274,6 +275,7 @@ function Edits() {
                   <Badge variant='secondary'>{act.plugin}</Badge>
                 </EditBar>
                 <PluginValues act={act} />
+                {act.before.changedSince && <PluginChangedSince />}
               </EditItem>
             ))}
           </EditGroup>
@@ -283,14 +285,6 @@ function Edits() {
       <EditComparison />
     </EditsLayout>
   );
-}
-
-function ChangedSince({
-  children = 'This was saved again after the agent started on it. Accepting replaces what was saved.',
-}: {
-  children?: ReactNode;
-}) {
-  return <p className='rounded-md bg-warning-muted p-2 text-xs'>{children}</p>;
 }
 
 /**

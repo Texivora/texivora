@@ -5,7 +5,6 @@ const addedKinds = [
   { key: 'collections', label: 'Collections' },
   { key: 'variables', label: 'Variables' },
   { key: 'images', label: 'Images' },
-  { key: 'actions', label: 'Done by plugins' },
 ] as const;
 
 /** What else the draft has, which comes with whatever is accepted first. */

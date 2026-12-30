@@ -21,6 +21,7 @@ import {
 import { projectFileUrl } from '../../-utils/asset-files';
 import { SitePreview } from '../site-preview';
 import { AddedWithEdits } from './edits/added';
+import { PluginActs } from './edits/changes';
 import {
   EditBar,
   EditGroup,
@@ -54,7 +55,7 @@ export function AppDraftPreview() {
     return <DraftError draft={draft} />;
   }
 
-  const { name, files, pages, added, redirects } = draft.data;
+  const { name, files, pages, added, actions, redirects } = draft.data;
   const preview = (
     <SitePreview
       title={`${name} preview`}
@@ -74,7 +75,12 @@ export function AppDraftPreview() {
         </p>
       )}
       <EditsLayout>
-        <AppPages pages={pages} added={added} redirects={redirects} />
+        <AppPages
+          pages={pages}
+          added={added}
+          actions={actions}
+          redirects={redirects}
+        />
         <DraftSite className='max-md:h-[70dvh] max-md:shrink-0'>
           {preview}
         </DraftSite>
@@ -93,8 +99,9 @@ type AppPage = AppDraft['pages'][number];
 function AppPages({
   pages,
   added,
+  actions,
   redirects,
-}: Pick<AppDraft, 'pages' | 'added' | 'redirects'>) {
+}: Pick<AppDraft, 'pages' | 'added' | 'actions' | 'redirects'>) {
   const { page: shown = pages.find(({ isHome }) => isHome)?.files[0]?.file } =
     draftRoute.useSearch();
   const { without, choose } = useLeftOut();
@@ -151,6 +158,7 @@ function AppPages({
           </EditItem>
         ))}
       </EditGroup>
+      <PluginActs acts={actions} />
       <AddedWithEdits
         title='Also added to the project'
         added={added}
