@@ -19,7 +19,14 @@ function SettingsSkeleton() {
 }
 
 /** What plugins let people set of the page. It is saved in the page. */
-export function PageSettings({ isHome }: { isHome: boolean }) {
+export function PageSettings({
+  isHome,
+  path,
+}: {
+  isHome: boolean;
+  /** Where the site will have it, without the slash before it. */
+  path: string;
+}) {
   const {
     initialPage: { applicationId: projectId, partId: appId },
     state: { form },
@@ -27,7 +34,6 @@ export function PageSettings({ isHome }: { isHome: boolean }) {
   } = useEditor();
   const project = useOpenProject();
   const name = useSelector(form.store, ({ values }) => values.name);
-  const slug = useSelector(form.store, ({ values }) => values.slug);
   const host = useSiteAddress(projectId, appId);
   const images = useProjectImages(projectId);
   const contributions = useContributions(editor, 'pageSettings');
@@ -63,8 +69,7 @@ export function PageSettings({ isHome }: { isHome: boolean }) {
                 isHome,
                 siteName: project.name,
                 siteDescription: project.description,
-                address:
-                  host && [host, !isHome && slug].filter(Boolean).join('/'),
+                address: host && [host, path].filter(Boolean).join('/'),
                 values: source.settings?.[key] ?? {},
                 onChange: (values) => change(key, values),
                 ...images,
