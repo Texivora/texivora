@@ -1,5 +1,11 @@
 # @texivora/sites
 
+## 0.12.18
+
+### Patch Changes
+
+- 129b24c: Sites answer at the domains that people connect to them
+
 ## 0.12.17
 
 ### Patch Changes
