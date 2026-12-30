@@ -52,6 +52,14 @@ export const pageSettingsProps = {
 type PageValues = z.infer<typeof pageValues>;
 export type PageSettingsProps = z.infer<z.ZodObject<typeof pageSettingsProps>>;
 
+/** What a section of the inspector is about. */
+export const inspectorSectionProps = {
+  projectId: z.string(),
+  elementId: z.string(),
+  /** Whether nothing of the element can be changed now. */
+  isDisabled: z.boolean(),
+};
+
 /** Where people build pages, for other plugins to add to. */
 export const editor = definePlugin({
   type: 'feature',
@@ -73,6 +81,18 @@ export const editor = definePlugin({
       label: 'What elements can do',
       accepts: elementAction,
       describe: ({ label, description }) => ({ label, value: description }),
+    },
+    /**
+     * In the inspector, below each other. Each element gets all of them, and a
+     * section that is not for it draws nothing. The first one that isn't
+     * Texivora's own adds how it reads and changes the element.
+     */
+    inspectorSections: {
+      label: 'In the inspector',
+      accepts: z.strictObject({
+        label: z.string().trim().min(1).max(30),
+        view: view(inspectorSectionProps),
+      }),
     },
     /** At the top of the inspector. Only the workspace's owner sees them. */
     elementControls: {

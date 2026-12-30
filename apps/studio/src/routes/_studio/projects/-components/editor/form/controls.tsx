@@ -1,10 +1,9 @@
 import { propertyGroup } from '@texivora/kernel';
-import type { ComponentProps } from 'react';
 import { arrangeableCount } from '../../../-utils/alignment';
 import { moveElement } from '../../../-utils/pages';
 import { resizeCombinedShape } from '../../../-utils/shapes';
 import { ComponentDetails } from '../components/details';
-import type { ElementInspector } from '../inspector';
+import type { InspectedElement } from '../inspector-context';
 import type { PageEditor } from './editor';
 import { elementVisibility, savedElement } from './inspected';
 import { PageDetails } from './page-details';
@@ -52,5 +51,5 @@ export function inspectorControls(editor: PageEditor) {
         commit(on ? rest : { ...rest, adapt: false });
       },
     },
-  } satisfies ComponentProps<typeof ElementInspector>;
+  } satisfies InspectedElement;
 }
