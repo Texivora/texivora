@@ -1,5 +1,124 @@
 # @texivora/theme-import
 
+## 0.6.6
+
+### Patch Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+
+## 0.6.5
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/kernel@0.69.0
+
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+
+## 0.6.2
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+- Updated dependencies [0821397]
+  - @texivora/kernel@0.68.2
+
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [a7ae973]
+  - @texivora/kernel@0.68.1
+
+## 0.6.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/kernel@0.68.0
+
+## 0.5.24
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/kernel@0.67.0
+
+## 0.5.23
+
+### Patch Changes
+
+- Updated dependencies [204a26c]
+  - @texivora/kernel@0.66.2
+
+## 0.5.22
+
+### Patch Changes
+
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+
+## 0.5.21
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/kernel@0.66.0
+
+## 0.5.20
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/kernel@0.65.0
+
+## 0.5.19
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/kernel@0.64.0
+
+## 0.5.18
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/kernel@0.63.0
+
+## 0.5.17
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/kernel@0.62.0
+
+## 0.5.16
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/kernel@0.61.0
+
 ## 0.5.15
 
 ### Patch Changes

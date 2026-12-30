@@ -1,5 +1,41 @@
 # @texivora/notes-plugin
 
+## 0.4.5
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+## 0.4.4
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.4.3
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+
+## 0.4.2
+
+### Patch Changes
+
+- 21ff059: A plugin of a workspace can decide what people can't do in its projects.
+
+## 0.4.1
+
+### Patch Changes
+
+- 5cf1175: The backend runs the server code of any plugin that comes with Texivora, without code for each one.
+
+## 0.4.0
+
+### Minor Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+
 ## 0.3.0
 
 ### Minor Changes

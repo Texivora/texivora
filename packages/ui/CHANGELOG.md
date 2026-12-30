@@ -1,5 +1,20 @@
 # @texivora/ui
 
+## 0.12.3
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+
+## 0.12.2
+
+### Patch Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.
+
 ## 0.12.1
 
 ### Patch Changes

@@ -1,5 +1,356 @@
 # @texivora/backend
 
+## 0.97.1
+
+### Patch Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+- Updated dependencies [d217fd3]
+  - @texivora/editor-plugin@0.9.0
+  - @texivora/theme-import@0.6.6
+
+## 0.97.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/editor-plugin@0.8.0
+  - @texivora/kernel@0.69.0
+  - @texivora/page-renderer@0.24.0
+  - @texivora/queries@0.10.33
+  - @texivora/theme-import@0.6.5
+  - @texivora/icons-plugin@0.10.15
+
+## 0.96.10
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+
+## 0.96.9
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+
+## 0.96.8
+
+### Patch Changes
+
+- 2071e3b: Keep Studio usable when its home screen or sidebar is turned off, open pages in a new tab with the chosen canvas size, and leave fonts that a text style replaced out of published sites
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+  - @texivora/page-renderer@0.23.4
+  - @texivora/queries@0.10.32
+  - @texivora/theme-import@0.6.4
+  - @texivora/icons-plugin@0.10.14
+
+## 0.96.7
+
+### Patch Changes
+
+- Updated dependencies [416b1f4]
+  - @texivora/theme-plugin@0.4.0
+
+## 0.96.6
+
+### Patch Changes
+
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+  - @texivora/page-renderer@0.23.3
+  - @texivora/queries@0.10.31
+  - @texivora/theme-import@0.6.3
+  - @texivora/icons-plugin@0.10.13
+
+## 0.96.5
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/core-plugin@0.10.0
+  - @texivora/editor-plugin@0.5.4
+
+## 0.96.4
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+  - @texivora/editor-plugin@0.5.3
+
+## 0.96.3
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/core-plugin@0.8.1
+  - @texivora/editor-plugin@0.5.2
+  - @texivora/icons-plugin@0.10.12
+  - @texivora/theme-plugin@0.3.1
+
+## 0.96.2
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+- Updated dependencies [0821397]
+  - @texivora/database@0.44.1
+  - @texivora/kernel@0.68.2
+  - @texivora/theme-import@0.6.2
+  - @texivora/page-renderer@0.23.2
+  - @texivora/queries@0.10.30
+  - @texivora/icons-plugin@0.10.11
+
+## 0.96.1
+
+### Patch Changes
+
+- a7ae973: Say when saved SEO settings still have to be published, reach domains from the Publish dialog of a new site, and keep what a missing plugin set on a page when someone saves it.
+- Updated dependencies [a7ae973]
+  - @texivora/kernel@0.68.1
+  - @texivora/page-renderer@0.23.1
+  - @texivora/queries@0.10.29
+  - @texivora/theme-import@0.6.1
+  - @texivora/icons-plugin@0.10.10
+
+## 0.96.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/database@0.44.0
+  - @texivora/kernel@0.68.0
+  - @texivora/page-renderer@0.23.0
+  - @texivora/theme-import@0.6.0
+  - @texivora/core-plugin@0.8.0
+  - @texivora/theme-plugin@0.3.0
+  - @texivora/editor-plugin@0.5.1
+  - @texivora/icons-plugin@0.10.9
+  - @texivora/queries@0.10.28
+
+## 0.95.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/database@0.43.0
+  - @texivora/kernel@0.67.0
+  - @texivora/page-renderer@0.22.0
+  - @texivora/core-plugin@0.7.0
+  - @texivora/editor-plugin@0.5.0
+  - @texivora/queries@0.10.27
+  - @texivora/theme-import@0.5.24
+  - @texivora/icons-plugin@0.10.8
+
+## 0.94.2
+
+### Patch Changes
+
+- 204a26c: Say why a site did not go live after a plugin saved something, connect domains before the first publish, show a plugin's own loading state at once, and let the text around a locked link change.
+- Updated dependencies [204a26c]
+  - @texivora/kernel@0.66.2
+  - @texivora/page-renderer@0.21.2
+  - @texivora/queries@0.10.26
+  - @texivora/theme-import@0.5.23
+  - @texivora/icons-plugin@0.10.7
+
+## 0.94.1
+
+### Patch Changes
+
+- 6eb67f7: Pages with hidden groups can be saved again, and hiding the home page no longer changes how the rest of an app works.
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+  - @texivora/page-renderer@0.21.1
+  - @texivora/queries@0.10.25
+  - @texivora/theme-import@0.5.22
+  - @texivora/icons-plugin@0.10.6
+
+## 0.94.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/database@0.42.0
+  - @texivora/kernel@0.66.0
+  - @texivora/page-renderer@0.21.0
+  - @texivora/core-plugin@0.6.0
+  - @texivora/queries@0.10.24
+  - @texivora/theme-import@0.5.21
+  - @texivora/icons-plugin@0.10.5
+  - @texivora/editor-plugin@0.4.2
+
+## 0.93.0
+
+### Minor Changes
+
+- 8b503cc: A role works with only one of its actions: someone who may only publish can publish a site with collections, and someone who may only choose its address finds its domains. Taking away access also stops what someone is doing at that moment, and drafts of items stay hidden when a role changes while they are read. A lock on links tells the same words in two places apart, one on texts lets a list change its spacing, and one on a copy lets its component change what the copy doesn't show.
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/database@0.41.0
+  - @texivora/kernel@0.65.0
+  - @texivora/editor-plugin@0.4.1
+  - @texivora/page-renderer@0.20.9
+  - @texivora/queries@0.10.23
+  - @texivora/theme-import@0.5.20
+  - @texivora/icons-plugin@0.10.4
+
+## 0.92.0
+
+### Minor Changes
+
+- 3af630c: The owner of a workspace can hide a page, or an element of one, from a role. People with that role, and their agents, don't see it in Studio, and it stays when they save.
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/kernel@0.64.0
+  - @texivora/editor-plugin@0.4.0
+  - @texivora/page-renderer@0.20.8
+  - @texivora/queries@0.10.22
+  - @texivora/theme-import@0.5.19
+  - @texivora/icons-plugin@0.10.3
+
+## 0.91.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/kernel@0.63.0
+  - @texivora/database@0.40.0
+  - @texivora/core-plugin@0.5.0
+  - @texivora/editor-plugin@0.3.0
+  - @texivora/page-renderer@0.20.7
+  - @texivora/queries@0.10.21
+  - @texivora/theme-import@0.5.18
+  - @texivora/icons-plugin@0.10.2
+
+## 0.90.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/kernel@0.62.0
+  - @texivora/database@0.39.0
+  - @texivora/core-plugin@0.4.0
+  - @texivora/page-renderer@0.20.6
+  - @texivora/queries@0.10.20
+  - @texivora/theme-import@0.5.17
+  - @texivora/icons-plugin@0.10.1
+  - @texivora/editor-plugin@0.2.3
+
+## 0.89.3
+
+### Patch Changes
+
+- 3a4b0e4: Plugins that projects can install get their next version by themselves, from what changed in them.
+- Updated dependencies [3a4b0e4]
+  - @texivora/icons-plugin@0.10.0
+
+## 0.89.2
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+  - @texivora/editor-plugin@0.2.2
+  - @texivora/theme-plugin@0.2.1
+  - @texivora/icons-plugin@0.9.12
+
+## 0.89.1
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/core-plugin@0.2.0
+  - @texivora/editor-plugin@0.2.1
+
+## 0.89.0
+
+### Minor Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/kernel@0.61.0
+  - @texivora/editor-plugin@0.2.0
+  - @texivora/theme-plugin@0.2.0
+  - @texivora/page-renderer@0.20.5
+  - @texivora/queries@0.10.19
+  - @texivora/theme-import@0.5.16
+  - @texivora/icons-plugin@0.9.11
+
+## 0.88.0
+
+### Minor Changes
+
+- 21ff059: A plugin of a workspace can decide what people can't do in its projects.
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/database@0.38.2
+  - @texivora/core-plugin@0.1.0
+  - @texivora/editor-plugin@0.1.3
+
+## 0.87.0
+
+### Minor Changes
+
+- 5cf1175: The backend runs the server code of any plugin that comes with Texivora, without code for each one.
+
+### Patch Changes
+
+- Updated dependencies [5cf1175]
+  - @texivora/database@0.38.1
+
+## 0.86.3
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+- Updated dependencies [3f44e5b]
+  - @texivora/editor-plugin@0.1.2
+  - @texivora/theme-plugin@0.1.2
+  - @texivora/icons-plugin@0.9.10
+
 ## 0.86.2
 
 ### Patch Changes

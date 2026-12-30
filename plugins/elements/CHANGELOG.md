@@ -1,0 +1,133 @@
+# @texivora/elements-plugin
+
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [d217fd3]
+  - @texivora/editor-plugin@0.9.0
+
+## 0.1.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/editor-plugin@0.8.0
+  - @texivora/page-ui-plugin@0.1.0
+
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+
+## 0.0.15
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.5.4
+
+## 0.0.14
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.5.3
+
+## 0.0.13
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/editor-plugin@0.5.2
+
+## 0.0.12
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/editor-plugin@0.5.1
+
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/editor-plugin@0.5.0
+
+## 0.0.10
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.4.2
+
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/editor-plugin@0.4.1
+
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/editor-plugin@0.4.0
+
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/editor-plugin@0.3.0
+
+## 0.0.6
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.2.3
+
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [30ff1bb]
+  - @texivora/editor-plugin@0.2.2
+
+## 0.0.4
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.2.1
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/editor-plugin@0.2.0
+
+## 0.0.2
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.1.3
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [3f44e5b]
+  - @texivora/editor-plugin@0.1.2

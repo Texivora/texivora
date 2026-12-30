@@ -1,0 +1,160 @@
+# @texivora/fonts-plugin
+
+## 0.2.8
+
+### Patch Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+
+## 0.2.7
+
+### Patch Changes
+
+- @texivora/settings-ui-plugin@0.1.5
+
+## 0.2.6
+
+### Patch Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+- Updated dependencies [416b1f4]
+  - @texivora/theme-plugin@0.4.0
+
+## 0.2.5
+
+### Patch Changes
+
+- 0d48441: Keep fonts that no text is drawn in out of published sites, and fix who can upload fonts, find releases and move entries in the sidebar
+
+## 0.2.4
+
+### Patch Changes
+
+- @texivora/settings-ui-plugin@0.1.4
+
+## 0.2.3
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/settings-ui-plugin@0.1.3
+  - @texivora/core-plugin@0.10.0
+
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+  - @texivora/settings-ui-plugin@0.1.2
+
+## 0.2.1
+
+### Patch Changes
+
+- e97eb71: Draw the sidebar of a project with interface plugins
+- Updated dependencies [e97eb71]
+  - @texivora/settings-ui-plugin@0.1.1
+
+## 0.2.0
+
+### Minor Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/settings-ui-plugin@0.1.0
+  - @texivora/core-plugin@0.8.1
+  - @texivora/theme-plugin@0.3.1
+
+## 0.1.1
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.1.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/core-plugin@0.8.0
+  - @texivora/theme-plugin@0.3.0
+
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/core-plugin@0.7.0
+
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/core-plugin@0.6.0
+
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/core-plugin@0.5.0
+
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/core-plugin@0.4.0
+
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+  - @texivora/theme-plugin@0.2.1
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2
+  - @texivora/core-plugin@0.2.0
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/theme-plugin@0.2.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/core-plugin@0.1.0
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [3f44e5b]
+  - @texivora/theme-plugin@0.1.2

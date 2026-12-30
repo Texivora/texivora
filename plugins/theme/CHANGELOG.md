@@ -1,5 +1,41 @@
 # @texivora/theme-plugin
 
+## 0.4.0
+
+### Minor Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+
+## 0.3.1
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+## 0.3.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.2.1
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+
+## 0.2.0
+
+### Minor Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+
+## 0.1.2
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+
 ## 0.1.1
 
 ### Patch Changes

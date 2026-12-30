@@ -1,5 +1,174 @@
 [
   {
+    "version": "0.132.1",
+    "changes": [
+      "Resolved review‑reported problems in plugin screens, settings pages, and inspector sections."
+    ]
+  },
+  {
+    "version": "0.132.0",
+    "changes": [
+      "Plugins can now declare exactly which elements they draw on a page.",
+      "They can update the values and CSS of those drawn elements before publishing.",
+      "The revised rendering is published directly to the site."
+    ]
+  },
+  {
+    "version": "0.131.0",
+    "changes": [
+      "Plugins can now put tools in the toolbar of the canvas.",
+      "Studio's own toolbar is now a plugin."
+    ]
+  },
+  {
+    "version": "0.130.0",
+    "changes": ["Plugins can now add their own pages to the Settings dialog."]
+  },
+  {
+    "version": "0.129.0",
+    "changes": ["Plugins can now add custom sections to the inspector panel."]
+  },
+  {
+    "version": "0.128.0",
+    "changes": [
+      "The Data screen and its sidebar position are now a plugin, so you can enable or disable it without affecting the core app."
+    ]
+  },
+  {
+    "version": "0.127.1",
+    "changes": [
+      "Studio stays usable when the home screen or sidebar is turned off.",
+      "Pages can be opened in a new tab using the selected canvas size.",
+      "Fonts removed by a previous text style remain on sites that were once published."
+    ]
+  },
+  {
+    "version": "0.127.0",
+    "changes": [
+      "Plugins can now add entire screens to a project.",
+      "`Theme` and `Assets` are now plugins."
+    ]
+  },
+  {
+    "version": "0.126.1",
+    "changes": [
+      "Fonts that contain no text drawn will be omitted from published sites.",
+      "Uploading fonts is now allowed by the correct users.",
+      "Finding releases on the site is improved and easier.",
+      "Entries in the sidebar can be moved or reordered."
+    ]
+  },
+  {
+    "version": "0.126.0",
+    "changes": [
+      "The home screen is now powered by plugins.",
+      "Plugins can now add screens to the left sidebar."
+    ]
+  },
+  {
+    "version": "0.125.0",
+    "changes": [
+      "If a plugin breaks Studio, a recovery screen lets you turn it off."
+    ]
+  },
+  {
+    "version": "0.124.0",
+    "changes": [
+      "In version 0.124.0 users can now arrange sidebar entries by dragging them."
+    ]
+  },
+  {
+    "version": "0.123.0",
+    "changes": [
+      "Plugins can add entries to the project sidebar and open them in tabs.",
+      "Theme, Assets, Plugins and Releases are now shown in the sidebar instead of a menu."
+    ]
+  },
+  {
+    "version": "0.122.0",
+    "changes": ["Now you can draw the project sidebar using interface plugins."]
+  },
+  {
+    "version": "0.121.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.120.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.120.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.120.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.119.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.119.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.118.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.118.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.118.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.117.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.116.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.115.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.114.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.113.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.113.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.113.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.112.6",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.112.5",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.112.4",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.112.3",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.112.2",
     "changes": [
       "Notes now name each action such as writing notes, allowing roles to grant permission one by one."

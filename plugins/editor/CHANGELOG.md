@@ -1,5 +1,153 @@
 # @texivora/editor-plugin
 
+## 0.9.0
+
+### Minor Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+
+## 0.8.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+## 0.7.0
+
+### Minor Changes
+
+- 5b48d79: Let plugins put tools in the toolbar of the canvas, and make Studio's own a plugin
+
+## 0.6.0
+
+### Minor Changes
+
+- 8395057: Let plugins put sections in the inspector, and make Studio's own a plugin
+
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/core-plugin@0.10.0
+
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+
+## 0.5.2
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/core-plugin@0.8.1
+  - @texivora/workspace-plugin@0.4.2
+
+## 0.5.1
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/core-plugin@0.8.0
+  - @texivora/workspace-plugin@0.4.1
+
+## 0.5.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/core-plugin@0.7.0
+  - @texivora/workspace-plugin@0.4.0
+
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/core-plugin@0.6.0
+  - @texivora/workspace-plugin@0.3.0
+
+## 0.4.1
+
+### Patch Changes
+
+- 8b503cc: A role works with only one of its actions: someone who may only publish can publish a site with collections, and someone who may only choose its address finds its domains. Taking away access also stops what someone is doing at that moment, and drafts of items stay hidden when a role changes while they are read. A lock on links tells the same words in two places apart, one on texts lets a list change its spacing, and one on a copy lets its component change what the copy doesn't show.
+
+## 0.4.0
+
+### Minor Changes
+
+- 3af630c: The owner of a workspace can hide a page, or an element of one, from a role. People with that role, and their agents, don't see it in Studio, and it stays when they save.
+
+## 0.3.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/core-plugin@0.5.0
+
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/core-plugin@0.4.0
+  - @texivora/workspace-plugin@0.2.0
+
+## 0.2.2
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+  - @texivora/workspace-plugin@0.1.1
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/core-plugin@0.2.0
+
+## 0.2.0
+
+### Minor Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/workspace-plugin@0.1.0
+
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/core-plugin@0.1.0
+
+## 0.1.2
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+
 ## 0.1.1
 
 ### Patch Changes

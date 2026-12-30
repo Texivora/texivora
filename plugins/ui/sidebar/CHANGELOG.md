@@ -1,0 +1,62 @@
+# @texivora/sidebar-ui-plugin
+
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/base-ui-plugin@0.5.0
+
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/base-ui-plugin@0.4.0
+
+## 0.1.2
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/base-ui-plugin@0.3.1
+
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/base-ui-plugin@0.3.0
+
+## 0.1.0
+
+### Minor Changes
+
+- e97eb71: Draw the sidebar of a project with interface plugins
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/base-ui-plugin@0.2.0
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/base-ui-plugin@0.1.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2

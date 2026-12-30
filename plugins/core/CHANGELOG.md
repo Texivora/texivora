@@ -1,0 +1,73 @@
+# @texivora/core-plugin
+
+## 0.10.0
+
+### Minor Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+
+## 0.9.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+## 0.8.1
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+## 0.8.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.7.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+## 0.6.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+## 0.5.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+## 0.4.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+## 0.3.0
+
+### Minor Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+
+## 0.2.0
+
+### Minor Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.
+
+## 0.1.1
+
+### Patch Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+
+## 0.1.0
+
+### Minor Changes
+
+- 21ff059: A plugin of a workspace can decide what people can't do in its projects.

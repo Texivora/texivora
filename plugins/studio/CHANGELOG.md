@@ -1,0 +1,70 @@
+# @texivora/studio-plugin
+
+## 0.3.0
+
+### Minor Changes
+
+- 7d1182a: Let plugins bring pages of the settings, and make Studio's own a plugin
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/base-ui-plugin@0.5.0
+
+## 0.2.0
+
+### Minor Changes
+
+- d9572f6: Make the home screen from plugins, and let them put screens in the bar on the left
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/base-ui-plugin@0.4.0
+
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/base-ui-plugin@0.3.1
+
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/base-ui-plugin@0.3.0
+
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/base-ui-plugin@0.2.0
+
+## 0.1.3
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/base-ui-plugin@0.1.0
+
+## 0.1.2
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.1.1
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+
+## 0.1.0
+
+### Minor Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.

@@ -1,5 +1,135 @@
 # @texivora/icons-plugin
 
+## 0.10.15
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/kernel@0.69.0
+
+## 0.10.14
+
+### Patch Changes
+
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+
+## 0.10.13
+
+### Patch Changes
+
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+
+## 0.10.12
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+## 0.10.11
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/kernel@0.68.2
+
+## 0.10.10
+
+### Patch Changes
+
+- Updated dependencies [a7ae973]
+  - @texivora/kernel@0.68.1
+
+## 0.10.9
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/kernel@0.68.0
+
+## 0.10.8
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/kernel@0.67.0
+
+## 0.10.7
+
+### Patch Changes
+
+- Updated dependencies [204a26c]
+  - @texivora/kernel@0.66.2
+
+## 0.10.6
+
+### Patch Changes
+
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+
+## 0.10.5
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/kernel@0.66.0
+
+## 0.10.4
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/kernel@0.65.0
+
+## 0.10.3
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/kernel@0.64.0
+
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/kernel@0.63.0
+
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/kernel@0.62.0
+
+## 0.10.0
+
+### Minor Changes
+
+- 3a4b0e4: Plugins that projects can install get their next version by themselves, from what changed in them.
+
+## 0.9.12
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+
+## 0.9.11
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/kernel@0.61.0
+
+## 0.9.10
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+
 ## 0.9.9
 
 ### Patch Changes

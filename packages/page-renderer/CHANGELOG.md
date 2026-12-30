@@ -1,5 +1,126 @@
 # @texivora/page-renderer
 
+## 0.24.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/kernel@0.69.0
+
+## 0.23.4
+
+### Patch Changes
+
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+
+## 0.23.3
+
+### Patch Changes
+
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+
+## 0.23.2
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/kernel@0.68.2
+
+## 0.23.1
+
+### Patch Changes
+
+- Updated dependencies [a7ae973]
+  - @texivora/kernel@0.68.1
+
+## 0.23.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/kernel@0.68.0
+
+## 0.22.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/kernel@0.67.0
+
+## 0.21.2
+
+### Patch Changes
+
+- Updated dependencies [204a26c]
+  - @texivora/kernel@0.66.2
+
+## 0.21.1
+
+### Patch Changes
+
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+
+## 0.21.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/kernel@0.66.0
+
+## 0.20.9
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/kernel@0.65.0
+
+## 0.20.8
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/kernel@0.64.0
+
+## 0.20.7
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/kernel@0.63.0
+
+## 0.20.6
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/kernel@0.62.0
+
+## 0.20.5
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/kernel@0.61.0
+
 ## 0.20.4
 
 ### Patch Changes

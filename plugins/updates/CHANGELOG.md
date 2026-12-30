@@ -1,0 +1,101 @@
+# @texivora/updates-plugin
+
+## 0.1.10
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/core-plugin@0.10.0
+
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+
+## 0.1.8
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/core-plugin@0.8.1
+
+## 0.1.7
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.1.6
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/core-plugin@0.8.0
+
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/core-plugin@0.7.0
+
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/core-plugin@0.6.0
+
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/core-plugin@0.5.0
+
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/core-plugin@0.4.0
+
+## 0.1.1
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+
+## 0.1.0
+
+### Minor Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2
+  - @texivora/core-plugin@0.2.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/core-plugin@0.1.0

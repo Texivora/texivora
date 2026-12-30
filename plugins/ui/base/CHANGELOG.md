@@ -1,0 +1,37 @@
+# @texivora/base-ui-plugin
+
+## 0.5.0
+
+### Minor Changes
+
+- 7d1182a: Let plugins bring pages of the settings, and make Studio's own a plugin
+
+## 0.4.0
+
+### Minor Changes
+
+- d9572f6: Make the home screen from plugins, and let them put screens in the bar on the left
+
+## 0.3.1
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+
+## 0.3.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+## 0.2.0
+
+### Minor Changes
+
+- e97eb71: Draw the sidebar of a project with interface plugins
+
+## 0.1.0
+
+### Minor Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
