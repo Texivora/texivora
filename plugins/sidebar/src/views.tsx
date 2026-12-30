@@ -11,7 +11,7 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { MoreHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { Entries } from './entries';
 import { type BackendProps, type ResourcesProps, sidebar } from './index';
 
@@ -19,6 +19,13 @@ function Resources({ apps, ...place }: ResourcesProps) {
   const [isOpen, setIsOpen] = useState(false);
   const ofProject = useContributions(sidebar, 'project');
   const ofApp = useContributions(sidebar, 'app');
+
+  /** Also for a link in the menu of a right click on an entry. */
+  function closeAfterLink({ target }: MouseEvent) {
+    if (target instanceof Element && target.closest('a')) {
+      setIsOpen(false);
+    }
+  }
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -37,10 +44,11 @@ function Resources({ apps, ...place }: ResourcesProps) {
       <PopoverContent
         align='end'
         className='w-56 gap-1 p-1'
-        // Also for a link in the menu of a right click on an entry.
-        onClick={({ target }) => {
-          if (target instanceof Element && target.closest('a')) {
-            setIsOpen(false);
+        onClick={closeAfterLink}
+        // A middle click opens a link in a new tab.
+        onAuxClick={(event) => {
+          if (event.button === 1) {
+            closeAfterLink(event);
           }
         }}
       >

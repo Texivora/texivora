@@ -41,7 +41,7 @@ function SiteLink({
   path: string;
   /** What else its menu has. */
   more?: ReactNode;
-} & Pick<ComponentProps<typeof SidebarItem>, 'label' | 'icon' | 'isDisabled'>) {
+} & Pick<ComponentProps<typeof SidebarItem>, 'label' | 'icon'>) {
   const href = `/projects/${projectId}/apps/${appId}/${path}`;
 
   return (
@@ -93,18 +93,16 @@ function Domains(site: AppProps) {
     enabled: isAllowed,
   });
 
-  // Not every Studio can connect domains. The others keep their place until
-  // that is known.
+  // Not every Studio can connect domains. Until that is known, it keeps its
+  // place and leads nowhere.
+  if (isAllowed && domains.isPending) {
+    return <SidebarItem label='Domains' icon='globe' isDisabled />;
+  }
+
   return (
     isAllowed &&
-    (domains.isPending || domains.data?.available) && (
-      <SiteLink
-        site={site}
-        path='domains'
-        label='Domains'
-        icon='globe'
-        isDisabled={domains.isPending}
-      />
+    domains.data?.available && (
+      <SiteLink site={site} path='domains' label='Domains' icon='globe' />
     )
   );
 }
