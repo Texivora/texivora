@@ -6,6 +6,7 @@ import {
   type PluginCall,
   PluginHost,
 } from '@texivora/plugin-sdk-react';
+import { search } from '@texivora/search-plugin';
 import { openInput, screenAddress, tabs } from '@texivora/tabs-plugin';
 import { type ReactNode, useCallback } from 'react';
 import type { z } from 'zod';
@@ -17,8 +18,12 @@ import {
 } from '../../../../lib/plugins';
 import { usePluginsOn } from '../../../../lib/plugins-off';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
+import { views as brandingViews } from '../../../../plugins/branding/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
+import { views as projectViews } from '../../../../plugins/projects/views';
+import { views as recentViews } from '../../../../plugins/recent/views';
 import { views as layoutViews } from '../../../../plugins/studio-layout/views';
+import { workspaces } from '../../../../plugins/workspaces';
 import {
   runProjectPlugin,
   runWorkspacePlugin,
@@ -36,9 +41,13 @@ import { useStudioTabs } from '../tabs/state';
 /** With what Studio draws itself, as that uses code from here. */
 const studioPlugins = [
   ...hostedPlugins.filter(({ plugin }) => !isSamePlugin(plugin, core)),
+  brandingViews,
   coreViews,
   layoutViews,
   projectScreenViews,
+  projectViews,
+  { plugin: workspaces },
+  recentViews,
 ];
 
 async function readVersions() {
@@ -55,12 +64,16 @@ async function readVersions() {
 
 /** Answers what plugins ask Studio itself. */
 function useStudioRun() {
-  const { reload, openTab } = useStudioTabs();
+  const { reload, openTab, setCommandOpen } = useStudioTabs();
 
   return useCallback(
     async ({ plugin, kind, name, input }: PluginCall) => {
       if (isSamePlugin(plugin, tabs) && name === 'open') {
         return openTab(screenAddress(openInput.parse(input)));
+      }
+
+      if (isSamePlugin(plugin, search) && name === 'open') {
+        return setCommandOpen(true);
       }
 
       if (!isSamePlugin(plugin, core)) {
@@ -95,7 +108,7 @@ function useStudioRun() {
           throw new UnknownCapabilityError();
       }
     },
-    [reload, openTab],
+    [reload, openTab, setCommandOpen],
   );
 }
 

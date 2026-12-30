@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-30 — The home screen only has places for others
+
+- **Home draws nothing itself.** It has a place for the title, for cards and for what comes below them, and each plugin fills its own: Branding the title, Projects and Workspaces two cards each, Recent and Search what is below.
+- **What is in a place goes by its label,** as in the sidebar. The cards for something new come first now, before those for what exists.
+- **A card is a UI plugin** (`plugins/ui/card`), which says nothing about where it leads. It is a link when it has an address, and a button when it does something.
+- **The top of the bar on the left takes an icon, a label and an address,** and no view, so that no plugin can break the bar.
+- **Search offers one action, to open it.** The results are still Studio's own code. A placeholder for results comes with the first plugin that brings some.
+- **Projects, Workspaces, Recent and Branding are features inside Studio** (`apps/studio/src/plugins`), as they lead to screens that are still there. Each leaves once its plugin has them.
+- **Installing what a plugin uses waits.** Theme toggle is the only plugin that people install, and what it uses comes with Texivora, so nothing would need it yet. It comes with the first plugin that uses another one that people install.
+
 ## 2026-12-30 — A layout fills the empty screen, and Studio can always be recovered
 
 - **The core has one placeholder for all that someone sees,** `screen`, and a component for the page they are on, `page`. A layout is a plugin that fills the first and puts the second somewhere. Of several, the first one counts.
