@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — A layout fills the empty screen, and Studio can always be recovered
+
+- **The core has one placeholder for all that someone sees,** `screen`, and a component for the page they are on, `page`. A layout is a plugin that fills the first and puts the second somewhere. Of several, the first one counts.
+- **Studio's own layout goes through it.** It is a feature inside Studio (`apps/studio/src/plugins/studio-layout`), as what it draws still uses code from there.
+- **Without a layout, or when it fails, Studio shows the recovery screen,** which is also at `/recovery`, outside Studio's own routes. It uses only the names of plugins, so it works whatever is wrong with one.
+- **Turning a plugin off there only stops what it draws, in that browser.** What it decides on the server stays in force, so nobody gets around a role or a lock with it. That is also why it needs no permission.
+- **An error in a page stays in the page.** The layout around it goes on working, and leads to the recovery screen.
+
 ## 2026-12-30 — People arrange the sidebar, and their browser remembers it
 
 - **An entry moves by dragging it,** or with the space bar and the arrow keys. Those that someone never moved come after the others, by their label, so a new plugin joins the end.
