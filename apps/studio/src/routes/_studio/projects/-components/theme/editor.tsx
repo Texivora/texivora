@@ -36,7 +36,7 @@ import { saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
 import { inputNumber } from '../../-utils/number-input';
-import { releasesKey } from '../../-utils/releases';
+import { releasesKey, tellPublished } from '../../-utils/releases';
 import {
   newTokenId,
   themeQueryOptions,
@@ -80,19 +80,7 @@ export function useThemeForm() {
       tabs.setThemeDraft(projectId, undefined);
       queryClient.setQueryData(themeQueryOptions(projectId).queryKey, next);
 
-      for (const outcome of autoPublish) {
-        if (outcome.published) {
-          notify.success(
-            'Theme saved and published',
-            `Release #${outcome.releaseNumber} is live.`,
-          );
-        } else {
-          notify.error(
-            'Theme saved, but the site was not published',
-            outcome.message,
-          );
-        }
-      }
+      tellPublished('Theme saved', autoPublish);
 
       if (autoPublish.length === 0) {
         notify.success('Theme saved');

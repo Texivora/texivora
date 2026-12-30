@@ -7,7 +7,7 @@ import {
   resolveCapability,
 } from '@texivora/plugin-sdk';
 import type { DefinedViews, HostedPlugin } from '@texivora/plugin-sdk-react';
-import { lazy } from 'react';
+import { type ComponentProps, createElement, use } from 'react';
 
 const features = featuresIn(
   import.meta.glob<Record<string, unknown>>(
@@ -20,23 +20,54 @@ const views = import.meta.glob<DefinedViews>(
   { import: 'views' },
 );
 
+/** Draws a plugin at once if its views were loaded before, unlike `lazy`. */
+function drawnWith(load: () => Promise<DefinedViews>) {
+  let loading: Promise<DefinedViews> | undefined;
+  let loaded: DefinedViews | undefined;
+
+  function loadOnce() {
+    loading ??= load().then((views) => {
+      loaded = views;
+
+      return views;
+    });
+
+    return loading;
+  }
+
+  function PluginViews(props: ComponentProps<DefinedViews['View']>) {
+    return createElement((loaded ?? use(loadOnce())).View, props);
+  }
+
+  return { View: PluginViews, loadOnce };
+}
+
+const drawnFeatures = features.map(({ plugin, path }) => {
+  const load = views[path.replace(/index\.ts$/, 'views.tsx')];
+
+  return { plugin, ...(load && drawnWith(load)) };
+});
+
 /**
  * The features that come with Texivora, for Studio to draw. A plugin has its
  * definition in `src/index.ts` and what draws it in `src/views.tsx`, so adding
- * one changes nothing here. The views load when one is first drawn.
+ * one changes nothing here. The views load when one is first drawn, or before
+ * that with `loadViews`.
  */
-export const includedFeatures: readonly HostedPlugin[] = features.map(
-  ({ plugin, path }) => {
-    const load = views[path.replace(/index\.ts$/, 'views.tsx')];
-
-    return {
-      plugin,
-      ...(load && {
-        View: lazy(async () => ({ default: (await load()).View })),
-      }),
-    };
-  },
+export const includedFeatures: readonly HostedPlugin[] = drawnFeatures.map(
+  ({ plugin, View }) => ({ plugin, ...(View && { View }) }),
 );
+
+/**
+ * Loads what draws a plugin, so its own loading state is there at once. Not
+ * being able to shows where the plugin is drawn.
+ */
+export async function loadViews(plugin: FeaturePlugin) {
+  await drawnFeatures
+    .find((feature) => isSamePlugin(feature.plugin, plugin))
+    ?.loadOnce?.()
+    .catch(() => undefined);
+}
 
 /** What the server calls a plugin that every workspace has. */
 export function builtInId(plugin: FeaturePlugin) {

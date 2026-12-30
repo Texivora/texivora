@@ -342,9 +342,9 @@ test('an owner chooses how a site shows in browsers, search and shared links', a
   ).toBeVisible();
   await page.getByRole('switch', { name: 'Show in search engines' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText(/^Saved\./)).toBeVisible();
-
   // Auto publish is on, so saving also published it.
+  await expect(page.getByText('Saved and published')).toBeVisible();
+
   const site = await context.newPage();
   await site.goto(siteUrl);
   await expect(site).toHaveTitle('Fresh bread');

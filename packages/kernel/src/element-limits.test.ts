@@ -127,38 +127,45 @@ describe('an element that has to stay as it is', () => {
   it('tells the same words in one place from those in another', () => {
     const action = { type: 'openUrl', url: 'https://example.com' };
     const here = { words: 'here', action };
-    const [old, now] = [
+    const [old, now, longer] = [
       [here, ' or here'],
       ['here or ', here],
+      ['Not here, but ', here, ' or here'],
     ].map((parts) =>
       page(hero, footer, changed(text, { links: { text: parts } })),
-    ) as [PageDocument, PageDocument];
+    ) as [PageDocument, PageDocument, PageDocument];
+    const limits = [{ elementId: 'text', groups: ['links'] as const }];
 
-    expect(
-      brokenLimit(old, now, [{ elementId: 'text', groups: ['links'] }]),
-    ).toBeDefined();
+    expect(brokenLimit(old, now, limits)).toBeDefined();
+    expect(brokenLimit(old, longer, limits)).toBeUndefined();
   });
 
   it('lets a list change how it is laid out when only its data stays', () => {
-    const [old, now, other] = [
+    const [old, now, other, fewer] = [
       { variable: 'posts', gap: 8 },
       { variable: 'posts', gap: 16 },
       { variable: 'people', gap: 8 },
-    ].map(({ variable, gap }) =>
+      { variable: 'posts', gap: 8, limit: 1 },
+    ].map(({ variable, ...list }) =>
       page(
         hero,
         footer,
         changed(text, {
           type: 'component',
           component: 'card',
-          fill: { variable, props: {}, list: { direction: 'vertical', gap } },
+          fill: {
+            variable,
+            props: {},
+            list: { direction: 'vertical', ...list },
+          },
         }),
       ),
-    ) as [PageDocument, PageDocument, PageDocument];
+    ) as [PageDocument, PageDocument, PageDocument, PageDocument];
     const limits = [{ elementId: 'text', groups: ['text'] as const }];
 
     expect(brokenLimit(old, now, limits)).toBeUndefined();
     expect(brokenLimit(old, other, limits)).toBeDefined();
+    expect(brokenLimit(old, fewer, limits)).toBeDefined();
   });
 
   it('tells linked words from where they go', () => {

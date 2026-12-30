@@ -80,13 +80,13 @@ export const plugins = {
         );
 
         // After it is saved, so a failed publish never loses that.
-        if (describes) {
-          yield* Sites.use((service) =>
-            service.publishProjectAfterSave(projectId),
-          );
-        }
+        const autoPublish = describes
+          ? yield* Sites.use((service) =>
+              service.publishProjectAfterSave(projectId),
+            )
+          : [];
 
-        return answer;
+        return { answer, autoPublish };
       }),
     ),
   runForWorkspace: define

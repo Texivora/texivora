@@ -1,5 +1,10 @@
 # Decision register
 
+## 2026-12-29 — Changing components goes along with changing pages
+
+- **A role that can change components, and no pages, has nothing to open.** Studio opens a component from a page, which shows it in use, so the role's switch says **Change components, along with pages**. A role can still allow pages and not components, which is what someone would choose.
+- **Studio has no screen for a component alone,** and gets none for this. When the canvas becomes a plugin, it can ask what someone may change of what it shows.
+
 ## 2026-12-29 — Plugins say what goes in the head of a site
 
 A site needs an icon, a share image and a say in whether search engines list it. The SEO plugin in `plugins/seo` brings that, and the core knows nothing of it.

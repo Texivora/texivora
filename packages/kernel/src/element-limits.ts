@@ -88,7 +88,8 @@ const element: FieldGroups = {
   fill: {
     variable: ['text', 'links', 'rest'],
     props: ['text', 'links', 'rest'],
-    list: ['rest'],
+    // The most copies it shows decides which texts and links there are.
+    list: { limit: ['text', 'links', 'rest'], '*': ['rest'] },
   },
   overrides: { '*': version },
   stateOverrides: { '*': version },
@@ -117,29 +118,40 @@ function propGroup(value: unknown): PropertyGroup {
   }
 }
 
-/**
- * The words of a text that open something. The same words can be in it more
- * than once, so each says how many times they come before it.
- */
-function linkedWords(parts: TextTemplate) {
-  return parts.flatMap((part, index) => {
-    if (!isWordLink(part)) {
-      return [];
-    }
+/** What an element says in parts, some of which can open something. */
+function textParts(node: PageNode): TextTemplate {
+  const own = 'text' in node ? node.text : undefined;
 
-    const earlier = parts
-      .slice(0, index)
-      .map((item) => {
-        if (isWordLink(item)) {
-          return item.words;
-        }
+  return nodeTemplate(node) ?? (own ? [own] : []);
+}
 
-        return typeof item === 'string' ? item : '\n';
-      })
-      .join('');
+/** The same without what its words open. */
+function plainText(node: PageNode) {
+  return joinedWords(
+    textParts(node).map((part) => (isWordLink(part) ? part.words : part)),
+  );
+}
 
-    return [{ ...part, earlier: earlier.split(part.words).length - 1 }];
-  });
+/** How far into a text each of its links is. */
+function linkPlaces(node: PageNode) {
+  const parts = textParts(node);
+
+  return parts.flatMap((part, index) =>
+    isWordLink(part)
+      ? [
+          parts
+            .slice(0, index)
+            .map((item) => {
+              if (isWordLink(item)) {
+                return item.words;
+              }
+
+              return typeof item === 'string' ? item : '\n';
+            })
+            .join('').length,
+        ]
+      : [],
+  );
 }
 
 /** Sorts what an element says about itself by group, as text to compare. */
@@ -185,19 +197,14 @@ function groupedValues(node: PageNode) {
       add([propGroup(value)], `/props/${prop}`, value);
     }
   } else {
-    const { text: own, ...others } = { text: undefined, ...fields };
+    const { text: _own, ...others } = { text: undefined, ...fields };
     const links = 'links' in fields ? fields.links : undefined;
     const { text: _text, ...otherLinks } = { text: undefined, ...links };
-    const parts = nodeTemplate(node) ?? (own ? [own] : []);
     sort({ ...others, links: otherLinks }, element, '');
     // What a text says is the same whether or not some of its words open
     // something. Which words do, and what they open, are links.
-    add(
-      ['text'],
-      '/text',
-      joinedWords(parts.map((part) => (isWordLink(part) ? part.words : part))),
-    );
-    add(['links'], '/links/text', linkedWords(parts));
+    add(['text'], '/text', plainText(node));
+    add(['links'], '/links/text', textParts(node).filter(isWordLink));
   }
 
   return Object.fromEntries(
@@ -281,6 +288,16 @@ function keepsElement(
     ) {
       return false;
     }
+  }
+
+  // The same words can be in a text more than once. While it says the same, a
+  // link stays where it is. Text around it can change without moving the link.
+  if (
+    groups.includes('links') &&
+    stable(plainText(node)) === stable(plainText(current)) &&
+    stable(linkPlaces(node)) !== stable(linkPlaces(current))
+  ) {
+    return false;
   }
 
   const old = groupedValues(node);

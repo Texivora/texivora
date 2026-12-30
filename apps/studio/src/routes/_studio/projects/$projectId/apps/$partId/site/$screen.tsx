@@ -4,6 +4,7 @@ import { workspace } from '@texivora/workspace-plugin';
 import {
   actionNameOf,
   includedFeatures,
+  loadViews,
 } from '../../../../../../../lib/plugins';
 import { loadStudioData } from '../../../../../-utils/queries';
 import { renderProjectPane } from '../../../-layout';
@@ -18,7 +19,7 @@ export const Route = createFileRoute(
     const { projectId, screen } = params;
     const { applications } = await loadStudioData(queryClient);
     const project = applications.find(({ id }) => id === projectId);
-    const isOpen = includedFeatures.some(({ plugin }) =>
+    const shown = includedFeatures.find(({ plugin }) =>
       contributionsTo(plugin, workspace, 'siteScreens').some(
         ({ key, needs }) =>
           key === screen &&
@@ -26,12 +27,16 @@ export const Route = createFileRoute(
       ),
     );
 
-    if (project && !isOpen) {
+    if (project && !shown) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId },
         replace: true,
       });
+    }
+
+    if (shown) {
+      await loadViews(shown.plugin);
     }
   },
   ...renderSiteScreen({ component: '*' }),

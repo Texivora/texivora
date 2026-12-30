@@ -1,6 +1,11 @@
 import { queryOptions } from '@tanstack/react-query';
 import { releaseSiteLabel } from '@texivora/kernel';
-import { listReleases, readRelease } from '../../../../server/functions';
+import {
+  listReleases,
+  readRelease,
+  type savePage,
+} from '../../../../server/functions';
+import { notify } from '../../-utils/notify';
 
 /** An app's releases, with how its site is published. */
 export type SiteReleases = Awaited<ReturnType<typeof listReleases>>;
@@ -115,4 +120,26 @@ export function hasUnpublishedChanges(
     saved.pages.length !== published.size ||
     saved.pages.some((page) => published.get(page.id) !== page.revision)
   );
+}
+
+/** What publishing a site by itself did, after something was saved. */
+type AutoPublished = NonNullable<
+  Awaited<ReturnType<typeof savePage>>['autoPublish']
+>;
+
+/** Says it for each site, after what happened to the change itself. */
+export function tellPublished(
+  saved: string,
+  outcomes: readonly AutoPublished[],
+) {
+  for (const outcome of outcomes) {
+    if (outcome.published) {
+      notify.success(
+        `${saved} and published`,
+        `Release #${outcome.releaseNumber} is live.`,
+      );
+    } else {
+      notify.error(`${saved}, but the site was not published`, outcome.message);
+    }
+  }
 }

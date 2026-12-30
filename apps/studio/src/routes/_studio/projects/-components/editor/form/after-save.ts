@@ -2,11 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { savePage } from '../../../../../../server/functions';
 import { hasOpenDialog } from '../../../../-utils/keybindings';
-import { notify } from '../../../../-utils/notify';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import {
   offerPublishing,
   releasesQueryOptions,
+  tellPublished,
 } from '../../../-utils/releases';
 
 /** What publishing did after a save: null when it was not attempted. */
@@ -26,17 +26,7 @@ export function useAfterSave(projectId: string, partId: string) {
     // Only where the app itself is open can its publishing be.
     { offers = true }: { offers?: boolean } = {},
   ) => {
-    if (autoPublish?.published) {
-      notify.success(
-        'Saved and published',
-        `Release #${autoPublish.releaseNumber} is live.`,
-      );
-    } else if (autoPublish) {
-      notify.error(
-        'Saved, but the site was not published',
-        autoPublish.message,
-      );
-    }
+    tellPublished('Saved', autoPublish ? [autoPublish] : []);
 
     if (!offers || !canPublish) {
       return;

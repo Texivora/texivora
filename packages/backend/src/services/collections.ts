@@ -970,11 +970,12 @@ const makeCollections = Effect.gen(function* () {
    * What saving `fields` does to the collection's live items: which values of
    * each changed field cannot be converted and become empty, with examples,
    * and which items lack a value for each newly required field. Callers check
-   * who asks.
+   * who asks, or give what has to hold while it reads the values.
    */
   const fieldEffects = Effect.fnUntraced(function* (
     current: SavedCollection,
     fields: CollectionFields,
+    authorized?: SQL,
   ) {
     const before = knownFields(current);
     const changed = changedFields(before, fields);
@@ -988,7 +989,7 @@ const makeCollections = Effect.gen(function* () {
     const rows =
       fieldIds.length > 0
         ? yield* database.query(() =>
-            readFieldValues(db, current.id, fieldIds, 'live'),
+            readFieldValues(db, current.id, fieldIds, 'live', authorized),
           )
         : [];
 
@@ -1057,6 +1058,7 @@ const makeCollections = Effect.gen(function* () {
     const { changes, required } = yield* fieldEffects(
       current,
       yield* parseInput(collectionFields, input.fields),
+      authorized,
     );
     const withExamples = yield* seesDrafts(projectId, 'live');
 

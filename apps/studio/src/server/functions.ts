@@ -221,10 +221,10 @@ export const installPlugin = createServerFn({ method: 'POST' })
 export const runProjectPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('run'))
   .handler(async ({ data }) => {
-    const answer = await getOperations().plugins.run(data);
+    const { answer, autoPublish } = await getOperations().plugins.run(data);
 
     // An action can give nothing back.
-    return z.json().parse(answer ?? null);
+    return { answer: z.json().parse(answer ?? null), autoPublish };
   });
 export const runWorkspacePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('runForWorkspace'))
