@@ -42,4 +42,11 @@ test('someone arranges the menu of a project', async ({ page }) => {
   await expect(page.getByText('Assets is at place 2 of 3.')).toBeAttached();
   await page.keyboard.press('Space');
   await expect(entries).toHaveText(['Plugins', 'Assets', 'Theme']);
+
+  // Opening one in a new tab leaves nothing over the page.
+  await (await projectResource(page, 'SEO')).click({ button: 'middle' });
+  await expect(page.getByRole('tab', { name: 'SEO' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Project resources' }),
+  ).toHaveCount(0);
 });

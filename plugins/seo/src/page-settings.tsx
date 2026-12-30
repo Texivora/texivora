@@ -19,10 +19,13 @@ function textOf(value: PageSettingsProps['values'][string] | undefined) {
 
 /** Whether a value is the page's own, and what gives it the site's again. */
 function Inheritance({
+  id,
   name,
   isOwn,
   onInherit,
 }: {
+  /** For the field that it is about. */
+  id?: string;
   name: string;
   isOwn: boolean;
   onInherit: () => void;
@@ -31,7 +34,7 @@ function Inheritance({
     <ActionRowDescription>
       {isOwn ? (
         <span className='flex items-center justify-between gap-2'>
-          Only for this page
+          <span id={id}>Only for this page</span>
           <Button
             type='button'
             variant='link'
@@ -45,7 +48,7 @@ function Inheritance({
           </Button>
         </span>
       ) : (
-        'Inherited from the site'
+        <span id={id}>Inherited from the site</span>
       )}
     </ActionRowDescription>
   );
@@ -83,6 +86,7 @@ export function PageSettings({
         <ActionRowAction>
           <Input
             id={`${id}-title`}
+            aria-describedby={`${id}-title-source`}
             value={title}
             maxLength={100}
             placeholder={usualTitle}
@@ -92,8 +96,9 @@ export function PageSettings({
           />
         </ActionRowAction>
         <Inheritance
+          id={`${id}-title-source`}
           name='title'
-          isOwn={title !== ''}
+          isOwn={title.trim() !== ''}
           onInherit={() => onChange({ ...values, title: '' })}
         />
       </ActionRow>
@@ -104,6 +109,7 @@ export function PageSettings({
         <ActionRowAction>
           <Textarea
             id={`${id}-description`}
+            aria-describedby={`${id}-description-source`}
             value={description}
             maxLength={300}
             rows={3}
@@ -114,8 +120,9 @@ export function PageSettings({
           />
         </ActionRowAction>
         <Inheritance
+          id={`${id}-description-source`}
           name='description'
-          isOwn={description !== ''}
+          isOwn={description.trim() !== ''}
           onInherit={() => onChange({ ...values, description: '' })}
         />
       </ActionRow>
