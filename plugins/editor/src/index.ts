@@ -1,9 +1,4 @@
-import {
-  action,
-  definePlugin,
-  placeholder,
-  settingChangeSchema,
-} from '@texivora/plugin-sdk';
+import { definePlugin, settingChangeSchema } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 const elementAction = z.strictObject({
@@ -19,19 +14,21 @@ export const editor = definePlugin({
   type: 'feature',
   name: 'Editor',
   author: 'Texivora',
-  offers: {
-    editPages: action({ label: 'Change pages' }),
-    editComponents: action({ label: 'Change components' }),
-    editImages: action({ label: 'Add and change images' }),
+  actions: {
+    editPages: { label: 'Change pages' },
+    editComponents: { label: 'Change components' },
+    editImages: { label: 'Add and change images' },
     /** Also variables, and the data to design with. */
-    editData: action({ label: 'Change collections' }),
+    editData: { label: 'Change collections' },
     /** The ones that visitors see. */
-    editItems: action({ label: 'Change and publish items' }),
+    editItems: { label: 'Change and publish items' },
+  },
+  placeholders: {
     /** What people can have an element do when a visitor presses it. */
-    elementActions: placeholder({
+    elementActions: {
       label: 'What elements can do',
       accepts: elementAction,
       describe: ({ label, description }) => ({ label, value: description }),
-    }),
+    },
   },
 });

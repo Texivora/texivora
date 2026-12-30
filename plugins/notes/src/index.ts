@@ -1,4 +1,4 @@
-import { action, definePlugin, query } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 export const noteDraft = z
@@ -34,10 +34,10 @@ export const notes = definePlugin({
   name: 'Notes',
   author: 'Texivora',
   queries: {
-    list: query({ label: 'See notes', input: listInput, output: notePage }),
+    list: { label: 'See notes', input: listInput, output: notePage },
   },
   actions: {
-    create: action({ label: 'Write notes', input: noteDraft, output: note }),
-    update: action({ label: 'Change notes', input: updateInput, output: note }),
+    create: { label: 'Write notes', input: noteDraft, output: note },
+    update: { label: 'Change notes', input: updateInput, output: note },
   },
 });

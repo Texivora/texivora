@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-29 — Plugins are plain objects, with their own errors
+
+- **A plugin groups what it has by what it is:** `queries`, `actions`, `components`, `placeholders` and `settings`, each a plain object. `offers` and the functions around each part are gone.
+- **Other plugins can use everything in them,** apart from what says `internal: true`.
+- **Every part has an error of its own,** made by `definePlugin`. It says which part of which plugin failed and at what. The cause never leaves the server.
+- **Studio hosts plugins with the SDK's `PluginHost`.** A view uses `usePlugin` for any plugin in its `uses`, which replaces `useCore`. Studio still answers only for the core. Calling the server code of other plugins comes with Permissions, the first one whose screens need it.
+- **The devtools have a panel for plugins,** in development only. It shows which plugins, placeholders and components a page has, and which queries and actions ran, without what they were given.
+
 ## 2026-12-29 — Studio draws what plugins put in it
 
 - **Studio's layout is a plugin,** `plugins/studio`, that offers placeholders. The bar on the left and the bottom of the settings are the first two. Studio finds plugins by their files and draws what they contribute, without knowing any of them.

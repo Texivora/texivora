@@ -50,9 +50,10 @@ Everything else can be a plugin, including sign-in, permissions, saving, undo an
 
 ### How plugins fit together
 
-- **A plugin declares up to three things:** what it `offers`, which plugins it `uses`, and what it `contributes` to which placeholder. Each is optional.
-- **The first plugins use nothing.** They only offer things, made with the SDK's `setting`, `action`, `placeholder` and `component`, which are building blocks and not plugins. A `query` is an action that only reads. Every other plugin builds on those below it.
-- **`uses` shares only what a plugin offers,** with its types, and never its internal code. Theme toggle knows that there is a color scheme to change, but not how Theme stores it.
+- **A plugin declares up to three things:** what it has, which plugins it `uses`, and what it `contributes` to which placeholder. Each is optional.
+- **What it has is plain objects, grouped by what they are:** `queries`, `actions`, `components`, `placeholders` and `settings`. Others can use them, apart from a query, action or component with `internal: true`. A name is used once in a plugin.
+- **The first plugins use nothing.** They only have things for others to use. A query is an action that only reads. Every other plugin builds on those below it.
+- **`uses` shares only what is not internal,** with its types, and never its internal code. Theme toggle knows that there is a color scheme to change, but not how Theme stores it.
 - **Plugins cannot use each other in a circle.** `uses` takes a plugin that is defined already, so a circle cannot be written. If two need each other, what they share moves into a third below them. Plugins that are stored as data will need a check for circles, once they can use others.
 - **The SDK names no feature.** It knows placeholders, settings and actions in general. The plugin that owns one describes it with a schema.
 - **Placeholders and settings belong to plugins,** apart from the empty screen. The editor offers the placeholder "actions of an element", and Theme offers the setting "color scheme".
@@ -66,16 +67,16 @@ The names below are not final:
 export const theme = definePlugin({
   name: 'Theme',
   author: 'Texivora',
-  offers: {
-    colorScheme: setting({ options: ['light', 'dark', 'system'] }),
+  settings: {
+    colorScheme: { options: ['light', 'dark', 'system'] },
   },
 });
 
 export const editor = definePlugin({
   name: 'Editor',
   author: 'Texivora',
-  offers: {
-    elementActions: placeholder({ accepts: elementAction }),
+  placeholders: {
+    elementActions: { accepts: elementAction },
   },
 });
 
@@ -108,17 +109,19 @@ Every part of Studio's screens comes from a plugin, and so does what it does. Th
 export const card = definePlugin({
   name: 'Card',
   author: 'Texivora',
-  offers: {
-    card: component({ props: cardProps }),
+  components: {
+    card: { props: cardProps },
   },
 });
 
 export const projects = definePlugin({
   name: 'Projects',
   author: 'Texivora',
-  offers: {
-    list: query({ label: 'See projects', output: z.array(project) }),
-    open: action({ label: 'Open projects', input: projectId }),
+  queries: {
+    list: { label: 'See projects', output: z.array(project) },
+  },
+  actions: {
+    open: { label: 'Open projects', input: projectId },
   },
 });
 
@@ -147,7 +150,7 @@ export const openProject = definePlugin({
 
 ### Drawing a component
 
-`component` draws nothing. It says that a component exists and which props it takes, so the server, the Plugins page and agents can read a definition without loading React. One without props is `component()`. It goes in `offers` when other plugins can use it, and in `components` when only its own plugin does.
+`components` draws nothing. It says that a component exists and which props it takes, so the server, the Plugins page and agents can read a definition without loading React. One without props is `{}`. With `internal: true`, only its own plugin can use it.
 
 The plugin's `views.tsx` has the React for each one, and a missing or unknown view is a type error:
 
@@ -249,30 +252,28 @@ export const permissions = definePlugin({
   },
   uses: { core, workspace, editor },
 
-  offers: {
-    roles: query({ label: 'See roles', output: z.array(role) }),
-    saveRole: action({ label: 'Make and change roles', input: roleInput }),
-    deleteRole: action({ label: 'Delete roles', input: roleId }),
-    giveRole: action({ label: 'Give people a role', input: assignment }),
-
-    rules: query({ label: 'See locks', input: target, output: z.array(rule) }),
-    setRules: action({ label: 'Lock and hide things', input: targetRules }),
-  },
-
-  // For its own use. One for other plugins goes in `offers`.
   queries: {
+    roles: { label: 'See roles', output: z.array(role) },
+    rules: { label: 'See locks', input: target, output: z.array(rule) },
     /** Every rule that counts for someone. The core reads it once a request. */
-    rulesOf: query({
+    rulesOf: {
       label: 'See what someone can do',
       input: person,
       output: z.array(rule),
-    }),
+      internal: true,
+    },
+  },
+  actions: {
+    saveRole: { label: 'Make and change roles', input: roleInput },
+    deleteRole: { label: 'Delete roles', input: roleId },
+    giveRole: { label: 'Give people a role', input: assignment },
+    setRules: { label: 'Lock and hide things', input: targetRules },
   },
   components: {
-    rolesScreen: component(),
-    roleChoice: component({ props: { person } }),
-    targetRules: component({ props: { target } }),
-    targetMark: component({ props: { target } }),
+    rolesScreen: { internal: true },
+    roleChoice: { props: { person }, internal: true },
+    targetRules: { props: { target }, internal: true },
+    targetMark: { props: { target }, internal: true },
   },
 
   contributes: ({ core, workspace, editor }, own) => [
@@ -361,13 +362,21 @@ Text can only use seven fonts today, which are a fixed list in the kernel.
 
 ### Devtools for plugins
 
-An inspector of the plugins that the current page uses. The SDK's devtools only follow the questions that a plugin asks when it is installed, and Studio does not use them.
+An inspector of the plugins that the current page uses. It is the panel "Plugins" of Studio's devtools, with the plugins, placeholders, components and calls of a page. The rest of this comes later.
 
 - **It shows** the plugins on the page and who installed them, each placeholder with what fills it and what was left out and why, and the queries and actions that ran. Sensitive values are hidden.
 - **Picking an element on the page** shows its plugin, component and props.
 - **What draws and runs plugins reports what it did,** so the inspector does not work it out again.
 - **It is in the SDK,** for everyone who writes plugins, and a panel of TanStack Devtools, which Studio has.
 - **In development only at first.** In a live app it would show how that works inside.
+
+### Errors of a plugin
+
+`definePlugin` makes an error for each query, action, component and placeholder, so an error says which part of which plugin failed, and at what: its input, the permission, running, its output, the connection or drawing. A plugin sets up nothing.
+
+- **`notes.isError(error)`** tells whether an error is of that plugin.
+- **An author can give a reason** for people to read, with `new notes.errors.create('A title can have 500 characters.')`.
+- **What caused it stays on the server,** for its logs. A browser gets the rest. Studio passes that on with the first screen that calls a plugin's server code, which is Permissions.
 
 ### Versions of plugins
 
@@ -506,5 +515,5 @@ Agreed on 2026-12-28.
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. The core has its checkpoint, where a plugin can take away what someone may do. The list of what people can do comes from the plugins, with a new Workspace plugin beside Editor and Theme. The kernel keeps its own names of them only for the old roles. Studio draws the views that plugins put in its placeholders. Updates is the first one, at the bottom of the settings and in the bar on the left. Placeholders of Workspace and Editor come with the plugin that first needs each. Next is the SDK's part: a view that can use any plugin's queries and actions, the devtools, and versions that follow from what changed.
+- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. The core has its checkpoint, where a plugin can take away what someone may do. The list of what people can do comes from the plugins, with a new Workspace plugin beside Editor and Theme. The kernel keeps its own names of them only for the old roles. Studio draws the views that plugins put in its placeholders. Updates is the first one, at the bottom of the settings and in the bar on the left. Placeholders of Workspace and Editor come with the plugin that first needs each. A view can use the queries and actions of every plugin in its `uses`, and the devtools show the plugins of a page during development. Plugins are defined with plain objects, and each has its own errors. Next are versions that follow from what changed: the SDK works them out, and the build has to write them down.
 - **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests move into the plugin in step 4.
