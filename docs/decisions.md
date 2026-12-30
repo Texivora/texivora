@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — Links that plugins draw stay plain links
+
+A UI plugin can't use the router, as sites and other hosts draw it too. Its links are ordinary ones with an address.
+
+- **Studio follows them itself.** A click on a link to a Studio address that nothing else handled goes through the router, so Studio does not load again. It loads what is behind a row ahead once someone points at it.
+- **Opening one in a new tab already worked** for every link in Studio, so a row needs nothing for it.
+- **An icon is chosen by name** from a list in Base, and not given as a drawing. A definition stays plain data that way.
+
 ## 2026-12-29 — Interface plugins say what they draw
 
 What screens are made of are plugins too, in `plugins/ui`. SEO had put its own layout together and did not match the other screens, so there is now one set of parts for that.

@@ -195,6 +195,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const projects = useQuery(applicationQueryOptions());
   const workspaces = useQuery(workspaceQueryOptions());
   const switching = useRef(false);
+  const preloading = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reloading = useRef(false);
   const restoring = useRef(false);
   // The tab that showed each history entry, so Back and Forward return to
@@ -551,6 +552,17 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  /** An address of Studio as the router takes it. */
+  function linkTo(href: string) {
+    const url = new URL(href, window.location.origin);
+
+    return {
+      to: url.pathname as '/',
+      search: router.options.parseSearch(url.search),
+      hash: url.hash.slice(1),
+    };
+  }
+
   async function navigate(href: string) {
     await go(href, true);
   }
@@ -570,16 +582,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     // A tab's href is its whole location. Naming each current search key the
     // href leaves out as undefined stops search middlewares, such as the
     // project's split, from carrying them over.
-    const url = new URL(href, window.location.origin);
+    const { search, ...link } = linkTo(href);
     const cleared = Object.fromEntries(
       Object.keys(router.state.location.search).map((key) => [key, undefined]),
     );
 
     try {
       await router.navigate({
-        to: url.pathname as '/',
-        search: { ...cleared, ...router.options.parseSearch(url.search) },
-        hash: url.hash.slice(1),
+        ...link,
+        search: { ...cleared, ...search },
         replace,
       });
     } finally {
@@ -737,6 +748,41 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // The links of the app's own code go through the router by themselves. Those
+  // that a UI plugin draws are plain, and would load all of Studio again.
+  function followLink(event: MouseEvent) {
+    const isPlain =
+      event.button === 0 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey;
+    const handled =
+      event.defaultPrevented || event.nativeEvent.defaultPrevented;
+    const href = isPlain && !handled && studioLink(event.target);
+
+    if (href) {
+      event.preventDefault();
+      void router.navigate(linkTo(href));
+    }
+  }
+
+  /** Loads what such a link leads to while someone points at it. */
+  function preloadLink({ target }: MouseEvent) {
+    clearTimeout(preloading.current);
+
+    if (target instanceof Element && target.closest('a[data-preload]')) {
+      const href = studioLink(target);
+
+      if (href) {
+        preloading.current = setTimeout(
+          () => void router.preloadRoute(linkTo(href)),
+          50,
+        );
+      }
+    }
+  }
+
   return (
     <TabsContext
       value={{
@@ -794,7 +840,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       }}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegates modified clicks on the Studio links inside; it adds no interaction of its own. */}
-      <div className='contents' onClick={openLink} onAuxClick={openLink}>
+      <div
+        className='contents'
+        onClick={(event) => {
+          openLink(event);
+          followLink(event);
+        }}
+        onAuxClick={openLink}
+        onMouseOver={preloadLink}
+      >
         {children}
       </div>
     </TabsContext>

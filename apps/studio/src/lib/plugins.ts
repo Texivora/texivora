@@ -1,3 +1,4 @@
+import { views as baseViews } from '@texivora/base-ui-plugin/views';
 import { featuresIn, personActions } from '@texivora/core-plugin/features';
 import { ownerActions } from '@texivora/kernel';
 import {
@@ -7,6 +8,7 @@ import {
   resolveCapability,
 } from '@texivora/plugin-sdk';
 import type { DefinedViews, HostedPlugin } from '@texivora/plugin-sdk-react';
+import { views as sidebarViews } from '@texivora/sidebar-ui-plugin/views';
 import { type ComponentProps, createElement, use } from 'react';
 
 const features = featuresIn(
@@ -58,6 +60,13 @@ export const includedFeatures = drawnFeatures.map(({ plugin, View }) => ({
   plugin,
   ...(View && { View }),
 })) satisfies readonly HostedPlugin[];
+
+/** All that Studio can draw: those features, and the UI plugins with code. */
+export const hostedPlugins: readonly HostedPlugin[] = [
+  ...includedFeatures,
+  ...baseViews,
+  ...sidebarViews,
+];
 
 /**
  * Loads what draws a plugin, so its own loading state is there at once. Not

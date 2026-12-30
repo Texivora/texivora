@@ -1,18 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useMatch } from '@tanstack/react-router';
+import { Link, useMatch, useParams, useRouter } from '@tanstack/react-router';
+import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
-import { Plus, Table2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { use } from 'react';
 import { usePermissionIn } from '../../-hooks/project-access';
 import { collectionsQueryOptions, freshView } from '../../-utils/collections';
 import { collectionDragType } from '../editor/canvas/content-drop';
 import {
   ExplorerGroup,
-  ExplorerGroupContent,
-  ExplorerGroupHeading,
-  ExplorerGroupTrigger,
   ExplorerProjectContext,
   useExplorerSearch,
 } from '../explorer';
@@ -30,15 +28,18 @@ export function BackendNavigation({ partId }: { partId: string }) {
     data?.params.projectId === projectId ? data.search.env : undefined;
   const collections = useQuery(collectionsQueryOptions(projectId, partId));
   const query = useExplorerSearch();
+  const router = useRouter();
+  const { collectionId } = useParams({ strict: false });
   const shown = collections.data?.filter((item) =>
     item.name.toLocaleLowerCase().includes(query),
   );
 
   return (
-    <ExplorerGroup groupId={`${partId}:collections`}>
-      <ExplorerGroupHeading>
-        <ExplorerGroupTrigger>Collections</ExplorerGroupTrigger>
-        {canCreate && (
+    <ExplorerGroup
+      groupId={`${partId}:collections`}
+      label='Collections'
+      actions={
+        canCreate && (
           <Button variant='ghost' size='icon-xs' asChild>
             <Link
               aria-label='Add collection'
@@ -49,64 +50,58 @@ export function BackendNavigation({ partId }: { partId: string }) {
               <Plus />
             </Link>
           </Button>
-        )}
-      </ExplorerGroupHeading>
-      <ExplorerGroupContent>
-        {shown?.map((collection) => (
-          <Button
-            key={collection.id}
-            variant='ghost'
-            size='sm'
-            asChild
-            className='w-full justify-start text-xs'
-          >
-            <Link
-              to='/projects/$projectId/data/$collectionId'
-              params={{ projectId, collectionId: collection.id }}
-              search={{ ...freshView, env }}
-              activeProps={{ className: 'bg-accent' }}
-              draggable={canCreate}
-              onDragStart={(event) => {
-                if (canCreate) {
-                  event.dataTransfer.setData(collectionDragType, collection.id);
-                  event.dataTransfer.effectAllowed = 'copy';
-                }
-              }}
-            >
-              <Table2 className='size-3.5 shrink-0' />
-              <span className='truncate'>{collection.name}</span>
-            </Link>
-          </Button>
-        ))}
-        {collections.isError && (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => void collections.refetch()}
-          >
-            Retry collections
-          </Button>
-        )}
-        {collections.isPending &&
-          names.map((width) => (
-            <Button
-              key={width}
-              variant='ghost'
-              size='sm'
-              disabled
-              aria-hidden='true'
-              className='w-full justify-start text-xs'
-            >
-              <Table2 className='size-3.5 shrink-0' />
+        )
+      }
+    >
+      {shown?.map((collection) => (
+        // The canvas takes one that someone drags there.
+        // biome-ignore lint/a11y/noStaticElementInteractions: the link inside is what someone uses.
+        <div
+          key={collection.id}
+          className='flex'
+          onDragStart={(event) => {
+            if (canCreate) {
+              event.dataTransfer.setData(collectionDragType, collection.id);
+              event.dataTransfer.effectAllowed = 'copy';
+            }
+          }}
+        >
+          <SidebarItem
+            label={collection.name}
+            icon='table'
+            href={
+              router.buildLocation({
+                to: '/projects/$projectId/data/$collectionId',
+                params: { projectId, collectionId: collection.id },
+                search: { ...freshView, env },
+              }).href
+            }
+            isActive={collection.id === collectionId}
+          />
+        </div>
+      ))}
+      {collections.isError && (
+        <Button
+          variant='ghost'
+          size='sm'
+          onClick={() => void collections.refetch()}
+        >
+          Retry collections
+        </Button>
+      )}
+      {collections.isPending &&
+        names.map((width) => (
+          <div key={width} aria-hidden='true' className='flex'>
+            <SidebarItem label='' icon='table' isDisabled>
               <Skeleton className={cn('h-3', width)} />
-            </Button>
-          ))}
-        {collections.isSuccess && shown?.length === 0 && (
-          <p className='p-2 text-xs text-muted-foreground'>
-            {query ? 'No matching collections.' : 'No collections yet.'}
-          </p>
-        )}
-      </ExplorerGroupContent>
+            </SidebarItem>
+          </div>
+        ))}
+      {collections.isSuccess && shown?.length === 0 && (
+        <SidebarNote
+          content={query ? 'No matching collections.' : 'No collections yet.'}
+        />
+      )}
     </ExplorerGroup>
   );
 }

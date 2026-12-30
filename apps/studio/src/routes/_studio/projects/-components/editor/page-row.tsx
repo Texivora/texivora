@@ -1,4 +1,5 @@
 import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -6,12 +7,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import {
-  Columns2,
-  FileText,
-  SquareArrowOutUpRight,
-  Trash2,
-} from 'lucide-react';
+import { Columns2, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 import { StudioLayersTarget } from '../../../-components/shell/header';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { SplitLink } from '../split/split-link';
@@ -34,29 +30,19 @@ export function PageRow({
 }) {
   const { pageId } = useParams({ strict: false });
   const { component } = useSearch({ strict: false });
+  const href = `/projects/${projectId}/apps/${partId}/pages/${page.id}`;
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div className='group/page mb-1 flex items-center gap-0.5'>
-          <Button
-            variant={page.id === pageId ? 'secondary' : 'ghost'}
-            size='sm'
-            asChild
-            className='min-w-0 flex-1 justify-start'
-          >
-            <Link
-              to='/projects/$projectId/apps/$partId/pages/$pageId'
-              params={{ projectId, partId, pageId: page.id }}
-              search={{}}
-              aria-current={page.id === pageId ? 'page' : undefined}
-              className='cursor-pointer'
-            >
-              <FileText className='size-3.5 shrink-0' />
-              <span className='truncate'>{page.name}</span>
-              <PageMarks pageId={page.id} />
-            </Link>
-          </Button>
+          <SidebarItem
+            label={page.name}
+            icon='file'
+            href={href}
+            isActive={page.id === pageId}
+          />
+          <PageMarks pageId={page.id} />
           {onDelete && (
             <Button
               type='button'
@@ -92,9 +78,7 @@ export function PageRow({
           </Link>
         </ContextMenuItem>
         <ContextMenuItem asChild className='cursor-pointer'>
-          <NewTabLink
-            href={`/projects/${projectId}/apps/${partId}/pages/${page.id}`}
-          >
+          <NewTabLink href={href}>
             <SquareArrowOutUpRight />
             Open in new tab
           </NewTabLink>

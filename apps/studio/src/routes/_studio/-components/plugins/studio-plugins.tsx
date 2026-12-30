@@ -12,7 +12,7 @@ import { pluginInspector } from '../../../../lib/plugin-inspector';
 import {
   builtInId,
   grantableActions,
-  includedFeatures,
+  hostedPlugins,
 } from '../../../../lib/plugins';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
 import {
@@ -88,7 +88,7 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
 
   return (
     <PluginHost
-      plugins={includedFeatures}
+      plugins={hostedPlugins}
       run={run}
       observer={pluginInspector?.observer}
     >
@@ -143,7 +143,7 @@ function ServerPlugins({
 
   return (
     <PluginHost
-      plugins={includedFeatures}
+      plugins={hostedPlugins}
       run={run}
       allows={allows}
       observer={pluginInspector?.observer}
