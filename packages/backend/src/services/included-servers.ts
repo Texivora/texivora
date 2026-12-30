@@ -1,0 +1,40 @@
+import type { ExecutionHost, FeaturePlugin } from '@texivora/plugin-sdk';
+import type { DrizzleStorageOptions } from '@texivora/plugin-sdk-drizzle/sqlite';
+import { Context, Layer } from 'effect';
+
+type Tables = DrizzleStorageOptions<unknown, Record<string, never>>['tables'];
+
+/** What a plugin that comes with Texivora runs on the server. */
+export type IncludedServer = {
+  id: string;
+  /** Goes before its queries and actions, such as `notes.create`. */
+  name: string;
+  plugin: FeaturePlugin;
+  server: {
+    execute(
+      request: unknown,
+      host: ExecutionHost<Record<string, never>>,
+    ): Promise<unknown>;
+  };
+  /** Where its rows are, by the name that its code uses. */
+  tables: Tables;
+};
+
+/**
+ * The server code of the plugins that come with Texivora. Each one has it in
+ * `plugins/<name>/src/server.ts`, so adding a plugin changes nothing here.
+ */
+export class IncludedServers extends Context.Service<
+  IncludedServers,
+  readonly IncludedServer[]
+>()('@texivora/backend/IncludedServers') {
+  static layer = Layer.succeed(
+    IncludedServers,
+    Object.values(
+      import.meta.glob<IncludedServer>('../../../../plugins/*/src/server.ts', {
+        eager: true,
+        import: 'server',
+      }),
+    ),
+  );
+}

@@ -22,6 +22,7 @@ import { QueryBuilder } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Layer } from 'effect';
 import { applicationIcon } from '../media/application-icon';
 import { Actor } from './actor';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -117,6 +118,7 @@ function presentApplication(
 }
 
 const makeApplications = Effect.gen(function* () {
+  const checkpoint = yield* Checkpoint;
   const database = yield* Database;
   const execution = yield* Execution;
   const { db } = database;
@@ -162,6 +164,7 @@ const makeApplications = Effect.gen(function* () {
         ),
       catch: () => new AccessDeniedError(undefined),
     });
+    yield* checkpoint.require(applicationId, actions);
 
     return record.application;
   });

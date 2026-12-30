@@ -193,6 +193,8 @@ export const workspaces = sqliteTable(
     linkTarget: text('link_target', { enum: ['current', 'new'] }),
     // How much agents may do by themselves; null uses each person's own choice.
     agentAccess: text('agent_access', { enum: ['draft', 'ask', 'direct'] }),
+    // Goes up when a plugin that decides what people can do changes something.
+    rulesRevision: integer('rules_revision').notNull().default(0),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
@@ -1002,6 +1004,8 @@ export const workspaceInstallations = sqliteTable(
     pluginId: text('plugin_id').notNull(),
     releaseVersion: text('release_version').notNull(),
     artifactDigest: text('artifact_digest').notNull(),
+    /** Whether it decided what people can do when it was installed. */
+    decides: integer({ mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     uniqueIndex('workspace_installations_plugin_idx').on(

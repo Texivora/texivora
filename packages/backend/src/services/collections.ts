@@ -44,6 +44,7 @@ import {
   PayloadTooLargeError,
   type ProjectAction,
   type ReferencedItem,
+  type RequiredActions,
   type RetiredCollectionFields,
   RevisionConflictError,
   readItemValues,
@@ -409,7 +410,7 @@ const makeCollections = Effect.gen(function* () {
   const scope = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
-    permission: ProjectAction,
+    permission: RequiredActions,
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
@@ -568,13 +569,18 @@ const makeCollections = Effect.gen(function* () {
   /**
    * The collections queries can name, with the condition that lets the
    * actor read their development data. Queries are designed, so reading
-   * them needs `design`.
+   * them needs `design`. Those of live items also need what shows drafts.
    */
   const queryableCollections = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
+    environment: ItemEnvironment,
   ) {
-    const { authorized } = yield* scope(projectId, partId, 'data.edit');
+    const { authorized } = yield* scope(
+      projectId,
+      partId,
+      environment === 'live' ? ['data.edit', 'items.edit'] : 'data.edit',
+    );
     const collections = yield* readCollections(projectId, partId, authorized);
 
     return { collections, authorized };
@@ -1033,12 +1039,14 @@ const makeCollections = Effect.gen(function* () {
       current,
       yield* parseInput(collectionFields, input.fields),
     );
+    const withExamples = yield* editsItems(projectId);
 
     return {
       changes: changes.map(({ lost, ...change }) => ({
         ...change,
         lost: lost.length,
-        examples: someExamples(lost),
+        // They can be values that are not published.
+        examples: withExamples ? someExamples(lost) : [],
       })),
       required: required.map(({ itemIds, ...field }) => ({
         ...field,
@@ -2238,8 +2246,12 @@ const makeCollections = Effect.gen(function* () {
       'development',
       'data.edit',
     );
+    // The copies show drafts of live items, to whoever designs with them.
+    yield* applicationsService.requireApplication(projectId, 'items.edit');
 
-    yield* database.commit(authorized, [
+    const allowed = sql`${authorized} AND ${hasProjectPermission(actor.id, projectId, 'items.edit')}`;
+
+    yield* database.commit(allowed, [
       db
         .update(collectionItems)
         .set({ deletedAt: new Date() })

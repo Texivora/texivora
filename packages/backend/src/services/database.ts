@@ -36,8 +36,30 @@ function makeDatabase(db: DatabaseClient) {
           : new DatabaseError(undefined, { cause }),
     });
 
+  // The rules that this request was checked against, by workspace. The
+  // database lives as long as one request.
+  const expected = new Map<string, number>();
+
+  /** What a write needs, and that no rule changed since the request began. */
+  function stillAllowed(authorized: SQL) {
+    return sql.join(
+      [
+        sql`(${authorized})`,
+        ...[...expected].map(
+          ([workspaceId, revision]) =>
+            sql`EXISTS (SELECT 1 FROM workspaces WHERE id = ${workspaceId} AND rules_revision = ${revision})`,
+        ),
+      ],
+      sql` AND `,
+    );
+  }
+
   return {
     db,
+    /** Stops every later write of the request once a rule changes. */
+    expectRules: (workspaceId: string, revision: number) => {
+      expected.set(workspaceId, expected.get(workspaceId) ?? revision);
+    },
     query: <A>(evaluate: () => PromiseLike<A>) =>
       Effect.tryPromise({
         try: async () => evaluate(),
@@ -49,7 +71,9 @@ function makeDatabase(db: DatabaseClient) {
         const id = crypto.randomUUID();
 
         return db.batch([
-          db.insert(mutationChecks).values({ id, allowed: authorized }),
+          db
+            .insert(mutationChecks)
+            .values({ id, allowed: stillAllowed(authorized) }),
           ...statements,
           db.delete(mutationChecks).where(eq(mutationChecks.id, id)),
         ]);
@@ -58,12 +82,15 @@ function makeDatabase(db: DatabaseClient) {
     commitSteps: (
       authorized: SQL,
       steps: readonly Step[],
-      audit: BatchItem<'sqlite'>,
+      /** What goes with it, such as its audit record. */
+      after: readonly BatchItem<'sqlite'>[],
     ) =>
       write(async () => {
         const id = crypto.randomUUID();
         const results: unknown[] = await db.batch([
-          db.insert(mutationChecks).values({ id, allowed: authorized }),
+          db
+            .insert(mutationChecks)
+            .values({ id, allowed: stillAllowed(authorized) }),
           ...steps.flatMap(({ requires, statement }) => [
             db
               .update(mutationChecks)
@@ -71,7 +98,7 @@ function makeDatabase(db: DatabaseClient) {
               .where(eq(mutationChecks.id, id)),
             statement,
           ]),
-          audit,
+          ...after,
           db.delete(mutationChecks).where(eq(mutationChecks.id, id)),
         ]);
 

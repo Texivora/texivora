@@ -57,6 +57,7 @@ const notesServer = defineServer(notes, {
 export const server = {
   id: '903b99db-b22a-4a11-8d77-c0859f1e853c',
   name: 'notes',
+  plugin: notes,
   server: notesServer,
   tables: { notes: notesTable },
 };

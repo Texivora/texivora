@@ -17,14 +17,14 @@ interface PluginStorageOptions {
   scope: ExecutionContext['scope'];
   /** Whether the actor may still use this action, checked in every write. */
   authorized: SQL;
-  /** Records the action, in the same write. */
-  audit: () => BatchItem<'sqlite'>;
+  /** What goes in the same write, such as the record of the action. */
+  after?: () => readonly BatchItem<'sqlite'>[];
 }
 
 /** Keeps the rows of a plugin, for one call. It only reaches those of the scope. */
 export function pluginStorage(
   database: Database['Service'],
-  { tables, scope, authorized, audit }: PluginStorageOptions,
+  { tables, scope, authorized, after = () => [] }: PluginStorageOptions,
 ) {
   return drizzleStorage({
     db: database.db,
@@ -32,7 +32,7 @@ export function pluginStorage(
     scope,
     write: (steps) =>
       Effect.runPromise(
-        database.commitSteps(authorized, steps, audit()).pipe(
+        database.commitSteps(authorized, steps, after()).pipe(
           Effect.mapError((error) =>
             // The plugin's own copy of the SDK knows this one.
             error instanceof AccessDeniedError

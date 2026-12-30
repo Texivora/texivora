@@ -78,8 +78,13 @@ const makeQueries = Effect.gen(function* () {
     partId: string,
     input: QueryPreviewInput,
   ) {
+    const environment = input.environment ?? 'development';
     const { collections, authorized } =
-      yield* collectionsService.queryableCollections(projectId, partId);
+      yield* collectionsService.queryableCollections(
+        projectId,
+        partId,
+        environment,
+      );
     const schema: QueryCollection[] = collections.map((collection) => ({
       id: collection.id,
       name: collection.name,
@@ -95,12 +100,7 @@ const makeQueries = Effect.gen(function* () {
       } satisfies QueryPreview;
     }
 
-    const items = previewItems(
-      projectId,
-      partId,
-      input.environment ?? 'development',
-      authorized,
-    );
+    const items = previewItems(projectId, partId, environment, authorized);
     const compiled = compileQuery(parsed.query, schema, {
       maximumRows: maximumPreviewRows + 1,
     });
