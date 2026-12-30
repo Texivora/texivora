@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-30 — Theme and Assets are screens that plugins bring
+
+- **One route shows every screen of a plugin,** `/projects/$projectId/$screen`. A plugin adds one with the placeholder `screens` of Tabs, so Studio has no route, title, skeleton or list of screens to change for it.
+- **A screen brings its own loading state:** its shape, and its buttons in the bar. Studio shows both until the screen is there, also in the page from the server. A section of the theme can do the same.
+- **`changesSites` says that a screen shows in published sites,** so the bar has Publish there.
+- **A screen that is off says so,** and leads to the recovery screen. An address that no plugin has goes to the project.
+- **Theme and Assets are features inside Studio** (`apps/studio/src/plugins/theme-screen` and `assets-screen`), as their code is still used by the canvas. They get their data from there too.
+- **What draws the sidebar comes with Studio's own code,** and does not load later like other views. Each project shows it at once, and it was empty for a moment otherwise.
+- **"Turn all off" on the recovery screen leaves the layout on,** as there would be nothing to open. It has a switch of its own.
+
 ## 2026-12-30 — The home screen only has places for others
 
 - **Home draws nothing itself.** It has a place for the title, for cards and for what comes below them, and each plugin fills its own: Branding the title, Projects and Workspaces two cards each, Recent and Search what is below.

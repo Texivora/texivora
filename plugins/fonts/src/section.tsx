@@ -8,7 +8,7 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Plus, Trash2 } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { FontDialog } from './font-dialog';
 import { type AddedFont, fonts } from './index';
 import {
@@ -83,9 +83,20 @@ function AddedFontItem({
   );
 }
 
+function LoadingFont() {
+  const canRemove = useAllowed(fonts, 'remove');
+
+  return (
+    <SettingsItem>
+      <Skeleton className='h-5 w-32' />
+      <Skeleton className='h-4 w-24' />
+      {canRemove && <RemoveButton aria-label='Remove' disabled />}
+    </SettingsItem>
+  );
+}
+
 function AddedFonts({ projectId }: { projectId: string }) {
   const { data: added, isError, refetch } = useAddedFonts(projectId);
-  const canRemove = useAllowed(fonts, 'remove');
 
   if (isError) {
     return (
@@ -104,13 +115,7 @@ function AddedFonts({ projectId }: { projectId: string }) {
   }
 
   if (!added) {
-    return (
-      <SettingsItem>
-        <Skeleton className='h-5 w-32' />
-        <Skeleton className='h-4 w-24' />
-        {canRemove && <RemoveButton aria-label='Remove' disabled />}
-      </SettingsItem>
-    );
+    return <LoadingFont />;
   }
 
   if (added.length === 0) {
@@ -129,24 +134,23 @@ function AddedFonts({ projectId }: { projectId: string }) {
   ));
 }
 
-function AddFonts({ projectId }: { projectId: string }) {
+function AddButton(props: ComponentProps<typeof Button>) {
   return (
-    <FontDialog projectId={projectId}>
-      <Button
-        type='button'
-        variant='ghost'
-        size='sm'
-        className='cursor-pointer'
-      >
-        <Plus />
-        Add font
-      </Button>
-    </FontDialog>
+    <Button
+      type='button'
+      variant='ghost'
+      size='sm'
+      className='cursor-pointer'
+      {...props}
+    >
+      <Plus />
+      Add font
+    </Button>
   );
 }
 
-/** The fonts of a project, beside the tokens of its theme. */
-export function FontsSection({ projectId }: { projectId: string }) {
+/** What of the section the person can use, or nothing if that is none of it. */
+function Section({ add, children }: { add: ReactNode; children: ReactNode }) {
   const canSee = useAllowed(fonts, 'added');
   const canSearch = useCanSearch();
   const canUpload = useAllowed(fonts, 'upload');
@@ -155,15 +159,32 @@ export function FontsSection({ projectId }: { projectId: string }) {
   return (
     (canSee || canAdd) && (
       <SettingsSection title='Fonts'>
-        <SettingsHeader title='Fonts'>
-          {canAdd && <AddFonts projectId={projectId} />}
-        </SettingsHeader>
-        {canSee && (
-          <SettingsList>
-            <AddedFonts projectId={projectId} />
-          </SettingsList>
-        )}
+        <SettingsHeader title='Fonts'>{canAdd && add}</SettingsHeader>
+        {canSee && <SettingsList>{children}</SettingsList>}
       </SettingsSection>
     )
+  );
+}
+
+/** The fonts of a project, beside the tokens of its theme. */
+export function FontsSection({ projectId }: { projectId: string }) {
+  return (
+    <Section
+      add={
+        <FontDialog projectId={projectId}>
+          <AddButton />
+        </FontDialog>
+      }
+    >
+      <AddedFonts projectId={projectId} />
+    </Section>
+  );
+}
+
+export function FontsLoading() {
+  return (
+    <Section add={<AddButton disabled />}>
+      <LoadingFont />
+    </Section>
   );
 }

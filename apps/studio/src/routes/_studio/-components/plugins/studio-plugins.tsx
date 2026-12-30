@@ -3,10 +3,13 @@ import { core, refreshInput, type versions } from '@texivora/core-plugin';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
 import {
   type AskedCapability,
+  type HostedPlugin,
   type PluginCall,
   PluginHost,
 } from '@texivora/plugin-sdk-react';
 import { search } from '@texivora/search-plugin';
+import { views as sidebarViews } from '@texivora/sidebar-plugin/views';
+import { views as tabLinkViews } from '@texivora/tab-link-plugin/views';
 import { openInput, screenAddress, tabs } from '@texivora/tabs-plugin';
 import { type ReactNode, useCallback } from 'react';
 import type { z } from 'zod';
@@ -18,11 +21,13 @@ import {
 } from '../../../../lib/plugins';
 import { usePluginsOn } from '../../../../lib/plugins-off';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
+import { views as assetsScreenViews } from '../../../../plugins/assets-screen/views';
 import { views as brandingViews } from '../../../../plugins/branding/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import { views as projectViews } from '../../../../plugins/projects/views';
 import { views as recentViews } from '../../../../plugins/recent/views';
 import { views as layoutViews } from '../../../../plugins/studio-layout/views';
+import { views as themeScreenViews } from '../../../../plugins/theme-screen/views';
 import { workspaces } from '../../../../plugins/workspaces';
 import {
   runProjectPlugin,
@@ -38,9 +43,13 @@ import { tellPublished } from '../../projects/-utils/releases';
 import { views as coreViews } from '../shell/page';
 import { useStudioTabs } from '../tabs/state';
 
-/** With what Studio draws itself, as that uses code from here. */
-const studioPlugins = [
-  ...hostedPlugins.filter(({ plugin }) => !isSamePlugin(plugin, core)),
+/**
+ * What Studio draws itself, as that uses code from here. The sidebar and its
+ * links are here because each project shows them at once, and what loads later
+ * would leave them empty for a moment.
+ */
+const ownPlugins: readonly HostedPlugin[] = [
+  assetsScreenViews,
   brandingViews,
   coreViews,
   layoutViews,
@@ -48,6 +57,16 @@ const studioPlugins = [
   projectViews,
   { plugin: workspaces },
   recentViews,
+  sidebarViews,
+  tabLinkViews,
+  themeScreenViews,
+];
+
+const studioPlugins = [
+  ...hostedPlugins.filter(
+    ({ plugin }) => !ownPlugins.some((own) => isSamePlugin(own.plugin, plugin)),
+  ),
+  ...ownPlugins,
 ];
 
 async function readVersions() {

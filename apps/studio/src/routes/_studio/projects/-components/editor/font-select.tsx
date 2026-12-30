@@ -33,8 +33,8 @@ export function FontSelect({
       onValueChange={(next) => {
         if (next === more) {
           void navigate({
-            to: '/projects/$projectId/theme',
-            params: { projectId },
+            to: '/projects/$projectId/$screen',
+            params: { projectId, screen: 'theme' },
           });
         } else {
           onChange(next);

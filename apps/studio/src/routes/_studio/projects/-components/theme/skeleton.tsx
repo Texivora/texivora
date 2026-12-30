@@ -3,7 +3,6 @@ import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import { GripVertical, Plus, Trash2 } from 'lucide-react';
-import { ProjectPaneSkeleton } from '../pane-skeleton';
 import {
   ThemeLayout,
   ThemePreviews,
@@ -55,62 +54,56 @@ const sections = [
 /** A project's theme while it loads. */
 export function ThemeSkeleton() {
   return (
-    <ProjectPaneSkeleton label='the theme'>
-      <ThemeLayout>
-        <ThemeSections>
-          <ThemeTokens disabled>
-            <TokenSection>
-              <TokenSectionTitle>Published colors</TokenSectionTitle>
-              <Skeleton className='h-9 w-full max-w-xs' />
+    <ThemeLayout>
+      <ThemeSections>
+        <ThemeTokens disabled>
+          <TokenSection>
+            <TokenSectionTitle>Published colors</TokenSectionTitle>
+            <Skeleton className='h-9 w-full max-w-xs' />
+          </TokenSection>
+          {sections.map(({ title, add, tokens, fields }) => (
+            <TokenSection key={title}>
+              <TokenSectionHeader>
+                <TokenSectionTitle>{title}</TokenSectionTitle>
+                <Button type='button' variant='ghost' size='sm'>
+                  <Plus />
+                  {add}
+                </Button>
+              </TokenSectionHeader>
+              <TokenList aria-hidden='true'>
+                {tokens.map(({ id }) => (
+                  <TokenRow key={id}>
+                    <span className='flex h-8 w-5 shrink-0 items-center justify-center text-muted-foreground opacity-50'>
+                      <GripVertical className='size-4' />
+                    </span>
+                    {fields.map((width, field) => (
+                      <Skeleton
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the fields never change.
+                        key={field}
+                        className={cn('h-8', width)}
+                      />
+                    ))}
+                    <TokenActions>
+                      <TokenAction>
+                        <Trash2 />
+                      </TokenAction>
+                    </TokenActions>
+                  </TokenRow>
+                ))}
+              </TokenList>
             </TokenSection>
-            {sections.map(({ title, add, tokens, fields }) => (
-              <TokenSection key={title}>
-                <TokenSectionHeader>
-                  <TokenSectionTitle>{title}</TokenSectionTitle>
-                  <Button type='button' variant='ghost' size='sm'>
-                    <Plus />
-                    {add}
-                  </Button>
-                </TokenSectionHeader>
-                <TokenList aria-hidden='true'>
-                  {tokens.map(({ id }) => (
-                    <TokenRow key={id}>
-                      <span className='flex h-8 w-5 shrink-0 items-center justify-center text-muted-foreground opacity-50'>
-                        <GripVertical className='size-4' />
-                      </span>
-                      {fields.map((width, field) => (
-                        <Skeleton
-                          // biome-ignore lint/suspicious/noArrayIndexKey: the fields never change.
-                          key={field}
-                          className={cn('h-8', width)}
-                        />
-                      ))}
-                      <TokenActions>
-                        <TokenAction>
-                          <Trash2 />
-                        </TokenAction>
-                      </TokenActions>
-                    </TokenRow>
-                  ))}
-                </TokenList>
-              </TokenSection>
-            ))}
-          </ThemeTokens>
-          <PluginSectionSkeletons />
-        </ThemeSections>
-        <ThemePreviews aria-hidden='true'>
-          {(['light', 'dark'] as const).map((scheme) => (
-            <Skeleton key={scheme} className='rounded-lg'>
-              {/* Only for its size. */}
-              <ThemePreview
-                theme={theme}
-                scheme={scheme}
-                className='invisible'
-              />
-            </Skeleton>
           ))}
-        </ThemePreviews>
-      </ThemeLayout>
-    </ProjectPaneSkeleton>
+        </ThemeTokens>
+        <PluginSectionSkeletons />
+      </ThemeSections>
+      <ThemePreviews aria-hidden='true'>
+        {(['light', 'dark'] as const).map((scheme) => (
+          <Skeleton key={scheme} className='rounded-lg'>
+            {/* Only for its size. */}
+            <ThemePreview theme={theme} scheme={scheme} className='invisible' />
+          </Skeleton>
+        ))}
+      </ThemePreviews>
+    </ThemeLayout>
   );
 }

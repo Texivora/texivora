@@ -1,0 +1,53 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { contributionsTo, type FeaturePlugin } from '@texivora/plugin-sdk';
+import { theme } from '@texivora/theme-plugin';
+import { z } from 'zod';
+import { includedFeatures, loadViews } from '../lib/plugins';
+import { assetsQueryOptions } from '../routes/_studio/projects/-utils/assets';
+import { fontsQueryOptions } from '../routes/_studio/projects/-utils/fonts';
+import { themeQueryOptions } from '../routes/_studio/projects/-utils/theme';
+import { assetsScreen } from './assets-screen';
+import { themeScreen } from './theme-screen';
+
+type Loading = { queryClient: QueryClient; projectId: string };
+
+/**
+ * The screens that are plugins but still use code of Studio, with what to read
+ * before one opens. An error shows on the screen itself.
+ */
+export const studioScreens: readonly {
+  plugin: FeaturePlugin;
+  load: (loading: Loading) => Promise<unknown>;
+}[] = [
+  {
+    plugin: assetsScreen,
+    load: ({ queryClient, projectId }) =>
+      Promise.allSettled([
+        import('./assets-screen/screen'),
+        queryClient.ensureQueryData(assetsQueryOptions(projectId)),
+      ]),
+  },
+  {
+    plugin: themeScreen,
+    load: ({ queryClient, projectId }) =>
+      Promise.allSettled([
+        import('./theme-screen/screen'),
+        queryClient.ensureQueryData(themeQueryOptions(projectId)),
+        queryClient.ensureQueryData(fontsQueryOptions(projectId)),
+        ...includedFeatures
+          .filter(
+            ({ plugin }) =>
+              contributionsTo(plugin, theme, 'sections').length > 0,
+          )
+          .map(({ plugin }) => loadViews(plugin)),
+      ]),
+  },
+];
+
+/** What those screens keep in the address. */
+export const studioScreenSearch = z.object({
+  /** The theme an agent proposed, opened in the import steps. */
+  proposal: z.uuid().optional().catch(undefined),
+  /** The image shown in the preview; one that is gone shows an error. */
+  preview: z.string().max(100).optional().catch(undefined),
+});

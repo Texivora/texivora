@@ -14,8 +14,8 @@ export type TabResource =
   | { kind: 'app'; projectId: string; partId: string }
   /** An app an agent built, before it is added. */
   | { kind: 'draft'; projectId: string; draftId: string }
-  | { kind: 'theme'; projectId: string }
-  | { kind: 'assets'; projectId: string }
+  /** A screen of the project that a plugin draws. */
+  | { kind: 'screen'; projectId: string; screen: string }
   | {
       kind: 'plugins';
       projectId: string;
@@ -37,7 +37,7 @@ export type TabResource =
 const siteScreenPath =
   /^\/projects\/([0-9a-f-]{36})\/apps\/([^/?#]+)\/site\/([^/?#]+)(?:[/?#]|$)/;
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains|redirects)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains|redirects)))?|\/(?!(?:apps|drafts|pages)\b)([a-z][a-z\d]*)(?:\/([^/?#]+))?)?(?:[/?#]|$)/i;
 const variablePath =
   /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const draftPath =
@@ -89,8 +89,8 @@ export function tabResource(href: string): TabResource {
       };
     }
 
-    if (screen === 'theme' || screen === 'assets') {
-      return { kind: screen, projectId };
+    if (screen) {
+      return { kind: 'screen', projectId, screen };
     }
 
     if (partId && pageId && pageId !== 'settings') {

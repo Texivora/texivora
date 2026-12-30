@@ -15,7 +15,6 @@ import {
 import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
-import { AssetsSkeleton } from '../-components/assets/skeleton';
 import { DomainsSkeleton } from '../-components/domains/skeleton';
 import { DraftSkeleton } from '../-components/drafts/skeleton';
 import {
@@ -25,10 +24,10 @@ import {
   ProjectPaneTitle,
   ProjectPaneToolbar,
 } from '../-components/pane';
+import { PluginScreenSkeleton } from '../-components/plugin-screen';
 import { SiteScreenSkeleton } from '../-components/publish/site-screen';
 import { RedirectsSkeleton } from '../-components/redirects/skeleton';
 import { ReleasesSkeleton } from '../-components/releases-skeleton';
-import { ThemeSkeleton } from '../-components/theme/skeleton';
 import { DataPaneSkeleton } from './data/-components/skeletons';
 import { PluginsPaneSkeleton } from './plugins/-components/skeletons';
 
@@ -39,10 +38,9 @@ export const {
   defineLazyDefaults,
 } = defineResourceSurface({
   resources: [
-    'assets',
+    'screens',
     'data',
     'plugins',
-    'theme',
     'releases',
     'domains',
     'redirects',
@@ -260,10 +258,10 @@ const { createResourceConfig } = defineResourceLayout({
 
 // Each pane's page loads with its module, as a route's component would. Its own
 // shape shows meanwhile, so it is not part of that module.
-const AssetsPane = defineResourceLayout.lazy({
-  resource: 'assets',
-  load: () => import('./-panes/assets'),
-  states: { Loading: AssetsSkeleton },
+const PluginScreensPane = defineResourceLayout.lazy({
+  resource: 'screens',
+  load: () => import('./-panes/plugin-screens'),
+  states: { Loading: PluginScreenSkeleton },
 });
 
 const DataPane = defineResourceLayout.lazy({
@@ -276,12 +274,6 @@ const PluginsPane = defineResourceLayout.lazy({
   resource: 'plugins',
   load: () => import('./plugins/-utils/routing/layout'),
   states: { Loading: PluginsPaneSkeleton },
-});
-
-const ThemePane = defineResourceLayout.lazy({
-  resource: 'theme',
-  load: () => import('./-panes/theme'),
-  states: { Loading: ThemeSkeleton },
 });
 
 const ReleasesPane = defineResourceLayout.lazy({
@@ -325,12 +317,13 @@ const detailPaneStates = [
 ] as const;
 
 export const projectPaneConfig = createResourceConfig({
-  assets: createResourceConfig.fromPage(AssetsPane, { states: paneStates }),
+  screens: createResourceConfig.fromPage(PluginScreensPane, {
+    states: paneStates,
+  }),
   data: createResourceConfig.fromPage(DataPane, { states: detailPaneStates }),
   plugins: createResourceConfig.fromPage(PluginsPane, {
     states: detailPaneStates,
   }),
-  theme: createResourceConfig.fromPage(ThemePane, { states: paneStates }),
   releases: createResourceConfig.fromPage(ReleasesPane, { states: paneStates }),
   domains: createResourceConfig.fromPage(DomainsPane, { states: paneStates }),
   redirects: createResourceConfig.fromPage(RedirectsPane, {
