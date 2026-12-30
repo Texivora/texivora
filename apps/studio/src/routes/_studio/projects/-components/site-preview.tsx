@@ -111,13 +111,13 @@ export function SitePreview({
   title,
   files,
   page,
-  imageSrc,
+  fileSrc,
 }: {
   title: string;
   files: SiteFiles;
   page: string | undefined;
-  /** Where Studio loads an image file of the site from. */
-  imageSrc: (file: string) => string;
+  /** Where Studio loads an image or a font of the site from. */
+  fileSrc: (file: string) => string;
 }) {
   // The page whose links Studio follows, once the frame has loaded it.
   const [followed, setFollowed] = useState<string>();
@@ -127,7 +127,7 @@ export function SitePreview({
   // The scheme that was chosen on one of its pages, which the others follow.
   const scheme = useRef<string>(undefined);
   const openPage = useOpenPage();
-  const html = current ? releasePreview(files, current, imageSrc) : '';
+  const html = current ? releasePreview(files, current, fileSrc) : '';
 
   /** Follows links inside the frame, which cannot navigate on its own. */
   function followLinks(frame: HTMLIFrameElement) {

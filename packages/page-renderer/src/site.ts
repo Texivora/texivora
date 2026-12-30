@@ -3,6 +3,8 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import {
   type BaseSizeClass,
   type ColorScheme,
+  type FontFace,
+  type FontFiles,
   type IconDrawing,
   type PackLicense,
   type PageDocument,
@@ -16,6 +18,7 @@ import {
   rolePages,
   shareImageTag,
 } from '@texivora/kernel';
+import { fontStylesheet, siteFontPath } from './fonts';
 import { adaptsToSize, escapeHtml, renderPage } from './html';
 import { schemeScript } from './schemes';
 import { themeStylesheet } from './theme';
@@ -24,7 +27,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 22;
+export const rendererVersion = 23;
 
 export type SitePage = {
   id: string;
@@ -95,6 +98,8 @@ const themePath = '_site/_theme.css';
 
 /** Where a site with icons has the licenses they have to come with. */
 export const iconLicensesPath = '_site/icon-licenses.txt';
+/** The same for the fonts it serves. */
+export const fontLicensesPath = '_site/font-licenses.txt';
 
 function pageKey(id: string, item: string | undefined) {
   return `${id}/${item ?? ''}`;
@@ -162,8 +167,8 @@ function shell(options: {
   style?: string | undefined;
   /** Whether a file has the theme's colors. */
   theme: boolean;
-  /** Whether it says where its icons' licenses are. */
-  licensed: boolean;
+  /** Where the licenses are of what others made for it. */
+  licenses: string[];
   /** The scheme it starts in, when visitors can choose another. */
   scheme?: ColorScheme | undefined;
   /** The layout width phones use: a frame's width, or `device-width`. */
@@ -188,7 +193,7 @@ function shell(options: {
     options.style === undefined
       ? `<link rel="stylesheet" href="/${options.stylesheet}">`
       : `<style>${options.style}</style>`,
-    options.licensed ? `<link rel="license" href="/${iconLicensesPath}">` : '',
+    ...options.licenses.map((path) => `<link rel="license" href="/${path}">`),
     '</head>',
     `<body>${options.body}</body>`,
     '</html>',
@@ -213,6 +218,13 @@ type SiteDetails = {
   icons?: ReadonlyMap<string, IconDrawing> | undefined;
   /** The licenses of the packs those icons come from. */
   iconLicenses?: readonly PackLicense[] | undefined;
+  /**
+   * The fonts its text uses. The caller publishes their files at
+   * `siteFontPath`.
+   */
+  fonts?: readonly FontFiles[] | undefined;
+  /** The licenses of those fonts. */
+  fontLicenses?: readonly PackLicense[] | undefined;
   /** What the actions of plugins do that its pages use, by their key. */
   pluginActions?: ReadonlyMap<string, PluginAction> | undefined;
 };
@@ -223,6 +235,44 @@ function startingScheme({
   pluginActions,
 }: Pick<SiteDetails, 'theme' | 'pluginActions'>) {
   return pluginActions?.size ? theme?.colorScheme : undefined;
+}
+
+function siteFontAddress(face: FontFace) {
+  return `/${siteFontPath(face)}`;
+}
+
+/** What every page of a site loads: its fonts and the colors of its theme. */
+function themeRules(
+  site: Pick<SiteDetails, 'theme' | 'fonts' | 'pluginActions'>,
+  fontSrc: (face: FontFace) => string | undefined,
+) {
+  return [
+    fontStylesheet(site.fonts ?? [], fontSrc),
+    site.theme
+      ? themeStylesheet(site.theme, startingScheme(site) !== undefined)
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** What comes with a site for the packs or fonts that others made. */
+function licenseFile(
+  path: string,
+  kind: string,
+  licenses: readonly PackLicense[] = [],
+): SiteFile[] {
+  return licenses.length === 0
+    ? []
+    : [
+        {
+          path,
+          contentType: 'text/plain; charset=utf-8',
+          body: licenses
+            .map(({ pack, text }) => `${kind} ${pack}\n\n${text.trim()}\n`)
+            .join('\n\n'),
+        },
+      ];
 }
 
 /** One page's markup, rules and the document around them. */
@@ -267,12 +317,17 @@ function drawPage(
           : { ...site.head, image: page.image ?? site.head?.image },
         stylesheet,
         style,
-        theme: site.theme !== undefined && !alone,
+        theme: !alone && themeRules(site, siteFontAddress) !== '',
         scheme: startingScheme(site),
-        licensed:
-          !alone &&
-          !!site.iconLicenses?.length &&
-          pageIcons(page.document).length > 0,
+        licenses: alone
+          ? []
+          : [
+              ...(site.iconLicenses?.length &&
+              pageIcons(page.document).length > 0
+                ? [iconLicensesPath]
+                : []),
+              ...(site.fontLicenses?.length ? [fontLicensesPath] : []),
+            ],
         // Pages laid out for phones use the phone's own width.
         width:
           base === 'compact' || adaptsToSize(page.document, base)
@@ -320,18 +375,19 @@ export function renderVisitedPage(
 export function renderPageAlone({
   page,
   images,
+  fontSrc = () => undefined,
   ...site
 }: Omit<SiteDetails, 'images'> & {
   page: SitePage;
   images: ReadonlyMap<string, string>;
+  /** What each file of a font is, as a `data:` address. */
+  fontSrc?: (face: FontFace) => string | undefined;
 }) {
   // Links lead nowhere, but words with one still look like links.
   const { css, body } = drawPage(site, page, images, () => '');
-  const theme = site.theme
-    ? `${themeStylesheet(site.theme, startingScheme(site) !== undefined)}\n`
-    : '';
+  const theme = themeRules(site, fontSrc);
 
-  return body(inlineStyle(`${theme}${css}`), true);
+  return body(inlineStyle([theme, css].filter(Boolean).join('\n')), true);
 }
 
 /**
@@ -339,13 +395,13 @@ export function renderPageAlone({
  * Page actions link between these pages by slug; links to pages outside the
  * release are dropped. A page with an address of its own is served there, also
  * when an item's page would have the same one. Without its own Not found or Error page, a site gets the
- * default one. With a theme, its colors are written once to
+ * default one. The fonts and the colors of a theme are written once to
  * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
 export function renderSite(
   site: SiteDetails & { pages: SitePage[] },
 ): SiteFile[] {
-  const { theme, iconLicenses } = site;
+  const theme = themeRules(site, siteFontAddress);
   const paths = new Map(
     site.pages.map((page) => [pageKey(page.id, page.item), page.slug]),
   );
@@ -395,20 +451,11 @@ export function renderSite(
           {
             path: themePath,
             contentType: 'text/css; charset=utf-8',
-            body: themeStylesheet(theme, startingScheme(site) !== undefined),
+            body: theme,
           },
         ]
       : []),
-    ...(iconLicenses?.length
-      ? [
-          {
-            path: iconLicensesPath,
-            contentType: 'text/plain; charset=utf-8',
-            body: iconLicenses
-              .map(({ pack, text }) => `Icons from ${pack}\n\n${text.trim()}\n`)
-              .join('\n\n'),
-          },
-        ]
-      : []),
+    ...licenseFile(iconLicensesPath, 'Icons from', site.iconLicenses),
+    ...licenseFile(fontLicensesPath, 'Font', site.fontLicenses),
   ];
 }

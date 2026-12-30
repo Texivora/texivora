@@ -191,3 +191,61 @@ test('each project keeps its own theme draft, even mid-edit across a reload', as
     '#',
   );
 });
+
+test('text gets a font that someone uploaded, until it is removed', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `fonts-${crypto.randomUUID()}@example.test`,
+    'Fonts owner',
+  );
+  const workspace = await createWorkspace(page, 'Fonts workspace');
+  await createApplication(page, workspace, 'Fonts test');
+  await (await projectResource(page, 'Theme')).click();
+
+  await page.getByRole('button', { name: 'Add font' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a font' });
+  await dialog.getByRole('button', { name: 'upload your own' }).click();
+  const upload = page.getByRole('dialog', { name: 'Upload a font' });
+  await upload.getByLabel('Files').setInputFiles({
+    name: 'AcmeSans-Bold.woff2',
+    mimeType: 'font/woff2',
+    buffer: Buffer.from('wOF2 is enough to look like one'),
+  });
+  // The name of the file says all of this.
+  await expect(upload.getByLabel('Name')).toHaveValue('Acme Sans');
+  await expect(upload.getByLabel('Weight of AcmeSans-Bold.woff2')).toHaveText(
+    '700',
+  );
+  await upload.getByRole('button', { name: 'Add font' }).click();
+  await page
+    .getByRole('dialog', { name: 'Add a font' })
+    .getByRole('button', { name: 'Done' })
+    .click();
+
+  const added = page.getByRole('region', { name: 'Fonts' });
+  await expect(added.getByText('Acme Sans')).toBeVisible();
+  const font = page.getByRole('combobox', {
+    name: 'Text style 1 font',
+    exact: true,
+  });
+  await font.click();
+  await page.getByRole('option', { name: 'Acme Sans' }).click();
+  await expect(
+    page
+      .getByRole('figure', { name: 'Light preview' })
+      .getByText('Heading', { exact: true }),
+  ).toHaveCSS('font-family', '"Acme Sans", sans-serif');
+
+  // The text keeps it, and nothing else can take it.
+  await added.getByRole('button', { name: 'Remove Acme Sans' }).click();
+  await expect(added.getByText('Acme Sans')).toHaveCount(0);
+  await expect(font).toHaveText('Acme Sans');
+  await page
+    .getByRole('combobox', { name: 'Text style 2 font', exact: true })
+    .click();
+  await expect(page.getByRole('option', { name: 'Georgia' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Acme Sans' })).toHaveCount(0);
+});

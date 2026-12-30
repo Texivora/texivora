@@ -41,6 +41,7 @@ export const getDraftInput = createInput('drafts');
 export const getAppDraftInput = createInput('appDrafts');
 export const getAssetInput = createInput('assets');
 export const getPluginInput = createInput('plugins');
+export const getFontInput = createInput('fonts');
 export const getIconInput = createInput('icons');
 export const getCollectionInput = createInput('collections');
 export const getItemInput = createInput('items');

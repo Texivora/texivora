@@ -54,6 +54,7 @@ import {
 } from '../../-utils/tokens';
 import { useCanvasTheme } from './canvas/theme';
 import { useComponentDesign } from './components/design';
+import { FontSelect } from './font-select';
 import { useHoverDesign } from './hover-design';
 import {
   InspectorRow,
@@ -487,34 +488,10 @@ export function AppearanceInspector({
           <InspectorRow>
             <InspectorRowLabel>Font</InspectorRowLabel>
             <InspectorRowControl>
-              <Select
+              <FontSelect
                 value={type.fontFamily ?? 'sans-serif'}
-                onValueChange={(value) => {
-                  const parsed =
-                    pageAppearance.shape.fontFamily.safeParse(value);
-
-                  if (parsed.success) {
-                    typeChange({ fontFamily: parsed.data });
-                  }
-                }}
-              >
-                <InspectorSelectTrigger aria-label='Font family'>
-                  <SelectValue />
-                </InspectorSelectTrigger>
-                <SelectContent className='z-100'>
-                  {pageAppearance.shape.fontFamily
-                    .unwrap()
-                    .options.map((font) => (
-                      <SelectItem
-                        key={font}
-                        value={font}
-                        style={{ fontFamily: font }}
-                      >
-                        {font}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                onChange={(fontFamily) => typeChange({ fontFamily })}
+              />
             </InspectorRowControl>
           </InspectorRow>
           <InspectorRow>

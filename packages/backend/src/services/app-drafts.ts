@@ -26,6 +26,7 @@ import {
   pageIcons,
   pageRoleOf,
   partName,
+  usedFonts,
   usedPluginActions,
   variableReaches,
   withoutHidden,
@@ -68,6 +69,7 @@ import {
   seesChange,
 } from './draft-store';
 import { DrawnSites, homeOf } from './drawn-sites';
+import { Fonts } from './fonts';
 import { readHidden, wholePage } from './hidden-content';
 import { Icons } from './icons';
 import { parseInput } from './input';
@@ -227,6 +229,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const draftImages = yield* DraftImages;
   const draftRedirects = yield* DraftRedirects;
   const themes = yield* Themes;
+  const fonts = yield* Fonts;
   const icons = yield* Icons;
   const pluginActions = yield* PluginActions;
   const sitePages = yield* SitePages;
@@ -297,6 +300,7 @@ const makeAppDrafts = Effect.gen(function* () {
     const used = pageIcons(shown);
     const drawings = yield* icons.drawings(projectId, used);
     const actions = yield* pluginActions.readActions(projectId, [shown]);
+    const families = yield* fonts.missing(projectId, shown);
     const assets = [
       ...pageAssetIds(shown),
       ...pages.flatMap(({ document }) => settingImages(document)),
@@ -310,6 +314,7 @@ const makeAppDrafts = Effect.gen(function* () {
         text: 'The theme has no such token',
         ids: expanded.flatMap((document) => missingTokens(document, theme)),
       },
+      { text: 'The project has no such font', ids: families },
       {
         text: 'No installed icon pack has this icon',
         ids: used.map(iconKey).filter((key) => !drawings.icons.has(key)),

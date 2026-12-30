@@ -1,8 +1,9 @@
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   type ImportedTheme,
   suggestMatches,
   type ThemeMatches,
+  withFonts,
 } from '@texivora/theme-import';
 import {
   ResponsiveDialogDescription,
@@ -10,12 +11,14 @@ import {
   ResponsiveDialogTitle,
 } from '@texivora/ui/components/responsive-dialog';
 import { useRef, useState } from 'react';
+import { useProjectFonts } from '../../../-utils/fonts';
 import { useThemeFormContext } from '../editor';
 import { ThemeAgentSource } from './agent-source';
 import { type ThemeImportStep, themeImport } from './form';
 import { ThemeMatchStep } from './match-step';
 import { ThemeSourceStep } from './source-step';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const { useCurrentStepData, useMultiStepFormData, useProgress } =
   themeImport.context;
 
@@ -27,6 +30,8 @@ const { useCurrentStepData, useMultiStepFormData, useProgress } =
 export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   const { form: themeForm } = useThemeFormContext();
   const navigate = useNavigate();
+  const { projectId } = projectRoute.useParams();
+  const fonts = useProjectFonts(projectId);
   const [asking, setAsking] = useState(false);
   const [step, setStep] = useState<ThemeImportStep>('step1');
   const [imported, setImported] = useState<ImportedTheme>();
@@ -114,14 +119,20 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
     return (
       <ThemeSourceStep
         onAskAgent={() => ask(true)}
-        onRead={(theme, site) =>
+        onRead={(read, site) => {
+          const theme = withFonts(
+            read,
+            fonts
+              .filter(({ isOffered }) => isOffered)
+              .map(({ family }) => family),
+          );
           showMatches(theme, {
             from: site ?? 'the file',
             // A website names plenty that is not part of its design.
             addRest: site === undefined,
             matches: suggestMatches(themeForm.state.values, theme),
-          })
-        }
+          });
+        }}
       />
     );
   }

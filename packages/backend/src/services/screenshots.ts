@@ -21,6 +21,7 @@ import {
   sizeClass,
   type ThemeScheme,
   ThemeTokenMissingError,
+  usedFonts,
   usedPluginActions,
 } from '@texivora/kernel';
 import { renderPageAlone } from '@texivora/page-renderer';
@@ -35,6 +36,7 @@ import { Database } from './database';
 import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
+import { Fonts } from './fonts';
 import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
 import { isInProject } from './ownership';
@@ -52,6 +54,9 @@ const screenshotsPerHour = 60;
  * while a screenshot is taken.
  */
 const maximumImageBytes = 8 * 1024 * 1024;
+
+/** The same for the files of its fonts, which are part of its markup. */
+const maximumFontBytes = 2 * 1024 * 1024;
 
 /** The screens a page is shown on, as Studio previews them. */
 const screens = {
@@ -91,6 +96,7 @@ const makeScreenshots = Effect.gen(function* () {
   const execution = yield* Execution;
   const themes = yield* Themes;
   const components = yield* Components;
+  const fonts = yield* Fonts;
   const icons = yield* Icons;
   const pluginActions = yield* PluginActions;
   const siteData = yield* SiteData;
@@ -192,6 +198,37 @@ const makeScreenshots = Effect.gen(function* () {
         };
       }),
     );
+  });
+
+  /**
+   * The fonts of a page, with each file as an address that holds all of it.
+   * Those that most text needs come first, and others are left out once it is
+   * too much.
+   */
+  const readFonts = Effect.fnUntraced(function* (
+    project: { id: string; workspaceId: string },
+    families: readonly string[],
+  ) {
+    const used = yield* fonts.filesOf(project, families);
+    const addresses = new Map<string, string>();
+    let total = 0;
+
+    for (const face of used.fonts.flatMap(({ faces }) => faces)) {
+      const bytes =
+        total < maximumFontBytes
+          ? yield* fonts.bytesOf(project.id, face)
+          : null;
+      total += bytes?.byteLength ?? 0;
+
+      if (bytes && total <= maximumFontBytes) {
+        addresses.set(
+          face.file,
+          `data:font/woff2;base64,${Buffer.from(bytes).toString('base64')}`,
+        );
+      }
+    }
+
+    return { fonts: used.fonts, addresses };
   });
 
   /** A page as it would be published now, with its live data. */
@@ -311,6 +348,10 @@ const makeScreenshots = Effect.gen(function* () {
       drawn.document,
       page.drafted?.draftId,
     );
+    const drawnFonts = yield* readFonts(
+      project,
+      usedFonts([drawn.document, theme.textStyles]),
+    );
     const shown = [...new Set(sizes)];
     const taken = yield* browser.photograph({
       html: renderPageAlone({
@@ -319,6 +360,8 @@ const makeScreenshots = Effect.gen(function* () {
         theme,
         icons: drawn.icons,
         pluginActions: drawn.pluginActions,
+        fonts: drawnFonts.fonts,
+        fontSrc: ({ file }) => drawnFonts.addresses.get(file),
         base: baseSizeClass(part.kind),
         page: {
           id: page.id,

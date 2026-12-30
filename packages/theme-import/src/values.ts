@@ -1,5 +1,4 @@
 import { calc } from '@csstools/css-calc';
-import { pageFontFamily } from '@texivora/kernel';
 import { clampChroma, formatHex, formatHex8, parse } from 'culori';
 import type { ImportedFont } from './types';
 
@@ -78,7 +77,17 @@ const nearest: [RegExp, ImportedFont['family']][] = [
   ],
 ];
 
-/** The closest font Texivora offers to a CSS font list. */
+const deviceFonts = [
+  'sans-serif',
+  'serif',
+  'monospace',
+  'Arial',
+  'Georgia',
+  'Verdana',
+  'Trebuchet MS',
+];
+
+/** The closest font that every device has to a CSS font list. */
 export function readFont(value: string) {
   const [first = '', ...others] = value
     .split(',')
@@ -88,7 +97,7 @@ export function readFont(value: string) {
       family.replace(/^__(.+)_[\da-f]{6}$/, '$1').replaceAll('_', ' '),
     )
     .filter(Boolean);
-  const known = pageFontFamily.options.find(
+  const known = deviceFonts.find(
     (family) => family.toLowerCase() === first.toLowerCase(),
   );
   // The font itself says more than what it falls back to.

@@ -28,6 +28,7 @@ import { Drafts } from '../services/drafts';
 import { DrawnSites } from '../services/drawn-sites';
 import { ElementLimits } from '../services/element-limits';
 import { Execution } from '../services/execution';
+import { Fonts } from '../services/fonts';
 import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
@@ -118,7 +119,12 @@ export function createServices(
     Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(
-      Layer.mergeAll(Icons.layer, PluginActions.layer, SiteHeads.layer),
+      Layer.mergeAll(
+        Fonts.layer,
+        Icons.layer,
+        PluginActions.layer,
+        SiteHeads.layer,
+      ),
     ),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),

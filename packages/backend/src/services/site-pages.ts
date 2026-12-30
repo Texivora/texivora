@@ -6,6 +6,7 @@ import {
   conditionReadsClock,
   dataPage,
   expandCopies,
+  fontFiles,
   type ItemLinks,
   iconDrawing,
   type PageData,
@@ -36,6 +37,7 @@ import {
 import {
   renderSite,
   renderVisitedPage,
+  siteFontPath,
   siteImagePath,
   siteImagesDirectory,
 } from '@texivora/page-renderer';
@@ -104,6 +106,9 @@ export const releaseSource = z
     /** What its icons draw, so a release keeps them when a pack is removed. */
     icons: z.record(z.string(), iconDrawing).optional(),
     iconLicenses: z.array(packLicense).optional(),
+    /** The fonts of its text, whose files the release has. */
+    fonts: z.array(fontFiles).optional(),
+    fontLicenses: z.array(packLicense).optional(),
     /** What the actions of plugins do, so a release keeps them as well. */
     pluginActions: z.record(z.string(), pluginAction).optional(),
     theme: projectTheme,
@@ -460,6 +465,17 @@ export function headImages({
   );
 }
 
+/** The files of the fonts of a site, each once. */
+export function fontFaces({ fonts = [] }: Pick<ReleaseSource, 'fonts'>) {
+  return [
+    ...new Map(
+      fonts
+        .flatMap(({ faces }) => faces)
+        .map((face) => [siteFontPath(face), face]),
+    ).values(),
+  ];
+}
+
 /** What every page of a site is rendered with. */
 function siteDetails(
   site: Pick<
@@ -470,6 +486,8 @@ function siteDetails(
     | 'theme'
     | 'icons'
     | 'iconLicenses'
+    | 'fonts'
+    | 'fontLicenses'
     | 'pluginActions'
   >,
 ) {
@@ -480,6 +498,8 @@ function siteDetails(
     theme: site.theme,
     icons: new Map(Object.entries(site.icons ?? {})),
     iconLicenses: site.iconLicenses,
+    fonts: site.fonts,
+    fontLicenses: site.fontLicenses,
     pluginActions: new Map(Object.entries(site.pluginActions ?? {})),
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
@@ -554,6 +574,9 @@ export function siteFiles(
     | 'pages'
     | 'theme'
     | 'icons'
+    | 'iconLicenses'
+    | 'fonts'
+    | 'fontLicenses'
     | 'pluginActions'
   >,
   drawn: readonly DrawnPage[],

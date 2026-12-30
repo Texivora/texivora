@@ -18,7 +18,7 @@ import {
   leaveOutHint,
   leftPages,
 } from '../../-utils/app-drafts';
-import { assetUrl } from '../../-utils/asset-files';
+import { projectFileUrl } from '../../-utils/asset-files';
 import { SitePreview } from '../site-preview';
 import { AddedWithEdits } from './edits/added';
 import {
@@ -60,8 +60,8 @@ export function AppDraftPreview() {
       title={`${name} preview`}
       files={files}
       page={page}
-      // Named after the image, which the draft shows from the library.
-      imageSrc={(file) => assetUrl(projectId, file.replace(/\.[a-z]+$/, ''))}
+      // A draft has no copies of its own.
+      fileSrc={(file) => projectFileUrl(projectId, file)}
     />
   );
 

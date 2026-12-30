@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { starterTheme } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
@@ -5,6 +6,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { GripVertical, Plus, Trash2 } from 'lucide-react';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
 import { ThemeLayout, ThemePreviews, ThemeTokens } from './layout';
+import { PluginSectionSkeletons } from './plugin-sections';
 import { ThemePreview } from './preview';
 import {
   TokenAction,
@@ -15,6 +17,8 @@ import {
   TokenSectionHeader,
   TokenSectionTitle,
 } from './token-section';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 // Most themes have about as much as the one that projects start with.
 const theme = starterTheme();
@@ -48,6 +52,8 @@ const sections = [
 
 /** A project's theme while it loads. */
 export function ThemeSkeleton() {
+  const { projectId } = projectRoute.useParams();
+
   return (
     <ProjectPaneSkeleton label='the theme'>
       <ThemeLayout>
@@ -88,6 +94,7 @@ export function ThemeSkeleton() {
               </TokenList>
             </TokenSection>
           ))}
+          <PluginSectionSkeletons projectId={projectId} />
         </ThemeTokens>
         <ThemePreviews aria-hidden='true'>
           {(['light', 'dark'] as const).map((scheme) => (

@@ -1,4 +1,4 @@
-import { type ProjectTheme, uniqueTokenName } from '@texivora/kernel';
+import { fontName, type ProjectTheme, uniqueTokenName } from '@texivora/kernel';
 import { fontTargets } from './match';
 import type { ImportedTextStyle, ImportedTheme, ThemeMatches } from './types';
 
@@ -151,4 +151,22 @@ export function applyImport(
   }
 
   return next;
+}
+
+/** The same import with the project's own fonts where it asks for them. */
+export function withFonts(
+  imported: ImportedTheme,
+  families: readonly string[],
+): ImportedTheme {
+  return {
+    ...imported,
+    fonts: imported.fonts.map((font) => ({
+      ...font,
+      family:
+        families.find(
+          (family) =>
+            fontName(family).toLowerCase() === font.original.toLowerCase(),
+        ) ?? font.family,
+    })),
+  };
 }

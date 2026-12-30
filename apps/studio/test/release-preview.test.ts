@@ -43,11 +43,11 @@ describe('releasePreview', () => {
         },
       ],
       'index.html',
-      (file) => `/api/projects/p/apps/a/releases/r/images/${file}`,
+      (file) => `/api/projects/p/apps/a/releases/r/files/${file}`,
     );
 
     expect(html).toContain(
-      `src="/api/projects/p/apps/a/releases/r/images/${assetId}.png"`,
+      `src="/api/projects/p/apps/a/releases/r/files/${assetId}.png"`,
     );
   });
 

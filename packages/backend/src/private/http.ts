@@ -18,6 +18,7 @@ import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { DraftImages } from '../services/draft-images';
 import { Execution } from '../services/execution';
+import { Fonts } from '../services/fonts';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
@@ -326,11 +327,45 @@ export const handleAssetRead = Effect.fnUntraced(function* (
   });
 });
 
+// Fonts are named by the plugin that keeps them and their contents.
+const fontFile = /^([a-z\d-]{1,60})\.([a-f\d]{64})\.woff2$/;
+
+/** A file of a font of a project, for anyone who can read the project. */
+export const handleFontRead = Effect.fnUntraced(function* (
+  projectId: string,
+  name: string,
+) {
+  const [, plugin, file] = fontFile.exec(name) ?? [];
+
+  if (!uuid.test(projectId) || !plugin || !file) {
+    return notFound();
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const object = yield* Fonts.use((fonts) =>
+    fonts.readFont(projectId, { plugin, file }),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  if (!object) {
+    return notFound();
+  }
+
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'content-type': 'font/woff2',
+      // Its name says what is in it, so it never changes.
+      'cache-control': 'private, max-age=86400',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+});
+
 // Release images are named by their library ID and an image extension.
 const releaseImage = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 
-/** An image a release published, for the project's owners only. */
-export const handleReleaseImage = Effect.fnUntraced(function* (
+/** An image or a font a release published, for the project's owners only. */
+export const handleReleaseFile = Effect.fnUntraced(function* (
   projectId: string,
   partId: string,
   releaseId: string,
@@ -338,7 +373,7 @@ export const handleReleaseImage = Effect.fnUntraced(function* (
 ) {
   if (
     ![projectId, partId, releaseId].every((id) => uuid.test(id)) ||
-    !releaseImage.test(file)
+    !(releaseImage.test(file) || fontFile.test(file))
   ) {
     return notFound();
   }
@@ -346,7 +381,7 @@ export const handleReleaseImage = Effect.fnUntraced(function* (
   const auth = yield* Auth;
   const actor = yield* auth.requireUser;
   const object = yield* Sites.use((sites) =>
-    sites.readReleaseImage(projectId, partId, releaseId, file),
+    sites.readReleaseFile(projectId, partId, releaseId, file),
   ).pipe(Effect.provideService(Actor, actor));
 
   if (!object) {

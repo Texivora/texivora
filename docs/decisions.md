@@ -1,5 +1,18 @@
 # Decision register
 
+## 2026-12-29 — Fonts come from plugins, and sites serve them
+
+Text could only use seven fonts that devices have. The Fonts plugin in `plugins/fonts` adds others, and the kernel has no list anymore.
+
+- **Text stores the name of a font and what draws it without that,** such as `Lora, serif` (page document version 26). Names that pages already had mean the same as before. The kernel only checks that a name is safe to write in CSS.
+- **The core asks plugins which fonts a project has.** Its placeholder `fonts` takes a query that lists them, with their files and license. The fonts of devices come from the plugin too, so without its folder text keeps the font it has and there are no others to choose.
+- **A site has copies of the files,** so its visitors never contact another company. Only the files of the fonts it uses are copied, with their licenses, and a browser loads those with the characters it shows. In Studio, the names in the catalog are drawn with files from the catalog's own network.
+- **The catalog is Fontsource,** which has open fonts, and only those whose license lets anyone serve them. A font of your own is a WOFF2 file of up to 2 MB for each weight.
+- **Removing a font only stops offering it.** Text that uses it keeps it, so nothing changes on a page by itself. Adding it again brings it back.
+- **Plugins can keep files now.** An action saves one through the SDK, which names it after its contents. The backend decides where it goes, one place for each project and plugin, and the plugin never sees that.
+- **Fonts are added on the Theme page,** through a new placeholder `sections` of the Theme plugin. The inspector lists the fonts of the project and leads there.
+- **Agents use the fonts that a project has** and are told which ones. A page or a theme with another one is refused. Adding fonts is left to people.
+
 ## 2026-12-29 — A page keeps what plugins set of it
 
 Each page can have its own title, description and share image. The SEO plugin brings them, in place of the kernel.

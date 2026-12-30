@@ -1,6 +1,12 @@
 export { sectionId } from '@texivora/kernel';
 export { declarations } from './css';
 export {
+  fontFileName,
+  fontStylesheet,
+  siteFontPath,
+  siteFontsDirectory,
+} from './fonts';
+export {
   type HoverScope,
   hasHover,
   hoveredNode,
@@ -22,6 +28,7 @@ export { contentHeight, designBoard } from './length';
 export { schemeScript } from './schemes';
 export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
+  fontLicensesPath,
   iconLicensesPath,
   rendererVersion,
   renderPageAlone,

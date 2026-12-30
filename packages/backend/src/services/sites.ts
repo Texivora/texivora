@@ -23,9 +23,13 @@ import {
   variablesDocumentVersion,
 } from '@texivora/kernel';
 import {
+  fontLicensesPath,
   iconLicensesPath,
   rendererVersion,
+  siteFontPath,
+  siteFontsDirectory,
   siteImagePath,
+  siteImagesDirectory,
 } from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -38,6 +42,7 @@ import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
+import { Fonts } from './fonts';
 import { readHidden } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
@@ -46,6 +51,7 @@ import { SiteData, variableHashes } from './site-data';
 import { SiteHeads } from './site-heads';
 import {
   dataKey,
+  fontFaces,
   headImages,
   liveCollections,
   type ReleaseSource,
@@ -76,6 +82,7 @@ const makeSites = Effect.gen(function* () {
   const themes = yield* Themes;
   const drawnSites = yield* DrawnSites;
   const siteHeads = yield* SiteHeads;
+  const fonts = yield* Fonts;
   const siteData = yield* SiteData;
   const sitePages = yield* SitePages;
   const variablesService = yield* Variables;
@@ -327,15 +334,32 @@ const makeSites = Effect.gen(function* () {
           ]
         : [];
     });
+    const fontFiles = yield* Effect.forEach(
+      fontFaces(site),
+      (face) =>
+        fonts.bytesOf(projectId, face).pipe(
+          Effect.flatMap((body) =>
+            body
+              ? Effect.succeed({
+                  path: siteFontPath(face),
+                  contentType: 'font/woff2',
+                  body,
+                })
+              : Effect.fail(new StorageError(undefined)),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    const copied = [...imageFiles, ...fontFiles];
     const size =
       files.reduce(
         (total, file) => total + new TextEncoder().encode(file.body).byteLength,
         0,
-      ) + imageFiles.reduce((total, file) => total + file.body.byteLength, 0);
+      ) + copied.reduce((total, file) => total + file.body.byteLength, 0);
 
     // Unreferenced files from a failed commit are never served.
     yield* Effect.forEach(
-      [...files, ...imageFiles],
+      [...files, ...copied],
       (file) =>
         storage.put(
           releaseKey(projectId, releaseId, file.path),
@@ -985,11 +1009,11 @@ const makeSites = Effect.gen(function* () {
   });
 
   /**
-   * One image a release published, from the release's own files, so its
-   * preview keeps working after the library image is deleted. Null when the
-   * release has no such image.
+   * One image or font that a release published, from the release's own files,
+   * so its preview keeps working when it is gone from the project. Null when
+   * the release has no such file.
    */
-  const readReleaseImage = Effect.fnUntraced(function* (
+  const readReleaseFile = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     releaseId: string,
@@ -998,8 +1022,12 @@ const makeSites = Effect.gen(function* () {
     const { target, authorized } = yield* scope(projectId, partId);
     yield* requireRelease(target.id, releaseId, authorized);
 
+    const directory = file.endsWith('.woff2')
+      ? siteFontsDirectory
+      : siteImagesDirectory;
+
     return yield* storage.get(
-      releaseKey(projectId, releaseId, `_site/images/${file}`),
+      releaseKey(projectId, releaseId, `${directory}${file}`),
     );
   });
 
@@ -1030,7 +1058,11 @@ const makeSites = Effect.gen(function* () {
     }
 
     files['README.md'] = strToU8(
-      exportReadme(project.name, release.number, iconLicensesPath in files),
+      exportReadme(
+        project.name,
+        release.number,
+        [iconLicensesPath, fontLicensesPath].filter((path) => path in files),
+      ),
     );
 
     return {
@@ -1049,13 +1081,17 @@ const makeSites = Effect.gen(function* () {
     releasesUsingField,
     restoreRelease,
     readRelease,
-    readReleaseImage,
+    readReleaseFile,
     exportRelease,
   };
 });
 
 /** Instructions shipped beside an exported release. */
-function exportReadme(name: string, number: number, licensed: boolean) {
+function exportReadme(
+  name: string,
+  number: number,
+  licenses: readonly string[],
+) {
   return `# ${name}, release #${number}
 
 A static website exported from Texivora. Upload these files to any static host,
@@ -1067,11 +1103,12 @@ such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
 - \`404.html\` is the not-found page. Point your host's error page at it.
 - \`500.html\` is for hosts that can show a page when loading one fails.
 - Links between pages are root-relative, so serve the site from the root of its
-  domain rather than a subfolder.${
-    licensed
-      ? `\n- \`${iconLicensesPath}\` has the licenses of the icons. Keep it with the site.`
-      : ''
-  }
+  domain rather than a subfolder.${licenses
+    .map(
+      (path) =>
+        `\n- \`${path}\` has licenses of what the site uses. Keep it with the site.`,
+    )
+    .join('')}
 
 The pages need no server code. If visitors can switch the site between light and
 dark, each page has one small inline script for it. A page that reads its

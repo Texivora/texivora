@@ -15,6 +15,21 @@ export function assetUrl(projectId: string, assetId: string) {
   return `/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`;
 }
 
+/** Where Studio loads a file of a font from. */
+export function fontUrl(projectId: string, file: string) {
+  return `/api/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(file)}`;
+}
+
+/**
+ * Where a file that a site would publish is now: an image of the library, which
+ * the file is named after, or a font of the project.
+ */
+export function projectFileUrl(projectId: string, file: string) {
+  return file.endsWith('.woff2')
+    ? fontUrl(projectId, file)
+    : assetUrl(projectId, file.replace(/\.[a-z]+$/, ''));
+}
+
 /** Why a file cannot be uploaded, or null when it can be tried. */
 export function fileProblem(file: { type: string; size: number }) {
   if (!assetTypes.includes(file.type) || file.size > maximumAssetBytes) {

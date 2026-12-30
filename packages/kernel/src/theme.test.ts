@@ -234,6 +234,8 @@ describe('low contrast', () => {
 });
 
 describe('theme randomizer', () => {
+  const families = ['Lora, serif', 'Georgia', 'sans-serif'];
+
   it('rerolls starter tokens, keeping their IDs and names, and leaves the rest', () => {
     const starter = starterTheme();
     const owned = {
@@ -243,7 +245,7 @@ describe('theme randomizer', () => {
         { id: 'tok_brand', name: 'Brand', light: '#ff9e48', dark: '#ff9e48' },
       ],
     };
-    const theme = randomizeTheme(owned, seeded(1));
+    const theme = randomizeTheme(owned, families, seeded(1));
 
     expect(projectTheme.parse(theme)).toEqual(theme);
     expect(theme.colors.map(({ id, name }) => ({ id, name }))).toEqual(
@@ -259,7 +261,7 @@ describe('theme randomizer', () => {
 
   it('keeps text legible in both schemes for any roll', () => {
     for (let seed = 0; seed < 200; seed += 1) {
-      const theme = randomizeTheme(starterTheme(), seeded(seed));
+      const theme = randomizeTheme(starterTheme(), families, seeded(seed));
 
       expect(projectTheme.safeParse(theme).success, `seed ${seed}`).toBe(true);
 
@@ -272,8 +274,8 @@ describe('theme randomizer', () => {
   });
 
   it('rolls the same theme from the same random source', () => {
-    expect(randomizeTheme(starterTheme(), seeded(7))).toEqual(
-      randomizeTheme(starterTheme(), seeded(7)),
+    expect(randomizeTheme(starterTheme(), families, seeded(7))).toEqual(
+      randomizeTheme(starterTheme(), families, seeded(7)),
     );
   });
 });

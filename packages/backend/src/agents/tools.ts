@@ -133,14 +133,23 @@ function createAgentServer(
     {
       title: 'Read a theme',
       description:
-        'Reads a project’s saved theme: its colors, each with a light and a dark value, spacing, corner radii and text styles, all in pixels. Pages use these tokens by ID. A role says what a token is for, such as the page’s background.',
+        'Reads a project’s saved theme: its colors, each with a light and a dark value, spacing, corner radii and text styles, all in pixels. Pages use these tokens by ID. A role says what a token is for, such as the page’s background. `fonts` has what text can use as its `fontFamily`, exactly as written. Only the person can add others, on the Theme page.',
       inputSchema: projectInput,
       annotations: readOnly,
     },
     async ({ projectId }) => {
-      const { revision, theme } = await operations.themes.get({ projectId });
+      const [{ revision, theme }, fonts] = await Promise.all([
+        operations.themes.get({ projectId }),
+        operations.fonts.list({ projectId }),
+      ]);
 
-      return answer({ revision, theme });
+      return answer({
+        revision,
+        theme,
+        fonts: fonts
+          .filter(({ isOffered }) => isOffered)
+          .map(({ family }) => family),
+      });
     },
   );
 

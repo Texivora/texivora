@@ -1,9 +1,51 @@
+import { projectPlugins } from '@texivora/database/schema';
 import type { CapabilityRef } from '@texivora/plugin-sdk';
 import { isSamePlugin, resolveCapability } from '@texivora/plugin-sdk';
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { Effect } from 'effect';
 import type { Database } from './database';
 import type { IncludedServer } from './included-servers';
 import { pluginStorage } from './plugin-storage';
+
+/** Those of these plugins that a project has, with what each is installed as. */
+export const installedIn = Effect.fnUntraced(function* (
+  { db, query }: Database['Service'],
+  servers: readonly IncludedServer[],
+  projectId: string,
+) {
+  const installable = servers.filter(({ isBuiltIn }) => !isBuiltIn);
+  const rows =
+    installable.length === 0
+      ? []
+      : yield* query(() =>
+          db
+            .select({
+              id: projectPlugins.id,
+              pluginId: projectPlugins.pluginId,
+            })
+            .from(projectPlugins)
+            .where(
+              and(
+                eq(projectPlugins.applicationId, projectId),
+                inArray(
+                  projectPlugins.pluginId,
+                  installable.map(({ id }) => id),
+                ),
+                sql`NOT EXISTS (SELECT 1 FROM plugin_installations WHERE id = ${projectPlugins.id} AND enabled = 0)`,
+              ),
+            ),
+        );
+
+  return servers.flatMap((server) => {
+    if (server.isBuiltIn) {
+      return [{ server, installationId: server.id }];
+    }
+
+    const row = rows.find(({ pluginId }) => pluginId === server.id);
+
+    return row ? [{ server, installationId: row.id }] : [];
+  });
+});
 
 type Question = {
   /** The query that a plugin put in a placeholder of the core. */

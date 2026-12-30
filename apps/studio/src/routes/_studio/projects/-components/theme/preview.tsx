@@ -1,4 +1,8 @@
-import type { ProjectTheme, ThemeScheme } from '@texivora/kernel';
+import {
+  fontStack,
+  type ProjectTheme,
+  type ThemeScheme,
+} from '@texivora/kernel';
 import type { ThemeChange } from '@texivora/theme-import/proposal';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps, CSSProperties } from 'react';
@@ -48,7 +52,7 @@ export function isInPreview(
 function textStyle(token: TextStyle | undefined): CSSProperties {
   return token
     ? {
-        fontFamily: token.fontFamily,
+        fontFamily: fontStack(token.fontFamily),
         fontSize: token.fontSize,
         fontWeight: token.fontWeight,
         lineHeight: token.lineHeight,

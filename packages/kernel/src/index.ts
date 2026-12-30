@@ -195,6 +195,17 @@ export {
   retiredValues,
   retireFields,
 } from './field-changes';
+export {
+  type FontFace,
+  type FontFiles,
+  fontFace,
+  fontFiles,
+  fontName,
+  fontStack,
+  isMonospace,
+  pageFontFamily,
+  usedFonts,
+} from './fonts';
 export { formattedWords } from './formatted-text';
 export { keepsHidden, withHidden, withoutHidden } from './hidden-elements';
 export {
@@ -219,7 +230,6 @@ export type { PageAppearance, PageHover } from './page-appearance';
 export {
   pageAppearance,
   pageColor,
-  pageFontFamily,
   pageFontWeight,
   positionedPageAppearance,
 } from './page-appearance';

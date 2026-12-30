@@ -1354,7 +1354,22 @@ it('reads, checks and proposes a theme, which changes nothing by itself', async 
   const tokens = await connect(person.cookie, codex);
   const operations = operationsOf(person.cookie);
   const { value: read } = await useTool(tokens, 'read_theme', { projectId });
-  expect(read).toEqual({ revision: 1, theme: starterTheme() });
+  expect(read).toEqual({
+    revision: 1,
+    theme: starterTheme(),
+    fonts: expect.arrayContaining(['sans-serif', 'Georgia']),
+  });
+  const [style, ...styles] = starterTheme().textStyles;
+  const unknown = {
+    ...read.theme,
+    textStyles: [{ ...style, fontFamily: 'Nowhere, serif' }, ...styles],
+  };
+  const refused = await useTool(tokens, 'propose_theme', {
+    projectId,
+    revision: 1,
+    theme: unknown,
+  });
+  expect(refused.error).toContain('does not have all of these fonts');
 
   const theme = withPrimary('#ffff00', read.theme);
   const check = await useTool(tokens, 'check_theme', { projectId, theme });

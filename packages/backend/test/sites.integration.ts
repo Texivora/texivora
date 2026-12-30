@@ -8,6 +8,7 @@ import {
   projectReleases,
   user,
 } from '@texivora/database/schema';
+import { server as fontsServer } from '@texivora/fonts-plugin/server';
 import {
   createPageDocument,
   makeComponent,
@@ -21,10 +22,12 @@ import { server as seoServer } from '@texivora/seo-plugin/server';
 import { and, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
 import {
   createAssets,
   createComponents,
+  createFonts,
   createManagement,
   createPages,
   createPluginServers,
@@ -90,6 +93,7 @@ async function fixture(start: StartingPoint = 'web-app-with-backend') {
   return {
     project,
     ownerId,
+    clientId,
     executionId,
     pages: createPages(db, ownerId),
     owner: createSites(db, ownerId, bucket, executionId, images),
@@ -747,7 +751,7 @@ it("reads a release's published files for preview, only for its owners", async (
   ).rejects.toThrow();
   const image = `${crypto.randomUUID()}.png`;
   await expect(
-    client.readReleaseImage(project.id, project.id, release.id, image),
+    client.readReleaseFile(project.id, project.id, release.id, image),
   ).rejects.toThrow();
 
   const other = await fixture();
@@ -755,7 +759,7 @@ it("reads a release's published files for preview, only for its owners", async (
     other.owner.readRelease(other.project.id, other.project.id, release.id),
   ).rejects.toThrow();
   await expect(
-    other.owner.readReleaseImage(
+    other.owner.readReleaseFile(
       other.project.id,
       other.project.id,
       release.id,
@@ -1150,7 +1154,7 @@ it('publishes a copy of each image the pages show, which outlives the library', 
     await bucket.head(releaseKey(project.id, release.id, path)),
   ).not.toBeNull();
   // Its preview reads the release's copy, for the project's owners only.
-  const read = await owner.readReleaseImage(
+  const read = await owner.readReleaseFile(
     project.id,
     project.id,
     release.id,
@@ -1158,7 +1162,7 @@ it('publishes a copy of each image the pages show, which outlives the library', 
   );
   expect(new Uint8Array(await read!.arrayBuffer())).toEqual(png);
   expect(
-    await owner.readReleaseImage(
+    await owner.readReleaseFile(
       project.id,
       project.id,
       release.id,
@@ -1235,4 +1239,134 @@ it('lets a designer publish at the address a site has, but only the owner moves 
   expect(
     await owner.publish(project.id, project.id, { siteSlug: moved }),
   ).toMatchObject({ siteSlug: moved });
+});
+
+/** Answers as the font catalog does, with files that say what they are. */
+function fontCatalog(url: string) {
+  const { pathname } = new URL(url);
+  const lora = {
+    id: 'lora',
+    family: 'Lora',
+    subsets: ['cyrillic', 'latin'],
+    weights: [400, 700],
+    styles: ['normal'],
+    defSubset: 'latin',
+    variable: true,
+    category: 'serif',
+    license: 'OFL-1.1',
+    npmVersion: '6.0.1',
+    unicodeRange: { latin: 'U+0000-00FF', cyrillic: 'U+0400-045F' },
+  };
+
+  switch (pathname) {
+    case '/v1/fonts':
+      // One that a site may not use, and one from a later catalog.
+      return Response.json([
+        lora,
+        { ...lora, id: 'paid', family: 'Paid', license: 'Other' },
+        { id: 'new' },
+      ]);
+    case '/v1/fonts/lora':
+      return Response.json(lora);
+    case '/v1/variable/lora':
+      return Response.json({ axes: { wght: { min: '400', max: '700' } } });
+    case '/npm/@fontsource-variable/lora@6.0.1/LICENSE':
+      return new Response('Copyright The Lora Authors');
+    default:
+      return new Response(`wOF2 ${pathname}`);
+  }
+}
+
+it('publishes the fonts that text uses, also once they are removed', async () => {
+  const { project, owner, ownerId, clientId, pages } = await fixture();
+  const stranger = await fixture();
+  const { id } = project;
+  const plugins = createPluginServers(
+    db,
+    ownerId,
+    undefined,
+    undefined,
+    images,
+  );
+  const run = (kind: 'query' | 'action', name: string, input?: unknown) =>
+    plugins.run(id, fontsServer.id, { kind, name, input });
+  const fetched = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) => fontCatalog(String(url)));
+
+  expect(await run('query', 'find', { search: 'a' })).toMatchObject([
+    { id: 'lora', name: 'Lora', license: 'Open Font License' },
+  ]);
+  await run('action', 'add', { id: 'lora' });
+  fetched.mockRestore();
+  await run('action', 'upload', {
+    name: 'Acme Sans',
+    fallback: 'sans-serif',
+    weight: '400',
+    isItalic: false,
+    content: btoa('wOF2 own'),
+  });
+  await expect(
+    run('action', 'upload', {
+      name: 'Acme Sans',
+      fallback: 'sans-serif',
+      weight: '700',
+      isItalic: false,
+      content: btoa('<html>'),
+    }),
+  ).rejects.toThrow();
+
+  const fonts = createFonts(db, ownerId, images);
+  const lora = (await fonts.listFonts(id)).find(({ name }) => name === 'Lora')!;
+  expect(lora).toMatchObject({
+    family: 'Lora, serif',
+    faces: [
+      { weight: '400 700', characters: 'U+0000-00FF' },
+      { weight: '400 700', characters: 'U+0400-045F' },
+    ],
+  });
+
+  const home = createPageDocument();
+  home.nodes.push({
+    id: 'title',
+    parentId: 'root',
+    type: 'text',
+    variant: 'heading',
+    text: 'Hello',
+    width: { mode: 'hug' },
+    height: { mode: 'hug' },
+    appearance: { fontFamily: lora.family },
+  });
+  await pages.savePage(id, id, id, 1, { name: 'Home', document: home });
+  const [added] = z
+    .array(z.object({ id: z.string() }))
+    .parse(await run('query', 'added'))
+    .slice(-1);
+  await run('action', 'remove', added);
+  const { release } = await owner.publish(id, id, { siteSlug: slug() });
+  const [face] = lora.faces;
+  const file = `_site/fonts/fonts.${face!.file}.woff2`;
+
+  expect(await run('query', 'added')).toMatchObject([{ name: 'Acme Sans' }]);
+  expect(await body(releaseKey(id, release.id, file))).toBe(
+    'wOF2 /fontsource/fonts/lora:vf@6.0.1/latin-wght-normal.woff2',
+  );
+  const styles = await body(releaseKey(id, release.id, '_site/_theme.css'));
+  expect(styles).toContain(
+    `@font-face{font-family:"Lora";font-style:normal;font-weight:400 700;font-display:swap;src:url("/${file}")`,
+  );
+  expect(styles).not.toContain('Acme Sans');
+  expect(
+    await body(releaseKey(id, release.id, '_site/font-licenses.txt')),
+  ).toContain('Copyright The Lora Authors');
+
+  // A client sees the project, so also its fonts. Nobody else does.
+  const key = { plugin: 'fonts', file: face!.file };
+  const forClient = createFonts(db, clientId, images);
+  expect(await forClient.readFont(id, key)).not.toBeNull();
+  const forStranger = createFonts(db, stranger.ownerId, images);
+  await expect(forStranger.readFont(id, key)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+  expect(await forStranger.readFont(stranger.project.id, key)).toBeNull();
 });

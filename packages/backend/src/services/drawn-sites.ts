@@ -14,12 +14,14 @@ import {
   pageRoleOf,
   slugFromName,
   ThemeTokenMissingError,
+  usedFonts,
   usedPluginActions,
 } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
 import { Components } from './components';
 import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
+import { Fonts } from './fonts';
 import { Icons } from './icons';
 import { PluginActions } from './plugin-actions';
 import { shownPageName } from './saved-pages';
@@ -137,6 +139,7 @@ const makeDrawnSites = Effect.gen(function* () {
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
   const siteHeads = yield* SiteHeads;
+  const fontsService = yield* Fonts;
   const variablesService = yield* Variables;
 
   /**
@@ -221,6 +224,10 @@ const makeDrawnSites = Effect.gen(function* () {
       );
     }
 
+    const { fonts, licenses: fontLicenses } = yield* fontsService.filesOf(
+      project,
+      usedFonts([documents, theme.theme.textStyles]),
+    );
     const actions = yield* pluginActions.readActions(project.id, documents);
     const actionless = pages.filter((_, index) =>
       usedPluginActions(documents[index]!).some((key) => !actions.has(key)),
@@ -283,6 +290,7 @@ const makeDrawnSites = Effect.gen(function* () {
         icons: Object.fromEntries(icons),
         iconLicenses: licenses,
       }),
+      ...(fonts.length > 0 && { fonts, fontLicenses }),
       ...(actions.size > 0 && {
         pluginActions: Object.fromEntries(actions),
       }),

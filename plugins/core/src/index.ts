@@ -99,6 +99,36 @@ export const siteHead = pageHead.extend({
   pages: z.record(z.string(), pageHead).optional(),
 });
 
+/** One file of a font, for some of its characters in some of its weights. */
+export const fontFace = z.strictObject({
+  /** What the plugin got when it saved the file, which is WOFF2. */
+  file: z.string().min(1),
+  style: z.enum(['normal', 'italic']),
+  /** One weight, or the lightest and the heaviest, such as `100 900`. */
+  weight: z.string().min(1),
+  /** The characters in it, as CSS writes them. Without it, it has all. */
+  characters: z.string().optional(),
+});
+export type FontFace = z.infer<typeof fontFace>;
+
+/** A font for the text of a project. */
+export const font = z.strictObject({
+  /**
+   * What text stores: its name, and what draws the text without it, such as
+   * `Lora, serif`.
+   */
+  family: z.string().min(1).max(100),
+  /** What people see. */
+  name: z.string().min(1).max(100),
+  /** What has to come with its files wherever they are copied. */
+  license: z.string(),
+  /** Without any, the device of a visitor has it, or something like it. */
+  faces: z.array(fontFace),
+  /** One that is not offered any more still draws the text that uses it. */
+  isOffered: z.boolean(),
+});
+export type Font = z.infer<typeof font>;
+
 export const refreshInput = z.strictObject({
   /** Goes on when some changes could not be saved. */
   evenUnsaved: z.boolean(),
@@ -132,6 +162,16 @@ export const core = definePlugin({
       label: 'What browsers and search engines see of a site',
       accepts: z.strictObject({
         describes: answeredBy({ input: describedSite, output: siteHead }),
+      }),
+    },
+    /**
+     * Asked for a project, in Studio and whenever something of it is drawn. Of
+     * several with the same family, the first one counts.
+     */
+    fonts: {
+      label: 'Fonts that text can use',
+      accepts: z.strictObject({
+        lists: answeredBy({ output: z.array(font) }),
       }),
     },
   },

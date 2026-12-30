@@ -16,7 +16,11 @@ import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { isInProject, ownsWorkspace } from './ownership';
 import { pluginStorage } from './plugin-storage';
+import { pluginFileKey, Storage } from './storage';
 import { Workspaces } from './workspaces';
+
+/** The most that one file of a plugin can have. */
+const maximumFileBytes = 2 * 1024 * 1024;
 
 const refusal = z.object({ code: z.string(), reason: z.string().optional() });
 
@@ -57,6 +61,7 @@ const makePluginServers = Effect.gen(function* () {
   const checkpoint = yield* Checkpoint;
   const database = yield* Database;
   const execution = yield* Execution;
+  const files = yield* Storage;
   const servers = yield* IncludedServers;
   const workspaces = yield* Workspaces;
   const { db } = database;
@@ -95,6 +100,19 @@ const makePluginServers = Effect.gen(function* () {
             );
 
             return answer?.allowed === 1;
+          },
+          saveFile: async ({ id, bytes, contentType }) => {
+            if (!applicationId || bytes.byteLength > maximumFileBytes) {
+              throw new Error('Only small files of a project can be kept.');
+            }
+
+            await Effect.runPromise(
+              files.put(
+                pluginFileKey(applicationId, plugin.name, id),
+                bytes,
+                contentType,
+              ),
+            );
           },
           storage: (_tables, { name }) =>
             pluginStorage(database, {

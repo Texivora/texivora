@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { allowsActions, type RequiredActions } from '@texivora/kernel';
+import type { CapabilityRef, FeaturePlugin } from '@texivora/plugin-sdk';
+import { actionNameOf } from '../../../../lib/plugins';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -39,4 +41,21 @@ export function usePermissionIn(projectId: string, actions: RequiredActions) {
   const project = projects.data?.find((item) => item.id === projectId);
 
   return project ? allowsActions(project.actions, actions) : false;
+}
+
+/** Of what plugins contribute, the things that your role in a project can use. */
+export function useAllowedIn<
+  Contribution extends {
+    plugin: FeaturePlugin;
+    needs?: CapabilityRef | undefined;
+  },
+>(projectId: string, contributions: readonly Contribution[]) {
+  const projects = useQuery(applicationQueryOptions());
+  const project = projects.data?.find((item) => item.id === projectId);
+
+  return contributions.filter(
+    ({ plugin, needs }) =>
+      project &&
+      (!needs || project.actions.includes(actionNameOf(plugin, needs))),
+  );
 }

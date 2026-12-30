@@ -1,9 +1,9 @@
 import { clampChroma, formatHex, parse, wcagContrast } from 'culori';
 import { z } from 'zod';
+import { pageFontFamily } from './fonts';
 import {
   type PageAppearance,
   pageColor,
-  pageFontFamily,
   pageFontWeight,
   pageLetterSpacing,
   pageRadius,
@@ -11,7 +11,6 @@ import {
 import type { PageDocument, PageLayout } from './pages';
 import { isTokenRef, type TokenRef, tokenId } from './tokens';
 
-type FontFamily = z.infer<typeof pageFontFamily>;
 type FontWeight = z.infer<typeof pageFontWeight>;
 type Oklch = { l: number; c: number; h: number };
 
@@ -527,18 +526,16 @@ const roundness = {
 
 const typeScales = [1.2, 1.25, 1.333] as const;
 
-const textFamilies: readonly FontFamily[] = pageFontFamily.options.filter(
-  (family) => family !== 'monospace',
-);
-
 /**
  * Rerolls the values of the theme's starter tokens: a palette, a roundness
  * and a font pairing with a type scale. Tokens keep their IDs and names, so
  * elements bound to them follow; tokens without a role and the spacing scale
- * are left alone. `random` returns numbers from 0 up to 1, like Math.random.
+ * are left alone. `families` are the fonts to choose from. `random` returns
+ * numbers from 0 up to 1, like Math.random.
  */
 export function randomizeTheme(
   theme: ProjectTheme,
+  families: readonly string[],
   random: () => number = Math.random,
 ): ProjectTheme {
   const hue = between(0, 360, random);
@@ -555,8 +552,8 @@ export function randomizeTheme(
   });
   const radii = roundness[pick(['sharp', 'soft', 'round'] as const, random)];
   const ratio = pick(typeScales, random);
-  const heading = pick(textFamilies, random);
-  const body = pick(textFamilies, random);
+  const heading = families.length > 0 ? pick(families, random) : undefined;
+  const body = families.length > 0 ? pick(families, random) : undefined;
   const headingWeight = pick(['600', '700', '800'] as const, random);
   const sizes = {
     heading1: 16 * ratio ** 4,
@@ -587,7 +584,7 @@ export function randomizeTheme(
 
       return {
         ...token,
-        fontFamily: isHeading ? heading : body,
+        fontFamily: (isHeading ? heading : body) ?? token.fontFamily,
         fontSize,
         fontWeight: isHeading
           ? headingWeight

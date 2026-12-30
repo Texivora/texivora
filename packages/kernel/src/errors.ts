@@ -161,7 +161,9 @@ export class ThemeProposalError extends createPlatformError({
   status: 422,
 })
   .defineContext(
-    z.object({ reason: z.enum(['stale', 'same', 'missing', 'outdated']) }),
+    z.object({
+      reason: z.enum(['stale', 'same', 'font', 'missing', 'outdated']),
+    }),
   )
   .implement(
     ({ reason }) =>
@@ -169,6 +171,7 @@ export class ThemeProposalError extends createPlatformError({
         stale:
           'The theme changed since you read it. Read it again, and make your changes to that one.',
         same: 'This theme has the same values as the saved one, so there is nothing to propose.',
+        font: 'The project does not have all of these fonts. Use only those that read_theme gives you.',
         missing:
           'This proposal is no longer there. Ask your agent to propose the theme again.',
         outdated:

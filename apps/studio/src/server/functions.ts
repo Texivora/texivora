@@ -29,6 +29,7 @@ import {
   getComponentsInput,
   getDomainInput,
   getDraftInput,
+  getFontInput,
   getIconInput,
   getInvitationInput,
   getItemInput,
@@ -264,6 +265,9 @@ export const changePlugin = createServerFn({ method: 'POST' })
 export const deletePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('delete'))
   .handler(({ data }) => getOperations().plugins.delete(data));
+export const listFonts = createServerFn({ method: 'GET' })
+  .validator(getFontInput('list'))
+  .handler(({ data }) => getOperations().fonts.list(data));
 export const listIcons = createServerFn({ method: 'GET' })
   .validator(getIconInput('list'))
   .handler(({ data }) => getOperations().icons.list(data));

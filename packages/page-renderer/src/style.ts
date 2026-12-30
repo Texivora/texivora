@@ -1,5 +1,6 @@
 import {
   colorStyle,
+  fontStack,
   type ImageFit,
   type PageDocument,
   type PageLayout,
@@ -256,7 +257,7 @@ export function nodeStyle(
         ? undefined
         : radiusValue(node.appearance?.radius, theme),
     opacity: node.appearance?.opacity,
-    fontFamily: type.fontFamily,
+    fontFamily: type.fontFamily && fontStack(type.fontFamily),
     fontSize: type.fontSize ?? (isHeading ? 32 : undefined),
     fontWeight: type.fontWeight ?? (isHeading ? 600 : undefined),
     lineHeight: type.lineHeight,

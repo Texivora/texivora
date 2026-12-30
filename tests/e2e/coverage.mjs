@@ -100,6 +100,8 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/section-scroll.ts',
   ],
   'theme.spec.ts': [
+    'plugins/fonts/**',
+    'apps/studio/src/routes/_studio/projects/-components/theme/plugin-sections.tsx',
     'apps/studio/src/routes/_studio/projects/-components/theme/sortable-row.tsx',
   ],
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
