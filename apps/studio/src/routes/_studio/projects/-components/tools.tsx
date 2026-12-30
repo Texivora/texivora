@@ -1,8 +1,14 @@
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { allowsActions, draftActions } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
-import { Input } from '@texivora/ui/components/input';
-import { Plus } from 'lucide-react';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarItem,
+  SidebarSearch,
+  SidebarTitle,
+} from '@texivora/sidebar-ui-plugin';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { DraftInbox } from './drafts/inbox';
@@ -30,25 +36,22 @@ export function ProjectTools({
   return (
     <ExplorerProjectContext value={project.id}>
       <ExplorerSearchContext value={query}>
-        <div className='flex h-full min-h-0 flex-col'>
-          <div className='mb-4 flex h-10 items-center gap-2'>
+        <Sidebar>
+          <SidebarHeader>
             <ApplicationIcon
               name={project.name}
               url={project.icon.url}
               monogramColor={project.icon.monogramColor}
               className='size-7'
             />
-            <h1 className='min-w-0 truncate text-sm font-semibold'>
-              {project.name}
-            </h1>
+            <SidebarTitle content={project.name} />
             {!preview && <ResourcesMenu project={project} />}
-          </div>
-          <Input
-            aria-label='Search project explorer'
+          </SidebarHeader>
+          <SidebarSearch
+            label='Search project explorer'
             placeholder='Search this sidebar…'
             value={query}
-            onChange={(event) => {
-              const value = event.target.value;
+            onChange={(value) => {
               void navigate({
                 to: '.',
                 search: (previous) => {
@@ -67,12 +70,11 @@ export function ProjectTools({
                 },
               });
             }}
-            className='mb-3 h-8 shrink-0'
           />
           {allowsActions(project.actions, draftActions) && !preview && (
             <DraftInbox projectId={project.id} />
           )}
-          <div className='min-h-0 flex-1 overflow-y-auto'>
+          <SidebarContent>
             <PartTree
               project={project}
               open={canEditPages}
@@ -82,24 +84,22 @@ export function ProjectTools({
                 <AppResources project={project} app={part} preview={preview} />
               )}
             </PartTree>
-          </div>
+          </SidebarContent>
           {canManage && !preview && (
-            <Button
-              variant='ghost'
-              size='sm'
-              className='mt-3 w-full shrink-0 justify-start border-t text-muted-foreground'
-              asChild
-            >
-              <Link
-                to='.'
-                search={(previous) => ({ ...previous, panel: 'add-part' })}
-              >
-                <Plus className='size-4' />
-                Add to project
-              </Link>
-            </Button>
+            <SidebarFooter>
+              <SidebarItem
+                label='Add to project'
+                icon='plus'
+                onPress={() =>
+                  void navigate({
+                    to: '.',
+                    search: (previous) => ({ ...previous, panel: 'add-part' }),
+                  })
+                }
+              />
+            </SidebarFooter>
           )}
-        </div>
+        </Sidebar>
       </ExplorerSearchContext>
     </ExplorerProjectContext>
   );

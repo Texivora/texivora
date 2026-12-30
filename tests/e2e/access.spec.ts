@@ -111,7 +111,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   ).toHaveCount(0);
   await showProjectTools(designer);
   await expect(
-    designer.getByRole('link', { name: 'Add to project' }),
+    designer.getByRole('button', { name: 'Add to project' }),
   ).toHaveCount(0);
 
   // The owner makes a role that only publishes, and the designer loses the

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getRouteApi,
-  Link,
   useNavigate,
   useParams,
   useSearch,
@@ -11,20 +10,15 @@ import {
   createPageDocument,
   freeComponentName,
 } from '@texivora/kernel';
+import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
-import { Component as ComponentIcon, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Fragment } from 'react';
 import { StudioLayersTarget } from '../../../../-components/shell/header';
 import { useComponents, useSaveComponents } from '../../../-hooks/components';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { pagesQueryOptions } from '../../../-utils/pages';
-import {
-  ExplorerGroup,
-  ExplorerGroupContent,
-  ExplorerGroupHeading,
-  ExplorerGroupTrigger,
-  useExplorerSearch,
-} from '../../explorer';
+import { ExplorerGroup, useExplorerSearch } from '../../explorer';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -57,9 +51,10 @@ export function ComponentNavigation({ appId }: { appId: string }) {
 
   return (
     <section aria-label='Components'>
-      <ExplorerGroup groupId={`${appId}:components`}>
-        <ExplorerGroupHeading>
-          <ExplorerGroupTrigger>Components</ExplorerGroupTrigger>
+      <ExplorerGroup
+        groupId={`${appId}:components`}
+        label='Components'
+        actions={
           <Button
             type='button'
             variant='ghost'
@@ -98,48 +93,38 @@ export function ComponentNavigation({ appId }: { appId: string }) {
           >
             <Plus />
           </Button>
-        </ExplorerGroupHeading>
-        <ExplorerGroupContent>
-          {components.map((component) => (
-            <Fragment key={component.id}>
-              <Button
-                key={component.id}
-                variant={
-                  search.component === component.id ? 'secondary' : 'ghost'
-                }
-                size='sm'
-                className='w-full justify-start'
-                asChild
-                disabled={!page}
-              >
-                <Link
-                  to='/projects/$projectId/apps/$partId/pages/$pageId'
-                  params={{
-                    projectId,
-                    partId: partId ?? '',
-                    pageId: page ?? '',
-                  }}
-                  search={{ component: component.id }}
-                >
-                  <ComponentIcon className='size-3.5 shrink-0' />
-                  <span className='truncate'>{component.name}</span>
-                </Link>
-              </Button>
-              {search.component === component.id && currentPartId === appId && (
-                <div className='ml-3 border-l pl-2'>
-                  <StudioLayersTarget />
-                </div>
-              )}
-            </Fragment>
-          ))}
-          {loaded && components.length === 0 && (
-            <p className='px-2 py-2 text-xs text-muted-foreground'>
-              {query
+        }
+      >
+        {components.map((component) => (
+          <Fragment key={component.id}>
+            <div className='flex'>
+              <SidebarItem
+                label={component.name}
+                icon='component'
+                {...(page
+                  ? {
+                      href: `/projects/${projectId}/apps/${appId}/pages/${page}?component=${component.id}`,
+                    }
+                  : { isDisabled: true })}
+                isActive={search.component === component.id}
+              />
+            </div>
+            {search.component === component.id && currentPartId === appId && (
+              <div className='ml-3 border-l pl-2'>
+                <StudioLayersTarget />
+              </div>
+            )}
+          </Fragment>
+        ))}
+        {loaded && components.length === 0 && (
+          <SidebarNote
+            content={
+              query
                 ? 'No matching components.'
-                : 'Create a component or make one from an element.'}
-            </p>
-          )}
-        </ExplorerGroupContent>
+                : 'Create a component or make one from an element.'
+            }
+          />
+        )}
       </ExplorerGroup>
     </section>
   );

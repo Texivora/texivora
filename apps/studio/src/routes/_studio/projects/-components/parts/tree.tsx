@@ -1,38 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useMatch, useParams } from '@tanstack/react-router';
-import { isAppPart, partNames } from '@texivora/kernel';
+import type { IconName } from '@texivora/base-ui-plugin';
+import { isAppPart, type PartKind } from '@texivora/kernel';
+import { SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@texivora/ui/components/tooltip';
 import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { updateProjectSession } from '../../../-utils/studio-session';
 import { pagesQueryOptions } from '../../-utils/pages';
-import {
-  backendPart,
-  openParts,
-  partDetails,
-  sortParts,
-} from '../../-utils/parts';
+import { backendPart, openParts, sortParts } from '../../-utils/parts';
 import { appHref } from '../../-utils/project-href';
-import {
-  ExplorerGroup,
-  ExplorerGroupContent,
-  ExplorerGroupTrigger,
-} from '../explorer';
+import { ExplorerGroup } from '../explorer';
 import { SplitLink } from '../split/split-link';
 import { BackendNavigation } from './backend-navigation';
-import {
-  PartRow,
-  PartRowActions,
-  PartRowHeader,
-  PartRowName,
-} from './part-row';
+import { PartRow, PartRowActions } from './part-row';
+
+const icons: Record<PartKind, IconName> = {
+  web: 'window',
+  mobile: 'phone',
+  extension: 'puzzle',
+  backend: 'server',
+  content: 'database',
+};
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
@@ -61,27 +52,15 @@ export function PartTree({
     <nav aria-label='Parts' className='mb-5'>
       <ul>
         {parts.map((part) => {
-          const Icon = partDetails[part.kind].icon;
-
           return (
             <PartRow key={part.id}>
               <ExplorerGroup
                 groupId={part.id}
+                label={part.name}
+                icon={icons[part.kind]}
                 defaultOpen={part.id === current?.id}
-              >
-                <PartRowHeader>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <ExplorerGroupTrigger>
-                        <Icon className='size-4 shrink-0' />
-                        <PartRowName>{part.name}</PartRowName>
-                      </ExplorerGroupTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent side='right'>
-                      {partNames[part.kind]}
-                    </TooltipContent>
-                  </Tooltip>
-                  {(manage || (open && isAppPart(part.kind))) && (
+                actions={
+                  (manage || (open && isAppPart(part.kind))) && (
                     <PartRowActions aria-label={`${part.name} actions`}>
                       {open && isAppPart(part.kind) && (
                         <DropdownMenuItem asChild className='cursor-pointer'>
@@ -126,19 +105,16 @@ export function PartTree({
                         </DropdownMenuItem>
                       )}
                     </PartRowActions>
-                  )}
-                </PartRowHeader>
-                <ExplorerGroupContent>
-                  {open && isAppPart(part.kind) && children?.(part)}
-                  {part.kind === 'backend' && (
-                    <BackendNavigation partId={part.id} />
-                  )}
-                  {part.kind === 'content' && (
-                    <p className='p-2 text-xs text-muted-foreground'>
-                      Coming soon
-                    </p>
-                  )}
-                </ExplorerGroupContent>
+                  )
+                }
+              >
+                {open && isAppPart(part.kind) && children?.(part)}
+                {part.kind === 'backend' && (
+                  <BackendNavigation partId={part.id} />
+                )}
+                {part.kind === 'content' && (
+                  <SidebarNote content='Coming soon' />
+                )}
               </ExplorerGroup>
             </PartRow>
           );

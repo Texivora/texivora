@@ -147,6 +147,9 @@ importers:
       '@texivora/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/base
       '@texivora/core-plugin':
         specifier: workspace:*
         version: link:../../plugins/core
@@ -171,6 +174,9 @@ importers:
       '@texivora/queries':
         specifier: workspace:*
         version: link:../../packages/queries
+      '@texivora/sidebar-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/sidebar
       '@texivora/studio-plugin':
         specifier: workspace:*
         version: link:../../plugins/studio
@@ -983,6 +989,9 @@ importers:
       '@texivora/plugin-sdk-react':
         specifier: 0.9.1
         version: 0.9.1(react@19.3.1)
+      lucide-react:
+        specifier: ^1.84.0
+        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1008,6 +1017,34 @@ importers:
       '@texivora/plugin-sdk-react':
         specifier: 0.9.1
         version: 0.9.1(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  plugins/ui/sidebar:
+    dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../base
+      '@texivora/plugin-sdk':
+        specifier: 0.23.0
+        version: 0.23.0
+      '@texivora/plugin-sdk-react':
+        specifier: 0.9.1
+        version: 0.9.1(react@19.3.1)
+      '@texivora/ui':
+        specifier: workspace:*
+        version: link:../../../packages/ui
       react:
         specifier: ^19.3.1
         version: 19.3.1

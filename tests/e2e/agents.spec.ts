@@ -365,7 +365,10 @@ test('someone looks through the app their agent built, and adds it', async ({
   await expect(frame.contentFrame().getByText('Who we really are')).toBeVisible(
     { timeout: 20000 },
   );
-  await page.getByRole('button', { name: 'Add to project' }).click();
+  await page
+    .getByRole('toolbar', { name: 'Project bar' })
+    .getByRole('button', { name: 'Add to project' })
+    .click();
   await expect(page).toHaveURL(/\/apps\//);
   await expect(page.getByText('Added Portfolio')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);

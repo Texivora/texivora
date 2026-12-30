@@ -1,4 +1,4 @@
-import { match } from '@texivora/plugin-sdk';
+import { doneBy, match, when } from '@texivora/plugin-sdk';
 import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
 
@@ -99,4 +99,114 @@ export const Text = definePlugin({
       ],
       children: props.content,
     }),
+});
+
+/** The icons that there are. `views.tsx` has the drawing of each. */
+export const iconName = z.enum([
+  'chevron-right',
+  'component',
+  'database',
+  'file',
+  'phone',
+  'plus',
+  'puzzle',
+  'server',
+  'table',
+  'window',
+]);
+export type IconName = z.infer<typeof iconName>;
+
+/**
+ * An icon beside a text that says the same, so it is not read out. It is as
+ * large as the text of a screen, unless its CSS says otherwise.
+ */
+export const Icon = definePlugin({
+  type: 'ui',
+  name: 'Icon',
+  author,
+  props: { name: iconName },
+  parts: ['root'],
+});
+
+const rowCss = `
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    height: 2rem;
+    padding: 0 0.625rem;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+
+    &:hover { background: var(--accent); color: var(--accent-foreground); }
+    &:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+    &:disabled { opacity: 0.5; pointer-events: none; }
+`;
+
+/**
+ * A line that leads somewhere, or does something. What goes inside it comes
+ * after the label.
+ */
+export const Row = definePlugin({
+  type: 'ui',
+  name: 'Row',
+  author,
+  uses: { icon: Icon },
+  props: {
+    label: z.string(),
+    icon: iconName.optional(),
+    /** Where it leads. Without it, the row is a button. */
+    href: z.string().optional(),
+    onPress: doneBy().optional(),
+    /** Whether what it leads to is what someone sees now. */
+    isActive: z.boolean().optional(),
+    isDisabled: z.boolean().optional(),
+  },
+  children: true,
+  render: ({ html, icon, props, children }) => {
+    const css = [
+      rowCss,
+      when(
+        props.isActive,
+        'background: var(--secondary); color: var(--secondary-foreground);',
+      ),
+    ];
+    const inside = [
+      when(props.icon, (name) => icon({ part: 'icon', name })),
+      html.span({
+        part: 'label',
+        css: 'min-width: 0; overflow: hidden; text-overflow: ellipsis;',
+        children: props.label,
+      }),
+      children,
+    ];
+
+    return when(
+      props.href,
+      (href) =>
+        html.a({
+          part: 'root',
+          href,
+          onClick: props.onPress,
+          'aria-current': props.isActive,
+          // Studio gets what it leads to ready once someone points at it.
+          'data-preload': true,
+          css,
+          children: inside,
+        }),
+      html.button({
+        part: 'root',
+        onClick: props.onPress,
+        disabled: props.isDisabled,
+        css,
+        children: inside,
+      }),
+    );
+  },
 });

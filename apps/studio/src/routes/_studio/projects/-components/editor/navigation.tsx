@@ -12,13 +12,7 @@ import {
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { pagesQueryOptions } from '../../-utils/pages';
-import {
-  ExplorerGroup,
-  ExplorerGroupContent,
-  ExplorerGroupHeading,
-  ExplorerGroupTrigger,
-  useExplorerSearch,
-} from '../explorer';
+import { ExplorerGroup, useExplorerSearch } from '../explorer';
 import { PageDeletion } from './page-deletion';
 import { PageRow } from './page-row';
 import { RolePageButton } from './role-page-button';
@@ -94,9 +88,10 @@ export function PageNavigation({
 
   return (
     <nav aria-label='Pages'>
-      <ExplorerGroup groupId={`${partId}:pages`}>
-        <ExplorerGroupHeading>
-          <ExplorerGroupTrigger>Pages</ExplorerGroupTrigger>
+      <ExplorerGroup
+        groupId={`${partId}:pages`}
+        label='Pages'
+        actions={
           <Button
             variant='ghost'
             size='icon-xs'
@@ -106,86 +101,81 @@ export function PageNavigation({
           >
             <Plus />
           </Button>
-        </ExplorerGroupHeading>
-        <ExplorerGroupContent>
-          <div className='sm:hidden'>
-            <Select
-              value={pageId}
-              onValueChange={(id) =>
-                void navigate({
-                  to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                  params: { projectId, partId, pageId: id },
-                  search: {},
-                })
-              }
+        }
+      >
+        <div className='sm:hidden'>
+          <Select
+            value={pageId}
+            onValueChange={(id) =>
+              void navigate({
+                to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                params: { projectId, partId, pageId: id },
+                search: {},
+              })
+            }
+          >
+            <SelectTrigger aria-label='Select page'>
+              <SelectValue placeholder='Select page' />
+            </SelectTrigger>
+            <SelectContent>
+              {pages.data?.filter(matches).map((page) => (
+                <SelectItem key={page.id} value={page.id}>
+                  {page.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className='hidden sm:block'>
+          {pages.isError ? (
+            <Button
+              variant='ghost'
+              size='sm'
+              className='cursor-pointer'
+              onClick={() => void pages.refetch()}
             >
-              <SelectTrigger aria-label='Select page'>
-                <SelectValue placeholder='Select page' />
-              </SelectTrigger>
-              <SelectContent>
-                {pages.data?.filter(matches).map((page) => (
-                  <SelectItem key={page.id} value={page.id}>
-                    {page.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className='hidden sm:block'>
-            {pages.isError ? (
-              <Button
-                variant='ghost'
-                size='sm'
-                className='cursor-pointer'
-                onClick={() => void pages.refetch()}
-              >
-                Retry pages
-              </Button>
-            ) : (
-              ordinary
-                .filter(matches)
-                .map((page) => (
-                  <PageRow
-                    key={page.id}
-                    projectId={projectId}
-                    partId={partId}
-                    page={page}
-                    preview={preview}
-                    onDelete={deletion(page)}
-                  />
-                ))
-            )}
-          </div>
-        </ExplorerGroupContent>
+              Retry pages
+            </Button>
+          ) : (
+            ordinary
+              .filter(matches)
+              .map((page) => (
+                <PageRow
+                  key={page.id}
+                  projectId={projectId}
+                  partId={partId}
+                  page={page}
+                  preview={preview}
+                  onDelete={deletion(page)}
+                />
+              ))
+          )}
+        </div>
       </ExplorerGroup>
       {(systemPages.length > 0 || unmade.length > 0) && (
         <ExplorerGroup
           groupId={`${partId}:system-pages`}
+          label='System pages'
           defaultOpen={systemPages.some((page) => page.id === pageId)}
         >
-          <ExplorerGroupHeading>
-            <ExplorerGroupTrigger>System pages</ExplorerGroupTrigger>
-          </ExplorerGroupHeading>
-          <ExplorerGroupContent>
-            {systemPages.map((page) => (
-              <PageRow
-                key={page.id}
-                projectId={projectId}
-                partId={partId}
-                page={page}
-                preview={preview}
-                onDelete={deletion(page)}
-              />
-            ))}
-            {unmade.map((role) => (
-              <RolePageButton
-                key={role}
-                projectId={projectId}
-                partId={partId}
-                role={role}
-              />
-            ))}
-          </ExplorerGroupContent>
+          {systemPages.map((page) => (
+            <PageRow
+              key={page.id}
+              projectId={projectId}
+              partId={partId}
+              page={page}
+              preview={preview}
+              onDelete={deletion(page)}
+            />
+          ))}
+          {unmade.map((role) => (
+            <RolePageButton
+              key={role}
+              projectId={projectId}
+              partId={partId}
+              role={role}
+            />
+          ))}
         </ExplorerGroup>
       )}
       <PageDeletion
