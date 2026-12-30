@@ -6,7 +6,12 @@ type Tables = DrizzleStorageOptions<unknown, Record<string, never>>['tables'];
 
 /** What a plugin that comes with Texivora runs on the server. */
 export type IncludedServer = {
+  /** Of a plugin that is `isBuiltIn`, the name of its folder. */
   id: string;
+  /**
+   * Works in every workspace without being installed, and nobody can remove it.
+   */
+  isBuiltIn?: boolean;
   /** Goes before its queries and actions, such as `notes.create`. */
   name: string;
   plugin: FeaturePlugin;

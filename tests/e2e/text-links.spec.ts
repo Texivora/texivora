@@ -68,7 +68,10 @@ test('an owner links words in a sentence, edits around them and publishes', asyn
   const slug = `links-${crypto.randomUUID().slice(0, 8)}`;
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  // It is slower than the rest while other specs run.
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
 
   // Preview reads the saved page again, and its links open.
   await page.goto(`${editorUrl}?view=preview`);

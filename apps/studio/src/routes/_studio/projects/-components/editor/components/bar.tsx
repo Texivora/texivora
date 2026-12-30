@@ -10,6 +10,7 @@ import { dequal } from 'dequal';
 import { Component as ComponentIcon, PencilRuler } from 'lucide-react';
 import { notify } from '../../../../-utils/notify';
 import { useComponents, useSaveComponents } from '../../../-hooks/components';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { BarButton } from '../bar-button';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
@@ -24,6 +25,11 @@ const pageRoute = getRouteApi(
  */
 export function ComponentActions({ node }: { node: PageNode }) {
   const design = useComponentDesign();
+  const canEdit = useProjectPermission('editor.editComponents');
+
+  if (!canEdit) {
+    return null;
+  }
 
   if (node.type === 'component') {
     return <EditComponent node={node} />;

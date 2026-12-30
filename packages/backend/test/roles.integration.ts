@@ -5,7 +5,8 @@ import {
   auditEvents,
   user,
 } from '@texivora/database/schema';
-import { type ProjectRole, starterTheme } from '@texivora/kernel';
+import { starterTheme } from '@texivora/kernel';
+import { server as permissionsServer } from '@texivora/permissions-plugin/server';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -13,7 +14,9 @@ import {
   createManagement,
   createMembers,
   createPages,
+  createPluginServers,
   createProjects,
+  createRole,
   createSharing,
   createThemes,
 } from './helpers';
@@ -69,7 +72,7 @@ async function fixture() {
     workspace.id,
     { name: 'Shared', description: '', start: 'web-app-with-backend' },
   );
-  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  const roles = ['designer', 'editor', 'viewer'] as const;
   await db.insert(applicationGrants).values(
     roles.map((role) => ({
       applicationId: project.id,
@@ -93,7 +96,10 @@ describe('project roles', () => {
     for (const role of ['owner', 'designer', 'editor', 'viewer'] as const) {
       const [listed] = await createManagement(db, ids[role]).listApplications();
       const app = listed?.parts.find((part) => part.id === project.id);
-      expect(listed).toMatchObject({ id: project.id, role });
+      expect(listed).toMatchObject({
+        id: project.id,
+        isOwner: role === 'owner',
+      });
       // Only those who can open the editor learn which page it opens at.
       expect(app?.firstPageId).toBe(
         role === 'owner' || role === 'designer' ? first?.id : null,
@@ -290,7 +296,10 @@ describe('project roles', () => {
     });
 
     const [listed] = await createManagement(db, clientId).listApplications();
-    expect(listed).toMatchObject({ id: project.id, role: 'viewer' });
+    expect(listed).toMatchObject({
+      id: project.id,
+      actions: ['workspace.viewProject'],
+    });
     expect((await owner.listAccess(project.id)).grants).toContainEqual(
       expect.objectContaining({ userId: clientId, role: 'viewer' }),
     );
@@ -351,6 +360,116 @@ describe('project roles', () => {
           ),
         ),
     ).toHaveLength(1);
+  });
+
+  it('allows what a role of the workspace says, until it changes', async () => {
+    const { ids, workspace, project } = await fixture();
+    const { runForWorkspace } = createPluginServers(db, ids.owner);
+    const save = (input: object) =>
+      runForWorkspace(workspace.id, permissionsServer.id, {
+        kind: 'action',
+        name: 'saveRole',
+        input,
+      });
+    const role = {
+      name: 'Writer',
+      startsWith: 'nothing' as const,
+      except: ['editor.editPages'],
+    };
+    const id = await createRole(db, ids.owner, workspace.id, role);
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const addPage = () =>
+      createPages(db, ids.viewer).createPage(
+        project.id,
+        project.id,
+        crypto.randomUUID().slice(0, 8),
+      );
+    await expect(addPage()).rejects.toMatchObject({ code: 'access_denied' });
+    await owner.changeRole(project.id, ids.viewer, id);
+    await addPage();
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: ids.viewer, role: id }),
+    );
+    const [listed] = await createManagement(db, ids.viewer).listApplications();
+    expect(listed?.actions).toEqual(
+      expect.arrayContaining(['workspace.viewProject', 'editor.editPages']),
+    );
+    expect(listed?.actions).toHaveLength(2);
+
+    // It counts at once for everyone who has it.
+    await save({ ...role, id, except: ['theme.edit'] });
+    await expect(addPage()).rejects.toMatchObject({ code: 'access_denied' });
+    await save({ ...role, id, startsWith: 'everything' });
+    await expect(addPage()).rejects.toMatchObject({ code: 'access_denied' });
+    await createThemes(db, ids.viewer).saveTheme(project.id, 1, starterTheme());
+    // No role gives someone what belongs to the owner.
+    await expect(
+      createProjects(db, ids.viewer).addPart(project.id, { kind: 'mobile' }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    // Without the role, they can't even open the project.
+    await runForWorkspace(workspace.id, permissionsServer.id, {
+      kind: 'action',
+      name: 'deleteRole',
+      input: { id },
+    });
+    await expect(
+      createThemes(db, ids.viewer).getTheme(project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(await createManagement(db, ids.viewer).listApplications()).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the roles of a workspace to its owner, and to that workspace', async () => {
+    const { ids, workspace } = await fixture();
+    const other = await fixture();
+    const role = {
+      name: 'Everything',
+      startsWith: 'everything' as const,
+      except: [],
+    };
+    const id = await createRole(db, ids.owner, workspace.id, role);
+
+    for (const actorId of [ids.designer, other.ids.owner]) {
+      await expect(
+        createRole(db, actorId, workspace.id, { ...role, name: 'Mine' }),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
+
+    // In another workspace it is no role, and lets nobody in.
+    await createSharing(db, {
+      id: other.ids.owner,
+      email: `${other.ids.owner}@example.test`,
+    }).changeRole(other.project.id, other.ids.designer, id);
+    await expect(
+      createThemes(db, other.ids.designer).getTheme(other.project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      createPluginServers(db, other.ids.owner).runForWorkspace(
+        other.workspace.id,
+        permissionsServer.id,
+        { kind: 'action', name: 'saveRole', input: { ...role, id } },
+      ),
+    ).rejects.toMatchObject({ code: 'plugin_refused' });
+  });
+
+  it('says why a role can’t have a name that is taken', async () => {
+    const { ids, workspace } = await fixture();
+
+    await expect(
+      createRole(db, ids.owner, workspace.id, {
+        name: 'designer',
+        startsWith: 'nothing',
+        except: [],
+      }),
+    ).rejects.toMatchObject({
+      code: 'plugin_refused',
+      message: 'There is already a role with this name. Choose another one.',
+    });
   });
 
   it('refuses to change the role of someone the project is not shared with', async () => {

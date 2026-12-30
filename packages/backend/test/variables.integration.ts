@@ -8,7 +8,6 @@ import {
   user,
 } from '@texivora/database/schema';
 import type {
-  ProjectRole,
   Variable,
   VariableSource,
   VariablesDocument,
@@ -123,7 +122,7 @@ async function fixture() {
   );
   const own = await project(ids, 'Blog');
   const other = await project(ids, 'Elsewhere');
-  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  const roles = ['designer', 'editor', 'viewer'] as const;
   await db.insert(applicationGrants).values(
     roles.map((role) => ({
       applicationId: own.id,

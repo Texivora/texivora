@@ -20,6 +20,11 @@ const contentDrop = [
 ];
 
 export const coverage = {
+  'access.spec.ts': [
+    'plugins/permissions/**',
+    'apps/studio/src/routes/_studio/applications/-components/person-role.tsx',
+    'apps/studio/src/routes/_studio/workspaces/-components/plugin-settings.tsx',
+  ],
   'update-notice.spec.ts': [
     'plugins/core/src/react.tsx',
     'plugins/studio/**',

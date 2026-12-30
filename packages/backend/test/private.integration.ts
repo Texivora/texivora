@@ -389,6 +389,7 @@ const memberCalls = {
       operations.invitations.create({
         applicationId: id,
         email: 'client@example.test',
+        role: 'viewer',
       }),
     accept: () => operations.invitations.accept({ token: id }),
   },
@@ -494,6 +495,12 @@ const memberCalls = {
     list: () => operations.plugins.list({ projectId: id }),
     find: () => operations.plugins.find({ projectId: id }),
     add: () => operations.plugins.add({ projectId: id, pluginId: id }),
+    runForWorkspace: () =>
+      operations.plugins.runForWorkspace({
+        workspaceId: id,
+        pluginId: id,
+        request: { kind: 'query', name: 'list' },
+      }),
     run: () =>
       operations.plugins.run({
         projectId: id,

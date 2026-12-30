@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -38,10 +38,13 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
 /** What belongs to the whole project, and the releases of its Web apps. */
 export function ResourcesMenu({ project }: { project: Project }) {
-  // Only people who work on pages see releases.
-  const apps = roleAllows(project.role, 'workspace.publishSite')
-    ? openWebApps(project.parts)
-    : [];
+  const canPublish = allowsActions(project.actions, 'workspace.publishSite');
+  const canRedirect = allowsActions(project.actions, 'workspace.editRedirects');
+  const apps = canPublish || canRedirect ? openWebApps(project.parts) : [];
+  // Releases lead on to redirects, for who can see both.
+  const site = canPublish
+    ? ({ kind: 'releases', label: 'Releases' } as const)
+    : ({ kind: 'redirects', label: 'Redirects' } as const);
   const { partId } = useParams({ strict: false });
   const proposals = useThemeProposals(project.id);
   const [open, setOpen] = useState(false);
@@ -146,20 +149,20 @@ export function ResourcesMenu({ project }: { project: Project }) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               {apps.length > 1 && (
-                <DropdownMenuLabel>Releases</DropdownMenuLabel>
+                <DropdownMenuLabel>{site.label}</DropdownMenuLabel>
               )}
               {apps.map((app) => (
                 <ContextMenu key={app.id}>
                   <ContextMenuTrigger asChild>
                     <DropdownMenuItem asChild className='cursor-pointer'>
                       <Link
-                        to='/projects/$projectId/apps/$partId/releases'
+                        to={`/projects/$projectId/apps/$partId/${site.kind}`}
                         params={{ projectId: project.id, partId: app.id }}
                         activeProps={{ className: 'bg-accent' }}
                       >
                         <History />
                         <span className='truncate'>
-                          {apps.length > 1 ? app.name : 'Releases'}
+                          {apps.length > 1 ? app.name : site.label}
                         </span>
                         {apps.length > 1 && app.id === partId && (
                           <Badge variant='secondary' className='ml-auto'>
@@ -171,14 +174,16 @@ export function ResourcesMenu({ project }: { project: Project }) {
                   </ContextMenuTrigger>
                   <ContextMenuContent>
                     <NewTabItem
-                      href={`/projects/${project.id}/apps/${app.id}/releases`}
+                      href={`/projects/${project.id}/apps/${app.id}/${site.kind}`}
                       onSelect={close}
                     />
-                    <SplitItem
-                      projectId={project.id}
-                      pane={{ kind: 'releases', part: app.id }}
-                      onSelect={close}
-                    />
+                    {site.kind === 'releases' && (
+                      <SplitItem
+                        projectId={project.id}
+                        pane={{ kind: site.kind, part: app.id }}
+                        onSelect={close}
+                      />
+                    )}
                   </ContextMenuContent>
                 </ContextMenu>
               ))}

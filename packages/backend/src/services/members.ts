@@ -12,7 +12,7 @@ import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
-import { grantRoleSql, ownsWorkspace } from './ownership';
+import { ownsWorkspace, storedRole } from './ownership';
 import { Workspaces } from './workspaces';
 
 const makeMembers = Effect.gen(function* () {
@@ -38,7 +38,10 @@ const makeMembers = Effect.gen(function* () {
             userId: applicationGrants.userId,
             id: applications.id,
             name: applications.name,
-            role: grantRoleSql(sql`${applicationGrants.role}`),
+            role: storedRole(
+              sql`${applicationGrants.role}`,
+              sql`${applicationGrants.roleId}`,
+            ),
           })
           .from(applicationGrants)
           .innerJoin(

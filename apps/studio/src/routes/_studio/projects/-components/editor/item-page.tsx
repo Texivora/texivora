@@ -12,6 +12,7 @@ import { useId } from 'react';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useCollectionSamples } from '../../-hooks/collection-samples';
 import { useCollections } from '../../-hooks/collections';
+import { useProjectPermission } from '../../-hooks/project-access';
 import { useSaveVariables, useVariables } from '../../-hooks/variables';
 import {
   currentItemSource,
@@ -47,6 +48,7 @@ export function ItemPageControls({
   const collections = useCollections();
   const { document } = useVariables();
   const saveVariables = useSaveVariables();
+  const canEditData = useProjectPermission('editor.editData');
   const collection = collections.find(({ id }) => id === itemsOf);
   const samples = useCollectionSamples(collection);
   const current =
@@ -104,7 +106,8 @@ export function ItemPageControls({
     }));
   }
 
-  if (collections.length === 0 && !itemsOf) {
+  // Its item comes from a variable, which this makes and changes.
+  if (!canEditData || (collections.length === 0 && !itemsOf)) {
     return null;
   }
 

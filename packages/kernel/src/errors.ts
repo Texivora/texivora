@@ -525,6 +525,14 @@ export class WorkspacePluginError extends createPlatformError({
     }
   }) {}
 
+/** A plugin refused something, and says why to who asked for it. */
+export class PluginRefusedError extends createPlatformError({
+  code: 'plugin_refused',
+  status: 422,
+})
+  .defineContext(z.object({ reason: z.string() }))
+  .implement(({ reason }) => reason) {}
+
 /** A page shows an icon that no pack installed in the project has. */
 export class IconMissingError extends createPlatformError({
   code: 'icon_missing',

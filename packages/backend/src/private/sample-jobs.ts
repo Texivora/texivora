@@ -17,7 +17,7 @@ import { Applications } from '../services/applications';
 import { Collections } from '../services/collections';
 import { Database } from '../services/database';
 import { SampleJobControl, syncSampleControl } from '../services/job-control';
-import { hasProjectPermission } from '../services/ownership';
+import { isInProject } from '../services/ownership';
 import { SampleRateLimit } from '../services/sample-rate-limit';
 import { type BackendEnvironment, createServices } from './services';
 
@@ -92,22 +92,19 @@ export async function runSampleJobBatch(
       return yield* Effect.fail(new CollectionConflictError(undefined));
     }
 
-    yield* database.commit(
-      hasProjectPermission(job.actorId, job.projectId, 'editor.editData'),
-      [
-        database.db
-          .update(backgroundJobs)
-          .set({ status: 'running', updatedAt: Date.now() })
-          .where(
-            and(
-              eq(backgroundJobs.id, id),
-              ...(index === undefined
-                ? [eq(backgroundJobs.completed, offset)]
-                : []),
-            ),
+    yield* database.commit(isInProject(job.actorId, job.projectId), [
+      database.db
+        .update(backgroundJobs)
+        .set({ status: 'running', updatedAt: Date.now() })
+        .where(
+          and(
+            eq(backgroundJobs.id, id),
+            ...(index === undefined
+              ? [eq(backgroundJobs.completed, offset)]
+              : []),
           ),
-      ],
-    );
+        ),
+    ]);
     yield* collections.addSampleItems(
       job.projectId,
       job.partId,

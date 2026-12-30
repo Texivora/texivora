@@ -26,6 +26,7 @@ import type {
   PayloadTooLargeError,
   PluginActionMissingError,
   PluginInUseError,
+  PluginRefusedError,
   PublishedDataError,
   ReleaseCollectionMissingError,
   RevisionConflictError,
@@ -138,6 +139,7 @@ export type BackendError =
   | PageEditError
   | PayloadTooLargeError
   | PluginInUseError
+  | PluginRefusedError
   | RevisionConflictError
   | ScreenshotError
   | SiteDomainError

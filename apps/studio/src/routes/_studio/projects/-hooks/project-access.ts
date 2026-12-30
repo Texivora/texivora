@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { type RequiredActions, roleAllows } from '@texivora/kernel';
+import { allowsActions, type RequiredActions } from '@texivora/kernel';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -30,5 +30,5 @@ export function useWorkspaceProjects() {
 export function useProjectPermission(actions: RequiredActions) {
   const project = useOpenProject();
 
-  return project ? roleAllows(project.role, actions) : false;
+  return project ? allowsActions(project.actions, actions) : false;
 }

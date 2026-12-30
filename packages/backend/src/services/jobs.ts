@@ -12,11 +12,12 @@ import { z } from 'zod';
 import { ConfigurationError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Collections } from './collections';
 import { Database } from './database';
 import { Execution } from './execution';
 import { syncSampleControl } from './job-control';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { sampleRequestWait } from './provider-budget';
 
 export const sampleJobInput = z
@@ -42,6 +43,7 @@ function makeJobs(workflow?: SampleWorkflow) {
   return Effect.gen(function* () {
     const database = yield* Database;
     const applicationsService = yield* Applications;
+    const checkpoint = yield* Checkpoint;
     const collections = yield* Collections;
     const execution = yield* Execution;
     const { db } = database;
@@ -78,11 +80,7 @@ function makeJobs(workflow?: SampleWorkflow) {
       }
 
       if (!existing) {
-        const allowed = hasProjectPermission(
-          actor.id,
-          input.projectId,
-          'editor.editData',
-        );
+        const allowed = isInProject(actor.id, input.projectId);
         yield* database.commit(
           sql`${allowed} AND NOT EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id}) AND EXISTS (SELECT 1 FROM project_collections c JOIN project_parts p ON p.id = c.part_id WHERE c.id = ${input.collectionId} AND c.application_id = ${input.projectId} AND c.part_id = ${input.partId} AND c.revision = ${collection.revision} AND c.deleted_at IS NULL AND p.archived_at IS NULL)`,
           [
@@ -154,7 +152,7 @@ function makeJobs(workflow?: SampleWorkflow) {
           : input.action === 'stop'
             ? 'stopped'
             : 'active';
-      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'editor.editData')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`AND (status IN ('completed', 'failed') OR command = 'stopped')` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
+      const allowed = sql`${isInProject(actor.id, job.projectId)} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`AND (status IN ('completed', 'failed') OR command = 'stopped')` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
       yield* database.commit(allowed, [
         db
           .update(backgroundJobs)
@@ -187,7 +185,8 @@ function makeJobs(workflow?: SampleWorkflow) {
     const list = Effect.fnUntraced(function* () {
       const actor = yield* Actor;
 
-      const notifications = yield* database.query(() =>
+      const access = yield* checkpoint.listAccess();
+      const jobs = yield* database.query(() =>
         db
           .select({
             id: backgroundJobs.id,
@@ -231,14 +230,12 @@ function makeJobs(workflow?: SampleWorkflow) {
             and(
               eq(backgroundJobs.actorId, actor.id),
               sql`((${backgroundJobs.status} IN ('queued', 'running') AND ${backgroundJobs.command} <> 'stopped') OR ${backgroundJobs.id} IN (SELECT id FROM background_jobs WHERE actor_id = ${actor.id} AND (status IN ('completed', 'failed') OR command = 'stopped') ORDER BY created_at DESC, id DESC LIMIT 100))`,
-              hasProjectPermission(
-                actor.id,
-                sql`background_jobs.project_id`,
-                'editor.editData',
-              ),
             ),
           )
           .orderBy(desc(backgroundJobs.createdAt)),
+      );
+      const notifications = jobs.filter(({ projectId }) =>
+        access.get(projectId)?.can('editor.editData'),
       );
       const waiting = notifications.some(
         (job) => job.status === 'queued' || job.status === 'running',

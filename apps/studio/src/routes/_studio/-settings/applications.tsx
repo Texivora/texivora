@@ -109,6 +109,7 @@ export function ApplicationDetailSettings() {
         </SettingsTitle>
         <SharingPanel
           key={application.id}
+          workspaceId={application.workspaceId}
           applicationId={application.id}
           embedded
         />

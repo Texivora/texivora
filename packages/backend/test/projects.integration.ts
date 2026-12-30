@@ -140,7 +140,7 @@ it('migrates existing application identities and grants without rebuilding table
   ]);
   expect(
     notePage.parse(
-      await createPluginServers(db, clientId).run(legacyId, server.id, {
+      await createPluginServers(db, ownerId).run(legacyId, server.id, {
         kind: 'query',
         name: 'list',
         input: { limit: 20 },
@@ -408,7 +408,7 @@ it('saves where links open for owned workspaces and projects, with an audit reco
     linkTarget: null,
     workspaceLinkTarget: 'new',
     // Migration 0020 turned the legacy client grant into a viewer.
-    role: 'viewer',
+    actions: ['workspace.viewProject'],
   });
   expect(
     (await createManagement(db, clientId).listWorkspaces()).map(

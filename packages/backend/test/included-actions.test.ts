@@ -13,7 +13,7 @@ it('lists what a plugin keeps to itself, by the name that the checkpoint asks', 
   expect(includedActions).toContainEqual({
     name: 'notes.create',
     label: 'Write notes',
-    kind: 'action',
     plugin: 'Notes',
+    isInternal: false,
   });
 });

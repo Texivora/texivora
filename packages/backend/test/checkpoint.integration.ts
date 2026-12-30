@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { checkedPerson, core, rule } from '@texivora/core-plugin';
+import { checkedPerson, core, projectAccess } from '@texivora/core-plugin';
 import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
@@ -9,10 +9,11 @@ import {
   workspaces,
 } from '@texivora/database/schema';
 import { server as notesServer } from '@texivora/notes-plugin/server';
-import { notes } from '@texivora/notes-plugin/tables';
+import { server as permissionsServer } from '@texivora/permissions-plugin/server';
 import { definePlugin, defineServer } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
 import { eq, sql } from 'drizzle-orm';
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -43,7 +44,13 @@ let meanwhile: () => Promise<unknown> = async () => undefined;
 
 const refusal = z.object({ action: z.string() });
 
-/** Decides what people can't do. It keeps that as notes, to need no table. */
+const refusals = sqliteTable('test_refusals', {
+  id: text().primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  title: text().notNull(),
+});
+
+/** Decides what people can't do, besides what their roles say. */
 const guard = definePlugin({
   type: 'feature',
   name: 'Guard',
@@ -52,7 +59,7 @@ const guard = definePlugin({
     refusedTo: {
       label: 'See what someone can’t do',
       input: checkedPerson,
-      output: z.array(rule),
+      output: z.array(projectAccess),
     },
   },
   actions: {
@@ -68,33 +75,29 @@ const guardServer: IncludedServer = {
   id: includedPlugins[0]!.id,
   name: 'guard',
   plugin: guard,
-  tables: { refusals: notes },
+  tables: { refusals },
   server: defineServer(guard, {
-    tables: { refusals: fromDrizzle(notes) },
+    tables: { refusals: fromDrizzle(refusals) },
     queries: {
-      refusedTo: async ({ tables }) => {
-        const found = await tables.refusals.find({
-          orderBy: 'createdAt',
-          limit: 100,
-        });
+      refusedTo: async ({ tables }, { grants }) => {
+        const found = await tables.refusals.find({ limit: 100 });
         await meanwhile();
 
-        return found.map(({ title }) => ({
-          action: title,
-          allows: false as const,
+        return grants.map(({ projectId }) => ({
+          projectId,
+          startsWith: 'everything' as const,
+          except: found.map(({ title }) => title),
         }));
       },
     },
     actions: {
       refuse: async ({ commit }, { action }) => {
-        await commit((tables) => [
-          tables.refusals.insert({ title: action, body: '', createdAt: 1 }),
-        ]);
+        await commit((tables) => [tables.refusals.insert({ title: action })]);
       },
     },
   }),
 };
-const servers = [notesServer, guardServer];
+const servers = [permissionsServer, notesServer, guardServer];
 
 beforeAll(async () => {
   const directory = new URL('../../database/d1-migrations/', import.meta.url);
@@ -111,6 +114,10 @@ beforeAll(async () => {
       await binding.prepare(statement).run();
     }
   }
+
+  await db.run(
+    sql`CREATE TABLE test_refusals (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, title TEXT NOT NULL)`,
+  );
 });
 
 afterAll(async () => {
@@ -121,7 +128,9 @@ afterAll(async () => {
   }
 });
 
-async function fixture(installed = servers) {
+async function fixture(
+  installed: IncludedServer[] = [notesServer, guardServer],
+) {
   meanwhile = async () => undefined;
   const ownerId = crypto.randomUUID();
   const designerId = crypto.randomUUID();
@@ -147,15 +156,17 @@ async function fixture(installed = servers) {
     userId: designerId,
     role: 'designer',
   });
-  await db.insert(workspaceInstallations).values(
-    installed.map(({ id }) => ({
+
+  for (const { id } of installed) {
+    await db.insert(workspaceInstallations).values({
       id: crypto.randomUUID(),
       workspaceId,
       pluginId: id,
       releaseVersion: '0.0.0',
       artifactDigest: 'texivora:0.0.0',
-    })),
-  );
+    });
+  }
+
   const parts = await db.all<{ id: string; kind: string }>(
     sql`SELECT id, kind FROM project_parts WHERE application_id = ${project.id}`,
   );
@@ -233,6 +244,14 @@ it('lets only the owner in when the plugin can’t answer', async () => {
   await f.addPage(f.ownerId);
 });
 
+it('lets only the owner in when nothing decides', async () => {
+  const f = await fixture([]);
+  await expect(f.addPage(f.designerId, db, [])).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+  await f.addPage(f.ownerId, db, []);
+});
+
 it('ignores the plugin once the workspace no longer has it', async () => {
   const f = await fixture();
   await f.refuse('editor.editPages');
@@ -245,13 +264,19 @@ it('ignores the plugin once the workspace no longer has it', async () => {
 it('stops a write when a plugin that decides is added after it was checked', async () => {
   const f = await fixture([notesServer]);
   const plugins = createPlugins(db, f.ownerId, undefined, servers);
-  // Adds it between the check of a request and its write.
+  let batches = 0;
+  // Adds it between the check of a request, which is its first batch, and its
+  // write.
   const late = createDatabase(
     new Proxy(binding, {
       get: (target, key) =>
         key === 'batch'
           ? async (statements: D1PreparedStatement[]) => {
-              await plugins.installForWorkspace(f.projectId, guardServer.id);
+              batches += 1;
+
+              if (batches === 2) {
+                await plugins.installForWorkspace(f.projectId, guardServer.id);
+              }
 
               return target.batch(statements);
             }
@@ -265,9 +290,9 @@ it('stops a write when a plugin that decides is added after it was checked', asy
 
   // A later version of the backend that lacks it doesn't let everyone in.
   await expect(
-    f.addPage(f.designerId, db, [notesServer]),
+    f.addPage(f.designerId, db, [permissionsServer, notesServer]),
   ).rejects.toMatchObject({ code: 'access_denied' });
-  await f.addPage(f.ownerId, db, [notesServer]);
+  await f.addPage(f.ownerId, db, [permissionsServer, notesServer]);
 });
 
 it('shows no drafts of live items to who can design but not edit items', async () => {

@@ -6,7 +6,7 @@ import {
   projectParts,
   user,
 } from '@texivora/database/schema';
-import type { ItemEnvironment, ProjectRole } from '@texivora/kernel';
+import type { ItemEnvironment } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -76,7 +76,7 @@ async function fixture() {
     workspace.id,
     { name: 'Blog', description: '', start: 'web-app-with-backend' },
   );
-  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  const roles = ['designer', 'editor', 'viewer'] as const;
   await db.insert(applicationGrants).values(
     roles.map((role) => ({
       applicationId: project.id,

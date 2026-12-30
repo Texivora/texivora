@@ -50,7 +50,7 @@ function ProjectGrid() {
                 className='size-10'
               />
               <Badge variant='secondary'>
-                {project.role === 'owner' ? 'Managed' : 'Shared with you'}
+                {project.isOwner ? 'Managed' : 'Shared with you'}
               </Badge>
             </div>
             <CardTitle>

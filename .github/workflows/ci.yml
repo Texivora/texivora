@@ -93,6 +93,8 @@ jobs:
           PACKAGES: ${{ needs.affected.outputs.packages }}
           # Unit tests run only when they import a changed file.
           CHANGED_SINCE: ${{ fromJSON(needs.affected.outputs.since) }}
+          # The versions of plugins on main are compared with these.
+          PREVIOUS_MAIN: ${{ github.event.before }}
           VITE_STUDIO_URL: http://localhost:3100
           VITE_WEBSITE_URL: http://localhost:3101
         run: pnpm ci:check

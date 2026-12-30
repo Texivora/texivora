@@ -19,7 +19,14 @@ import { define } from './define';
 const projectInput = z.object({ projectId: z.uuid() }).strict();
 const installInput = projectInput.extend({ pluginId: z.uuid() });
 /** The plugin checks its own request, since only it knows what it takes. */
-const runInput = installInput.extend({ request: z.unknown() });
+const runInput = projectInput.extend({
+  /** The name of one that every workspace has. */
+  pluginId: z.string().min(1).max(100),
+  request: z.unknown(),
+});
+const workspaceRunInput = runInput
+  .omit({ projectId: true })
+  .extend({ workspaceId: z.uuid() });
 const findInput = projectInput.extend({
   search: z.string().trim().max(60).optional(),
   icon: z.string().trim().min(1).max(60).optional(),
@@ -62,6 +69,14 @@ export const plugins = {
     .input(runInput)
     .run(({ projectId, pluginId, request }) =>
       PluginServers.use((service) => service.run(projectId, pluginId, request)),
+    ),
+  runForWorkspace: define
+    .member('plugin.run_for_workspace')
+    .input(workspaceRunInput)
+    .run(({ workspaceId, pluginId, request }) =>
+      PluginServers.use((service) =>
+        service.runForWorkspace(workspaceId, pluginId, request),
+      ),
     ),
   installForWorkspace: define
     .member('workspace_plugin.install')

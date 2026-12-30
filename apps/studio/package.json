@@ -67,6 +67,7 @@
     "@texivora/plugin-sdk-react": "0.5.0",
     "@texivora/queries": "workspace:*",
     "@texivora/studio-plugin": "workspace:*",
+    "@texivora/workspace-plugin": "workspace:*",
     "@texivora/theme-import": "workspace:*",
     "@texivora/ui": "workspace:*",
     "@uiw/react-codemirror": "^4.25.14",

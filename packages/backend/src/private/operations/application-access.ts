@@ -1,4 +1,4 @@
-import { projectRole } from '@texivora/kernel';
+import { roleId } from '@texivora/core-plugin';
 import { z } from 'zod';
 import { Sharing } from '../../services/sharing';
 import { define } from './define';
@@ -14,7 +14,7 @@ const revokeInput = z
 const roleInput = z.object({
   applicationId: z.string().min(1),
   userId: z.string().min(1),
-  role: projectRole,
+  role: roleId,
 });
 
 export const applicationAccess = {

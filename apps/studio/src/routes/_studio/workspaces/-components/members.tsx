@@ -16,14 +16,15 @@ import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { cn } from '@texivora/ui/lib/utils';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import {
   listWorkspaceMembers,
   removeWorkspaceMember,
 } from '../../../../server/functions';
+import { WorkspacePlugins } from '../../-components/plugins/studio-plugins';
 import { useSettingsWorkspace } from '../../-settings/use-settings';
 import { notify } from '../../-utils/notify';
-import { projectRoles } from '../../applications/-components/roles';
+import { PersonRoleName } from '../../applications/-components/person-role';
 
 type Member = Awaited<ReturnType<typeof listWorkspaceMembers>>[number];
 
@@ -35,7 +36,13 @@ function membersQueryOptions(workspaceId: string) {
 }
 
 /** What a member can open, such as `Shop (Designer), Blog (Viewer)`. */
-function describeAccess({ isOwner, projects }: Member) {
+function MemberAccess({
+  workspaceId,
+  member: { isOwner, projects },
+}: {
+  workspaceId: string;
+  member: Member;
+}) {
   if (isOwner) {
     return 'Can do everything in this workspace.';
   }
@@ -44,9 +51,12 @@ function describeAccess({ isOwner, projects }: Member) {
     return 'No projects shared.';
   }
 
-  return projects
-    .map(({ name, role }) => `${name} (${projectRoles[role].label})`)
-    .join(', ');
+  return projects.map(({ id, name, role }, index) => (
+    <Fragment key={id}>
+      {index > 0 && ', '}
+      {name} (<PersonRoleName workspaceId={workspaceId} role={role} />)
+    </Fragment>
+  ));
 }
 
 function MemberRow({ children }: { children: ReactNode }) {
@@ -163,25 +173,27 @@ export function WorkspaceMembers() {
       {members.isPending ? (
         <MembersSkeleton />
       ) : (
-        <ul className='divide-y'>
-          {members.data.map((member) => (
-            <MemberRow key={member.id}>
-              <div className='min-w-0'>
-                <p className='truncate text-sm'>{member.email}</p>
-                <p className='text-xs text-muted-foreground'>
-                  {describeAccess(member)}
-                </p>
-              </div>
-              <div className='flex sm:justify-end'>
-                {member.isOwner ? (
-                  <Badge variant='secondary'>Owner</Badge>
-                ) : (
-                  <RemoveMember member={member} />
-                )}
-              </div>
-            </MemberRow>
-          ))}
-        </ul>
+        <WorkspacePlugins workspaceId={workspace.id}>
+          <ul className='divide-y'>
+            {members.data.map((member) => (
+              <MemberRow key={member.id}>
+                <div className='min-w-0'>
+                  <p className='truncate text-sm'>{member.email}</p>
+                  <div className='text-xs text-muted-foreground'>
+                    <MemberAccess workspaceId={workspace.id} member={member} />
+                  </div>
+                </div>
+                <div className='flex sm:justify-end'>
+                  {member.isOwner ? (
+                    <Badge variant='secondary'>Owner</Badge>
+                  ) : (
+                    <RemoveMember member={member} />
+                  )}
+                </div>
+              </MemberRow>
+            ))}
+          </ul>
+        </WorkspacePlugins>
       )}
     </SettingsGroup>
   );

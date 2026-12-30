@@ -15,7 +15,7 @@ import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import { createManagement, createPluginServers } from './helpers';
+import { createManagement, createPluginServers, createRole } from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -161,10 +161,22 @@ it('persists validated notes, isolates projects, and correlates audit records', 
   ).toBe(true);
 });
 
-it('allows current clients to read only and enforces revocation and tenant isolation', async () => {
+it('goes by the role of a person, and enforces revocation and tenant isolation', async () => {
   const f = await fixture();
   await f.execute(createRequest());
   const client = createPluginServers(db, f.clientId);
+  await expect(
+    client.run(f.application.id, server.id, listRequest),
+  ).rejects.toThrow();
+  const reader = await createRole(db, f.ownerId, f.application.workspaceId, {
+    name: 'Reader',
+    startsWith: 'nothing',
+    except: ['notes.list'],
+  });
+  await db
+    .update(applicationGrants)
+    .set({ roleId: reader })
+    .where(eq(applicationGrants.userId, f.clientId));
   expect(
     notePage.parse(await client.run(f.application.id, server.id, listRequest))
       .items,

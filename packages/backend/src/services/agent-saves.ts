@@ -10,9 +10,9 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { Actor } from './actor';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
-import { hasProjectPermission } from './ownership';
 
 /**
  * How long someone can see what an agent saved by itself. After that it is
@@ -72,11 +72,13 @@ export function recordSave(
 /** What agents saved by themselves, for the person they work for. */
 const makeAgentSaves = Effect.gen(function* () {
   const { db, query, commit } = yield* Database;
+  const checkpoint = yield* Checkpoint;
   const execution = yield* Execution;
 
   /** In any project they can still design in, the newest first. */
   const list = Effect.fnUntraced(function* () {
     const actor = yield* Actor;
+    const access = yield* checkpoint.listAccess();
     const rows = yield* query(() =>
       db
         .select({
@@ -100,23 +102,20 @@ const makeAgentSaves = Effect.gen(function* () {
           and(
             eq(agentSaves.ownerId, actor.id),
             gt(agentSaves.createdAt, new Date(Date.now() - lifetime)),
-            hasProjectPermission(
-              actor.id,
-              sql`${applications.id}`,
-              'editor.editPages',
-            ),
           ),
         )
         .orderBy(desc(agentSaves.createdAt), desc(sql`${agentSaves}.rowid`))
         .limit(listed),
     );
 
-    return rows.map(({ agentId, parts, createdAt, ...row }) => ({
-      ...row,
-      agent: findApprovedAgent(agentId)?.name ?? agentId,
-      parts: partNames.parse(JSON.parse(parts)),
-      createdAt: createdAt.getTime(),
-    }));
+    return rows
+      .filter(({ projectId }) => access.get(projectId)?.can('editor.editPages'))
+      .map(({ agentId, parts, createdAt, ...row }) => ({
+        ...row,
+        agent: findApprovedAgent(agentId)?.name ?? agentId,
+        parts: partNames.parse(JSON.parse(parts)),
+        createdAt: createdAt.getTime(),
+      }));
   });
 
   /** Takes one off the list, when the person asks for it. */

@@ -16,17 +16,15 @@ export {
   linkTarget,
 } from './appearance';
 export {
-  type ApplicationAccess,
-  authorizeApplication,
+  allowsActions,
+  canDo,
   draftActions,
-  type ProjectAccessRole,
+  type NeededActions,
+  ownerActions,
   type ProjectAction,
-  type ProjectRole,
+  pageReaders,
   projectAction,
-  projectRole,
   type RequiredActions,
-  roleAllows,
-  rolesWith,
 } from './authorization';
 export {
   autofilledValues,
@@ -153,6 +151,7 @@ export {
   PlatformError,
   PluginActionMissingError,
   PluginInUseError,
+  PluginRefusedError,
   PublishConflictError,
   PublishedDataError,
   ReleaseCollectionMissingError,

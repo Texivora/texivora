@@ -30,6 +30,7 @@ import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { useProjectPermission } from '../../../-hooks/project-access';
 import { useSaveVariables } from '../../../-hooks/variables';
 import {
   fillCopy,
@@ -68,6 +69,7 @@ export function CopyFill({
   const source = usePageSource();
   const variables = useLinkableVariables();
   const collections = useCollections();
+  const canEditData = useProjectPermission('editor.editData');
   const page = useEditedPage();
   const saveVariables = useSaveVariables();
   const { document: components } = useComponents();
@@ -188,7 +190,7 @@ export function CopyFill({
           {fill && !variable && (
             <SelectItem value={fill.variable}>Missing variable</SelectItem>
           )}
-          {collections.length > 0 && (
+          {canEditData && collections.length > 0 && (
             <SelectGroup>
               <SelectLabel>Collections</SelectLabel>
               {collections.map((item) => (
@@ -212,7 +214,7 @@ export function CopyFill({
       </Select>
       {fill && variable && (
         <>
-          {variable.variable.source.type === 'query' && (
+          {canEditData && variable.variable.source.type === 'query' && (
             <Button asChild size='sm' variant='outline' onClick={onClose}>
               <Link
                 to='.'

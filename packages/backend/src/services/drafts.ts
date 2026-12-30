@@ -8,7 +8,9 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  draftActions,
   projectTheme,
+  type RequiredActions,
   ThemeProposalError,
 } from '@texivora/kernel';
 import {
@@ -19,6 +21,7 @@ import {
 } from '@texivora/theme-import/proposal';
 import { and, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
 import {
   agentAddress,
   agentSetups,
@@ -29,6 +32,7 @@ import { Config } from '../config/config';
 import { Actor } from './actor';
 import { type Applying, readAgentAccess } from './agent-access';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import {
   draftChangedAt,
@@ -39,8 +43,15 @@ import {
 } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { Themes } from './themes';
+
+/** What someone has to be able to do to open each kind of draft. */
+const openedBy = {
+  app: 'workspace.manageProject',
+  edits: draftActions,
+  theme: 'theme.edit',
+} as const satisfies Record<string, RequiredActions>;
 
 /** How long after its last change an agent is taken to still be at work. */
 const workingFor = 60_000;
@@ -54,6 +65,7 @@ const makeDrafts = Effect.gen(function* () {
   const database = yield* Database;
   const { db, query, commit } = database;
   const applicationsService = yield* Applications;
+  const checkpoint = yield* Checkpoint;
   const themes = yield* Themes;
   const execution = yield* Execution;
   const { BETTER_AUTH_URL } = yield* Config;
@@ -106,7 +118,7 @@ const makeDrafts = Effect.gen(function* () {
     const now = new Date();
 
     yield* commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'theme.edit')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${revision})`,
+      sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${revision})`,
       [
         ...insertDraft(
           db,
@@ -318,6 +330,7 @@ const makeDrafts = Effect.gen(function* () {
   const listWaiting = Effect.fnUntraced(function* () {
     const actor = yield* Actor;
     const now = Date.now();
+    const access = yield* checkpoint.listAccess();
     const rows = yield* query(() =>
       db
         .select({
@@ -351,22 +364,25 @@ const makeDrafts = Effect.gen(function* () {
           and(
             eq(drafts.ownerId, actor.id),
             gt(drafts.expiresAt, new Date(now)),
-            hasProjectPermission(
-              actor.id,
-              sql`${applications.id}`,
-              'theme.edit',
-            ),
           ),
         )
         .orderBy(desc(drafts.createdAt), desc(sql`${drafts}.rowid`)),
     );
 
-    return rows.map(({ agentId, createdAt, expiresAt, change, ...row }) => {
+    const open = rows.flatMap(({ change, ...row }) => {
+      const kind = z.enum(['app', 'edits', 'theme']).parse(change);
+
+      return access.get(row.projectId)?.can(openedBy[kind])
+        ? { ...row, change: kind }
+        : [];
+    });
+
+    return open.map(({ agentId, createdAt, expiresAt, change, ...row }) => {
       const updatedAt = draftChangedAt(expiresAt).getTime();
 
       return {
         ...row,
-        change: change as 'app' | 'edits' | 'theme',
+        change,
         agent: findApprovedAgent(agentId)?.name ?? agentId,
         createdAt: createdAt.getTime(),
         updatedAt,
@@ -404,7 +420,7 @@ const makeDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new ThemeProposalError({ reason: 'missing' }));
     }
 
-    yield* commit(hasProjectPermission(actor.id, projectId, 'theme.edit'), [
+    yield* commit(isInProject(actor.id, projectId), [
       db.delete(drafts).where(theme),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import { loadStudioData } from '../../../../-utils/queries';
 import { pagesQueryOptions } from '../../../-utils/pages';
 import { redirectsQueryOptions } from '../../../-utils/redirects';
@@ -16,7 +16,7 @@ export const Route = createFileRoute(
     const { applications } = await loadStudioData(queryClient);
     const project = applications.find(({ id }) => id === projectId);
 
-    if (project && !roleAllows(project.role, 'workspace.editRedirects')) {
+    if (project && !allowsActions(project.actions, 'workspace.editRedirects')) {
       throw redirect({
         to: '/projects/$projectId',
         params: { projectId },

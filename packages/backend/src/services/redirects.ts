@@ -18,7 +18,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 
 /** A redirect as someone entered it, or what is wrong with it. */
 function readRedirect(input: unknown) {
@@ -150,7 +150,7 @@ const makeRedirects = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'workspace.editRedirects')} AND (SELECT count(*) FROM site_redirects WHERE target_id = ${site.id} AND source <> ${redirect.source}) < ${maximumRedirects}`,
+      sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM site_redirects WHERE target_id = ${site.id} AND source <> ${redirect.source}) < ${maximumRedirects}`,
       [
         db
           .insert(siteRedirects)
@@ -178,20 +178,17 @@ const makeRedirects = Effect.gen(function* () {
     );
     const site = yield* requireSite(projectId, partId);
 
-    yield* database.commit(
-      hasProjectPermission(actor.id, projectId, 'workspace.editRedirects'),
-      [
-        db
-          .delete(siteRedirects)
-          .where(
-            and(
-              eq(siteRedirects.targetId, site.id),
-              eq(siteRedirects.source, source),
-            ),
+    yield* database.commit(isInProject(actor.id, projectId), [
+      db
+        .delete(siteRedirects)
+        .where(
+          and(
+            eq(siteRedirects.targetId, site.id),
+            eq(siteRedirects.source, source),
           ),
-        audit(actor.id, project, 'site_redirect.removed'),
-      ],
-    );
+        ),
+      audit(actor.id, project, 'site_redirect.removed'),
+    ]);
   });
 
   return { listRedirects, removeRedirect, saveRedirect };

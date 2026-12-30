@@ -34,11 +34,12 @@ import { StorageError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosavesPending } from './autosaves';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { appPages } from './saved-pages';
 import { SiteData, variableHashes } from './site-data';
 import {
@@ -62,6 +63,7 @@ const maximumCheckedReleases = 100;
 const makeSites = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
+  const checkpoint = yield* Checkpoint;
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
   const images = yield* Storage;
@@ -122,7 +124,7 @@ const makeSites = Effect.gen(function* () {
       project,
       actor,
       target,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, 'workspace.publishSite')} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
+      authorized: sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
     };
   });
 
@@ -173,13 +175,15 @@ const makeSites = Effect.gen(function* () {
         ? target.siteSlug
         : yield* parseInput(siteSlug, input.siteSlug);
 
-    // A new address breaks the links to the old one, so only the owner moves
-    // a site; designers publish it at the address it has.
-    if (target.siteSlug && slug !== target.siteSlug) {
-      yield* applicationsService.requireApplication(
-        projectId,
-        'workspace.setSiteAddress',
-      );
+    // A new address breaks the links to the old one, so moving a site
+    // is something else than publishing it at the address it has.
+    const canMove = yield* checkpoint.allows(
+      projectId,
+      'workspace.setSiteAddress',
+    );
+
+    if (target.siteSlug && slug !== target.siteSlug && !canMove) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     if (yield* slugTaken(slug, target.id)) {
@@ -355,7 +359,7 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${hasProjectPermission(actor.id, projectId, 'workspace.setSiteAddress')} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${canMove ? 1 : 0} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic
@@ -787,7 +791,7 @@ const makeSites = Effect.gen(function* () {
           and(
             eq(projectReleases.applicationId, projectId),
             sql`EXISTS (SELECT 1 FROM json_each(${projectReleases.collections}) WHERE value = ${collectionId})`,
-            hasProjectPermission(actorId, projectId, 'editor.editData'),
+            isInProject(actorId, projectId),
           ),
         )
         .orderBy(

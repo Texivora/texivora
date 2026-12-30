@@ -1,4 +1,4 @@
-import { roleAllows } from '@texivora/kernel';
+import { allowsActions } from '@texivora/kernel';
 import type { listProjects } from '../../../../server/functions';
 import { selectedApp } from './parts';
 import { paneHref } from './split';
@@ -26,8 +26,10 @@ export function appHref(
  * Where a project opens: its first app for who can design it, else its
  * overview. It names the page itself, so opening one follows no redirects.
  */
-export function projectHref(project: Pick<Project, 'id' | 'role' | 'parts'>) {
-  const app = roleAllows(project.role, 'editor.editPages')
+export function projectHref(
+  project: Pick<Project, 'id' | 'actions' | 'parts'>,
+) {
+  const app = allowsActions(project.actions, 'editor.editPages')
     ? selectedApp(project.parts)
     : undefined;
 

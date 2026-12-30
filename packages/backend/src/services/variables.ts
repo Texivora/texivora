@@ -37,7 +37,7 @@ import type { Drafted } from './draft-records';
 import { joinedVariables } from './draft-variables';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 
 /** The kinds of part that have pages, which a scope can name. */
 const appKinds = new Set(['web', 'mobile', 'extension']);
@@ -270,7 +270,7 @@ const makeVariables = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${hasProjectPermission(actor.id, projectId, 'editor.editData')} AND coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        sql`${isInProject(actor.id, projectId)} AND coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
           ...writeVariables(db, {
             projectId,

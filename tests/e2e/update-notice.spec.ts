@@ -68,8 +68,14 @@ test('Studio draws what plugins put in it, and they reach the core', async ({
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   const update = page.getByRole('button', { name: /Refresh to update Studio/ });
-  await update.hover();
-  await expect(page.getByText('Roles are a plugin.')).toBeVisible();
+  // The page behind the settings can draw it again just as the mouse gets there.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await update.hover();
+    await expect(page.getByText('Roles are a plugin.')).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 10000 });
   await page.unroute('**/api/version*');
   await Promise.all([page.waitForEvent('load'), update.click()]);
 });

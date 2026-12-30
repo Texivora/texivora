@@ -73,10 +73,11 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { Context, Effect, Exit, Layer } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 import { Config } from '../config/config';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
 import {
@@ -90,7 +91,7 @@ import {
 } from './field-conversions';
 import { parseInput } from './input';
 import { SampleJobControl } from './job-control';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { blockSampleRequests, reserveSampleRequest } from './provider-budget';
 import { generateSampleValues, sampleGeneration } from './sample-data';
 import { SampleRateLimit } from './sample-rate-limit';
@@ -403,6 +404,7 @@ function itemOrder(
 const makeCollections = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
+  const checkpoint = yield* Checkpoint;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -438,7 +440,7 @@ const makeCollections = Effect.gen(function* () {
     return {
       project,
       actor,
-      authorized: sql`${hasProjectPermission(actor.id, projectId, permission)} AND ${activeBackendPart(projectId, partId)}`,
+      authorized: sql`${isInProject(actor.id, projectId)} AND ${activeBackendPart(projectId, partId)}`,
     };
   });
 
@@ -1049,7 +1051,7 @@ const makeCollections = Effect.gen(function* () {
       current,
       yield* parseInput(collectionFields, input.fields),
     );
-    const withExamples = yield* editsItems(projectId);
+    const withExamples = yield* seesDrafts(projectId, 'live');
 
     return {
       changes: changes.map(({ lost, ...change }) => ({
@@ -1299,11 +1301,15 @@ const makeCollections = Effect.gen(function* () {
     return record;
   });
 
-  // Whether the actor edits items, which decides whether they see drafts.
-  const editsItems = (projectId: string) =>
-    Effect.exit(
-      applicationsService.requireApplication(projectId, 'editor.editItems'),
-    ).pipe(Effect.map(Exit.isSuccess));
+  /** The action that lets someone change items, and so see their drafts. */
+  function draftReaders(environment: ItemEnvironment) {
+    return environment === 'development'
+      ? 'editor.editData'
+      : 'editor.editItems';
+  }
+
+  const seesDrafts = (projectId: string, environment: ItemEnvironment) =>
+    checkpoint.allows(projectId, draftReaders(environment));
 
   const listItems = Effect.fnUntraced(function* (
     projectId: string,
@@ -1319,10 +1325,9 @@ const makeCollections = Effect.gen(function* () {
       environment,
       'workspace.viewProject',
     );
-    const withDrafts = yield* editsItems(projectId);
-    // Checked in the query too, so a role lowered meanwhile hides drafts.
+    const withDrafts = yield* seesDrafts(projectId, environment);
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'editor.editItems')
+      ? sql`1`
       : sql`${collectionItems.published} IS NOT NULL`;
     // Editors search and sort by drafts, viewers by what is published.
     const values = withDrafts
@@ -1455,9 +1460,9 @@ const makeCollections = Effect.gen(function* () {
       environment,
       'workspace.viewProject',
     );
-    const withDrafts = yield* editsItems(projectId);
+    const withDrafts = yield* seesDrafts(projectId, environment);
     const visible = withDrafts
-      ? hasProjectPermission(actor.id, projectId, 'editor.editItems')
+      ? sql`1`
       : sql`${collectionItems.published} IS NOT NULL`;
     const record = yield* findItem(
       collectionId,
@@ -2262,9 +2267,7 @@ const makeCollections = Effect.gen(function* () {
       'editor.editItems',
     );
 
-    const allowed = sql`${authorized} AND ${hasProjectPermission(actor.id, projectId, 'editor.editItems')}`;
-
-    yield* database.commit(allowed, [
+    yield* database.commit(authorized, [
       db
         .update(collectionItems)
         .set({ deletedAt: new Date() })

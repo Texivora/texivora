@@ -24,7 +24,7 @@ import { elementActionsOf } from './element-actions';
 import { Execution } from './execution';
 import { includedPlugins, installedRelease } from './included-plugins';
 import { IncludedServers } from './included-servers';
-import { hasProjectPermission } from './ownership';
+import { isInProject } from './ownership';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import {
@@ -206,7 +206,7 @@ const makePlugins = Effect.gen(function* () {
     );
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'workspace.installPlugins')} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${isInProject(actor.id, projectId)} AND ${installing.allowed} AND ${plugin.isIncluded ? sql`1` : offersPlugin(plugin, projectId)} AND NOT EXISTS (SELECT 1 FROM project_plugins WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -387,7 +387,7 @@ const makePlugins = Effect.gen(function* () {
 
     yield* refuseUsed;
     const removal = database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'workspace.installPlugins')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${pluginInUse(projectId, pluginId)}`,
+      sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${pluginInUse(projectId, pluginId)}`,
       [
         db
           .delete(pluginInstallations)

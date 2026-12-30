@@ -1,53 +1,13 @@
-import type { FeaturePlugin } from '@texivora/plugin-sdk';
-
-/** Something that a person can or can't do. */
-export type IncludedAction = {
-  /** The plugin's folder and its own name for it, such as `notes.create`. */
-  name: string;
-  /** What to call it, such as `Write notes`. */
-  label: string;
-  kind: 'query' | 'action';
-  /** The name of the plugin that it belongs to. */
-  plugin: string;
-};
-
-function isFeature(value: unknown): value is FeaturePlugin {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    value.type === 'feature'
-  );
-}
-
-/** Every query and action of a plugin, whether others can use it or not. */
-function actionsOf(folder: string, plugin: FeaturePlugin): IncludedAction[] {
-  const parts = { query: plugin.queries, action: plugin.actions };
-
-  return (['query', 'action'] as const).flatMap((kind) =>
-    Object.entries(parts[kind] ?? {}).map(([key, { label }]) => ({
-      name: `${folder}.${key}`,
-      label,
-      kind,
-      plugin: plugin.name,
-    })),
-  );
-}
+import { actionsOf, featuresIn } from '@texivora/core-plugin/features';
 
 /**
  * Everything that people can do, from the plugins that come with Texivora. A
  * plugin that adds something changes nothing here, and neither does one that
  * decides who can do it.
  */
-export const includedActions = Object.entries(
+export const includedActions = featuresIn(
   import.meta.glob<Record<string, unknown>>(
     '../../../../plugins/*/src/index.ts',
-    {
-      eager: true,
-    },
+    { eager: true },
   ),
-).flatMap(([path, exported]) =>
-  Object.values(exported)
-    .filter(isFeature)
-    .flatMap((plugin) => actionsOf(path.split('/').at(-3)!, plugin)),
-);
+).flatMap(actionsOf);

@@ -35,7 +35,10 @@ export function SharingDialog() {
           <ResponsiveDialogTitle>Share project</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
-          <SharingPanel applicationId={applicationId} />
+          <SharingPanel
+            workspaceId={selected.id}
+            applicationId={applicationId}
+          />
         </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

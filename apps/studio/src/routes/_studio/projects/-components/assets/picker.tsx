@@ -8,6 +8,7 @@ import {
 } from '@texivora/ui/components/popover';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import type { ComponentProps, ReactNode } from 'react';
+import { useProjectPermission } from '../../-hooks/project-access';
 import {
   assetDragType,
   assetRule,
@@ -63,6 +64,7 @@ export function AssetPicker({
 }) {
   const { projectId } = projectRoute.useParams();
   const assets = useQuery({ ...assetsQueryOptions(projectId), enabled: open });
+  const canUpload = useProjectPermission('editor.editImages');
   const { uploadFiles, pending } = useAssetUpload();
 
   return (
@@ -75,18 +77,20 @@ export function AssetPicker({
       >
         <div className='flex items-center gap-2'>
           <p className='mr-auto text-sm font-semibold'>Images</p>
-          <AssetUploadButton
-            pending={pending}
-            onFiles={(files) =>
-              void uploadFiles(files).then((added) => {
-                const [first] = added;
+          {canUpload && (
+            <AssetUploadButton
+              pending={pending}
+              onFiles={(files) =>
+                void uploadFiles(files).then((added) => {
+                  const [first] = added;
 
-                if (first) {
-                  onPick(placed(first));
-                }
-              })
-            }
-          />
+                  if (first) {
+                    onPick(placed(first));
+                  }
+                })
+              }
+            />
+          )}
         </div>
         <div className='min-h-0 flex-1 overflow-auto'>
           {assets.isPending ? (
@@ -105,7 +109,8 @@ export function AssetPicker({
             </p>
           ) : assets.data.length === 0 ? (
             <p className='py-6 text-center text-sm text-balance text-muted-foreground'>
-              No images yet. Upload a {assetRule}, or drop one on the page.
+              No images yet.
+              {canUpload && ` Upload a ${assetRule}, or drop one on the page.`}
             </p>
           ) : (
             <PickerGrid aria-label='Library images'>
