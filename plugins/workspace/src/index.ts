@@ -29,6 +29,7 @@ export const siteScreenProps = {
   /** Draws a button that chooses an image from the project's library. */
   imagePicker: z.custom<ImagePicker>((value) => typeof value === 'function'),
 };
+export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
 
 /**
  * Projects, the people in them and their sites. Each of these is something

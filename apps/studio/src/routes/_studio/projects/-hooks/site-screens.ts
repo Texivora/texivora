@@ -1,17 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import type { contributionsTo, FeaturePlugin } from '@texivora/plugin-sdk';
 import { useContributions } from '@texivora/plugin-sdk-react';
 import { workspace } from '@texivora/workspace-plugin';
 import { actionNameOf } from '../../../../lib/plugins';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 /** A screen of a site that a plugin adds. */
-export type SiteScreen = ReturnType<
-  typeof contributionsTo<typeof workspace, 'siteScreens'>
->[number] & { id: string; plugin: FeaturePlugin };
+export type SiteScreen = ReturnType<typeof useAllSiteScreens>[number];
 
 /** The screens that plugins add to every site. */
-export function useAllSiteScreens(): SiteScreen[] {
+export function useAllSiteScreens() {
   return useContributions(workspace, 'siteScreens');
 }
 

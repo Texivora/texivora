@@ -3,7 +3,8 @@ import { getRouteApi } from '@tanstack/react-router';
 import { PluginView } from '@texivora/plugin-sdk-react';
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import type { SiteScreenProps } from '@texivora/workspace-plugin';
+import { type ReactNode, useState } from 'react';
 import {
   useOpenProject,
   useProjectPermission,
@@ -105,17 +106,17 @@ export function SiteScreen() {
         key={partId}
         plugin={plugin}
         view={value.view}
-        props={{
-          projectId,
-          appId: partId,
-          siteName: project.name,
-          siteDescription: project.description,
-          address,
-          imageUrl: (assetId: string) => assetUrl(projectId, assetId),
-          imagePicker: (options: ComponentProps<typeof ImagePicker>) => (
-            <ImagePicker {...options} />
-          ),
-        }}
+        props={
+          {
+            projectId,
+            appId: partId,
+            siteName: project.name,
+            siteDescription: project.description,
+            address,
+            imageUrl: (assetId) => assetUrl(projectId, assetId),
+            imagePicker: (options) => <ImagePicker {...options} />,
+          } satisfies SiteScreenProps
+        }
         loading={<ContentSkeleton />}
         failed={<p role='alert'>This screen can’t be shown right now.</p>}
       />

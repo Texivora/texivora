@@ -13,15 +13,12 @@ import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
-import type { siteScreenProps } from '@texivora/workspace-plugin';
+import type { SiteScreenProps } from '@texivora/workspace-plugin';
 import { ImageIcon } from 'lucide-react';
 import { useId } from 'react';
-import type { z } from 'zod';
 import { type SiteDetails, siteDetails } from './index';
 import { Previews, PreviewsSkeleton } from './previews';
 import { reasonOf, useSaveSite, useSite } from './use-site';
-
-type ScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
 
 /** What each row is called and is for, also while its value loads. */
 const rows = {
@@ -76,7 +73,7 @@ function ImageField({
   onChange,
   imageUrl,
   imagePicker,
-}: Pick<ScreenProps, 'imageUrl' | 'imagePicker'> & {
+}: Pick<SiteScreenProps, 'imageUrl' | 'imagePicker'> & {
   row: 'icon' | 'image';
   value: string | null;
   onChange: (assetId: string | null) => void;
@@ -135,7 +132,7 @@ function SiteForm({
   address,
   imageUrl,
   imagePicker,
-}: ScreenProps & { saved: SiteDetails }) {
+}: SiteScreenProps & { saved: SiteDetails }) {
   const id = useId();
   const save = useSaveSite(appId);
   const form = useForm({
@@ -316,7 +313,7 @@ function ScreenSkeleton() {
 }
 
 /** How one site shows in browsers, search engines and shared links. */
-export function SiteScreen(props: ScreenProps) {
+export function SiteScreen(props: SiteScreenProps) {
   const { data: saved, isError, refetch } = useSite(props.appId);
 
   if (isError) {
