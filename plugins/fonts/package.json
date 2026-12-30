@@ -20,7 +20,7 @@
     "@texivora/core-plugin": "workspace:*",
     "@texivora/plugin-sdk": "0.23.0",
     "@texivora/plugin-sdk-drizzle": "0.2.6",
-    "@texivora/plugin-sdk-react": "0.10.0",
+    "@texivora/plugin-sdk-react": "0.11.0",
     "@texivora/settings-ui-plugin": "workspace:*",
     "@texivora/theme-plugin": "workspace:*",
     "@texivora/ui": "workspace:*",
