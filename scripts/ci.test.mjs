@@ -347,10 +347,13 @@ test('a commit checks types, and a push runs what CI does for what it adds', () 
     browserCommand(['studio', 'website']),
     ...configCommands(['sites']),
   ]);
-  assert.deepEqual(everything.together[0].slice(0, 2), policyCommands);
+  assert.deepEqual(
+    everything.together[0].slice(0, policyCommands.length),
+    policyCommands,
+  );
   // Nothing that CI runs is missing.
   assert.deepEqual(
-    everything.together.flat().slice(2).map(String).sort(),
+    everything.together.flat().slice(policyCommands.length).map(String).sort(),
     checkCommands(names, projects).map(String).sort(),
   );
   assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));

@@ -16,7 +16,7 @@ import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { newestIncluded } from '../src/services/included-plugins';
+import { includedPlugins } from '../src/services/included-plugins';
 import type { IncludedServer } from '../src/services/included-servers';
 import {
   createCollections,
@@ -65,7 +65,7 @@ const guard = definePlugin({
 
 const guardServer: IncludedServer = {
   // Of a plugin that a workspace can install, as one that decides would be.
-  id: newestIncluded[0]!.id,
+  id: includedPlugins[0]!.id,
   name: 'guard',
   plugin: guard,
   tables: { refusals: notes },

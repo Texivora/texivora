@@ -11,6 +11,7 @@
       "!bun.lock",
       "!**/dist",
       "!apps/studio/public/plugins",
+      "!plugins/*/releases.json",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts",
       "!**/.wrangler",

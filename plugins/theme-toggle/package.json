@@ -6,7 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./releases": "./src/releases.ts"
+    "./included": "./src/included.ts"
   },
   "scripts": {
     "build": "tsc",

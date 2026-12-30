@@ -1,30 +1,54 @@
 import type { IconDrawing } from '@texivora/kernel';
 import type { LoadedPlugin, Plugin } from '@texivora/plugin-sdk';
+import { elementActionsOf } from './element-actions';
+import type { IncludedRelease } from './included-releases';
 
-/** One version of a plugin that comes with Texivora. */
+/** A plugin that comes with Texivora, which any project can install. */
 export type IncludedPlugin = {
   id: string;
-  /** Projects keep the version that they installed. */
-  version: string;
   plugin: Plugin & Pick<LoadedPlugin, 'describe'>;
   /** What the icons that it names draw. */
   icons: Record<string, IconDrawing>;
 };
 
-/**
- * The plugins that come with Texivora, which any project can install. Each one
- * lists its versions in `plugins/<name>/src/releases.ts`, newest first, so
- * adding a plugin changes nothing here.
- */
-export const includedPlugins = Object.values(
-  import.meta.glob<readonly IncludedPlugin[]>(
-    '../../../../plugins/*/src/releases.ts',
-    { eager: true, import: 'releases' },
-  ),
-).flat();
-
-/** The newest version of each, for projects that install it now. */
-export const newestIncluded = includedPlugins.filter(
-  ({ id }, index) =>
-    includedPlugins.findIndex((plugin) => plugin.id === id) === index,
+const plugins = import.meta.glob<IncludedPlugin>(
+  '../../../../plugins/*/src/included.ts',
+  { eager: true, import: 'included' },
 );
+const releases = import.meta.glob<readonly IncludedRelease[]>(
+  '../../../../plugins/*/releases.json',
+  { eager: true, import: 'default' },
+);
+
+/**
+ * The plugins that come with Texivora. Each has a `src/included.ts` and its
+ * generated `releases.json`, so adding one changes nothing here.
+ */
+export const includedPlugins = Object.entries(plugins).flatMap(
+  ([path, included]) => {
+    const [newest, ...older] =
+      releases[path.replace('src/included.ts', 'releases.json')] ?? [];
+
+    if (!newest) {
+      throw new Error(`Run pnpm plugins:release to give ${path} a version.`);
+    }
+
+    const { version } = newest;
+    // Read from its code, so that a change shows before it has a version.
+    const elementActions = elementActionsOf(included.plugin, included.icons);
+
+    return {
+      ...included,
+      version,
+      elementActions,
+      releases: [{ version, elementActions }, ...older],
+    };
+  },
+);
+
+/** The version that a project installed, which stays as it was then. */
+export function installedRelease(id: string, version: string | undefined) {
+  return includedPlugins
+    .find((plugin) => plugin.id === id)
+    ?.releases.find((release) => release.version === version);
+}

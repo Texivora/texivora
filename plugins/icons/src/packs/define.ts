@@ -106,13 +106,6 @@ export function defineIconPack({
   });
 }
 
-/** The version after `version`, for a pack that gets other icons. */
-export function nextVersion(version: string) {
-  const change = Number(/^1\.(\d+)\./.exec(version)?.[1] ?? 0);
-
-  return `1.${change + 1}.0`;
-}
-
 /** Who made a pack that someone brought, to come before its license text. */
 export function writeCredits(
   pack: string,
