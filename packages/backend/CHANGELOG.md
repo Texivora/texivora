@@ -1,5 +1,11 @@
 # @texivora/backend
 
+## 0.97.3
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.9.1
+
 ## 0.97.2
 
 ### Patch Changes

@@ -1,7 +1,25 @@
 [
   {
+    "version": "0.134.0",
+    "changes": [
+      "Theme, assets, plugins and the site screens are now found in a menu beside the project name.",
+      "Releases, Domains, Redirects and SEO each have their own entry in that menu and open in their own tab."
+    ]
+  },
+  {
+    "version": "0.133.0",
+    "changes": [
+      "Settings, SEO, fonts, roles and the right sidebar of the editor now show the fields you can change in the same way.",
+      "A page tells whether its search title, description and share image are its own and provides a button to inherit the site's."
+    ]
+  },
+  {
     "version": "0.132.2",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Links inside plugin elements keep working with any CSS.",
+      "Preview shows the hover for those links.",
+      "The system states why a link cannot be saved."
+    ]
   },
   {
     "version": "0.132.1",
@@ -94,47 +112,93 @@
   },
   {
     "version": "0.121.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "The SEO screen now uses the same layout as the other screens of a project.",
+      "Only the font buttons that a user can actually use are displayed."
+    ]
   },
   {
     "version": "0.120.2",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Sites now receive only the font files that their own pages use, and they are republished when one of those files changes.",
+      "Fonts from the catalog either lack language support or cannot be added, so they are omitted.",
+      "Page settings display the real URL where a page is published."
+    ]
   },
   {
     "version": "0.120.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "When saved, SEO settings still need to be published separately.",
+      "Domains for a new site are reached from the Publish dialog of that new site.",
+      "Missing plugin sets on a page are kept when the page is saved."
+    ]
   },
   {
     "version": "0.120.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Added support for adding fonts to a project using a catalog of more than 3,000 open fonts or your own files.",
+      "Fonts can now be applied in text styles and on pages.",
+      "Published sites will serve the added fonts themselves."
+    ]
   },
   {
     "version": "0.119.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Page search result and shared link previews now show the address that the new page will obtain.",
+      "The Page URL field also displays that address once it becomes empty."
+    ]
   },
   {
     "version": "0.119.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Each page can include its own share image next to its title and description.",
+      "If a page lacks a share image, it shows the site’s share image instead.",
+      "Previews of the search result and shared link remain available."
+    ]
   },
   {
     "version": "0.118.2",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Users can specify why a site failed to go live after a plugin saved something.",
+      "Domains must be connected before the first publish.",
+      "A plugin’s loading state is shown immediately.",
+      "Text around a locked link can now change."
+    ]
   },
   {
     "version": "0.118.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Pages containing hidden groups can be saved again.",
+      "Hiding the home page no longer alters the behavior of the rest of the application."
+    ]
   },
   {
     "version": "0.118.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Sites may define their own title, description, icon, and share image, and can ask search engines to exclude these details.",
+      "A new SEO plugin adds a screen beside site release options for this capability."
+    ]
   },
   {
     "version": "0.117.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "A role limited to one action can now perform only that action.",
+      "Someone who can only publish can publish a site with collections.",
+      "Someone who can only choose an address can find its domains.",
+      "Removing access stops what someone is doing right away.",
+      "Drafts stay hidden when a role changes while they are being read.",
+      "A lock on links distinguishes identical words in two places.",
+      "A lock on texts lets a list change its spacing.",
+      "A lock on a copy lets its component change what the copy hides."
+    ]
   },
   {
     "version": "0.116.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Workspace owners can hide a page or a page element from a role.",
+      "People with that role, and their agents, don't see it in Studio.",
+      "It stays hidden when they save."
+    ]
   },
   {
     "version": "0.115.0",

@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.12.4
+
+### Patch Changes
+
+- 8aa33c8: Settings, SEO, fonts, roles and the right sidebar of the editor now show what you can change in the same way. A page also says whether its search title, description and share image are its own, with a button to inherit the site's
+
 ## 0.12.3
 
 ### Patch Changes
