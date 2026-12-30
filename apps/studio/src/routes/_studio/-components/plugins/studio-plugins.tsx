@@ -23,6 +23,7 @@ import { usePluginsOn } from '../../../../lib/plugins-off';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
 import { views as assetsScreenViews } from '../../../../plugins/assets-screen/views';
 import { views as brandingViews } from '../../../../plugins/branding/views';
+import { views as canvasToolViews } from '../../../../plugins/canvas-tools/views';
 import { views as dataScreenViews } from '../../../../plugins/data-screen/views';
 import { views as inspectorSectionViews } from '../../../../plugins/inspector-sections/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
@@ -54,6 +55,7 @@ import { useStudioTabs } from '../tabs/state';
 const ownPlugins: readonly HostedPlugin[] = [
   assetsScreenViews,
   brandingViews,
+  canvasToolViews,
   coreViews,
   dataScreenViews,
   inspectorSectionViews,

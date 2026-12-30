@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — The tools of the canvas come from plugins
+
+- **Editor has a placeholder `canvasTools`.** The toolbar itself only has Preview, which is about the canvas and not about what is on it.
+- **A tool brings its button and its key,** so turning it off takes both away.
+- **They are in the order that their plugin lists them,** as people know where each one is.
+- **Studio's own tools are one plugin inside Studio** (`apps/studio/src/plugins/canvas-tools`), and get the canvas from the editor around them. How a plugin from elsewhere puts something on the page comes with the elements that plugins bring.
+
 ## 2026-12-30 — The pages of the settings come from plugins
 
 - **Studio's plugin has a placeholder `settingsPages`.** A page brings its name, one sentence, an icon and what it shows. The settings draw the link, the title and the breadcrumb, the same for each.

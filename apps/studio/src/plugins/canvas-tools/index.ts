@@ -1,0 +1,38 @@
+import { canvasToolProps, editor } from '@texivora/editor-plugin';
+import { definePlugin } from '@texivora/plugin-sdk';
+
+const tool = { props: canvasToolProps };
+
+/**
+ * What people can put on a page from the toolbar of the canvas. The tools still
+ * use code of Studio, and get the canvas from it.
+ */
+export const canvasTools = definePlugin({
+  type: 'feature',
+  name: 'Canvas tools',
+  author: 'Texivora',
+  uses: { editor },
+  components: {
+    select: tool,
+    rectangle: tool,
+    circle: tool,
+    text: tool,
+    image: tool,
+    icon: tool,
+    component: tool,
+    collection: tool,
+  },
+  contributes: ({ editor: { canvasTools } }, own) =>
+    (
+      [
+        ['select', 'Select'],
+        ['rectangle', 'Rectangle'],
+        ['circle', 'Circle'],
+        ['text', 'Text'],
+        ['image', 'Image'],
+        ['icon', 'Icon'],
+        ['component', 'Components'],
+        ['collection', 'Show a collection'],
+      ] as const
+    ).map(([key, label]) => canvasTools.add({ key, label, view: own[key] })),
+});
