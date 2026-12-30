@@ -171,6 +171,7 @@ export {
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,
+  SiteImageInUseError,
   SiteRedirectError,
   SiteSlugTakenError,
   ThemeConflictError,
@@ -418,8 +419,10 @@ export {
   releaseKey,
   releaseSiteLabel,
   releaseSourceKey,
+  shareImageTag,
   siteSlug,
   slugFromName,
+  withShareImageAt,
 } from './sites';
 export type {
   BaseSizeClass,

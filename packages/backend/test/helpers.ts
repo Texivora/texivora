@@ -46,6 +46,7 @@ import { Queries } from '../src/services/queries';
 import { Redirects } from '../src/services/redirects';
 import { Sharing } from '../src/services/sharing';
 import { SiteData } from '../src/services/site-data';
+import { SiteHeads } from '../src/services/site-heads';
 import { SitePages } from '../src/services/site-pages';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
@@ -122,7 +123,9 @@ function servicesFor(
     Layer.provideMerge(Pages.layer),
     Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
-    Layer.provideMerge(Layer.mergeAll(Icons.layer, PluginActions.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(Icons.layer, PluginActions.layer, SiteHeads.layer),
+    ),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),

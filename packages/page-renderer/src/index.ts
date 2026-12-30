@@ -28,6 +28,7 @@ export {
   renderSite,
   renderVisitedPage,
   type SiteFile,
+  type SiteHead,
   type SiteImage,
   type SitePage,
   siteImagePath,

@@ -45,6 +45,7 @@ import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
 import { savedComponents } from './saved-components';
 import { appPages, savedPages } from './saved-pages';
+import { SiteHeads } from './site-heads';
 import { Storage } from './storage';
 import { Variables } from './variables';
 
@@ -131,6 +132,7 @@ const makeDraftRemovals = Effect.gen(function* () {
   );
   const { db, query } = database;
   const store = yield* DraftStore;
+  const siteHeads = yield* SiteHeads;
   const storage = yield* Storage;
   const execution = yield* Execution;
   const variablesService = yield* Variables;
@@ -434,6 +436,13 @@ const makeDraftRemovals = Effect.gen(function* () {
           },
         ];
       }),
+      ...(yield* siteHeads.imageUsers(projectId)).map(
+        ({ plugin, assetIds }) => ({
+          id: plugin,
+          name: `${plugin}, for the whole site`,
+          content: assetIds,
+        }),
+      ),
     ].map(({ content, ...user }) => ({
       ...user,
       text: JSON.stringify(content),

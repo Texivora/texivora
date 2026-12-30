@@ -176,3 +176,15 @@ export function releaseSourceKey(
 ) {
   return `release-sources/${projectId}/${releaseId}/${path}`;
 }
+
+/** The start of the tag for the image that links to a site show. */
+export const shareImageTag = '<meta property="og:image" content="';
+
+/**
+ * Whoever shows a link needs the whole address of its image. A site is served
+ * at more than one, so the address is only known when it is asked for. Text on
+ * a page is escaped, so nothing on it looks like the tag.
+ */
+export function withShareImageAt(html: string, origin: string) {
+  return html.replace(`${shareImageTag}/`, () => `${shareImageTag}${origin}/`);
+}

@@ -1,6 +1,11 @@
 import { featuresIn, personActions } from '@texivora/core-plugin/features';
 import { ownerActions } from '@texivora/kernel';
-import { type FeaturePlugin, isSamePlugin } from '@texivora/plugin-sdk';
+import {
+  type CapabilityRef,
+  type FeaturePlugin,
+  isSamePlugin,
+  resolveCapability,
+} from '@texivora/plugin-sdk';
 import type { DefinedViews, HostedPlugin } from '@texivora/plugin-sdk-react';
 import { lazy } from 'react';
 
@@ -37,6 +42,13 @@ export const includedFeatures: readonly HostedPlugin[] = features.map(
 export function builtInId(plugin: FeaturePlugin) {
   return features.find((feature) => isSamePlugin(feature.plugin, plugin))
     ?.folder;
+}
+
+/** What the server calls a query or action that `plugin` refers to. */
+export function actionNameOf(plugin: FeaturePlugin, capability: CapabilityRef) {
+  const { owner, name } = resolveCapability(plugin, capability);
+
+  return `${builtInId(owner)}.${name}`;
 }
 
 /** What the owner of a workspace can let others do. */

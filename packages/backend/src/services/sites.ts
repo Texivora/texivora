@@ -43,8 +43,10 @@ import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { appPages, shownPageName } from './saved-pages';
 import { SiteData, variableHashes } from './site-data';
+import { SiteHeads } from './site-heads';
 import {
   dataKey,
+  headImages,
   liveCollections,
   type ReleaseSource,
   releaseUsesField,
@@ -73,6 +75,7 @@ const makeSites = Effect.gen(function* () {
   const images = yield* Storage;
   const themes = yield* Themes;
   const drawnSites = yield* DrawnSites;
+  const siteHeads = yield* SiteHeads;
   const siteData = yield* SiteData;
   const sitePages = yield* SitePages;
   const variablesService = yield* Variables;
@@ -222,6 +225,7 @@ const makeSites = Effect.gen(function* () {
     const {
       site,
       drawn,
+      headAnswer,
       pages,
       documents,
       dataPages,
@@ -248,7 +252,10 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const used = new Set(shownImages(drawn));
+    const used = new Set([
+      ...shownImages(drawn),
+      ...headImages(site).map(({ assetId }) => assetId),
+    ]);
     const shown = library.filter((asset) => used.has(asset.id));
     const imageBytes = yield* Effect.forEach(
       shown,
@@ -388,6 +395,7 @@ const makeSites = Effect.gen(function* () {
               pages: contents,
               themeRevision,
               componentRevision: components.revision,
+              head: headAnswer,
               collections: source && JSON.stringify(collections),
               variables:
                 siteVariables.variables.length > 0
@@ -657,6 +665,7 @@ const makeSites = Effect.gen(function* () {
     themeRevision: projectReleases.themeRevision,
     collections: projectReleases.collections,
     variables: projectReleases.variables,
+    head: projectReleases.head,
     createdAt: projectReleases.createdAt,
   };
 
@@ -668,11 +677,13 @@ const makeSites = Effect.gen(function* () {
       pages,
       collections,
       variables: _,
+      head: __,
       ...release
     }: {
       pages: string;
       collections: string | null;
       variables: string | null;
+      head: string | null;
       id: string;
       number: number;
       actorId: string;
@@ -721,7 +732,7 @@ const makeSites = Effect.gen(function* () {
     partId: string,
     limit = 10,
   ) {
-    const { target, authorized } = yield* scope(projectId, partId);
+    const { project, target, authorized } = yield* scope(projectId, partId);
     const { pages: hidden } = yield* readHidden(projectId).pipe(
       Effect.provideService(Checkpoint, checkpoint),
     );
@@ -769,6 +780,11 @@ const makeSites = Effect.gen(function* () {
         projectId,
         live[0]?.variables ?? null,
       ),
+      /** Whether its head says something else than plugins do now. */
+      headChanged:
+        live[0] !== undefined &&
+        (live[0].head ?? '{}') !==
+          (yield* siteHeads.describe(project, partId)).answer,
       live: live[0] ? presentRelease(live[0], hidden) : null,
       releases: releases.map((release) => presentRelease(release, hidden)),
     };

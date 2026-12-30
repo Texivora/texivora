@@ -5,11 +5,14 @@ import {
   newIconPack,
 } from '@texivora/icons-plugin';
 import { iconDrawing } from '@texivora/kernel';
+import { Effect } from 'effect';
 import { z } from 'zod';
 import { IconPacks } from '../../services/icon-packs';
 import { OpenPacks } from '../../services/open-packs';
 import { PluginServers } from '../../services/plugin-servers';
 import { Plugins } from '../../services/plugins';
+import { SiteHeads } from '../../services/site-heads';
+import { Sites } from '../../services/sites';
 import {
   pluginChanges,
   WorkspacePlugins,
@@ -68,7 +71,23 @@ export const plugins = {
     .member('plugin.run')
     .input(runInput)
     .run(({ projectId, pluginId, request }) =>
-      PluginServers.use((service) => service.run(projectId, pluginId, request)),
+      Effect.gen(function* () {
+        const answer = yield* PluginServers.use((service) =>
+          service.run(projectId, pluginId, request),
+        );
+        const describes = yield* SiteHeads.use(({ changesHeads }) =>
+          Effect.succeed(changesHeads(pluginId, request)),
+        );
+
+        // After it is saved, so a failed publish never loses that.
+        if (describes) {
+          yield* Sites.use((service) =>
+            service.publishProjectAfterSave(projectId),
+          );
+        }
+
+        return answer;
+      }),
     ),
   runForWorkspace: define
     .member('plugin.run_for_workspace')

@@ -447,6 +447,9 @@ importers:
       '@texivora/plugin-sdk-release':
         specifier: 0.1.0
         version: 0.1.0(typescript@6.0.3)
+      '@texivora/seo-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/seo
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.7
@@ -798,6 +801,52 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  plugins/seo:
+    dependencies:
+      '@tanstack/react-form':
+        specifier: ^1.33.6
+        version: 1.33.6(@tanstack/react-start@1.170.0(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-query':
+        specifier: ^5.108.4
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      '@texivora/core-plugin':
+        specifier: workspace:*
+        version: link:../core
+      '@texivora/plugin-sdk':
+        specifier: 0.17.0
+        version: 0.17.0
+      '@texivora/plugin-sdk-drizzle':
+        specifier: 0.2.0
+        version: 0.2.0(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+      '@texivora/plugin-sdk-react':
+        specifier: 0.5.0
+        version: 0.5.0(react@19.3.1)
+      '@texivora/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@texivora/workspace-plugin':
+        specifier: workspace:*
+        version: link:../workspace
+      drizzle-orm:
+        specifier: ^0.45.1
+        version: 0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0)
+      lucide-react:
+        specifier: ^1.84.0
+        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   plugins/studio:
     dependencies:
       '@texivora/plugin-sdk':
@@ -893,6 +942,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

@@ -4,6 +4,7 @@ import {
   releaseKey,
   rolePages,
   type SiteRedirect,
+  withShareImageAt,
 } from '@texivora/kernel';
 import { releasePath, siteFromHost } from './paths';
 import {
@@ -381,7 +382,13 @@ async function serveFile(
     return respond(request, 304, null, headers);
   }
 
-  return respond(request, 200, file.body, headers);
+  if (request.method === 'HEAD' || !headers['Content-Type'].includes('html')) {
+    return respond(request, 200, file.body, headers);
+  }
+
+  const html = await file.text();
+
+  return respond(request, 200, withShareImageAt(html, url.origin), headers);
 }
 
 /** A page rendered for this visit, or the page that says why it is not. */
@@ -413,5 +420,5 @@ async function servePage(
 
   return request.headers.get('If-None-Match') === etag
     ? respond(request, 304, null, headers)
-    : respond(request, 200, page.body, headers);
+    : respond(request, 200, withShareImageAt(page.body, url.origin), headers);
 }

@@ -821,6 +821,9 @@ export const projectReleases = sqliteTable(
     // JSON object of the variables its pages use, each with a hash of its
     // definition, to tell when one was changed since. Null when it uses none.
     variables: text(),
+    // What plugins put in the head of the site, as JSON, to tell when they
+    // would say something else. Null in releases from before they did.
+    head: text(),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

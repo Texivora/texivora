@@ -2,6 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { ChevronRight } from 'lucide-react';
 import { useProjectPermission } from '../../-hooks/project-access';
+import { useSiteScreens } from '../../-hooks/site-screens';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -22,6 +23,7 @@ export function SiteLinks({
 }) {
   const { projectId } = projectRoute.useParams();
   const canRedirect = useProjectPermission('workspace.editRedirects');
+  const screens = useSiteScreens(projectId);
   const params = { projectId, partId };
 
   return (
@@ -50,6 +52,18 @@ export function SiteLinks({
           <ChevronRight className='size-4 text-muted-foreground' />
         </Link>
       )}
+      {screens.map(({ id, key, value: { title, summary } }) => (
+        <Link
+          key={id}
+          to='/projects/$projectId/apps/$partId/site/$screen'
+          params={{ ...params, screen: key }}
+          className={linkClass}
+        >
+          <span className='flex-1'>{title}</span>
+          <span className='text-muted-foreground'>{summary}</span>
+          <ChevronRight className='size-4 text-muted-foreground' />
+        </Link>
+      ))}
       <Link
         to='/projects/$projectId/apps/$partId/releases'
         params={params}

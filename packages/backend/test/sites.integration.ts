@@ -17,6 +17,7 @@ import {
   type StartingPoint,
 } from '@texivora/kernel';
 import { rendererVersion } from '@texivora/page-renderer';
+import { server as seoServer } from '@texivora/seo-plugin/server';
 import { and, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -26,6 +27,7 @@ import {
   createComponents,
   createManagement,
   createPages,
+  createPluginServers,
   createProjects,
   createRedirects,
   createSites,
@@ -883,6 +885,78 @@ function withImage(assetId: string): PageDocument {
 
   return document;
 }
+
+it('publishes what a plugin says about a site, with the images of that', async () => {
+  const { project, owner, ownerId, assets } = await fixture();
+  const other = await fixture();
+  const { id } = project;
+  const image = await assets.uploadAsset(id, {
+    name: 'Mark',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  const theirs = await other.assets.uploadAsset(other.project.id, {
+    name: 'Theirs',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  const details = {
+    title: 'Launch <now>',
+    description: '',
+    icon: image.id,
+    image: image.id,
+    isListed: false,
+  };
+
+  function save(projectId: string, appId: string, changes = {}) {
+    return createPluginServers(db, ownerId).run(projectId, seoServer.id, {
+      kind: 'action',
+      name: 'saveSite',
+      input: { appId, details: { ...details, ...changes } },
+    });
+  }
+
+  async function home(releaseId: string) {
+    return (await body(releaseKey(id, releaseId, 'index.html'))) ?? '';
+  }
+
+  const plain = await owner.publish(id, id, { siteSlug: slug() });
+  const path = `/_site/images/${image.id}.png`;
+  expect(await home(plain.release.id)).not.toContain('og:');
+  expect((await owner.listReleases(id, id, 1)).headChanged).toBe(false);
+
+  await save(id, id);
+  expect((await owner.listReleases(id, id, 1)).headChanged).toBe(true);
+  const { release } = await owner.publish(id, id, {});
+  const html = await home(release.id);
+
+  expect(html).toContain('<title>Launch &lt;now&gt;</title>');
+  // What nobody chose stays as the project has it.
+  expect(html).toContain('<meta name="description" content="A launch page">');
+  expect(html).toContain(`<link rel="icon" type="image/png" href="${path}">`);
+  expect(html).toContain(`<meta property="og:image" content="${path}">`);
+  expect(html).toContain('<meta name="robots" content="noindex">');
+  expect(await bucket.head(releaseKey(id, release.id, path.slice(1)))).not.toBe(
+    null,
+  );
+  expect((await owner.listReleases(id, id, 1)).headChanged).toBe(false);
+  await expect(assets.deleteAsset(id, image.id)).rejects.toMatchObject({
+    code: 'site_image_in_use',
+    details: { plugin: 'SEO' },
+  });
+
+  // Neither a site nor an image of another project can be reached.
+  await expect(save(other.project.id, other.project.id)).rejects.toThrow();
+  await expect(save(id, other.project.id)).rejects.toThrow();
+  await save(id, id, { icon: theirs.id, image: null, isListed: true });
+  const without = await owner.publish(id, id, {});
+  expect(await home(without.release.id)).not.toMatch(/rel="icon"|robots|og:/);
+  await assets.deleteAsset(id, image.id);
+});
 
 it('keeps an image that a page shows only through a copy of a component', async () => {
   const { ownerId, assets, pages, project } = await fixture();

@@ -813,7 +813,12 @@ const makeAppEdits = Effect.gen(function* () {
 
   /** An app's site as publishing these pages now would make it. */
   const draw = Effect.fnUntraced(function* (
-    project: { id: string; name: string; description: string },
+    project: {
+      id: string;
+      workspaceId: string;
+      name: string;
+      description: string;
+    },
     partId: string,
     pages: readonly UndrawnPage[],
     drafted?: DraftContents,

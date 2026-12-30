@@ -82,6 +82,13 @@ export const coverage = {
     ...componentPropEditor,
     'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
   ],
+  'publishing.spec.ts': [
+    'plugins/seo/**',
+    'apps/studio/src/routes/_studio/projects/$projectId/-panes/site-screens.tsx',
+    'apps/studio/src/routes/_studio/projects/$projectId/apps/$partId/site/**',
+    'apps/studio/src/routes/_studio/projects/-components/publish/site-screen.tsx',
+    'packages/backend/src/services/site-heads.ts',
+  ],
   // Only agents take screenshots, so no other spec comes near these.
   'screenshots.spec.ts': [
     'packages/backend/src/screenshots/**',

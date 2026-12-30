@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-29 — Plugins say what goes in the head of a site
+
+A site needs an icon, a share image and a say in whether search engines list it. The SEO plugin in `plugins/seo` brings that, and the core knows nothing of it.
+
+- **The core asks, and plugins answer with values.** It has a placeholder `head`, next to its checkpoint, for a query that describes one site. Of each value, the first plugin that gives one decides. The core writes the tags itself, so a plugin can't put markup or code in a page.
+- **A release keeps the answer.** Rendering a site again for new data uses the same icon and title, and Studio can tell when plugins would say something else now. A change by a plugin that describes sites publishes those with auto publish on, like a saved theme does.
+- **The project's name and description still count** where the plugin has nothing. Deleting its folder leaves every site as it was before.
+- **An image that a plugin shows for a site can't be deleted,** by a person or an agent, until another one is chosen. The message names the plugin.
+- **The address of the share image is made complete when a page is asked for.** Links need the whole address, and one site can have several.
+- **A plugin adds a screen to a site through the Workspace plugin.** Its placeholder `siteScreens` puts the screen beside Releases, Domains and Redirects, only for people who can do what the screen needs.
+- **Titles and descriptions of pages stay in the kernel for now.** Moving them is the next part of the [plan](../plans/plugin-first-studio.md#the-seo-plugin).
+
 ## 2026-12-29 — A page or an element can be hidden from a role
 
 An agency can keep pages that are not ready, or parts of one, out of a client's sight.

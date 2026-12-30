@@ -32,6 +32,7 @@ import {
   type DataPage,
   type DrawnPage,
   dataKey,
+  headImages,
   pagedCollections,
   type ReleaseSource,
   SitePages,
@@ -341,6 +342,7 @@ const makeSiteData = Effect.gen(function* () {
         (image) =>
           `${prefix}${siteImagePath({ assetId: image.id, contentType: image.contentType })}`,
       ),
+      ...headImages(source).map((image) => `${prefix}${siteImagePath(image)}`),
     ]);
 
     yield* Effect.forEach(
