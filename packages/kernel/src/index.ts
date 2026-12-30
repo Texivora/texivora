@@ -420,6 +420,7 @@ export {
 } from './request-pages';
 export { sectionId } from './sections';
 export {
+  assignSlugs,
   homePageId,
   itemPageAddress,
   pageAddress,
@@ -474,6 +475,7 @@ export {
   colorStyle,
   colorValue,
   colorVariable,
+  drawnFonts,
   lowContrast,
   minimumContrast,
   missingTokens,

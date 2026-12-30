@@ -129,16 +129,19 @@ function CatalogList({
   search: string;
 }) {
   const catalog = useCatalog(search);
-  const { data: added } = useAddedFonts(projectId);
+  const added = useAddedFonts(projectId);
+  const failed = [catalog, added].find(({ isError }) => isError);
 
-  if (catalog.isError) {
+  if (failed) {
     return (
       <p role='alert'>
-        The catalog can’t be read right now.
+        {catalog.isError
+          ? 'The catalog can’t be read right now.'
+          : 'Unable to load the project’s fonts.'}
         <Button
           type='button'
           variant='link'
-          onClick={() => void catalog.refetch()}
+          onClick={() => void failed.refetch()}
         >
           Retry
         </Button>
@@ -146,7 +149,7 @@ function CatalogList({
     );
   }
 
-  if (!catalog.data || !added) {
+  if (!catalog.data || !added.data) {
     return <CatalogSkeleton />;
   }
 
@@ -165,7 +168,7 @@ function CatalogList({
           key={font.id}
           projectId={projectId}
           font={font}
-          isAdded={added.some(({ catalogId }) => catalogId === font.id)}
+          isAdded={added.data.some(({ catalogId }) => catalogId === font.id)}
         />
       ))}
     </ul>

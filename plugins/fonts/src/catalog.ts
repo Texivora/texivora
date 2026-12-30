@@ -32,6 +32,17 @@ const suggested = [
 const maximumFound = 20;
 /** Each file is two requests, and one action can only make so many. */
 const maximumFiles = 18;
+/**
+ * Scripts with so many characters that a font for them is over a hundred
+ * files. Without those, it would not draw what people choose it for.
+ */
+const largeScripts = [
+  'chinese-hongkong',
+  'chinese-simplified',
+  'chinese-traditional',
+  'japanese',
+  'korean',
+];
 /** The catalog changes about once a day. */
 const catalogLasts = 60 * 60 * 1000;
 
@@ -51,6 +62,11 @@ type Listed = z.infer<typeof listed>;
 const details = listed.extend({
   npmVersion: z.string().regex(/^[\w.-]+$/),
   unicodeRange: z.record(z.string(), z.string()).default({}),
+  /** The subsets that each style of each weight has. Not all have the same. */
+  variants: z.record(
+    z.string(),
+    z.record(z.string(), z.record(z.string(), z.unknown())),
+  ),
 });
 
 const axes = z.object({
@@ -80,9 +96,10 @@ function fallbackOf({ category }: Listed): Fallback {
 }
 
 /** Whether a site can use it, and its name can be used in text styles. */
-function isUsable({ category, family, license }: Listed) {
+function isUsable({ category, family, license, subsets }: Listed) {
   return (
     category !== 'icons' &&
+    !largeScripts.some((script) => subsets.includes(script)) &&
     Object.hasOwn(licenses, license) &&
     fontName.safeParse(family).success
   );
@@ -172,48 +189,53 @@ function keptSubsets({ defSubset, subsets, unicodeRange }: DetailedFont) {
 type DetailedFont = z.infer<typeof details>;
 
 /**
- * The files that a font is made of, the ones that most sites need first. A
- * browser only loads those with characters that a page shows.
+ * The files that a font is made of, the weights that most text needs first. A
+ * weight comes with all of the languages or not at all, as a browser doesn't
+ * draw missing characters in another weight of the font. It only loads the
+ * files with characters that a page shows.
  */
 function filesOf(font: DetailedFont, weightRange: string | undefined) {
-  const { id, npmVersion, styles, unicodeRange, weights } = font;
+  const { id, npmVersion, unicodeRange, variants, weights } = font;
   const subsets = keptSubsets(font);
   const folder = `${files}/fontsource/fonts/${id}${weightRange ? ':vf' : ''}@${npmVersion}`;
   const regular = regularWeight(weights);
-  const cuts = weightRange
-    ? [weightRange]
-    : [...weights]
-        // Bold is the one after regular that text needs most.
-        .sort(
-          (one, other) =>
-            Number(other === regular) - Number(one === regular) ||
-            Number(other === 700) - Number(one === 700) ||
-            one - other,
-        )
-        .map(String);
 
-  function cut(weight: string, style: FontFace['style'], subset: string) {
-    const characters = unicodeRange[subset];
+  /** Regular, bold and then italic, before weights that few sites use. */
+  function rank(weight: number, style: FontFace['style']) {
+    const isMain = weight === regular || weight === 700;
+    const distance = Math.abs(weight - regular) / 100;
 
-    return {
-      weight,
-      style,
-      ...(characters && { characters }),
-      url: `${folder}/${subset}-${weightRange ? 'wght' : weight}-${style}.woff2`,
-    } satisfies CatalogFile;
+    return (isMain ? 0 : 10) + (style === 'italic' ? 5 : 0) + distance;
   }
 
-  const [main = 'latin', ...others] = subsets;
-  const kept = (['normal', 'italic'] as const).filter((style) =>
-    styles.includes(style),
-  );
+  return (weightRange ? [regular] : weights)
+    .flatMap((weight) =>
+      (['normal', 'italic'] as const).map((style) => ({
+        style,
+        weight,
+        rank: rank(weight, style),
+        subsets: subsets.filter((subset) =>
+          Object.hasOwn(variants[weight]?.[style] ?? {}, subset),
+        ),
+      })),
+    )
+    .sort((one, other) => one.rank - other.rank)
+    .reduce<CatalogFile[]>((kept, { style, weight, subsets }, index) => {
+      const cut = subsets.map((subset) => {
+        const characters = unicodeRange[subset];
 
-  return [
-    ...kept.flatMap((style) => cuts.map((weight) => cut(weight, style, main))),
-    ...others.flatMap((subset) =>
-      kept.flatMap((style) => cuts.map((weight) => cut(weight, style, subset))),
-    ),
-  ].slice(0, maximumFiles);
+        return {
+          weight: weightRange ?? String(weight),
+          style,
+          ...(characters && { characters }),
+          url: `${folder}/${subset}-${weightRange ? 'wght' : weight}-${style}.woff2`,
+        };
+      });
+
+      return kept.length + cut.length <= maximumFiles || index === 0
+        ? [...kept, ...cut.slice(0, maximumFiles)]
+        : kept;
+    }, []);
 }
 
 /** One font of the catalog, with its license and all of its files. */

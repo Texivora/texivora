@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import { type PageDocument, pageAddress, slugFromName } from '@texivora/kernel';
+import {
+  assignSlugs,
+  type PageDocument,
+  pageAddress,
+  pageAddressSlug,
+} from '@texivora/kernel';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { useCollections } from '../../../-hooks/collections';
@@ -43,9 +48,33 @@ export function PageDetails() {
     initialPage.id === initialPage.partId;
   const itemCollection = collections.find(({ id }) => id === source.itemsOf);
   const fixed = fixedAddress(initialPage.document.role, isHome);
-  // What it is published at while the field is empty.
-  const ownSlug = slugFromName(itemCollection?.slug ?? name);
-  const path = `${slug || ownSlug}${source.itemsOf ? '/item' : ''}`;
+  const self = {
+    id: initialPage.id,
+    name,
+    slug: null,
+    itemsName: source.itemsOf && (itemCollection?.slug ?? name),
+  };
+  // What it is published at while the field is empty, as other pages can
+  // already have the address that its name makes.
+  const { assigned = '' } =
+    assignSlugs(
+      pages?.some(({ id }) => id === self.id)
+        ? pages.map((page) =>
+            page.id === self.id ? self : { ...page, itemsName: undefined },
+          )
+        : [self],
+      pages?.find((page) => page.isHome)?.id,
+    ).find(({ id }) => id === self.id) ?? {};
+  const ownSlug = pageAddressSlug(assigned);
+
+  /** The address of the page, which one that is shown for others has not. */
+  function shownPath() {
+    if (initialPage.document.role) {
+      return undefined;
+    }
+
+    return isHome ? '' : `${slug || ownSlug}${source.itemsOf ? '/item' : ''}`;
+  }
 
   return (
     <>
@@ -109,7 +138,7 @@ export function PageDetails() {
           Published with the next save and publish.
         </p>
       </section>
-      <PageSettings isHome={isHome} path={isHome ? '' : path} />
+      <PageSettings isHome={isHome} path={shownPath()} />
       <PageControls pageId={initialPage.id} />
     </>
   );

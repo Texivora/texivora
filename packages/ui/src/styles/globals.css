@@ -5,10 +5,38 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The Inter that a device has, by a name that no font of a project can have.
+   Otherwise a font called Inter in a project would change Studio itself. */
+@font-face {
+  font-family: "texivora:Inter";
+  font-weight: 100 900;
+  src: local("Inter Variable");
+}
+@font-face {
+  font-family: "texivora:Inter";
+  font-weight: 400;
+  src: local("Inter Regular"), local("Inter-Regular");
+}
+@font-face {
+  font-family: "texivora:Inter";
+  font-weight: 500;
+  src: local("Inter Medium"), local("Inter-Medium");
+}
+@font-face {
+  font-family: "texivora:Inter";
+  font-weight: 600;
+  src: local("Inter SemiBold"), local("Inter-SemiBold");
+}
+@font-face {
+  font-family: "texivora:Inter";
+  font-weight: 700;
+  src: local("Inter Bold"), local("Inter-Bold");
+}
+
 @theme inline {
   --color-brand-orange: #ff9e48;
   --color-brand-ink: #081b2d;
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "texivora:Inter", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

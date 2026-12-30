@@ -24,8 +24,11 @@ export function PageSettings({
   path,
 }: {
   isHome: boolean;
-  /** Where the site will have it, without the slash before it. */
-  path: string;
+  /**
+   * Where the site will have it, without the slash before it. Pages that show
+   * in place of others have no address.
+   */
+  path: string | undefined;
 }) {
   const {
     initialPage: { applicationId: projectId, partId: appId },
@@ -69,7 +72,10 @@ export function PageSettings({
                 isHome,
                 siteName: project.name,
                 siteDescription: project.description,
-                address: host && [host, path].filter(Boolean).join('/'),
+                address:
+                  path === undefined
+                    ? null
+                    : host && [host, path].filter(Boolean).join('/'),
                 values: source.settings?.[key] ?? {},
                 onChange: (values) => change(key, values),
                 ...images,

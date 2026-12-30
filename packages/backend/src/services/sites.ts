@@ -233,6 +233,7 @@ const makeSites = Effect.gen(function* () {
       site,
       drawn,
       headAnswer,
+      fontAnswer,
       pages,
       documents,
       dataPages,
@@ -420,6 +421,7 @@ const makeSites = Effect.gen(function* () {
               themeRevision,
               componentRevision: components.revision,
               head: headAnswer,
+              fonts: fontAnswer,
               collections: source && JSON.stringify(collections),
               variables:
                 siteVariables.variables.length > 0
@@ -581,24 +583,65 @@ const makeSites = Effect.gen(function* () {
     return { autoPublish };
   });
 
+  /** What plugins would give a site now that its live release doesn't have. */
+  const changedByPlugins = Effect.fnUntraced(function* (
+    project: Effect.Success<ReturnType<typeof scope>>['project'],
+    partId: string,
+    live: { head: string | null; fonts: string | null },
+  ) {
+    const { answer } = yield* siteHeads.describe(project, partId);
+
+    return {
+      /** Whether its head says something else than plugins do now. */
+      headChanged: (live.head ?? '{}') !== answer,
+      /** Whether a font of its text has other files now. */
+      fontsChanged: yield* fonts.changedSince(project, live.fonts),
+    };
+  });
+
   /**
    * Publishes the saved pages again when the project publishes automatically
    * and its site is live. A failure never fails the save that triggered it:
-   * the result says what happened, and null means nothing was attempted.
+   * the result says what happened, and null means nothing was attempted. After
+   * a change in a plugin, `ifPluginsChanged` leaves out sites that don't show
+   * it.
    */
-  const publishAfterSave = (projectId: string, partId: string) =>
+  const publishAfterSave = (
+    projectId: string,
+    partId: string,
+    options: { ifPluginsChanged?: boolean } = {},
+  ) =>
     Effect.gen(function* () {
       // Apps without a site, such as a Mobile app, have nothing to publish.
-      const target = yield* scope(projectId, partId).pipe(
-        Effect.map((scoped) => scoped.target),
+      const scoped = yield* scope(projectId, partId).pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           () => Effect.succeed(null),
         ),
       );
 
-      if (!target?.autoPublish || !target.liveReleaseId) {
+      const liveReleaseId = scoped?.target.liveReleaseId;
+
+      if (!scoped?.target.autoPublish || !liveReleaseId) {
         return null;
+      }
+
+      if (options.ifPluginsChanged) {
+        const [live] = yield* database.query(() =>
+          db
+            .select({
+              head: projectReleases.head,
+              fonts: projectReleases.fonts,
+            })
+            .from(projectReleases)
+            .where(eq(projectReleases.id, liveReleaseId)),
+        );
+        const changed =
+          live && (yield* changedByPlugins(scoped.project, partId, live));
+
+        if (!changed?.headChanged && !changed?.fontsChanged) {
+          return null;
+        }
       }
 
       const outcome = yield* publish(
@@ -656,6 +699,7 @@ const makeSites = Effect.gen(function* () {
    */
   const publishProjectAfterSave = Effect.fnUntraced(function* (
     projectId: string,
+    options: { ifPluginsChanged?: boolean } = {},
   ) {
     const targets = yield* database.query(() =>
       db
@@ -671,7 +715,7 @@ const makeSites = Effect.gen(function* () {
         ),
     );
     const outcomes = yield* Effect.forEach(targets, ({ partId }) =>
-      publishAfterSave(projectId, partId).pipe(
+      publishAfterSave(projectId, partId, options).pipe(
         Effect.map((outcome) => (outcome ? { partId, ...outcome } : null)),
       ),
     );
@@ -690,6 +734,7 @@ const makeSites = Effect.gen(function* () {
     collections: projectReleases.collections,
     variables: projectReleases.variables,
     head: projectReleases.head,
+    fonts: projectReleases.fonts,
     createdAt: projectReleases.createdAt,
   };
 
@@ -702,12 +747,14 @@ const makeSites = Effect.gen(function* () {
       collections,
       variables: _,
       head: __,
+      fonts: ___,
       ...release
     }: {
       pages: string;
       collections: string | null;
       variables: string | null;
       head: string | null;
+      fonts: string | null;
       id: string;
       number: number;
       actorId: string;
@@ -804,11 +851,9 @@ const makeSites = Effect.gen(function* () {
         projectId,
         live[0]?.variables ?? null,
       ),
-      /** Whether its head says something else than plugins do now. */
-      headChanged:
-        live[0] !== undefined &&
-        (live[0].head ?? '{}') !==
-          (yield* siteHeads.describe(project, partId)).answer,
+      ...(live[0]
+        ? yield* changedByPlugins(project, partId, live[0])
+        : { headChanged: false, fontsChanged: false }),
       live: live[0] ? presentRelease(live[0], hidden) : null,
       releases: releases.map((release) => presentRelease(release, hidden)),
     };

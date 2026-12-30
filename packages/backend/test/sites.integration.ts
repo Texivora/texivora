@@ -34,6 +34,7 @@ import {
   createProjects,
   createRedirects,
   createSites,
+  createThemes,
 } from './helpers';
 
 const runtime = new Miniflare(
@@ -1249,13 +1250,17 @@ function fontCatalog(url: string) {
     family: 'Lora',
     subsets: ['cyrillic', 'latin'],
     weights: [400, 700],
-    styles: ['normal'],
+    styles: ['normal', 'italic'],
     defSubset: 'latin',
     variable: true,
     category: 'serif',
     license: 'OFL-1.1',
     npmVersion: '6.0.1',
     unicodeRange: { latin: 'U+0000-00FF', cyrillic: 'U+0400-045F' },
+    // Its italic has fewer languages.
+    variants: {
+      400: { normal: { latin: {}, cyrillic: {} }, italic: { latin: {} } },
+    },
   };
 
   switch (pathname) {
@@ -1264,6 +1269,8 @@ function fontCatalog(url: string) {
       return Response.json([
         lora,
         { ...lora, id: 'paid', family: 'Paid', license: 'Other' },
+        // It would need too many files.
+        { ...lora, id: 'large', family: 'Large', subsets: ['japanese'] },
         { id: 'new' },
       ]);
     case '/v1/fonts/lora':
@@ -1323,7 +1330,22 @@ it('publishes the fonts that text uses, also once they are removed', async () =>
     faces: [
       { weight: '400 700', characters: 'U+0000-00FF' },
       { weight: '400 700', characters: 'U+0400-045F' },
+      { weight: '400 700', characters: 'U+0000-00FF', style: 'italic' },
     ],
+  });
+
+  // Another app can use this text style. This one doesn't, so its font stays
+  // private.
+  const themes = createThemes(db, ownerId);
+  const { theme, revision } = await themes.getTheme(id);
+  const heading = theme.textStyles.find(({ role }) => role === 'heading1')!;
+  await themes.saveTheme(id, revision, {
+    ...theme,
+    textStyles: theme.textStyles.map((style) =>
+      style.id === heading.id
+        ? { ...style, fontFamily: 'Acme Sans, sans-serif' }
+        : style,
+    ),
   });
 
   const home = createPageDocument();
@@ -1369,4 +1391,43 @@ it('publishes the fonts that text uses, also once they are removed', async () =>
     code: 'access_denied',
   });
   expect(await forStranger.readFont(stranger.project.id, key)).toBeNull();
+
+  // Other files for a font of the site are something to publish.
+  function upload(name: string, weight: string) {
+    return run('action', 'upload', {
+      name,
+      fallback: 'sans-serif',
+      weight,
+      isItalic: false,
+      content: btoa(`wOF2 ${name} ${weight}`),
+    });
+  }
+
+  async function publishAfterChange() {
+    const { fontsChanged } = await owner.listReleases(id, id, 1);
+    const published = await owner.publishProjectAfterSave(id, {
+      ifPluginsChanged: true,
+    });
+
+    return { fontsChanged, published: published.length };
+  }
+
+  home.nodes.at(-1)!.appearance = { textStyle: { token: heading.id } };
+  await pages.savePage(id, id, id, 2, { name: 'Home', document: home });
+  await owner.publish(id, id, { autoPublish: true });
+  expect(await publishAfterChange()).toEqual({
+    fontsChanged: false,
+    published: 0,
+  });
+  await upload('Other Sans', '400');
+  expect(await publishAfterChange()).toEqual({
+    fontsChanged: false,
+    published: 0,
+  });
+  await upload('Acme Sans', '700');
+  expect(await publishAfterChange()).toEqual({
+    fontsChanged: true,
+    published: 1,
+  });
+  expect((await owner.listReleases(id, id, 1)).fontsChanged).toBe(false);
 });

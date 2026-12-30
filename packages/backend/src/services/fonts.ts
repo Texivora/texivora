@@ -8,15 +8,19 @@ import {
 } from '@texivora/kernel';
 import { contributionsTo } from '@texivora/plugin-sdk';
 import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
 import { DatabaseError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
-import { askPlugin, installedIn } from './plugin-questions';
+import { askPlugin, installedIn, isAction } from './plugin-questions';
 import { pluginFileKey, Storage } from './storage';
 
+/** The files of each font that a site was drawn with. */
+const fontAnswer = z.record(z.string(), z.array(z.string()));
+type FontAnswer = z.infer<typeof fontAnswer>;
 type Project = { id: string; workspaceId: string };
 
 /** Whether a plugin has fonts for the text of projects. */
@@ -122,13 +126,29 @@ const makeFonts = Effect.gen(function* () {
       : null;
   });
 
-  /** The files and licenses of these fonts. A device's own have none. */
+  /**
+   * The files and licenses of these fonts. A device's own have none. `answer`
+   * names all of them with their files, to tell whether those changed since.
+   */
   const filesOf = Effect.fnUntraced(function* (
     project: Project,
     families: readonly string[],
   ) {
-    const used = (yield* ask(project)).filter(
+    const all = yield* ask(project);
+    const used = all.filter(
       ({ family, faces }) => families.includes(family) && faces.length > 0,
+    );
+    const answer: FontAnswer = Object.fromEntries(
+      families
+        .toSorted()
+        .map((family) => [
+          family,
+          (all.find((item) => item.family === family)?.faces ?? [])
+            .map(({ plugin, file, style, weight }) =>
+              [style, weight, plugin, file].join(' '),
+            )
+            .sort(),
+        ]),
     );
 
     return {
@@ -136,15 +156,43 @@ const makeFonts = Effect.gen(function* () {
       licenses: used.flatMap(({ name, license }): PackLicense[] =>
         license ? [{ pack: name, text: license }] : [],
       ),
+      answer: JSON.stringify(answer),
     };
   });
+
+  /** Whether fonts have other files than when a release was made with them. */
+  const changedSince = Effect.fnUntraced(function* (
+    project: Project,
+    recorded: string | null,
+  ) {
+    if (!recorded) {
+      return false;
+    }
+
+    const families = Object.keys(fontAnswer.parse(JSON.parse(recorded)));
+
+    return (yield* filesOf(project, families)).answer !== recorded;
+  });
+
+  /** Whether a request may have changed the files of a project's fonts. */
+  function changesFonts(pluginId: string, request: unknown) {
+    return giving.some(({ id }) => id === pluginId) && isAction(request);
+  }
 
   /** What is in a file of a font. */
   function bytesOf(projectId: string, { plugin, file }: FontFace) {
     return storage.bytes(pluginFileKey(projectId, plugin, file));
   }
 
-  return { bytesOf, filesOf, listFonts, missing, readFont };
+  return {
+    bytesOf,
+    changedSince,
+    changesFonts,
+    filesOf,
+    listFonts,
+    missing,
+    readFont,
+  };
 });
 
 export class Fonts extends Context.Service<Fonts>()('@texivora/backend/Fonts', {

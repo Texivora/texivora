@@ -23,6 +23,9 @@ export type ImportedTextStyle = Imported<TextStyle['role']> & {
   [Field in Exclude<keyof TextStyle, 'id' | 'name' | 'role'>]?:
     | TextStyle[Field]
     | undefined;
+} & {
+  /** The font the file asked for, when it is not one that every device has. */
+  originalFont?: string | undefined;
 };
 /** A font, as the closest one Texivora offers. */
 export type ImportedFont = Imported<undefined> & {

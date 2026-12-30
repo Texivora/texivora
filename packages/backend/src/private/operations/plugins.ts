@@ -7,6 +7,7 @@ import {
 import { iconDrawing } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
+import { Fonts } from '../../services/fonts';
 import { IconPacks } from '../../services/icon-packs';
 import { OpenPacks } from '../../services/open-packs';
 import { PluginServers } from '../../services/plugin-servers';
@@ -75,16 +76,19 @@ export const plugins = {
         const answer = yield* PluginServers.use((service) =>
           service.run(projectId, pluginId, request),
         );
-        const describes = yield* SiteHeads.use(({ changesHeads }) =>
-          Effect.succeed(changesHeads(pluginId, request)),
-        );
+        const heads = yield* SiteHeads;
+        const fonts = yield* Fonts;
 
         // After it is saved, so a failed publish never loses that.
-        const autoPublish = describes
-          ? yield* Sites.use((service) =>
-              service.publishProjectAfterSave(projectId),
-            )
-          : [];
+        const autoPublish =
+          heads.changesHeads(pluginId, request) ||
+          fonts.changesFonts(pluginId, request)
+            ? yield* Sites.use((service) =>
+                service.publishProjectAfterSave(projectId, {
+                  ifPluginsChanged: true,
+                }),
+              )
+            : [];
 
         return { answer, autoPublish };
       }),
