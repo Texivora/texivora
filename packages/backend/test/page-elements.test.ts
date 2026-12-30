@@ -59,5 +59,8 @@ it.each([
 
   expect(elementProblems(page)).toHaveLength(1);
   expect(elementProblems(page, page)).toEqual([]);
+  expect(
+    elementProblems(pageWith({ ...change, id: 'copy' }), page),
+  ).toHaveLength(1);
   expect(drawnElements([page]).size).toBe(0);
 });

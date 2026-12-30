@@ -18,7 +18,6 @@ import {
 } from '@texivora/kernel';
 import { and, eq, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
-import { InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, componentsReleased } from './autosaves';
@@ -29,7 +28,7 @@ import { ElementLimits } from './element-limits';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
-import { elementProblems } from './page-elements';
+import { checkElements } from './page-elements';
 import { savedComponents, writeComponents } from './saved-components';
 import { Variables } from './variables';
 
@@ -117,20 +116,13 @@ const makeComponents = Effect.gen(function* () {
       return yield* Effect.fail(new ComponentsConflictError(undefined));
     }
 
-    const problems = document.components.flatMap(({ id, design }) =>
-      elementProblems(
-        design,
-        current.components.components.find((item) => item.id === id)?.design,
-      ),
+    yield* checkElements(
+      document.components.map(({ id, design }) => ({
+        document: design,
+        previous: current.components.components.find((item) => item.id === id)
+          ?.design,
+      })),
     );
-
-    if (problems.length > 0) {
-      return yield* Effect.fail(
-        new InvalidInputError(undefined, {
-          cause: new Error(problems.join('\n')),
-        }),
-      );
-    }
 
     const saved = yield* variablesService.currentVariables(projectId);
     const known = new Set(saved.variables.variables.map((item) => item.id));
