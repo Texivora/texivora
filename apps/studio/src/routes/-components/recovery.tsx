@@ -1,3 +1,4 @@
+import { isSamePlugin } from '@texivora/plugin-sdk';
 import { Button } from '@texivora/ui/components/button';
 import {
   Card,
@@ -15,6 +16,7 @@ import {
   shownPlugins,
   usePluginsOff,
 } from '../../lib/plugins-off';
+import { studioLayout } from '../../plugins/studio-layout';
 
 function PluginSwitch({ name }: { name: string }) {
   const off = usePluginsOff();
@@ -42,7 +44,11 @@ function PluginSwitch({ name }: { name: string }) {
  */
 export function Recovery() {
   const off = usePluginsOff();
-  const isAllOff = shownPlugins.every(({ name }) => off.includes(name));
+  // Without a layout there would be nothing to open.
+  const others = shownPlugins
+    .filter((plugin) => !isSamePlugin(plugin, studioLayout))
+    .map(({ name }) => name);
+  const isAllOff = others.every((name) => off.includes(name));
 
   return (
     <main className='flex min-h-svh items-center justify-center p-6'>
@@ -73,9 +79,7 @@ export function Recovery() {
           <Button
             variant='outline'
             onClick={() =>
-              keepPluginsOff(
-                isAllOff ? [] : shownPlugins.map(({ name }) => name),
-              )
+              keepPluginsOff(isAllOff ? [] : [...new Set([...off, ...others])])
             }
           >
             {isAllOff ? 'Turn all on' : 'Turn all off'}

@@ -3,7 +3,10 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Save, Shuffle } from 'lucide-react';
-import { ThemeProposalNotices } from '../../../-components/agent-drafts/theme-notice';
+import { ThemeProposalNotices } from '../../routes/_studio/-components/agent-drafts/theme-notice';
+import { StudioHeaderSlot } from '../../routes/_studio/-components/shell/header-slot';
+import { ProjectPaneActions } from '../../routes/_studio/projects/-components/pane';
+import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import {
   ColorTokens,
   NumberTokens,
@@ -11,27 +14,20 @@ import {
   TextStyleTokens,
   ThemeFormProvider,
   useThemeFormContext,
-} from '../../-components/theme/editor';
-import { ThemeExportButton } from '../../-components/theme/export-button';
-import { ThemeImportButton } from '../../-components/theme/import/button';
+} from '../../routes/_studio/projects/-components/theme/editor';
+import { ThemeExportButton } from '../../routes/_studio/projects/-components/theme/export-button';
+import { ThemeImportButton } from '../../routes/_studio/projects/-components/theme/import/button';
 import {
   ThemeLayout,
   ThemePreviews,
   ThemeSections,
   ThemeTokens,
-} from '../../-components/theme/layout';
-import { PluginSections } from '../../-components/theme/plugin-sections';
-import { ThemePreview } from '../../-components/theme/preview';
-import { ThemeReview } from '../../-components/theme/review/dialog';
-import { ThemeSkeleton } from '../../-components/theme/skeleton';
-import { useProjectPermission } from '../../-hooks/project-access';
-import { themeQueryOptions } from '../../-utils/theme';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+} from '../../routes/_studio/projects/-components/theme/layout';
+import { PluginSections } from '../../routes/_studio/projects/-components/theme/plugin-sections';
+import { ThemePreview } from '../../routes/_studio/projects/-components/theme/preview';
+import { ThemeReview } from '../../routes/_studio/projects/-components/theme/review/dialog';
+import { useProjectPermission } from '../../routes/_studio/projects/-hooks/project-access';
+import { themeQueryOptions } from '../../routes/_studio/projects/-utils/theme';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const themeFormId = 'project-theme';
@@ -133,38 +129,32 @@ function ThemeFields() {
   );
 }
 
+function ThemeForm() {
+  const { projectId } = projectRoute.useParams();
+  const { data: saved } = useSuspenseQuery(themeQueryOptions(projectId));
+  const canEdit = useProjectPermission('theme.edit');
+
+  return (
+    // Another project's theme, or a newly saved revision, starts the form
+    // again. Projects can share a revision number, so both make the key.
+    <ThemeFormProvider key={`${projectId}/${saved.revision}`}>
+      {canEdit && (
+        <StudioHeaderSlot name='page'>
+          <ProjectPaneActions>
+            <ThemeActions />
+          </ProjectPaneActions>
+        </StudioHeaderSlot>
+      )}
+      <ThemeFields />
+    </ThemeFormProvider>
+  );
+}
+
 /** The project's theme, editable by its owners and read-only for others. */
-const themeState = paneState.createRenderState({
-  state: 'default',
-  render: function ThemePage(props, { composables }) {
-    const { projectId } = projectRoute.useParams();
-    const { data: saved } = useSuspenseQuery(themeQueryOptions(projectId));
-    const canEdit = useProjectPermission('theme.edit');
-
-    return (
-      // Another project's theme, or a newly saved revision, starts the form
-      // again. Projects can share a revision number, so both make the key.
-      <ThemeFormProvider key={`${projectId}/${saved.revision}`}>
-        <composables.Ref {...props} actions={canEdit && <ThemeActions />}>
-          <ThemeFields />
-        </composables.Ref>
-      </ThemeFormProvider>
-    );
-  },
-});
-
-const { createResourceLayout } = defineResourceLayout({
-  render: {
-    ...themeState,
-    ...loadingStateOf(ThemeSkeleton),
-    ...errorState,
-  },
-});
-
-export const ThemePane = createResourceLayout({
-  hostedBy: 'projects',
-  resource: 'theme',
-  name: 'ThemePane',
-  title: 'Theme',
-  subject: 'the theme',
-});
+export default function ThemeScreen() {
+  return (
+    <StudioScreenBoundary subject='the theme'>
+      <ThemeForm />
+    </StudioScreenBoundary>
+  );
+}

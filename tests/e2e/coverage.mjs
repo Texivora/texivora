@@ -95,6 +95,10 @@ export const coverage = {
     'packages/backend/src/screenshots/**',
     'packages/backend/src/services/screenshots.ts',
   ],
+  'sidebar.spec.ts': [
+    'plugins/sidebar/src/entries.tsx',
+    'plugins/sidebar/src/kept.ts',
+  ],
   'sticky.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-room.ts',
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-rows.tsx',

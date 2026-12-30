@@ -16,6 +16,8 @@ export const theme = definePlugin({
       accepts: z.strictObject({
         title: z.string().trim().min(1).max(30),
         view: view({ projectId: z.string() }),
+        /** The shape of the section until it is there. */
+        loading: view({ projectId: z.string() }).optional(),
       }),
     },
   },

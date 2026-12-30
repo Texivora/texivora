@@ -3,6 +3,7 @@ import {
   isNotFound,
   Link,
   useLocation,
+  useRouter,
 } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -16,6 +17,8 @@ import type { ReactNode } from 'react';
 import { NotFound } from '../../../-components/not-found';
 
 function PageError({ error, reset }: { error: unknown; reset: () => void }) {
+  const router = useRouter();
+
   if (isNotFound(error)) {
     return <NotFound />;
   }
@@ -30,7 +33,15 @@ function PageError({ error, reset }: { error: unknown; reset: () => void }) {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent className='flex-row justify-center'>
-        <Button onClick={reset}>Try again</Button>
+        <Button
+          onClick={() => {
+            // What failed may be loading the page, and not drawing it.
+            void router.invalidate();
+            reset();
+          }}
+        >
+          Try again
+        </Button>
         <Button asChild variant='outline'>
           <Link to='/recovery'>Choose plugins</Link>
         </Button>

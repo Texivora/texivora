@@ -31,8 +31,8 @@ export function savedLink({
   switch (change) {
     case 'theme':
       return linkOptions({
-        to: '/projects/$projectId/theme',
-        params: { projectId },
+        to: '/projects/$projectId/$screen',
+        params: { projectId, screen: 'theme' },
       });
     case 'plugin':
       return linkOptions({

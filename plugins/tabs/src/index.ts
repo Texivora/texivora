@@ -1,5 +1,5 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Its key, such as `theme`, which is a part of the address of the screen. */
@@ -36,6 +36,17 @@ export const tabs = definePlugin({
         /** What it is, in a few words. */
         summary: z.string().trim().min(1).max(60),
         icon: iconName,
+        /** Whether published sites show what changes there. */
+        changesSites: z.boolean().optional(),
+        /**
+         * The screen itself, below the bar with its title. Without one, the
+         * app has a screen of its own at that address.
+         */
+        view: view({ projectId: z.string() }).optional(),
+        /** The shape of the screen until it is there. */
+        loading: view({ projectId: z.string() }).optional(),
+        /** Its buttons in the bar, which do nothing until then. */
+        loadingActions: view({ projectId: z.string() }).optional(),
       }),
     },
   },

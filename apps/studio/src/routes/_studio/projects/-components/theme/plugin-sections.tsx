@@ -1,3 +1,4 @@
+import { useParams } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
 import { theme } from '@texivora/theme-plugin';
 import { Skeleton } from '@texivora/ui/components/skeleton';
@@ -9,11 +10,29 @@ import {
   TokenSectionTitle,
 } from './token-section';
 
-function SectionSkeleton({ title }: { title: string }) {
+type Section = ReturnType<typeof useSections>[number];
+
+function useSections() {
+  return useContributions(theme, 'sections');
+}
+
+function SectionSkeleton({
+  projectId,
+  section: { plugin, value },
+}: {
+  projectId: string;
+  section: Section;
+}) {
+  if (value.loading) {
+    return (
+      <PluginView plugin={plugin} view={value.loading} props={{ projectId }} />
+    );
+  }
+
   return (
     <TokenSection>
       <TokenSectionHeader className='h-8'>
-        <TokenSectionTitle>{title}</TokenSectionTitle>
+        <TokenSectionTitle>{value.title}</TokenSectionTitle>
       </TokenSectionHeader>
       <TokenList aria-hidden='true'>
         <TokenRow>
@@ -25,16 +44,16 @@ function SectionSkeleton({ title }: { title: string }) {
 }
 
 export function PluginSections({ projectId }: { projectId: string }) {
-  return useContributions(theme, 'sections').map(({ id, plugin, value }) => (
+  return useSections().map((section) => (
     <PluginView
-      key={id}
-      plugin={plugin}
-      view={value.view}
+      key={section.id}
+      plugin={section.plugin}
+      view={section.value.view}
       props={{ projectId }}
-      loading={<SectionSkeleton title={value.title} />}
+      loading={<SectionSkeleton projectId={projectId} section={section} />}
       failed={
         <TokenSection>
-          <TokenSectionTitle>{value.title}</TokenSectionTitle>
+          <TokenSectionTitle>{section.value.title}</TokenSectionTitle>
           <p role='alert' className='text-sm text-muted-foreground'>
             This can’t be shown right now.
           </p>
@@ -45,7 +64,9 @@ export function PluginSections({ projectId }: { projectId: string }) {
 }
 
 export function PluginSectionSkeletons() {
-  return useContributions(theme, 'sections').map(({ id, value }) => (
-    <SectionSkeleton key={id} title={value.title} />
+  const { projectId = '' } = useParams({ strict: false });
+
+  return useSections().map((section) => (
+    <SectionSkeleton key={section.id} projectId={projectId} section={section} />
   ));
 }

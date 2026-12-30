@@ -350,7 +350,7 @@ const makeScreenshots = Effect.gen(function* () {
     );
     const pageFonts = yield* readFonts(
       project,
-      drawnFonts([drawn.document], theme),
+      drawnFonts([drawn.document], theme, baseSizeClass(part.kind)),
     );
     const shown = [...new Set(sizes)];
     const taken = yield* browser.photograph({

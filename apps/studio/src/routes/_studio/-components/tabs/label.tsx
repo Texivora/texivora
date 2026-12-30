@@ -221,15 +221,17 @@ function getMetaData(options: {
       };
     }
 
-    case 'theme':
-    case 'assets':
+    case 'screen':
 
     case 'plugins': {
       const plugin =
         resource.kind === 'plugins'
           ? plugins.find((item) => isPluginAt(item, resource.pluginId))
           : undefined;
-      const screen = screens.find(({ key }) => key === kind)?.value;
+      const screen = screens.find(
+        ({ key }) =>
+          key === (resource.kind === 'screen' ? resource.screen : 'plugins'),
+      )?.value;
 
       return {
         title: plugin?.name ?? screen?.title,

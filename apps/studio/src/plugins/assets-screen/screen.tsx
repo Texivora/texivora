@@ -40,7 +40,8 @@ import {
   X,
 } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { notify } from '../../../-utils/notify';
+import { StudioHeaderSlot } from '../../routes/_studio/-components/shell/header-slot';
+import { notify } from '../../routes/_studio/-utils/notify';
 import {
   AssetGrid,
   AssetLibraryArea,
@@ -50,25 +51,24 @@ import {
   AssetUploadButton,
   useAssetUpload,
   usePendingUploads,
-} from '../../-components/assets/library';
-import { AssetsSkeleton } from '../../-components/assets/skeleton';
-import { useProjectPermission } from '../../-hooks/project-access';
-import { assetRule, assetUrl, formatBytes } from '../../-utils/asset-files';
+} from '../../routes/_studio/projects/-components/assets/library';
+import { ProjectPaneActions } from '../../routes/_studio/projects/-components/pane';
+import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
+import { useProjectPermission } from '../../routes/_studio/projects/-hooks/project-access';
+import {
+  assetRule,
+  assetUrl,
+  formatBytes,
+} from '../../routes/_studio/projects/-utils/asset-files';
 import {
   assetsQueryOptions,
   deleteAssetMutationOptions,
   type ProjectAsset,
-} from '../../-utils/assets';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  PaneEmpty,
-  paneState,
-} from '../-layout';
+} from '../../routes/_studio/projects/-utils/assets';
+import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
-const assetsRoute = getRouteApi('/_studio/projects/$projectId/assets');
+const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
 
 function emptyDescription(canEditImages: boolean) {
   if (canEditImages) {
@@ -413,7 +413,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
 
 /** Shows another image, or closes the preview when `preview` is undefined. */
 function usePreviewNavigation() {
-  const navigate = assetsRoute.useNavigate();
+  const navigate = screenRoute.useNavigate();
 
   return (preview: string | undefined, replace = true) =>
     navigate({
@@ -545,7 +545,7 @@ function AssetPreviewActions({
  */
 function AssetPreview() {
   const { projectId } = projectRoute.useParams();
-  const { preview } = assetsRoute.useSearch();
+  const { preview } = screenRoute.useSearch();
   const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
   const show = usePreviewNavigation();
   const index = assets.findIndex((asset) => asset.id === preview);
@@ -682,49 +682,38 @@ function AssetLibrary() {
   );
 }
 
-/** The project's image library, shared by all of its apps. */
-const assetsState = paneState.createRenderState({
-  state: 'default',
-  render: function AssetsPage(props, { composables }) {
-    const canEditImages = useProjectPermission('editor.editImages');
-    const { uploadFiles, pending } = useAssetUpload();
+function Library() {
+  const canEditImages = useProjectPermission('editor.editImages');
+  const { uploadFiles, pending } = useAssetUpload();
 
-    return (
-      <composables.Ref
-        {...props}
-        actions={
-          canEditImages && (
+  return (
+    <>
+      {canEditImages && (
+        <StudioHeaderSlot name='page'>
+          <ProjectPaneActions>
             <AssetUploadButton
               pending={pending}
               onFiles={(files) => void uploadFiles(files)}
             />
-          )
-        }
+          </ProjectPaneActions>
+        </StudioHeaderSlot>
+      )}
+      <AssetLibraryArea
+        disabled={!canEditImages}
+        onFiles={(files) => void uploadFiles(files)}
       >
-        <AssetLibraryArea
-          disabled={!canEditImages}
-          onFiles={(files) => void uploadFiles(files)}
-        >
-          <AssetLibrary />
-        </AssetLibraryArea>
-        <AssetPreview />
-      </composables.Ref>
-    );
-  },
-});
+        <AssetLibrary />
+      </AssetLibraryArea>
+      <AssetPreview />
+    </>
+  );
+}
 
-const { createResourceLayout } = defineResourceLayout({
-  render: {
-    ...assetsState,
-    ...loadingStateOf(AssetsSkeleton),
-    ...errorState,
-  },
-});
-
-export const AssetsPane = createResourceLayout({
-  hostedBy: 'projects',
-  resource: 'assets',
-  name: 'AssetsPane',
-  title: 'Assets',
-  subject: 'images',
-});
+/** The project's image library, shared by all of its apps. */
+export default function AssetsScreen() {
+  return (
+    <StudioScreenBoundary subject='images'>
+      <Library />
+    </StudioScreenBoundary>
+  );
+}

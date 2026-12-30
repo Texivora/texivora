@@ -35,10 +35,9 @@ import { Route as StudioSettingsSplatRouteImport } from './routes/_studio/settin
 import { Route as StudioWorkspacesIndexRouteImport } from './routes/_studio/workspaces/index'
 import { Route as StudioWorkspacesWorkspaceIdRouteRouteImport } from './routes/_studio/workspaces/$workspaceId/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as StudioProjectsProjectIdAssetsRouteImport } from './routes/_studio/projects/$projectId/assets'
+import { Route as StudioProjectsProjectIdScreenRouteImport } from './routes/_studio/projects/$projectId/$screen'
 import { Route as StudioProjectsProjectIdDataRouteRouteImport } from './routes/_studio/projects/$projectId/data/route'
 import { Route as StudioProjectsProjectIdPluginsRouteRouteImport } from './routes/_studio/projects/$projectId/plugins/route'
-import { Route as StudioProjectsProjectIdThemeRouteImport } from './routes/_studio/projects/$projectId/theme'
 import { Route as ApiApplicationsApplicationIdIconRouteImport } from './routes/api/applications/$applicationId/icon'
 import { Route as ApiFeedbackFilesIdNameRouteImport } from './routes/api/feedback-files/$id/$name'
 import { Route as ApiWorkspacesWorkspaceIdImageRouteImport } from './routes/api/workspaces/$workspaceId/image'
@@ -197,10 +196,10 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StudioProjectsProjectIdAssetsRoute =
-  StudioProjectsProjectIdAssetsRouteImport.update({
-    id: '/assets',
-    path: '/assets',
+const StudioProjectsProjectIdScreenRoute =
+  StudioProjectsProjectIdScreenRouteImport.update({
+    id: '/$screen',
+    path: '/$screen',
     getParentRoute: () => StudioProjectsProjectIdRouteRoute,
   } as any)
 const StudioProjectsProjectIdDataRouteRoute =
@@ -213,12 +212,6 @@ const StudioProjectsProjectIdPluginsRouteRoute =
   StudioProjectsProjectIdPluginsRouteRouteImport.update({
     id: '/plugins',
     path: '/plugins',
-    getParentRoute: () => StudioProjectsProjectIdRouteRoute,
-  } as any)
-const StudioProjectsProjectIdThemeRoute =
-  StudioProjectsProjectIdThemeRouteImport.update({
-    id: '/theme',
-    path: '/theme',
     getParentRoute: () => StudioProjectsProjectIdRouteRoute,
   } as any)
 const ApiApplicationsApplicationIdIconRoute =
@@ -391,8 +384,7 @@ export interface FileRoutesByFullPath {
   '/workspaces/': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/data': typeof StudioProjectsProjectIdDataRouteRouteWithChildren
   '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
-  '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
+  '/projects/$projectId/$screen': typeof StudioProjectsProjectIdScreenRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
@@ -444,8 +436,7 @@ export interface FileRoutesByTo {
   '/workspaces': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/data': typeof StudioProjectsProjectIdDataFirstIndexRoute
   '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
-  '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
+  '/projects/$projectId/$screen': typeof StudioProjectsProjectIdScreenRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
@@ -499,8 +490,7 @@ export interface FileRoutesById {
   '/_studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/_studio/projects/$projectId/data': typeof StudioProjectsProjectIdDataRouteRouteWithChildren
   '/_studio/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
-  '/_studio/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/_studio/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
+  '/_studio/projects/$projectId/$screen': typeof StudioProjectsProjectIdScreenRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
@@ -555,8 +545,7 @@ export interface FileRouteTypes {
     | '/workspaces/'
     | '/projects/$projectId/data'
     | '/projects/$projectId/plugins'
-    | '/projects/$projectId/assets'
-    | '/projects/$projectId/theme'
+    | '/projects/$projectId/$screen'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
@@ -608,8 +597,7 @@ export interface FileRouteTypes {
     | '/workspaces'
     | '/projects/$projectId/data'
     | '/projects/$projectId/plugins'
-    | '/projects/$projectId/assets'
-    | '/projects/$projectId/theme'
+    | '/projects/$projectId/$screen'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
@@ -662,8 +650,7 @@ export interface FileRouteTypes {
     | '/_studio/workspaces/'
     | '/_studio/projects/$projectId/data'
     | '/_studio/projects/$projectId/plugins'
-    | '/_studio/projects/$projectId/assets'
-    | '/_studio/projects/$projectId/theme'
+    | '/_studio/projects/$projectId/$screen'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
@@ -898,11 +885,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_studio/projects/$projectId/assets': {
-      id: '/_studio/projects/$projectId/assets'
-      path: '/assets'
-      fullPath: '/projects/$projectId/assets'
-      preLoaderRoute: typeof StudioProjectsProjectIdAssetsRouteImport
+    '/_studio/projects/$projectId/$screen': {
+      id: '/_studio/projects/$projectId/$screen'
+      path: '/$screen'
+      fullPath: '/projects/$projectId/$screen'
+      preLoaderRoute: typeof StudioProjectsProjectIdScreenRouteImport
       parentRoute: typeof StudioProjectsProjectIdRouteRoute
     }
     '/_studio/projects/$projectId/data': {
@@ -917,13 +904,6 @@ declare module '@tanstack/react-router' {
       path: '/plugins'
       fullPath: '/projects/$projectId/plugins'
       preLoaderRoute: typeof StudioProjectsProjectIdPluginsRouteRouteImport
-      parentRoute: typeof StudioProjectsProjectIdRouteRoute
-    }
-    '/_studio/projects/$projectId/theme': {
-      id: '/_studio/projects/$projectId/theme'
-      path: '/theme'
-      fullPath: '/projects/$projectId/theme'
-      preLoaderRoute: typeof StudioProjectsProjectIdThemeRouteImport
       parentRoute: typeof StudioProjectsProjectIdRouteRoute
     }
     '/api/applications/$applicationId/icon': {
@@ -1179,8 +1159,7 @@ const StudioProjectsProjectIdPluginsRouteRouteWithChildren =
 interface StudioProjectsProjectIdRouteRouteChildren {
   StudioProjectsProjectIdDataRouteRoute: typeof StudioProjectsProjectIdDataRouteRouteWithChildren
   StudioProjectsProjectIdPluginsRouteRoute: typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
-  StudioProjectsProjectIdAssetsRoute: typeof StudioProjectsProjectIdAssetsRoute
-  StudioProjectsProjectIdThemeRoute: typeof StudioProjectsProjectIdThemeRoute
+  StudioProjectsProjectIdScreenRoute: typeof StudioProjectsProjectIdScreenRoute
   StudioProjectsProjectIdDraftsDraftIdRoute: typeof StudioProjectsProjectIdDraftsDraftIdRoute
   StudioProjectsProjectIdPagesPageIdRoute: typeof StudioProjectsProjectIdPagesPageIdRoute
   StudioProjectsProjectIdAppsPartIdDomainsRoute: typeof StudioProjectsProjectIdAppsPartIdDomainsRoute
@@ -1197,8 +1176,7 @@ const StudioProjectsProjectIdRouteRouteChildren: StudioProjectsProjectIdRouteRou
       StudioProjectsProjectIdDataRouteRouteWithChildren,
     StudioProjectsProjectIdPluginsRouteRoute:
       StudioProjectsProjectIdPluginsRouteRouteWithChildren,
-    StudioProjectsProjectIdAssetsRoute: StudioProjectsProjectIdAssetsRoute,
-    StudioProjectsProjectIdThemeRoute: StudioProjectsProjectIdThemeRoute,
+    StudioProjectsProjectIdScreenRoute: StudioProjectsProjectIdScreenRoute,
     StudioProjectsProjectIdDraftsDraftIdRoute:
       StudioProjectsProjectIdDraftsDraftIdRoute,
     StudioProjectsProjectIdPagesPageIdRoute:

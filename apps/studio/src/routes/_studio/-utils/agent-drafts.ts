@@ -70,8 +70,8 @@ export function draftLink({
 }: Pick<DraftNotification, 'id' | 'projectId' | 'change'>): LinkOptions {
   return change === 'theme'
     ? linkOptions({
-        to: '/projects/$projectId/theme',
-        params: { projectId },
+        to: '/projects/$projectId/$screen',
+        params: { projectId, screen: 'theme' },
         search: { proposal: id },
       })
     : linkOptions({

@@ -1,0 +1,157 @@
+import { Link, useParams } from '@tanstack/react-router';
+import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
+import { tabs } from '@texivora/tabs-plugin';
+import type { ReactNode } from 'react';
+import { StudioHeaderSlot } from '../../-components/shell/header-slot';
+import { ProjectPane, ProjectPaneActions, ProjectPaneTitle } from './pane';
+
+/** A screen of a project that a plugin draws. */
+export type PluginScreen = NonNullable<ReturnType<typeof usePluginScreen>>;
+
+/** The screen with this key, unless Studio still draws it itself. */
+export function usePluginScreen(screen: string | undefined) {
+  return useContributions(tabs, 'screens').find(
+    ({ key, value }) => key === screen && value.view,
+  );
+}
+
+function useOpenScreen() {
+  const { projectId = '', screen } = useParams({ strict: false });
+
+  return { projectId, screen: usePluginScreen(screen) };
+}
+
+/** Its buttons in the project bar, which do nothing yet. */
+function LoadingActions({
+  screen: { plugin, value },
+}: {
+  screen: PluginScreen;
+}) {
+  const { projectId = '' } = useParams({ strict: false });
+
+  return (
+    value.loadingActions && (
+      <ProjectPaneActions>
+        <PluginView
+          plugin={plugin}
+          view={value.loadingActions}
+          props={{ projectId }}
+        />
+      </ProjectPaneActions>
+    )
+  );
+}
+
+function Title({ screen: { value } }: { screen: PluginScreen }) {
+  return (
+    <ProjectPaneTitle className='pr-2 pl-1'>{value.title}</ProjectPaneTitle>
+  );
+}
+
+/** What such a screen has in the project bar while it loads. */
+export function PluginScreenHeaderLoading({
+  screen,
+}: {
+  screen: PluginScreen;
+}) {
+  return (
+    <>
+      <Title screen={screen} />
+      <LoadingActions screen={screen} />
+    </>
+  );
+}
+
+/** What is below its title until the plugin has drawn it. */
+export function PluginScreenLoading() {
+  const { projectId, screen } = useOpenScreen();
+
+  if (!screen) {
+    return null;
+  }
+
+  const { plugin, value } = screen;
+
+  return (
+    <>
+      <StudioHeaderSlot name='page'>
+        <LoadingActions screen={screen} />
+      </StudioHeaderSlot>
+      <div
+        role='status'
+        aria-label={`Loading ${value.title}`}
+        className='flex min-h-0 flex-1 flex-col'
+      >
+        {value.loading && (
+          <PluginView
+            plugin={plugin}
+            view={value.loading}
+            props={{ projectId }}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function ScreenPane({ children }: { children: ReactNode }) {
+  const { screen } = useOpenScreen();
+
+  return (
+    <ProjectPane>
+      {screen && (
+        <StudioHeaderSlot name='page'>
+          <Title screen={screen} />
+        </StudioHeaderSlot>
+      )}
+      {children}
+    </ProjectPane>
+  );
+}
+
+/** In place of a screen, as an address can lead to one that is off. */
+export function PluginIsOff() {
+  return (
+    <p className='p-4 text-sm'>
+      The plugin with this screen is turned off.{' '}
+      <Link to='/recovery' className='underline underline-offset-4'>
+        Choose plugins
+      </Link>
+    </p>
+  );
+}
+
+/** The whole screen, before Studio has what it needs to draw it. */
+export function PluginScreenSkeleton() {
+  return (
+    <ScreenPane>
+      <PluginScreenLoading />
+    </ScreenPane>
+  );
+}
+
+export function PluginScreenPage() {
+  const { projectId, screen } = useOpenScreen();
+
+  return (
+    <ScreenPane>
+      {screen?.value.view ? (
+        <PluginView
+          // Another screen or project has nothing of this one.
+          key={`${projectId}/${screen.id}`}
+          plugin={screen.plugin}
+          view={screen.value.view}
+          props={{ projectId }}
+          loading={<PluginScreenLoading />}
+          failed={
+            <p role='alert' className='p-4 text-sm'>
+              This screen can’t be shown right now.
+            </p>
+          }
+        />
+      ) : (
+        <PluginIsOff />
+      )}
+    </ScreenPane>
+  );
+}

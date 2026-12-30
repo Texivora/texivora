@@ -142,7 +142,11 @@ function entryKey(state: EntryState) {
 }
 
 /** A same-origin Studio link that a click on `target` follows, if any. */
-function studioLink(target: EventTarget | null) {
+function studioLink(
+  target: EventTarget | null,
+  // The home screen is no tab.
+  isShown: (pathname: string) => boolean = isStudioPath,
+) {
   const link =
     target instanceof Element
       ? target.closest<HTMLAnchorElement>('a[href]')
@@ -155,7 +159,7 @@ function studioLink(target: EventTarget | null) {
     // Tabs close on middle click rather than opening again.
     link.getAttribute('role') === 'tab' ||
     link.origin !== window.location.origin ||
-    !isStudioPath(link.pathname)
+    !isShown(link.pathname)
   ) {
     return undefined;
   }
@@ -760,7 +764,13 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       !event.altKey;
     const handled =
       event.defaultPrevented || event.nativeEvent.defaultPrevented;
-    const href = isPlain && !handled && studioLink(event.target);
+    const href =
+      isPlain &&
+      !handled &&
+      studioLink(
+        event.target,
+        (pathname) => pathname === '/' || isStudioPath(pathname),
+      );
 
     if (href) {
       event.preventDefault();

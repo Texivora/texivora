@@ -5,6 +5,7 @@ import {
   baseSizeClass,
   isAppPart,
 } from '@texivora/kernel';
+import { usePluginScreen } from '../-components/plugin-screen';
 import { useSplit } from '../-components/split/state';
 import { selectedApp, selectedWebApp } from '../-utils/parts';
 import { projectScreen } from '../-utils/screens';
@@ -12,15 +13,7 @@ import { useOpenProject } from './project-access';
 
 // Every screen fills the project's content area itself, except its overview
 // and those that open over it.
-const contentScreens = [
-  'canvas',
-  'app',
-  'theme',
-  'assets',
-  'plugins',
-  'data',
-  'drafts',
-];
+const contentScreens = ['canvas', 'app', 'plugins', 'data', 'drafts'];
 
 /** The screen of the project that is open. */
 export function useProjectScreen() {
@@ -37,14 +30,17 @@ export function useProjectBar() {
     select: ({ panel }) => panel === 'publish',
   });
   const screen = useProjectScreen();
+  const drawn = usePluginScreen(screen);
   const { zones } = useSplit(projectId);
-  const contentOpen = screen !== undefined && contentScreens.includes(screen);
+  const contentOpen =
+    screen !== undefined && (!!drawn || contentScreens.includes(screen));
   // Pages and the theme beside another screen are drawn as the canvas is.
   const showsCanvas =
     screen === 'canvas' ||
     !!zones?.some((zone) => zone?.kind === 'page' || zone?.kind === 'theme');
   const showsPublished =
-    screen !== undefined && ['canvas', 'app', 'theme', 'data'].includes(screen);
+    screen !== undefined &&
+    (drawn?.value.changesSites || ['canvas', 'app', 'data'].includes(screen));
   // Designers edit pages and publish; only owners change the project.
   const canPublish = project
     ? allowsActions(project.actions, 'workspace.publishSite')

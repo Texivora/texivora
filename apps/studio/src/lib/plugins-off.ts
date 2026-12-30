@@ -2,6 +2,8 @@ import { type FeaturePlugin, isSamePlugin } from '@texivora/plugin-sdk';
 import type { HostedPlugin } from '@texivora/plugin-sdk-react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
+import { studioFeatures } from '../plugins';
+import { studioLayout } from '../plugins/studio-layout';
 import { includedFeatures } from './plugins';
 
 const key = 'texivora:plugins-off';
@@ -54,10 +56,18 @@ export function keepPluginsOff(off: readonly string[]) {
 }
 
 /** Those that show something in Studio. */
-export const shownPlugins: readonly FeaturePlugin[] = includedFeatures
-  .filter(({ plugin, View }) => View || plugin.contributes)
-  .map(({ plugin }) => plugin)
-  .toSorted((one, other) => one.name.localeCompare(other.name));
+export const shownPlugins: readonly FeaturePlugin[] = [
+  ...includedFeatures
+    .filter(({ plugin, View }) => View || plugin.contributes)
+    .map(({ plugin }) => plugin),
+  ...studioFeatures,
+  studioLayout,
+].toSorted((one, other) => one.name.localeCompare(other.name));
+
+/** Whether this browser shows a plugin, for what draws a part of it by name. */
+export function useIsPluginOn({ name }: FeaturePlugin) {
+  return !usePluginsOff().includes(name);
+}
 
 /** `plugins` without those that are off. What isn't listed there stays. */
 export function usePluginsOn(plugins: readonly HostedPlugin[]) {

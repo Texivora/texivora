@@ -133,7 +133,7 @@ export function paneResource(href: string): PaneResource | undefined {
     return { kind: 'page', part: resource.partId, page: resource.pageId };
   }
 
-  if (resource.kind === 'theme') {
+  if (resource.kind === 'screen' && resource.screen === 'theme') {
     return { kind: 'theme' };
   }
 

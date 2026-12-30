@@ -1,0 +1,21 @@
+import { assetsScreen } from './assets-screen';
+import { branding } from './branding';
+import { projectScreens } from './project-screens';
+import { projects } from './projects';
+import { recent } from './recent';
+import { themeScreen } from './theme-screen';
+import { workspaces } from './workspaces';
+
+/**
+ * What Studio still draws itself, without the code that does. The layout is
+ * not here, as nothing would show the others without it.
+ */
+export const studioFeatures = [
+  assetsScreen,
+  branding,
+  projectScreens,
+  projects,
+  recent,
+  themeScreen,
+  workspaces,
+] as const;

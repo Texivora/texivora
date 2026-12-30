@@ -100,13 +100,17 @@ export const fonts = definePlugin({
     upload: { label: 'Upload fonts', input: uploadedFile },
     remove: { label: 'Remove fonts', input: addedFont.pick({ id: true }) },
   },
-  components: { section: { props: { projectId: z.string() } } },
+  components: {
+    section: { props: { projectId: z.string() } },
+    loading: {},
+  },
   contributes: ({ core, theme }, own) => [
     core.fonts.add({ key: 'project', lists: own.all }),
     theme.sections.add({
       key: 'fonts',
       title: 'Fonts',
       view: own.section,
+      loading: own.loading(),
     }),
   ],
 });

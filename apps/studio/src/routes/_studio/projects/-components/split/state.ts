@@ -89,8 +89,8 @@ export function useSplit(projectId: string) {
   function href(resource: PaneResource, split: SplitSearch) {
     if (resource.kind === 'theme') {
       return router.buildLocation({
-        to: '/projects/$projectId/theme',
-        params: { projectId },
+        to: '/projects/$projectId/$screen',
+        params: { projectId, screen: 'theme' },
         search: split,
       }).href;
     }

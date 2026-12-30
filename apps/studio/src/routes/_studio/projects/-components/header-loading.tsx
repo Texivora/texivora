@@ -8,15 +8,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Skeleton } from '@texivora/ui/components/skeleton';
-import {
-  Braces,
-  Download,
-  Redo2,
-  Save,
-  Shuffle,
-  Undo2,
-  Upload,
-} from 'lucide-react';
+import { Braces, Redo2, Save, Undo2 } from 'lucide-react';
 import type { ComponentProps, ComponentType } from 'react';
 import type { HeaderSlot } from '../../-components/shell/header-context';
 import { StudioHeaderSlot } from '../../-components/shell/header-slot';
@@ -28,10 +20,10 @@ import { DataEnvironmentMenu } from '../$projectId/data/-components/development-
 import { PluginSearch } from '../$projectId/plugins/-components/search';
 import { UploadIconsLink } from '../$projectId/plugins/-components/upload-link';
 import { PluginViewOptions } from '../$projectId/plugins/-components/view-options';
-import { AssetUploadButton } from './assets/library';
 import { DraftActionsLoading } from './drafts/actions-loading';
 import { CanvasViews } from './editor/canvas-views';
 import { ProjectPaneActions, ProjectPaneBar, ProjectPaneTitle } from './pane';
+import { PluginScreenHeaderLoading, usePluginScreen } from './plugin-screen';
 import { SiteTabs } from './publish/site-tabs';
 
 /*
@@ -62,10 +54,6 @@ function PageTitle() {
   switch (useProjectScreen()) {
     case 'app':
       return <SiteTabs />;
-    case 'theme':
-      return 'Theme';
-    case 'assets':
-      return 'Assets';
     case 'plugins':
       return <span className='sr-only'>Plugins</span>;
     default:
@@ -83,51 +71,13 @@ function PluginsActions() {
   );
 }
 
-function ThemeActions() {
-  return (
-    <>
-      <DisabledButton variant='outline'>
-        <Upload />
-        Import
-      </DisabledButton>
-      <DisabledButton variant='outline'>
-        <Download />
-        Export
-      </DisabledButton>
-      <DisabledButton variant='outline'>
-        <Shuffle />
-        Randomize
-      </DisabledButton>
-      <DisabledButton variant='ghost'>Discard</DisabledButton>
-      <DisabledButton aria-label='Save theme'>
-        <Save />
-        Save
-      </DisabledButton>
-    </>
-  );
-}
-
 function PageActions() {
   const screen = useProjectScreen();
-  const canEditTheme = useProjectPermission('theme.edit');
-  const canEditImages = useProjectPermission('editor.editImages');
   const canOpenDrafts = useProjectPermission(draftActions);
 
   switch (screen) {
     case 'plugins':
       return <PluginsActions />;
-    case 'theme':
-      return canEditTheme && <ThemeActions />;
-    case 'assets':
-      return (
-        canEditImages && (
-          <AssetUploadButton
-            disabled
-            pending={false}
-            onFiles={() => undefined}
-          />
-        )
-      );
     case 'drafts':
       return canOpenDrafts && <DraftActionsLoading />;
     default:
@@ -137,12 +87,14 @@ function PageActions() {
 
 function PageLoading() {
   const screen = useProjectScreen();
+  const shown = usePluginScreen(screen);
+
+  if (shown) {
+    return <PluginScreenHeaderLoading screen={shown} />;
+  }
 
   // The others have nothing here.
-  if (
-    !screen ||
-    !['app', 'theme', 'assets', 'plugins', 'drafts'].includes(screen)
-  ) {
+  if (!screen || !['app', 'plugins', 'drafts'].includes(screen)) {
     return null;
   }
 

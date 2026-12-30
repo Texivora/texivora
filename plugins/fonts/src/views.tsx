@@ -1,5 +1,8 @@
 import { defineViews } from '@texivora/plugin-sdk-react';
 import { fonts } from './index';
-import { FontsSection } from './section';
+import { FontsLoading, FontsSection } from './section';
 
-export const views = defineViews(fonts, { section: FontsSection });
+export const views = defineViews(fonts, {
+  section: FontsSection,
+  loading: FontsLoading,
+});

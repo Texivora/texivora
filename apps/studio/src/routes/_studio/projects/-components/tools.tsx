@@ -11,6 +11,7 @@ import {
   SidebarSearch,
   SidebarTitle,
 } from '@texivora/sidebar-ui-plugin';
+import { useIsPluginOn } from '../../../../lib/plugins-off';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { DraftInbox } from './drafts/inbox';
@@ -31,6 +32,7 @@ export function ProjectTools({
   // Designers work on pages; only owners change the project's parts.
   const canEditPages = allowsActions(project.actions, 'editor.editPages');
   const canManage = allowsActions(project.actions, 'workspace.manageProject');
+  const hasEntries = useIsPluginOn(sidebar);
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -84,12 +86,14 @@ export function ProjectTools({
             >
               {(part) => (
                 <>
-                  <Groups.appEntries
-                    projectId={project.id}
-                    appId={part.id}
-                    location={pathname}
-                    search={query.trim()}
-                  />
+                  {hasEntries && (
+                    <Groups.appEntries
+                      projectId={project.id}
+                      appId={part.id}
+                      location={pathname}
+                      search={query.trim()}
+                    />
+                  )}
                   {canEditPages && (
                     <AppResources
                       project={project}
@@ -100,11 +104,13 @@ export function ProjectTools({
                 </>
               )}
             </PartTree>
-            <Groups.projectGroups
-              projectId={project.id}
-              location={pathname}
-              search={query.trim()}
-            />
+            {hasEntries && (
+              <Groups.projectGroups
+                projectId={project.id}
+                location={pathname}
+                search={query.trim()}
+              />
+            )}
           </SidebarContent>
           {canManage && !preview && (
             <SidebarFooter>
