@@ -39,11 +39,12 @@ export function actionsOf({
   folder: string;
 }) {
   return Object.entries({ ...plugin.queries, ...plugin.actions }).map(
-    ([key, { label, internal = false }]) => ({
+    ([key, { label, internal = false, browser = false }]) => ({
       name: `${folder}.${key}`,
       label,
       plugin: plugin.name,
-      isInternal: internal,
+      // Someone's own browser does the last kind, so there is nothing to allow.
+      isInternal: internal || browser,
     }),
   );
 }

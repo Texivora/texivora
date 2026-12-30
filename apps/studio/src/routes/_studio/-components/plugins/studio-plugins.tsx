@@ -6,6 +6,7 @@ import {
   type PluginCall,
   PluginHost,
 } from '@texivora/plugin-sdk-react';
+import { openInput, screenAddress, tabs } from '@texivora/tabs-plugin';
 import { type ReactNode, useCallback } from 'react';
 import type { z } from 'zod';
 import { pluginInspector } from '../../../../lib/plugin-inspector';
@@ -15,6 +16,7 @@ import {
   hostedPlugins,
 } from '../../../../lib/plugins';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
+import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import {
   runProjectPlugin,
   runWorkspacePlugin,
@@ -27,6 +29,9 @@ import { refreshSites } from '../../projects/-utils/domains';
 import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
 import { useStudioTabs } from '../tabs/state';
+
+/** With the screens that Studio has itself, as they use code from here. */
+const studioPlugins = [...hostedPlugins, projectScreenViews];
 
 async function readVersions() {
   const { version, notes, earlier } = await fetchDeployedVersion();
@@ -42,10 +47,14 @@ async function readVersions() {
 
 /** Answers what plugins ask Studio itself. */
 function useStudioRun() {
-  const { reload } = useStudioTabs();
+  const { reload, openTab } = useStudioTabs();
 
   return useCallback(
     async ({ plugin, kind, name, input }: PluginCall) => {
+      if (isSamePlugin(plugin, tabs) && name === 'open') {
+        return openTab(screenAddress(openInput.parse(input)));
+      }
+
       if (!isSamePlugin(plugin, core)) {
         throw new UnknownCapabilityError();
       }
@@ -78,7 +87,7 @@ function useStudioRun() {
           throw new UnknownCapabilityError();
       }
     },
-    [reload],
+    [reload, openTab],
   );
 }
 
@@ -88,7 +97,7 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
 
   return (
     <PluginHost
-      plugins={hostedPlugins}
+      plugins={studioPlugins}
       run={run}
       observer={pluginInspector?.observer}
     >
@@ -118,7 +127,11 @@ function ServerPlugins({
       const { plugin, kind, name, input } = call;
       const pluginId = builtInId(plugin);
 
-      if (isSamePlugin(plugin, core) || !pluginId) {
+      if (
+        plugin[kind === 'query' ? 'queries' : 'actions']?.[name]?.browser ||
+        isSamePlugin(plugin, core) ||
+        !pluginId
+      ) {
         return runStudio(call);
       }
 
@@ -143,7 +156,7 @@ function ServerPlugins({
 
   return (
     <PluginHost
-      plugins={hostedPlugins}
+      plugins={studioPlugins}
       run={run}
       allows={allows}
       observer={pluginInspector?.observer}

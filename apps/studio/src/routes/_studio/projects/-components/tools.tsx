@@ -1,5 +1,7 @@
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useLocation, useNavigate } from '@tanstack/react-router';
 import { allowsActions, draftActions } from '@texivora/kernel';
+import { componentsOf } from '@texivora/plugin-sdk-react';
+import { sidebar } from '@texivora/sidebar-plugin';
 import {
   Sidebar,
   SidebarContent,
@@ -15,9 +17,9 @@ import { DraftInbox } from './drafts/inbox';
 import { ExplorerProjectContext, ExplorerSearchContext } from './explorer';
 import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
-import { ResourcesMenu } from './resources-menu';
 
 const studioRoute = getRouteApi('/_studio');
+const Groups = componentsOf(sidebar);
 
 export function ProjectTools({
   project,
@@ -31,6 +33,7 @@ export function ProjectTools({
   const canManage = allowsActions(project.actions, 'workspace.manageProject');
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const query = explorer?.[project.id] ?? '';
 
   return (
@@ -45,7 +48,6 @@ export function ProjectTools({
               className='size-7'
             />
             <SidebarTitle content={project.name} />
-            {!preview && <ResourcesMenu project={project} />}
           </SidebarHeader>
           <SidebarSearch
             label='Search project explorer'
@@ -75,13 +77,30 @@ export function ProjectTools({
             <DraftInbox projectId={project.id} />
           )}
           <SidebarContent>
+            <Groups.projectGroups
+              projectId={project.id}
+              location={pathname}
+              search={query.trim()}
+            />
             <PartTree
               project={project}
               open={canEditPages}
               manage={canManage && !preview}
             >
               {(part) => (
-                <AppResources project={project} app={part} preview={preview} />
+                <>
+                  <Groups.appEntries
+                    projectId={project.id}
+                    appId={part.id}
+                    location={pathname}
+                    search={query.trim()}
+                  />
+                  <AppResources
+                    project={project}
+                    app={part}
+                    preview={preview}
+                  />
+                </>
               )}
             </PartTree>
           </SidebarContent>

@@ -57,8 +57,10 @@ export function useAllowsIn(projectId: string) {
 
   return useCallback(
     ({ plugin, name }: AskedCapability) =>
-      // What the core offers is for everyone.
+      // What the core offers is for everyone, and so is what only happens in
+      // their own browser.
       isSamePlugin(plugin, core) ||
+      (plugin.queries?.[name] ?? plugin.actions?.[name])?.browser ||
       (actions?.includes(`${builtInId(plugin)}.${name}`) ?? false),
     [actions],
   );
