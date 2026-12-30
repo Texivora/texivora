@@ -5,6 +5,7 @@ import { inspectorSections } from './inspector-sections';
 import { projectScreens } from './project-screens';
 import { projects } from './projects';
 import { recent } from './recent';
+import { settingsPages } from './settings-pages';
 import { themeScreen } from './theme-screen';
 import { workspaces } from './workspaces';
 
@@ -20,6 +21,7 @@ export const studioFeatures = [
   projectScreens,
   projects,
   recent,
+  settingsPages,
   themeScreen,
   workspaces,
 ] as const;

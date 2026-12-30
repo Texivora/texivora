@@ -39,7 +39,6 @@ import { WorkspacePluginSettings } from '../workspaces/-components/plugin-settin
 import { AgentAccessSetting } from './agent-access';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
-import { WorkspacesSettingsLayout } from './layout';
 import { SettingsLink } from './link';
 import { LinkTargetSetting } from './link-target';
 import { settingsWorkspaceQueryOptions } from './queries';
@@ -73,10 +72,7 @@ export function WorkspaceDetailSettings() {
   const queryClient = useQueryClient();
 
   return (
-    <WorkspacesSettingsLayout
-      title={workspace.name}
-      description='Make this workspace your own. Changes apply to everyone with access.'
-    >
+    <>
       <SettingsSection aria-labelledby='workspace-general'>
         <SettingsTitle id='workspace-general'>General</SettingsTitle>
         <WorkspaceForm key={workspace.id} />
@@ -256,7 +252,7 @@ export function WorkspaceDetailSettings() {
           </SettingsRow>
         </SettingsGroup>
       </SettingsSection>
-    </WorkspacesSettingsLayout>
+    </>
   );
 }
 
@@ -270,7 +266,7 @@ export function WorkspaceListSettings() {
   const matches = results.data ?? [];
 
   return (
-    <WorkspacesSettingsLayout>
+    <>
       <p className='text-sm text-muted-foreground max-md:hidden'>
         {workspaces.data?.length ?? 0} workspaces
       </p>
@@ -326,6 +322,6 @@ export function WorkspaceListSettings() {
           </p>
         )}
       </div>
-    </WorkspacesSettingsLayout>
+    </>
   );
 }

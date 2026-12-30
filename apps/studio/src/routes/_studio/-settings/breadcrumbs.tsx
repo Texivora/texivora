@@ -7,12 +7,12 @@ import {
   BreadcrumbSeparator,
 } from '@texivora/ui/components/breadcrumb';
 import { SettingsLink } from './link';
-import { sectionLabels } from './section-labels';
+import { useSettingsPage } from './pages';
 import { useSettings } from './use-settings';
 
 export function SettingsBreadcrumbs() {
   const { section, isDetail, isNew, selected, application } = useSettings();
-  const label = sectionLabels[section];
+  const label = useSettingsPage()?.value.label;
   const destination = section === 'workspaces' ? 'workspaces' : 'applications';
   const name = section === 'workspaces' ? selected?.name : application?.name;
   let detail = null;

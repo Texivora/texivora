@@ -28,6 +28,7 @@ import { views as inspectorSectionViews } from '../../../../plugins/inspector-se
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import { views as projectViews } from '../../../../plugins/projects/views';
 import { views as recentViews } from '../../../../plugins/recent/views';
+import { views as settingsPageViews } from '../../../../plugins/settings-pages/views';
 import { views as layoutViews } from '../../../../plugins/studio-layout/views';
 import { views as themeScreenViews } from '../../../../plugins/theme-screen/views';
 import { workspaces } from '../../../../plugins/workspaces';
@@ -61,6 +62,7 @@ const ownPlugins: readonly HostedPlugin[] = [
   projectViews,
   { plugin: workspaces },
   recentViews,
+  settingsPageViews,
   sidebarViews,
   tabLinkViews,
   themeScreenViews,

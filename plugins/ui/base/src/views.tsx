@@ -1,6 +1,8 @@
 import { type DefinedViews, defineView } from '@texivora/plugin-sdk-react';
 import {
   AppWindow,
+  Bot,
+  Boxes,
   ChevronRight,
   Component,
   Database,
@@ -8,6 +10,7 @@ import {
   FolderOpen,
   History,
   ImageIcon,
+  Keyboard,
   Layers,
   LayoutGrid,
   type LucideIcon,
@@ -22,6 +25,8 @@ import {
 import { Icon, type IconName } from './index';
 
 const drawings: Record<IconName, LucideIcon> = {
+  bot: Bot,
+  boxes: Boxes,
   'chevron-right': ChevronRight,
   component: Component,
   database: Database,
@@ -30,6 +35,7 @@ const drawings: Record<IconName, LucideIcon> = {
   grid: LayoutGrid,
   history: History,
   image: ImageIcon,
+  keyboard: Keyboard,
   layers: Layers,
   palette: Palette,
   phone: Smartphone,

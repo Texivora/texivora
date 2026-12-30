@@ -19,7 +19,6 @@ import { saveAppearance } from '../../../server/functions';
 import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
 import { AutosaveSetting } from './autosave';
 import { CanvasViewSetting } from './canvas-view';
-import { AppearanceSettingsLayout } from './layout';
 import { LinkTargetSetting } from './link-target';
 
 const choices = [
@@ -40,7 +39,7 @@ export function AppearanceSettings() {
   });
 
   return (
-    <AppearanceSettingsLayout>
+    <>
       <SettingsSection aria-labelledby='project-icons-title'>
         <SettingsTitle id='project-icons-title'>Project icons</SettingsTitle>
         <SettingsGroup>
@@ -161,7 +160,7 @@ export function AppearanceSettings() {
           A workspace or project can choose its own.
         </LinkTargetSetting>
       </SettingsSection>
-    </AppearanceSettingsLayout>
+    </>
   );
 }
 

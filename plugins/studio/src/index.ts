@@ -24,6 +24,19 @@ export const studio = definePlugin({
     },
     /** Above the account, and as wide as an icon button. */
     rail: { label: 'Bar on the left', accepts: drawn },
+    /**
+     * Each has its key as its address in the settings, and a link beside them
+     * by its label.
+     */
+    settingsPages: {
+      label: 'Pages of the settings',
+      accepts: z.strictObject({
+        label: z.string().trim().min(1).max(30),
+        description: z.string().trim().min(1).max(100),
+        icon: iconName,
+        view: view(),
+      }),
+    },
     settingsEnd: { label: 'Below the settings', accepts: drawn },
   },
 });

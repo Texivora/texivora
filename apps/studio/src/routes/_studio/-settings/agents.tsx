@@ -14,7 +14,6 @@ import { disconnectAgent, setAgentAccess } from '../../../server/functions';
 import { AgentIcon } from '../-components/agent-icon';
 import { AgentPrompt, AgentSetup } from '../-components/agent-setup';
 import { AgentAccessSetting } from './agent-access';
-import { AgentsSettingsLayout } from './layout';
 import { agentsQueryOptions } from './queries';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -29,7 +28,7 @@ export function AgentsSettings() {
   });
 
   return (
-    <AgentsSettingsLayout>
+    <>
       <SettingsSection aria-labelledby='connected-agents-title'>
         <SettingsTitle id='connected-agents-title'>Connected</SettingsTitle>
         <SettingsGroup>
@@ -115,6 +114,6 @@ export function AgentsSettings() {
           ))}
         </SettingsGroup>
       </SettingsSection>
-    </AgentsSettingsLayout>
+    </>
   );
 }

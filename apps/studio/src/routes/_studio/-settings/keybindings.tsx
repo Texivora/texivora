@@ -5,11 +5,10 @@ import {
 } from '@texivora/ui/components/settings';
 import { studioList, studioScopes } from '../-utils/keybindings';
 import { Shortcut } from '../projects/-components/editor/shortcut';
-import { KeybindingsSettingsLayout } from './layout';
 
 export function KeybindingsSettings() {
   return (
-    <KeybindingsSettingsLayout>
+    <>
       {studioScopes.map((scope) => (
         <SettingsSection key={scope}>
           <SettingsTitle>{scope}</SettingsTitle>
@@ -35,6 +34,6 @@ export function KeybindingsSettings() {
         Middle-click closes a tab. Canvas tools keep normal text-entry keys
         available while typing.
       </p>
-    </KeybindingsSettingsLayout>
+    </>
   );
 }

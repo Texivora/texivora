@@ -13,19 +13,14 @@ import { SettingsContent } from './content';
 import { SettingsFooter } from './footer';
 import { SettingsFrame } from './frame';
 import { SettingsHeader } from './header';
+import { SettingsHeading } from './heading';
 import { SettingsLink } from './link';
 import { SettingsMobileBar } from './mobile-bar';
 import { SettingsNavigation } from './navigation';
 import { useSettings } from './use-settings';
 
 const settingsLayout = defineResourceLayout.withLayout({
-  resources: [
-    'workspaces',
-    'applications',
-    'appearance',
-    'keybindings',
-    'agents',
-  ],
+  resources: ['pages'],
   options: { title: z.string(), description: z.string() },
   shell: {
     render: function SettingsOverlay(_props, { children }) {
@@ -110,8 +105,6 @@ const settingsLayout = defineResourceLayout.withLayout({
           Boolean(selected) &&
           (section === 'workspaces' || Boolean(application)));
 
-      const hasDetail = isDetail && canEdit;
-
       return (
         <composables.Frame>
           {isMobile ? null : (
@@ -136,15 +129,8 @@ const settingsLayout = defineResourceLayout.withLayout({
           )}
           <composables.Content>
             <div className='mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-10 md:py-8'>
-              {isMobile || hasDetail || section === 'appearance' ? null : (
-                <div className='space-y-1.5'>
-                  <h2 className='text-xl font-semibold tracking-tight'>
-                    {title}
-                  </h2>
-                  <p className='text-sm leading-relaxed text-muted-foreground'>
-                    {description}
-                  </p>
-                </div>
+              {title && description && !isDetail && !isNew && (
+                <SettingsHeading title={title} description={description} />
               )}
               {children}
             </div>
@@ -167,32 +153,6 @@ export const {
   Shell: SettingsShell,
   createResourceLayout: createSettingsLayout,
 } = settingsLayout;
-export const WorkspacesSettingsLayout = createSettingsLayout({
-  resource: 'workspaces',
-  title: 'Workspaces',
-  description: 'Manage the spaces where your applications live.',
-});
-export const ApplicationsSettingsLayout = createSettingsLayout({
-  resource: 'applications',
-  title: 'Projects',
-  description:
-    'Manage your applications, their details and external connections.',
-});
 
-export const AppearanceSettingsLayout = createSettingsLayout({
-  resource: 'appearance',
-  title: 'Appearance',
-  description: 'Personalize how Studio looks.',
-});
-
-export const AgentsSettingsLayout = createSettingsLayout({
-  resource: 'agents',
-  title: 'Agents',
-  description: 'Let the agent you already use work in Texivora for you.',
-});
-
-export const KeybindingsSettingsLayout = createSettingsLayout({
-  resource: 'keybindings',
-  title: 'Keyboard shortcuts',
-  description: 'Keyboard controls available in Studio.',
-});
+/** The place of a page. One about a single thing says itself what it is. */
+export const SettingsPageLayout = createSettingsLayout({ resource: 'pages' });
