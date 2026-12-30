@@ -1,4 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router';
+import { Icon } from '@texivora/base-ui-plugin';
+import { useContributions } from '@texivora/plugin-sdk-react';
+import { studio } from '@texivora/studio-plugin';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -14,7 +17,6 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMobileBuilder } from '../../-hooks/mobile-builder';
 import { useInstallWarning } from '../../-hooks/plugin-installs';
@@ -45,6 +47,9 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   const projectSidebar = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();
   const mobileBuilder = useMobileBuilder();
+  const screens = useContributions(studio, 'navigation').toSorted(
+    (one, other) => one.value.label.localeCompare(other.value.label),
+  );
   useInstallWarning();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
@@ -91,45 +96,32 @@ export function StudioChrome({ children }: { children: ReactNode }) {
                 aria-label='Studio navigation'
                 className='mt-10 flex flex-col gap-3'
               >
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant={
-                        pathname === '/projects' ||
-                        pathname.startsWith('/projects/settings')
-                          ? 'secondary'
-                          : 'ghost'
-                      }
-                      size='icon'
-                      className='size-10 rounded-xl'
-                      asChild
-                    >
-                      <Link to='/projects' aria-label='All projects'>
-                        <LayoutGrid className='size-5' />
-                      </Link>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side='right'>All projects</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant={
-                        pathname.includes('/workspaces') ? 'secondary' : 'ghost'
-                      }
-                      size='icon'
-                      className='size-10 rounded-xl'
-                      asChild
-                    >
-                      <Link to='/workspaces' aria-label='Manage workspaces'>
-                        <Layers className='size-5' />
-                      </Link>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side='right'>
-                    Manage workspaces
-                  </TooltipContent>
-                </Tooltip>
+                {screens.map(({ id, value }) => (
+                  <Tooltip key={id}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant={
+                          pathname === value.href ||
+                          (!applicationId &&
+                            pathname.startsWith(`${value.href}/`))
+                            ? 'secondary'
+                            : 'ghost'
+                        }
+                        size='icon'
+                        className='size-10 rounded-xl'
+                        asChild
+                      >
+                        <Link to={value.href} aria-label={value.label}>
+                          <Icon
+                            name={value.icon}
+                            css={{ root: 'width: 1.25rem; height: 1.25rem;' }}
+                          />
+                        </Link>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='right'>{value.label}</TooltipContent>
+                  </Tooltip>
+                ))}
               </nav>
               {collapsed ? (
                 <div className='mt-5 border-t pt-4'>

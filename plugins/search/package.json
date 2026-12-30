@@ -1,0 +1,22 @@
+{
+  "name": "@texivora/search-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/base-ui-plugin": "workspace:*",
+    "@texivora/home-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

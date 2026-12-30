@@ -6,7 +6,7 @@ import { studio } from '@texivora/studio-plugin';
 export function StudioPlaceholder({
   name,
 }: {
-  name: PlaceholderName<typeof studio>;
+  name: Exclude<PlaceholderName<typeof studio>, 'navigation'>;
 }) {
   return useContributions(studio, name).map(({ id, plugin, value }) => (
     <PluginView key={id} plugin={plugin} view={value.view} />

@@ -150,12 +150,18 @@ importers:
       '@texivora/base-ui-plugin':
         specifier: workspace:*
         version: link:../../plugins/ui/base
+      '@texivora/card-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/card
       '@texivora/core-plugin':
         specifier: workspace:*
         version: link:../../plugins/core
       '@texivora/editor-plugin':
         specifier: workspace:*
         version: link:../../plugins/editor
+      '@texivora/home-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/home
       '@texivora/icons-plugin':
         specifier: workspace:*
         version: link:../../plugins/icons
@@ -174,6 +180,9 @@ importers:
       '@texivora/queries':
         specifier: workspace:*
         version: link:../../packages/queries
+      '@texivora/search-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/search
       '@texivora/sidebar-plugin':
         specifier: workspace:*
         version: link:../../plugins/sidebar
@@ -772,6 +781,31 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  plugins/home:
+    dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/base
+      '@texivora/plugin-sdk':
+        specifier: 0.23.0
+        version: 0.23.0
+      '@texivora/plugin-sdk-react':
+        specifier: 0.10.0
+        version: 0.10.0(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   plugins/icons:
     dependencies:
       '@iconify/tools':
@@ -880,6 +914,22 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  plugins/search:
+    dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/base
+      '@texivora/home-plugin':
+        specifier: workspace:*
+        version: link:../home
+      '@texivora/plugin-sdk':
+        specifier: 0.23.0
+        version: 0.23.0
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   plugins/seo:
     dependencies:
       '@tanstack/react-form':
@@ -968,6 +1018,9 @@ importers:
 
   plugins/studio:
     dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/base
       '@texivora/plugin-sdk':
         specifier: 0.23.0
         version: 0.23.0
@@ -1082,6 +1135,31 @@ importers:
       lucide-react:
         specifier: ^1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  plugins/ui/card:
+    dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../base
+      '@texivora/plugin-sdk':
+        specifier: 0.23.0
+        version: 0.23.0
+      '@texivora/plugin-sdk-react':
+        specifier: 0.10.0
+        version: 0.10.0(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
