@@ -72,6 +72,35 @@ describe('elements that someone cannot see', () => {
     ).toEqual(['a', 'b', 'c', 'd']);
   });
 
+  it('come back in the same order when a page has what holds them last', () => {
+    const grouped = page(
+      box('first', 'group'),
+      box('second', 'group'),
+      box('group'),
+    );
+
+    for (const ids of [['group'], ['first']]) {
+      const restored = withHidden(grouped, withoutHidden(grouped, ids), ids);
+
+      expect(inside(restored)).toEqual(['group']);
+      expect(inside(restored, 'group')).toEqual(['first', 'second']);
+    }
+  });
+
+  it('take a combined shape with them that has nothing else in it', () => {
+    const combined = page(
+      { ...box('shape'), operation: 'union' } as PageNode,
+      box('one', 'shape'),
+      box('two', 'shape'),
+    );
+    const ids = ['one', 'two'];
+    const shown = withoutHidden(combined, ids);
+
+    expect(inside(shown)).toEqual([]);
+    expect(withHidden(combined, shown, ids)).toEqual(combined);
+    expect(inside(withoutHidden(combined, ['one']))).toEqual(['shape']);
+  });
+
   it('cannot come back without what held them, or beside another with their ID', () => {
     expect(withHidden(before, page(box('hero')), ['table'])).toBeUndefined();
     expect(

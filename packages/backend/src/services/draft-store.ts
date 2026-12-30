@@ -41,9 +41,10 @@ import {
   openAppDrafts,
 } from './draft-records';
 import { Execution } from './execution';
-import { readHidden, seesPage } from './hidden-content';
+import { type HiddenContent, readHidden, seesPage } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
+import { shownPageName } from './saved-pages';
 
 /** How often a change is made again when another one was saved first. */
 const maximumTries = 3;
@@ -222,6 +223,15 @@ function stillUsed(kind: DraftKind, names: string) {
  * there. Everything in one has the ID it will be saved with, so what is in it
  * can already refer to the rest.
  */
+/**
+ * Whether someone can see a change of a draft. A page can be hidden from them
+ * after it was drafted. An app can have the ID of its first page, so only what
+ * is about a page counts.
+ */
+export function seesChange(hidden: HiddenContent) {
+  return sql`((${draftChanges.kind} <> 'page' AND NOT (${draftChanges.kind} = 'removal' AND ${draftChanges.document} ->> '$.kind' = 'page')) OR ${seesPage(hidden, sql`${draftChanges.resourceId}`)})`;
+}
+
 const makeDraftStore = Effect.gen(function* () {
   const { db, query, commit } = yield* Database;
   const applications = yield* Applications;
@@ -303,8 +313,7 @@ const makeDraftStore = Effect.gen(function* () {
           and(
             eq(drafts.id, draftId),
             openAppDrafts(actor.id, projectId),
-            // A page can be hidden from someone after it was drafted.
-            seesPage(hidden, sql`${draftChanges.resourceId}`),
+            seesChange(hidden),
           ),
         )
         .orderBy(asc(sql`${draftChanges}.rowid`)),
@@ -574,9 +583,12 @@ const makeDraftStore = Effect.gen(function* () {
         const itsItems = sql`${draftChanges.draftId} = ${draftId} AND ${draftChanges.kind} = 'item' AND ${draftChanges.document} ->> '$.collectionId' = ${resourceId}`;
         const stays = !removed.isNew;
         const using = sql`${!stays} AND ${draftChanges.draftId} = ${draftId} AND ${draftChanges.resourceId} <> ${resourceId} AND instr(${draftChanges.document}, ${resourceId}) > 0 AND NOT (${itsItems})`;
+        const { pages: hiddenPages } = yield* hiddenFor(projectId);
         const users = yield* query(() =>
           db
             .select({
+              id: draftChanges.resourceId,
+              kind: draftChanges.kind,
               // An item has an address instead of a name.
               name: sql<string>`coalesce(${draftChanges.document} ->> '$.name', ${draftChanges.document} ->> '$.slug')`,
             })
@@ -590,7 +602,15 @@ const makeDraftStore = Effect.gen(function* () {
             new PageEditError({
               problem: stillUsed(
                 kind,
-                users.map(({ name }) => name).join(', '),
+                users
+                  .map((user) =>
+                    shownPageName({
+                      name: user.name,
+                      hidden:
+                        user.kind === 'page' && hiddenPages.includes(user.id),
+                    }),
+                  )
+                  .join(', '),
               ),
             }),
           );

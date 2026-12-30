@@ -45,7 +45,7 @@ export function usePageStorage({
   /** Saves values over the page or component as last saved or loaded. */
   async function persist(
     value: EditorValues,
-    { baseline, revision }: SavedPage,
+    { baseline, revision, hiddenVersion }: SavedPage,
     autosave: boolean,
   ) {
     if (kind === 'component') {
@@ -78,6 +78,7 @@ export function usePageStorage({
         partId: initialPage.partId,
         pageId: initialPage.id,
         expectedRevision: revision,
+        hiddenVersion,
         name: value.name,
         document: value.document,
         slug: value.slug,

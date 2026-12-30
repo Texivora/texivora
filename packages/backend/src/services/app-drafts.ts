@@ -64,9 +64,10 @@ import {
   refuse,
   requireKept,
   roomInDraft,
+  seesChange,
 } from './draft-store';
 import { DrawnSites, homeOf } from './drawn-sites';
-import { readHidden, seesPage, wholePage } from './hidden-content';
+import { readHidden, wholePage } from './hidden-content';
 import { Icons } from './icons';
 import { parseInput } from './input';
 import { Pages } from './pages';
@@ -458,12 +459,7 @@ const makeAppDrafts = Effect.gen(function* () {
         })
         .from(drafts)
         .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
-        .where(
-          and(
-            openAppDrafts(actor.id, projectId),
-            seesPage(hidden, sql`${draftChanges.resourceId}`),
-          ),
-        )
+        .where(and(openAppDrafts(actor.id, projectId), seesChange(hidden)))
         .orderBy(
           desc(drafts.createdAt),
           desc(sql`${drafts}.rowid`),

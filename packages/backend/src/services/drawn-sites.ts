@@ -231,7 +231,7 @@ const makeDrawnSites = Effect.gen(function* () {
     if (actionless.length > 0) {
       return yield* Effect.fail(
         new PluginActionMissingError({
-          pages: actionless.map((page) => page.name),
+          pages: actionless.map(shownPageName),
         }),
       );
     }
@@ -239,7 +239,8 @@ const makeDrawnSites = Effect.gen(function* () {
     // What the pages show from the project's published live items now.
     const dataPages = pages.map((page, index) => ({
       id: page.id,
-      name: page.name,
+      // Only what goes wrong with one names it.
+      name: shownPageName(page),
       document: documents[index]!,
       dataOf: page.dataOf,
     }));

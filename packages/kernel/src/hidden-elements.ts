@@ -1,6 +1,9 @@
-import type { PageDocument, PageNode } from './pages';
+import { type PageDocument, type PageNode, treeOrder } from './pages';
 
-/** The elements with these IDs, and everything inside them. */
+/**
+ * The elements with these IDs, and everything inside them. What holds others
+ * comes before them.
+ */
 function hiddenNodes({ nodes }: PageDocument, elementIds: readonly string[]) {
   const parents = new Map(nodes.map(({ id, parentId }) => [id, parentId]));
 
@@ -8,7 +11,20 @@ function hiddenNodes({ nodes }: PageDocument, elementIds: readonly string[]) {
     return !!id && (elementIds.includes(id) || isHidden(parents.get(id)));
   }
 
-  return nodes.filter(({ id }) => isHidden(id));
+  /** A combined shape can't be without the shapes that it is made of. */
+  function isEmptied(node: PageNode): boolean {
+    return (
+      node.type === 'rectangle' &&
+      node.operation !== undefined &&
+      nodes
+        .filter(({ parentId }) => parentId === node.id)
+        .every((shape) => isHidden(shape.id) || isEmptied(shape))
+    );
+  }
+
+  return treeOrder(nodes).filter(
+    (node) => isHidden(node.id) || isEmptied(node),
+  );
 }
 
 /** A page without some elements, for someone who can't see them. */
@@ -24,25 +40,39 @@ export function withoutHidden(
   };
 }
 
-/** Puts an element behind the one that it came after, of those still there. */
+/**
+ * Puts an element behind the one that it came after, of those still there, or
+ * else before the one that came after it.
+ */
 function placed(before: PageDocument, nodes: PageNode[], node: PageNode) {
   const beside = before.nodes.filter(
     ({ parentId }) => parentId === node.parentId,
   );
-  const earlier = beside.slice(0, beside.indexOf(node)).reverse();
-  const previous = earlier
-    .map(({ id }) =>
-      nodes.findIndex(
-        (item) => item.id === id && item.parentId === node.parentId,
-      ),
-    )
-    .find((index) => index >= 0);
+  const place = beside.indexOf(node);
+
+  /** Where the first of these is now. */
+  function placeOf(siblings: readonly PageNode[]) {
+    return siblings
+      .map(({ id }) =>
+        nodes.findIndex(
+          (item) => item.id === id && item.parentId === node.parentId,
+        ),
+      )
+      .find((index) => index >= 0);
+  }
+
+  const previous = placeOf(beside.slice(0, place).reverse());
 
   if (previous !== undefined) {
     return nodes.toSpliced(previous + 1, 0, node);
   }
 
-  // The first of those beside it, right after what holds them.
+  const next = placeOf(beside.slice(place + 1));
+
+  if (next !== undefined) {
+    return nodes.toSpliced(next, 0, node);
+  }
+
   const parent = nodes.findIndex(({ id }) => id === node.parentId);
 
   return nodes.toSpliced(parent + 1, 0, node);
