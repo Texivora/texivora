@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — A site keeps the addresses it had
+
+- **An address that a site left stays its own, and sends visitors on.** Otherwise somebody else could take it, and with it every link that people have shared.
+- **It keeps the last ten.** Without an end, one site could keep any number of names from everybody else.
+- **Changing it is not part of publishing.** It has its own permission and its own entry in Activity, and works at once, without a new release.
+
 ## 2026-12-30 — A theme that someone accepts stays the agent's in Activity
 
 - **The save says which proposal it is from.** Someone can take only some of the changes, or save them later with their own, and the entry still names the agent. It shows what was saved, and not what was proposed.

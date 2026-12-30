@@ -140,6 +140,7 @@ const eventTitles: Record<ActivityEvent, string> = {
   'application.created': 'Added the project',
   'application.updated': 'Changed the name or description of the project',
   'project.unpublished': 'Took a site offline',
+  'project.address_changed': 'Changed the address of a site',
   'project.release_restored': 'Made an earlier release live again',
   'project.auto_publish_enabled': 'Turned on automatic publishing',
   'project.auto_publish_disabled': 'Turned off automatic publishing',

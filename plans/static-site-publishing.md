@@ -107,7 +107,7 @@ Run formatting, lint, typecheck, unit, integration and browser tests, and the ch
 ## Risks
 
 - **Pixel layout on phones:** fixed-position pages only scale down. Text can become small, so breakpoints should follow immediately.
-- **Slug collisions:** page slugs get deterministic suffixes. A taken site slug returns a clear `site_slug_taken` error.
+- **Slug collisions:** page slugs get deterministic suffixes. A taken site slug returns a clear `site_slug_taken` error. One that a site had before counts as taken for all others.
 - **Orphaned R2 output:** a failed batch after upload leaves unreferenced files. They are harmless but need a cleanup job before storage grows.
 - **Renderer drift:** if preview and the published site ever diverge, owners lose trust. The shared package and snapshot tests are the guard.
 

@@ -123,6 +123,9 @@ export const publishSite = createServerFn({ method: 'POST' })
 export const unpublishSite = createServerFn({ method: 'POST' })
   .validator(getSiteInput('unpublish'))
   .handler(({ data }) => getOperations().sites.unpublish(data));
+export const changeSiteAddress = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('changeAddress'))
+  .handler(({ data }) => getOperations().sites.changeAddress(data));
 export const setAutoPublish = createServerFn({ method: 'POST' })
   .validator(getSiteInput('autoPublish'))
   .handler(({ data }) => getOperations().sites.autoPublish(data));

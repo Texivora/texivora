@@ -2,6 +2,7 @@ import {
   redirectLocation,
   redirectSources,
   releaseKey,
+  releaseSiteLabel,
   rolePages,
   type SiteRedirect,
   withShareImageAt,
@@ -116,6 +117,38 @@ function findRelease(
           .bind(site.releaseNumber, site.slug);
 
   return query.first<ServedRelease>();
+}
+
+/**
+ * Where a site is now that had an address before, as the name of its host. An
+ * address of one of its versions leads to that version.
+ */
+async function findMoved(
+  db: D1Database,
+  site: NonNullable<ReturnType<typeof siteFromHost>>,
+) {
+  const { results } = await db
+    .prepare(
+      `SELECT former_site_slugs.slug AS former, part_targets.site_slug AS slug
+       FROM ${sites}
+       JOIN former_site_slugs ON former_site_slugs.target_id = part_targets.id
+       WHERE former_site_slugs.slug IN (?, ?) AND ${publishedSite}`,
+    )
+    .bind(site.slug ?? null, site.release?.slug ?? null)
+    .all<{ former: string; slug: string }>();
+  const exact = results.find(({ former }) => former === site.slug);
+
+  if (exact) {
+    return exact.slug;
+  }
+
+  const versioned = results.find(({ former }) => former === site.release?.slug);
+
+  return (
+    versioned &&
+    site.release &&
+    releaseSiteLabel(versioned.slug, site.release.releaseNumber)
+  );
 }
 
 /**
@@ -312,7 +345,20 @@ export async function serveSite(
   const live = exact ?? version;
 
   if (!live) {
-    return notFound(request);
+    const label = site && (await findMoved(env.DB, site));
+
+    if (!label) {
+      return notFound(request);
+    }
+
+    const moved = new URL(url);
+    moved.hostname = `${label}.${env.SITES_DOMAIN}`;
+
+    return respond(request, 301, null, {
+      Location: moved.toString(),
+      // Asked for again each time, since a site can move back.
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+    });
   }
 
   // The live release has no version in its address. Its version address

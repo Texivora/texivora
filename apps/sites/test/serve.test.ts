@@ -498,6 +498,36 @@ it('sends visitors of an earlier release with live data to the live site', async
   );
 });
 
+it('sends visitors of an address that a site had to the one it has', async () => {
+  const site = await publishedSite({ 'index.html': 'one' });
+  await publishRelease(site.projectId, crypto.randomUUID(), site.userId, {
+    'index.html': 'two',
+  });
+  const former = `former-${site.slug}`;
+  await db
+    .prepare(
+      'INSERT INTO former_site_slugs (slug, target_id, left_at) VALUES (?, ?, 0)',
+    )
+    .bind(former, site.projectId)
+    .run();
+
+  const moved = await get(`https://${former}.texivora.app/about/?a=1`);
+  expect(moved.status).toBe(301);
+  expect(moved.headers.get('Location')).toBe(
+    `https://${site.slug}.texivora.app/about/?a=1`,
+  );
+  expect(
+    (await get(`https://${former}-v1.texivora.app/`)).headers.get('Location'),
+  ).toBe(`https://${site.slug}-v1.texivora.app/`);
+
+  // Unpublishing takes these addresses down too.
+  await db
+    .prepare('UPDATE part_targets SET live_release_id = NULL WHERE id = ?')
+    .bind(site.projectId)
+    .run();
+  expect((await get(`https://${former}.texivora.app/`)).status).toBe(404);
+});
+
 it("never serves another site's release at a version address", async () => {
   const first = await publishedSite({ 'index.html': 'first' });
   const second = await publishedSite({ 'index.html': 'second' });

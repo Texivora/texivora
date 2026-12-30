@@ -302,6 +302,46 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
 });
 
+test('an owner gives a site another address, and the old one leads there', async ({
+  page,
+  context,
+}) => {
+  await createAccount(
+    page,
+    `address-${crypto.randomUUID()}@example.test`,
+    'Site owner',
+  );
+  const workspace = await createWorkspace(page, 'Moving workspace');
+  await createApplication(page, workspace, 'Bakery');
+  const old = `site-${crypto.randomUUID().slice(0, 8)}`;
+  const urlOf = (slug: string) =>
+    `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
+  const dialog = await openPublish(page);
+  await dialog.getByLabel('Site address').fill(old);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(dialog.getByRole('link', { name: urlOf(old) })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Change address' }).click();
+  const change = page.getByRole('dialog', {
+    name: 'Change the site’s address',
+  });
+  const submit = change.getByRole('button', { name: 'Change address' });
+  await expect(submit).toBeDisabled();
+  await change.getByLabel('Site address').fill('www');
+  await submit.click();
+  await expect(change.getByText('That address is reserved.')).toBeVisible();
+  await change.getByLabel('Site address').fill(`${old}-new`);
+  await submit.click();
+  await expect(change).toHaveCount(0);
+  await expect(
+    dialog.getByRole('link', { name: urlOf(`${old}-new`) }),
+  ).toBeVisible();
+
+  const site = await context.newPage();
+  await site.goto(urlOf(old));
+  await expect(site).toHaveURL(`${urlOf(`${old}-new`)}/`);
+});
+
 test('an owner chooses how a site shows in browsers, search and shared links', async ({
   page,
   context,

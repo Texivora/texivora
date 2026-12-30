@@ -3,6 +3,7 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  formerSiteSlugs,
   partTargets,
   projectPages,
   projectReleases,
@@ -19,7 +20,7 @@ import {
 } from '@texivora/kernel';
 import { rendererVersion } from '@texivora/page-renderer';
 import { server as seoServer } from '@texivora/seo-plugin/server';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
@@ -1306,10 +1307,76 @@ it('lets a designer publish at the address a site has, but only the owner moves 
     designer.publish(project.id, project.id, { siteSlug: slug() }),
   ).rejects.toMatchObject({ code: 'access_denied' });
 
+  await expect(
+    designer.changeAddress(project.id, project.id, slug()),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+
   const moved = slug();
   expect(
-    await owner.publish(project.id, project.id, { siteSlug: moved }),
+    await owner.changeAddress(project.id, project.id, moved),
   ).toMatchObject({ siteSlug: moved });
+  expect(await designer.publish(project.id, project.id, {})).toMatchObject({
+    siteSlug: moved,
+  });
+});
+
+it('keeps the addresses a site had for that site', async () => {
+  const first = await fixture();
+  const second = await fixture();
+  const move = ({ owner, project }: typeof first, to: string) =>
+    owner.changeAddress(project.id, project.id, to);
+  const former = async () =>
+    (
+      await db
+        .select({ slug: formerSiteSlugs.slug })
+        .from(formerSiteSlugs)
+        .where(eq(formerSiteSlugs.targetId, first.project.id))
+        .orderBy(asc(formerSiteSlugs.slug))
+    ).map(({ slug: had }) => had);
+  const [old, now, other] = [slug(), slug(), slug()];
+
+  // The first publish chooses the first one.
+  await expect(move(first, now)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+  await first.owner.publish(first.project.id, first.project.id, {
+    siteSlug: old,
+  });
+  await second.owner.publish(second.project.id, second.project.id, {
+    siteSlug: other,
+  });
+
+  await expect(move(first, other)).rejects.toMatchObject({
+    code: 'site_slug_taken',
+  });
+  await expect(move(first, 'www')).rejects.toThrow();
+  await expect(
+    second.owner.changeAddress(first.project.id, first.project.id, slug()),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  await move(first, now);
+  expect(await former()).toEqual([old]);
+
+  // Nobody else gets the old one, whether they move or publish there.
+  await expect(move(second, old)).rejects.toMatchObject({
+    code: 'site_slug_taken',
+  });
+  const third = await fixture();
+  await expect(
+    third.owner.publish(third.project.id, third.project.id, { siteSlug: old }),
+  ).rejects.toMatchObject({ code: 'site_slug_taken' });
+
+  // The site itself can go back to it.
+  await move(first, old);
+  expect(await former()).toEqual([now]);
+
+  // Only the last ten stay its own.
+  for (let count = 0; count < 10; count += 1) {
+    await move(first, slug());
+  }
+
+  expect(await former()).toHaveLength(10);
+  expect(await former()).not.toContain(now);
+  await move(second, now);
 });
 
 /** Answers as the font catalog does, with files that say what they are. */
