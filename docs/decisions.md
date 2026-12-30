@@ -19,8 +19,8 @@
 - **Everything is deployed once, with its new version.** It used to be deployed after the merge and again after the version pull request.
 - **Nothing untested is released.** The merge is refused when `main` moved on, and a version pull request that changes anything else still gets a run.
 - **One machine deploys all apps,** Studio first and then the other two together, because getting a machine ready takes longer than deploying.
-- **A merge doesn't repeat checks that passed for the same files.** It relies on a run that left nothing out, and tests again when it can't tell.
-- **The notes of several versions are written in one request.** Asked for one by one they ran out of time, and most said only "Fixes and improvements". Those are written again with the next releases.
+- **A merge doesn't repeat checks that passed for the same files.** It relies on a run that left nothing out, and tests again when it can't tell. The versions of an earlier release, which only `main` has, don't count as other files.
+- **The notes of several versions are written in one request.** Asked for one by one they ran out of time, and most said only "Fixes and improvements". Those are written again with the next releases, a few at a time, as a free model refuses more. The run says why a request failed.
 
 ## 2026-12-30 — Releasing takes as long for a large stack as for a small one
 

@@ -572,11 +572,10 @@ test('browser tests run once a stacked PR targets main', () => {
   assert.equal(isStackedLayer(undefined), false);
 });
 
-test('a merge reuses browser tests only for the exact tested PR head', () => {
+test('a merge reuses browser tests only for the files that were tested', () => {
   const merge = {
     parents: ['main', 'pr-head'],
-    tree: 'tree-a',
-    headTree: 'tree-a',
+    isSame: true,
     needed: ['studio'],
     tested: ['studio', 'website'],
   };
@@ -593,7 +592,7 @@ test('a merge reuses browser tests only for the exact tested PR head', () => {
   );
   assert.equal(reusesTestedMerge({ ...merge, tested: [] }), false);
   // The merge combined the PR with main changes it never ran with.
-  assert.equal(reusesTestedMerge({ ...merge, headTree: 'tree-b' }), false);
+  assert.equal(reusesTestedMerge({ ...merge, isSame: false }), false);
   // A direct push or squash merge has one parent.
   assert.equal(reusesTestedMerge({ ...merge, parents: ['pr-head'] }), false);
 });
