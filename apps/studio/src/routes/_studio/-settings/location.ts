@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** What the address of a page can be. `index` is the list of all of them. */
-export const settingsPageKey = /^(?!index$)[a-z][a-zA-Z0-9-]*$/;
+export const settingsPageKey = /^(?!index$)[a-zA-Z][a-zA-Z0-9-]*$/;
 
 export const settingsViewSearchSchema = z.object({
   fromWorkspace: z.uuid().optional().catch(undefined),
