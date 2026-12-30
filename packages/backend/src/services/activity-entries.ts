@@ -137,11 +137,11 @@ function detail(label: string, before: string, after: string): Detail[] {
  * gets its address from its name when it is published.
  */
 function addressChanged(before: PageVersion, after: PageVersion) {
-  return after.slug && before.slug !== undefined
+  return after.slug !== undefined && before.slug !== undefined
     ? detail(
         'Address',
         pageAddressSlug(before.slug ?? ''),
-        pageAddressSlug(after.slug),
+        pageAddressSlug(after.slug ?? ''),
       )
     : [];
 }

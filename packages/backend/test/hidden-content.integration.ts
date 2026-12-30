@@ -918,6 +918,7 @@ describe('activity', () => {
     ).toEqual({
       results: [{ id: about.id, name: 'About', problem: null }],
       appIds: [partId],
+      isThemed: false,
     });
     expect(await pages.getPage(projectId, partId, about.id)).toMatchObject({
       name: 'About',

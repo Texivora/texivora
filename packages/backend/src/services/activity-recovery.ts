@@ -173,15 +173,20 @@ const makeActivityRecovery = Effect.gen(function* () {
     }
   });
 
+  /** Whether the theme was another one. */
   const recoverTheme = Effect.fnUntraced(function* (
     projectId: string,
     wanted: ProjectTheme,
   ) {
     const { revision, theme } = yield* themes.getTheme(projectId);
 
-    if (!isSame(theme, wanted)) {
-      yield* themes.saveTheme(projectId, revision, wanted);
+    if (isSame(theme, wanted)) {
+      return false;
     }
+
+    yield* themes.saveTheme(projectId, revision, wanted);
+
+    return true;
   });
 
   const recoverPage = Effect.fnUntraced(function* (
@@ -341,12 +346,19 @@ const makeActivityRecovery = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
+    let isThemed = false;
     // In the order in which they use each other.
     const shared = [
       ...(theme
         ? yield* attempt(
             [{ id: 'theme', name: 'Theme' }],
-            recoverTheme(projectId, theme),
+            recoverTheme(projectId, theme).pipe(
+              Effect.tap((changed) =>
+                Effect.sync(() => {
+                  isThemed = changed;
+                }),
+              ),
+            ),
           )
         : []),
       ...(variables.length > 0
@@ -365,7 +377,7 @@ const makeActivityRecovery = Effect.gen(function* () {
         ? yield* recoverPages(projectId, pages, hidden.elementsOf)
         : { results: [], appIds: [] };
 
-    return { results: [...shared, ...results], appIds };
+    return { results: [...shared, ...results], appIds, isThemed };
   });
 
   return { recover };

@@ -55,11 +55,8 @@ export const activity = {
     .input(recoverInput)
     .run(({ projectId, ...wanted }) =>
       Effect.gen(function* () {
-        const { results, appIds } = yield* ActivityRecovery.use((service) =>
-          service.recover(projectId, wanted),
-        );
-        const isThemed = results.some(
-          ({ id, problem }) => id === 'theme' && problem === null,
+        const { results, appIds, isThemed } = yield* ActivityRecovery.use(
+          (service) => service.recover(projectId, wanted),
         );
         // All sites of a project use its theme.
         const themed = isThemed

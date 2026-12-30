@@ -49,7 +49,12 @@ const keptPage = z.object({ slug: z.string().nullable() });
 type DraftEntry = Extract<ActivityEntry, { kind: 'draft' }>;
 
 /** Which of the kept revisions to read. */
-type Wanted = { revision: number } | { below: number } | { at: Date };
+type Wanted =
+  | { revision: number }
+  | { below: number }
+  | { at: Date }
+  /** Exactly then, for an entry that knows more than the second. */
+  | { moment: Date };
 
 const shared = {
   components: { table: componentRevisions, schema: componentsDocument },
@@ -58,8 +63,8 @@ const shared = {
 } as const;
 
 /**
- * Until when something counts as there in the moment of an entry. Some of what
- * is saved together says only the second.
+ * Until when something counts as there in the moment of an entry. What was
+ * saved before Studio kept the exact time says only the second.
  */
 function endOf(at: Date) {
   return new Date(at.getTime() + 999);
@@ -73,9 +78,11 @@ function wanted(
     return eq(revision, which.revision);
   }
 
-  return 'below' in which
-    ? lt(revision, which.below)
-    : lte(createdAt, endOf(which.at));
+  if ('below' in which) {
+    return lt(revision, which.below);
+  }
+
+  return lte(createdAt, 'moment' in which ? which.moment : endOf(which.at));
 }
 
 /** A saved revision of a page, or the newest one of those that are wanted. */
@@ -416,7 +423,11 @@ export const entryVersions = Effect.fnUntraced(function* (
       pages: new Map([
         [
           page.id,
-          { before: yield* readPage(projectId, page.id, { at }), after: null },
+          {
+            // Someone can have recovered and saved it right after.
+            before: yield* readPage(projectId, page.id, { moment: at }),
+            after: null,
+          },
         ],
       ]),
     } satisfies EntryVersions;

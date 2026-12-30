@@ -435,7 +435,7 @@ const makeActivity = Effect.gen(function* () {
           // Pages are deleted with the name they had last.
           pageName: sql<
             string | null
-          >`CASE WHEN ${isKnown} THEN (SELECT name FROM page_revisions own WHERE own.page_id = ${resourceId} AND own.application_id = ${projectId} AND own.created_at <= ${createdAt} + 999 ORDER BY own.revision DESC LIMIT 1) END`,
+          >`CASE WHEN ${isKnown} THEN (SELECT name FROM page_revisions own WHERE own.page_id = ${resourceId} AND own.application_id = ${projectId} AND own.created_at <= ${createdAt} ORDER BY own.revision DESC LIMIT 1) END`,
         })
         .from(auditEvents)
         .innerJoin(user, eq(user.id, auditEvents.actorId))

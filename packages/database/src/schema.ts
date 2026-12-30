@@ -12,6 +12,17 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+/**
+ * When something happened that Activity lists. The database's own default only
+ * knows the second, which puts things that follow each other in the wrong order.
+ */
+function happenedAt() {
+  return integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`)
+    .$defaultFn(() => new Date());
+}
+
 export const backgroundJobs = sqliteTable(
   'background_jobs',
   {
@@ -490,9 +501,7 @@ export const pageRevisions = sqliteTable(
     // When the run of autosaves this revision belongs to began. Only these
     // revisions can be deleted, when the run's next autosave replaces them.
     autosaveStartedAt: integer('autosave_started_at', { mode: 'timestamp_ms' }),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
   },
   (table) => [
     primaryKey({ columns: [table.pageId, table.revision] }),
@@ -537,9 +546,7 @@ export const themeRevisions = sqliteTable(
     document: text().notNull(),
     // Null for the starter theme, which no one saved.
     actorId: text('actor_id').references(() => user.id),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.revision] }),
@@ -583,9 +590,7 @@ export const variableRevisions = sqliteTable(
     actorId: text('actor_id')
       .notNull()
       .references(() => user.id),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.revision] }),
@@ -631,9 +636,7 @@ export const componentRevisions = sqliteTable(
       .references(() => user.id),
     // When the run of autosaves this revision belongs to began.
     autosaveStartedAt: integer('autosave_started_at', { mode: 'timestamp_ms' }),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.revision] }),
@@ -829,9 +832,7 @@ export const projectReleases = sqliteTable(
     // others now. Null in releases from before fonts came from plugins.
     fonts: text(),
     size: integer().notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
   },
   (table) => [
     uniqueIndex('project_releases_number_unique').on(
@@ -912,9 +913,7 @@ export const auditEvents = sqliteTable(
     applicationId: text('application_id').references(() => applications.id),
     operation: text().notNull(),
     executionId: text('execution_id').notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: happenedAt(),
     /** The agent that did it for the actor, when one did. */
     agentId: text('agent_id'),
     /** The person it was done to, such as a member who was removed. */
