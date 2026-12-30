@@ -2,6 +2,7 @@ import { defineViews } from '@texivora/plugin-sdk-react';
 import {
   Appearance,
   Content,
+  Element,
   Icon,
   Image,
   Layer,
@@ -26,6 +27,7 @@ export const views = defineViews(inspectorSections, {
   layout: Layout,
   image: Image,
   icon: Icon,
+  element: Element,
   content: Content,
   appearance: Appearance,
 });

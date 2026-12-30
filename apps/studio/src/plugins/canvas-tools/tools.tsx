@@ -1,6 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import type { CanvasToolProps } from '@texivora/editor-plugin';
-import { defineViews } from '@texivora/plugin-sdk-react';
+import { defineViews, HostContent } from '@texivora/plugin-sdk-react';
 import {
   Tooltip,
   TooltipContent,
@@ -12,6 +12,7 @@ import {
   ImageIcon,
   type LucideIcon,
   MousePointer2,
+  Puzzle,
   Rows3,
   Smile,
   Square,
@@ -23,9 +24,11 @@ import { AssetPicker } from '../../routes/_studio/projects/-components/assets/pi
 import { useCanvasTools } from '../../routes/_studio/projects/-components/editor/canvas-tools-context';
 import { CollectionPicker } from '../../routes/_studio/projects/-components/editor/collections/picker';
 import { ComponentPicker } from '../../routes/_studio/projects/-components/editor/components/picker';
+import { PluginElementPicker } from '../../routes/_studio/projects/-components/editor/plugin-element-picker';
 import { Shortcut } from '../../routes/_studio/projects/-components/editor/shortcut';
 import { ToolButton } from '../../routes/_studio/projects/-components/editor/tool-button';
 import { IconPicker } from '../../routes/_studio/projects/-components/icons/picker';
+import { usePageElements } from '../../routes/_studio/projects/-hooks/page-elements';
 import type { CanvasTool } from '../../routes/_studio/projects/-utils/layers';
 import { canvasTools } from './index';
 
@@ -149,6 +152,41 @@ function Icon({ isDisabled }: CanvasToolProps) {
   );
 }
 
+function ElementButton({ isDisabled }: Pick<CanvasToolProps, 'isDisabled'>) {
+  const { onTool, onPluginElement } = useCanvasTools();
+
+  if (usePageElements().length === 0) {
+    return null;
+  }
+
+  return (
+    <Tooltip>
+      <PluginElementPicker
+        onPick={(element) => {
+          onTool('select');
+          onPluginElement(element);
+        }}
+      >
+        <PickerButton
+          icon={Puzzle}
+          aria-label='Elements'
+          disabled={isDisabled}
+        />
+      </PluginElementPicker>
+      <TooltipContent>Elements</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Element({ isDisabled }: CanvasToolProps) {
+  // The elements are those of every plugin, not only what this one uses.
+  return (
+    <HostContent>
+      <ElementButton isDisabled={isDisabled} />
+    </HostContent>
+  );
+}
+
 function Components({ isDisabled }: CanvasToolProps) {
   const { onTool, onComponent } = useCanvasTools();
 
@@ -228,6 +266,7 @@ export const views = defineViews(canvasTools, {
   ),
   image: Image,
   icon: Icon,
+  element: Element,
   component: Components,
   collection: Collection,
 });

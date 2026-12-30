@@ -19,6 +19,7 @@ export const canvasTools = definePlugin({
     text: tool,
     image: tool,
     icon: tool,
+    element: tool,
     component: tool,
     collection: tool,
   },
@@ -31,6 +32,7 @@ export const canvasTools = definePlugin({
         ['text', 'Text'],
         ['image', 'Image'],
         ['icon', 'Icon'],
+        ['element', 'Elements'],
         ['component', 'Components'],
         ['collection', 'Show a collection'],
       ] as const

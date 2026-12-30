@@ -1,0 +1,51 @@
+import {
+  createPageDocument,
+  type PageDocument,
+  type PluginNode,
+  pluginElementKey,
+  starterTheme,
+} from '@texivora/kernel';
+import { expect, it } from 'vite-plus/test';
+import { renderPage } from '../src/index';
+
+function badge(id: string, change: Partial<PluginNode> = {}): PluginNode {
+  return {
+    id,
+    parentId: 'root',
+    type: 'plugin',
+    plugin: { name: 'Badge', author: 'Someone' },
+    props: { text: 'New' },
+    width: { mode: 'hug' },
+    height: { mode: 'hug' },
+    ...change,
+  };
+}
+
+it('draws what plugins put on a page, in the colors of its theme', () => {
+  const node = badge('one', {
+    action: { type: 'openUrl', url: 'https://example.com' },
+  });
+  const document: PageDocument = {
+    ...createPageDocument(),
+    nodes: [...createPageDocument().nodes, node, badge('two')],
+  };
+  const { html, css } = renderPage(document, {
+    theme: starterTheme(),
+    elements: new Map([
+      [
+        pluginElementKey(node),
+        {
+          html: '<span class="part-a">A &amp; B</span>',
+          styles: ['.part-a{x:y}'],
+        },
+      ],
+    ]),
+  });
+
+  expect(html.match(/<span class="part-a">/g)).toHaveLength(2);
+  expect(html).toContain('aria-label="A &amp; B"');
+  expect(css.match(/\.part-a\{/g)).toHaveLength(1);
+  expect(css).toMatch(/--primary:var\(--/);
+  // A page without them has none of this.
+  expect(renderPage(createPageDocument()).css).not.toContain('.plugin');
+});

@@ -1,3 +1,4 @@
+import type { PageElement } from '@texivora/editor-plugin/elements';
 import type { Component, IconRef } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { createContext, use } from 'react';
@@ -13,6 +14,8 @@ export type CanvasTools = {
   onImage: (image: DraggedAsset) => void;
   /** Places an icon of an installed pack on the page. */
   onIcon: (icon: IconRef) => void;
+  /** Places something that a plugin draws. */
+  onPluginElement: (element: PageElement) => void;
   /** Places a copy of a component on the page. */
   onComponent: (component: Component) => void;
   /** Places a list of a collection's items, or undefined where none can go. */

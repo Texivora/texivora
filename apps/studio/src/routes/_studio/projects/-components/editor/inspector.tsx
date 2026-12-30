@@ -47,6 +47,10 @@ function titleOf(node: PageNode) {
     return 'Page';
   }
 
+  if (node.type === 'plugin') {
+    return node.plugin.name;
+  }
+
   return node.type === 'rectangle' && node.operation
     ? 'Combined shape'
     : node.type;

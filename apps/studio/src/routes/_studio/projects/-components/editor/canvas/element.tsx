@@ -70,6 +70,7 @@ import { CanvasIcon } from './icon';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
+import { CanvasPluginElement } from './plugin-element';
 import { RotateHandle } from './rotate-handle';
 import { CanvasScaleContext } from './scale';
 import { SpacingOverlay } from './spacing-overlay';
@@ -384,7 +385,7 @@ function CanvasShape({
     };
 
   const bare =
-    combined || part || ['text', 'image', 'icon'].includes(node.type);
+    combined || part || ['text', 'image', 'icon', 'plugin'].includes(node.type);
 
   // Parts of a closed combined shape are not there to select.
   const hiddenPart = part && !entered && !selected;
@@ -410,7 +411,9 @@ function CanvasShape({
       tabIndex={preview || copy ? undefined : 0}
       role={preview || copy ? undefined : 'group'}
       aria-label={
-        isRoot ? 'Page bounds' : `${sealed ? 'component' : node.type} element`
+        isRoot
+          ? 'Page bounds'
+          : `${sealed ? 'component' : elementName(node)} element`
       }
       onClick={(event) => {
         if (!preview) {
@@ -639,6 +642,7 @@ function CanvasShape({
         ))
       )}
       {node.type === 'icon' && <CanvasIcon node={node} />}
+      {node.type === 'plugin' && <CanvasPluginElement node={node} />}
       {indicator && <LoadingIndicator icon={indicator} />}
       {missing && (
         <div
@@ -674,6 +678,11 @@ function CanvasShape({
   );
 }
 
+/** What kind of element it is, for people who can't see it. */
+function elementName(node: PageNode) {
+  return node.type === 'plugin' ? node.plugin.name : node.type;
+}
+
 /** What names the action of a whole element. */
 function actionLabel(action: PageAction, node: PageNode, shown: PageNode) {
   if (action.type === 'navigate') {
@@ -683,6 +692,10 @@ function actionLabel(action: PageAction, node: PageNode, shown: PageNode) {
   // Without words of its own, the plugin says what its action does.
   if (action.type === 'plugin') {
     return nodeText(shown);
+  }
+
+  if (shown.type === 'plugin') {
+    return node.name ?? shown.plugin.name;
   }
 
   return node.name ?? (nodeText(shown) || 'Open link');

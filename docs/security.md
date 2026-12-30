@@ -67,6 +67,10 @@ Only the owner can read the rules of a project; others get what is about them. R
 
 A lock does not cover the theme, the data that an element shows, or what surrounds the element: a parent can still be hidden, or something else placed on top.
 
+## Elements that plugins draw
+
+A page keeps the name of a plugin, plain values and CSS for an element that a plugin draws, and never HTML. `elementProblems` in `packages/backend/src/services/page-elements.ts` checks these on every save of a page or a component and in drafts of agents: the plugin has to be there, and it has to accept the values. `drawElement` escapes every text and attribute. The CSS can only reach the parts of its own element, and can load no files. No code of a plugin is on the site. An element that did not change is not checked again, so a page can still be saved when a plugin is gone, but what a plugin refuses is never drawn or published.
+
 ## Hidden pages and elements
 
 The owner of a workspace hides a page of a project, or an element of one with everything inside it, from a role. It is a rule in the same table as the locks, about `workspace.viewProject`. The checkpoint gives it among someone's `limits`, and `readHidden` in `packages/backend/src/services/hidden-content.ts` reads it from there. A rule that changes meanwhile stops the write, as with locks. Nothing is hidden from the owner, and an agent sees what its person sees.

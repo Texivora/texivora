@@ -325,6 +325,10 @@ const base = {
     .optional(),
 };
 
+const settingName = z.string().min(1).max(60);
+/** What people can set of something that a plugin brings. */
+const plainValue = z.union([z.string().max(2000), z.number(), z.boolean()]);
+
 export const pageNode = z.discriminatedUnion('type', [
   z
     .object({
@@ -406,32 +410,39 @@ export const pageNode = z.discriminatedUnion('type', [
       fill: componentFill.optional(),
     })
     .strict(),
+  z
+    .object({
+      ...base,
+      /**
+       * Something that a plugin draws. The page keeps where it is from and
+       * what it was given, and never the HTML that comes of it. The plugin
+       * checks both when the page is saved.
+       */
+      type: z.literal('plugin'),
+      plugin: z.strictObject({ name: settingName, author: settingName }),
+      props: z.record(settingName, plainValue).optional(),
+      /** CSS of its own for its parts, by their name. */
+      css: z.record(settingName, z.string().max(5000)).optional(),
+    })
+    .strict(),
 ]);
 
 /** The most elements a page or a main design holds. */
 export const maximumPageNodes = 100;
 
-const settingName = z.string().min(1).max(60);
-
 /** Plain values only, which their plugins check when a page is saved. */
 export const pageSettings = z
-  .record(
-    settingName,
-    z.record(
-      settingName,
-      z.union([z.string().max(2000), z.number(), z.boolean()]),
-    ),
-  )
+  .record(settingName, z.record(settingName, plainValue))
   .refine((settings) => JSON.stringify(settings).length <= 20_000, {
     message: 'The settings of this page are too long.',
   });
 export type PageSettings = z.infer<typeof pageSettings>;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 26;
+export const pageDocumentVersion = 27;
 
 /**
- * A version 26 page document, as Studio saves it. Version 5 added theme
+ * A version 27 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -446,8 +457,9 @@ export const pageDocumentVersion = 26;
  * copies share lines, how many show and hiding what overflows. Version 21
  * adds elements that stay in view, version 22 icons, version 23 links on
  * words of a text, version 24 hover designs, version 25 what plugins keep
- * about the page and version 26 fonts that plugins add. Version 4 to 25 pages read
- * unchanged apart from version 13's lists and those bindings.
+ * about the page, version 26 fonts that plugins add and version 27 elements
+ * that plugins draw. Version 4 to 26 pages read unchanged apart from version
+ * 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -1209,7 +1221,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 25 lack only newer optional fields and element types, so
+// Versions 4 to 26 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1237,6 +1249,7 @@ const earlierPageDocument = z
       z.literal(23),
       z.literal(24),
       z.literal(25),
+      z.literal(26),
     ]),
     nodes: z.array(z.unknown()),
   })

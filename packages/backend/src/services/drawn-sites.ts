@@ -12,8 +12,11 @@ import {
   nodeActions,
   type PageDocument,
   PluginActionMissingError,
+  PluginElementMissingError,
   pageIcons,
   pageRoleOf,
+  pluginElementKey,
+  pluginNodes,
   ThemeTokenMissingError,
   usedPluginActions,
 } from '@texivora/kernel';
@@ -23,6 +26,7 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Fonts } from './fonts';
 import { Icons } from './icons';
+import { drawnElements } from './page-elements';
 import { PluginActions } from './plugin-actions';
 import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
@@ -205,6 +209,19 @@ const makeDrawnSites = Effect.gen(function* () {
       );
     }
 
+    const elements = drawnElements(documents);
+    const undrawn = pages.filter((_, index) =>
+      pluginNodes(documents[index]!).some(
+        (node) => !elements.has(pluginElementKey(node)),
+      ),
+    );
+
+    if (undrawn.length > 0) {
+      return yield* Effect.fail(
+        new PluginElementMissingError({ pages: undrawn.map(shownPageName) }),
+      );
+    }
+
     // What the pages show from the project's published live items now.
     const dataPages = pages.map((page, index) => ({
       id: page.id,
@@ -258,6 +275,7 @@ const makeDrawnSites = Effect.gen(function* () {
       ...(actions.size > 0 && {
         pluginActions: Object.fromEntries(actions),
       }),
+      ...(elements.size > 0 && { elements: Object.fromEntries(elements) }),
     };
 
     return {

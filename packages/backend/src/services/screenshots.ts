@@ -12,10 +12,13 @@ import {
   missingTokens,
   type PageDocument,
   PluginActionMissingError,
+  PluginElementMissingError,
   type ProjectTheme,
   pageAssetIds,
   pageFrames,
   pageIcons,
+  pluginElementKey,
+  pluginNodes,
   type ResolvedStates,
   ScreenshotError,
   type SizeClass,
@@ -40,6 +43,7 @@ import { Fonts } from './fonts';
 import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
 import { isInProject } from './ownership';
+import { drawnElements } from './page-elements';
 import { PluginActions } from './plugin-actions';
 import { PublishedQueries } from './published-queries';
 import { SiteData } from './site-data';
@@ -269,6 +273,18 @@ const makeScreenshots = Effect.gen(function* () {
       );
     }
 
+    const elements = drawnElements([document]);
+
+    if (
+      pluginNodes(document).some(
+        (node) => !elements.has(pluginElementKey(node)),
+      )
+    ) {
+      return yield* Effect.fail(
+        new PluginElementMissingError({ pages: [name] }),
+      );
+    }
+
     const pages = [{ id, name, document }];
     const variables = yield* siteData.pagesVariables(
       projectId,
@@ -291,6 +307,7 @@ const makeScreenshots = Effect.gen(function* () {
       item,
       icons: drawings.icons,
       pluginActions: actions,
+      elements,
       document: drawn.document,
       states: drawn.states satisfies ResolvedStates | undefined,
     };
@@ -360,6 +377,7 @@ const makeScreenshots = Effect.gen(function* () {
         theme,
         icons: drawn.icons,
         pluginActions: drawn.pluginActions,
+        elements: drawn.elements,
         fonts: pageFonts.fonts,
         fontSrc: ({ file }) => pageFonts.addresses.get(file),
         base: baseSizeClass(part.kind),

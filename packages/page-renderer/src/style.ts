@@ -1,5 +1,6 @@
 import {
   colorStyle,
+  colorVariable,
   fontStack,
   type ImageFit,
   type PageDocument,
@@ -15,6 +16,7 @@ import {
   stickyTop,
   typography,
 } from '@texivora/kernel';
+import type { Style } from './css';
 import { contentHeight, contentReach } from './length';
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -411,5 +413,40 @@ export function shapePaint(node: PageNode) {
         shapePaintDefaults.borderColor)
       : undefined,
     strokeWidth: node.appearance?.borderWidth || undefined,
+  };
+}
+
+/** The color that each name of the CSS of UI plugins has, by its role. */
+const elementColors = {
+  '--background': ['background', '#ffffff'],
+  '--foreground': ['text', '#0f172a'],
+  '--card': ['surface', '#f8fafc'],
+  '--card-foreground': ['text', '#0f172a'],
+  '--muted': ['surface', '#f8fafc'],
+  '--muted-foreground': ['mutedText', '#475569'],
+  '--accent': ['surface', '#f8fafc'],
+  '--accent-foreground': ['text', '#0f172a'],
+  '--primary': ['primary', '#4f46e5'],
+  '--primary-foreground': ['onPrimary', '#ffffff'],
+  '--border': ['border', '#e2e8f0'],
+  '--ring': ['primary', '#4f46e5'],
+} as const;
+
+/**
+ * What the CSS of UI plugins reads, from the theme of a project, so an element
+ * of a plugin has the look of the page around it.
+ */
+export function elementVariables(theme: ProjectTheme | undefined): Style {
+  const radius = theme?.radii.find(({ role }) => role === 'medium')?.value;
+
+  return {
+    ...Object.fromEntries(
+      Object.entries(elementColors).map(([name, [role, usual]]) => {
+        const token = theme?.colors.find((color) => color.role === role);
+
+        return [name, token ? `var(${colorVariable(token.id)})` : usual];
+      }),
+    ),
+    '--radius': `${radius ?? 8}px`,
   };
 }

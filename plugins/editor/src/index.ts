@@ -68,6 +68,24 @@ export const canvasToolProps = {
 };
 export type CanvasToolProps = z.infer<z.ZodObject<typeof canvasToolProps>>;
 
+const pageElement = z.strictObject({
+  /** What people choose it by, such as `Badge`. */
+  label: z.string().trim().min(1).max(30),
+  /** One sentence on what it is for. */
+  description: z.string().trim().min(1).max(300),
+  /** How large it starts, in pixels. */
+  size: z.strictObject({
+    width: z.number().positive().max(2000),
+    height: z.number().positive().max(2000),
+  }),
+  /**
+   * A `ui` plugin that says what it draws with `render`, as a site runs none
+   * of its code, and what it has at the start.
+   */
+  view: view(),
+});
+export type ElementPlace = z.infer<typeof pageElement>;
+
 /** Where people build pages, for other plugins to add to. */
 export const editor = definePlugin({
   type: 'feature',
@@ -88,6 +106,15 @@ export const editor = definePlugin({
     elementActions: {
       label: 'What elements can do',
       accepts: elementAction,
+      describe: ({ label, description }) => ({ label, value: description }),
+    },
+    /**
+     * What people can put on a page. The page keeps which plugin it is of, its
+     * props and its CSS, and never the HTML that comes of them.
+     */
+    elements: {
+      label: 'On pages',
+      accepts: pageElement,
       describe: ({ label, description }) => ({ label, value: description }),
     },
     /**

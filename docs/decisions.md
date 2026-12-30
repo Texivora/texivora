@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-30 — Plugins bring elements for pages
+
+- **Editor has a placeholder `elements`.** A plugin puts a component of a UI plugin in it, with the props it starts with. **Elements** on the canvas lists them, and the first two are Badge and Callout.
+- **The page keeps the plugin, the props and the CSS, and never the HTML.** A UI plugin is one component, so its name and author say which one it is. This is what a code editor needs later.
+- **Only what a UI plugin says it draws can be on a page.** A site runs no code of a plugin, so a component without `render` is not offered.
+- **What people can change follows from the props.** Text, numbers, switches and choices get a control, and each part has its own CSS. A prop that takes code gets none.
+- **CSS is checked as the SDK checks it for a plugin.** It reaches only its own part and loads no files.
+- **A release keeps what was drawn.** A later version of the plugin changes a site when it is published again, and not before.
+- **An element stays when its plugin is gone.** Studio says so, the page can still be saved, and publishing is refused until the element is removed.
+- **The colors and corners are those of the project's theme.** The names that UI plugins use for them, such as `--primary`, get the values of the theme on a page.
+- **Only plugins that come with Texivora can bring elements for now.** Placing other elements inside a component of a plugin is left for later.
+
 ## 2026-12-30 — The tools of the canvas come from plugins
 
 - **Editor has a placeholder `canvasTools`.** The toolbar itself only has Preview, which is about the canvas and not about what is on it.

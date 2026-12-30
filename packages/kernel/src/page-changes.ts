@@ -30,6 +30,10 @@ function elementName(node: PageNode) {
     return node.name || textOf(node);
   }
 
+  if (node.type === 'plugin') {
+    return node.plugin.name;
+  }
+
   return node.parentId === null
     ? 'Frame'
     : `${node.type[0]!.toUpperCase()}${node.type.slice(1)}`;

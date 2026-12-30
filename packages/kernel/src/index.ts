@@ -162,6 +162,7 @@ export {
   PayloadTooLargeError,
   PlatformError,
   PluginActionMissingError,
+  PluginElementMissingError,
   PluginInUseError,
   PluginRefusedError,
   PublishConflictError,
@@ -392,6 +393,13 @@ export {
   pluginActionKey,
   usedPluginActions,
 } from './plugin-actions';
+export {
+  type ElementDrawing,
+  elementDrawing,
+  type PluginNode,
+  pluginElementKey,
+  pluginNodes,
+} from './plugin-elements';
 export type {
   PageLength,
   PositionedPageDocument,

@@ -237,222 +237,229 @@ export function AppearanceInspector({
           </AlertDescription>
         </Alert>
       )}
-      <InspectorSection>
-        <div className='flex items-center'>
-          <InspectorSectionTitle>Appearance</InspectorSectionTitle>
-          <OverrideMarker group='appearance' />
-          {/* A page is always under the pointer. */}
-          {(node.parentId !== null || design) && (
-            <SegmentedControl
-              aria-label='Look to edit'
-              className='ml-auto'
-              value={hovering ? 'hover' : 'normal'}
-              onValueChange={(value) =>
-                setHovered(value === 'hover' ? node.id : null)
-              }
-            >
-              <SegmentedControlItem
-                value='normal'
-                className='w-auto px-2 text-xs'
+      {/* The look of what a plugin draws is up to its CSS. */}
+      {node.type !== 'plugin' && (
+        <InspectorSection>
+          <div className='flex items-center'>
+            <InspectorSectionTitle>Appearance</InspectorSectionTitle>
+            <OverrideMarker group='appearance' />
+            {/* A page is always under the pointer. */}
+            {(node.parentId !== null || design) && (
+              <SegmentedControl
+                aria-label='Look to edit'
+                className='ml-auto'
+                value={hovering ? 'hover' : 'normal'}
+                onValueChange={(value) =>
+                  setHovered(value === 'hover' ? node.id : null)
+                }
               >
-                Normal
-              </SegmentedControlItem>
-              <SegmentedControlItem
-                value='hover'
-                className='w-auto px-2 text-xs'
-              >
-                Hover
-              </SegmentedControlItem>
-            </SegmentedControl>
-          )}
-        </div>
-        <InspectorRow>
-          <InspectorRowLabel>Fill</InspectorRowLabel>
-          <InspectorRowControl>
-            <TokenField
-              label='Fill'
-              value={look?.fill}
-              tokens={colorTokens}
-              preview={colorSwatch}
-              onBind={(fill) => paint({ fill })}
-              onDetach={() => paint({ fill })}
-              actions={
-                <TokenMenuItem onSelect={() => paint({ fill: 'transparent' })}>
-                  Remove fill
-                </TokenMenuItem>
-              }
-            >
-              <ColorInput beside={inspectorPanel}>
-                <ColorInputTrigger aria-label='Fill color'>
-                  <ColorInputSwatch style={{ background: fill }} />
-                  <ColorInputValue>
-                    {fill === 'transparent' ? 'None' : fill}
-                  </ColorInputValue>
-                </ColorInputTrigger>
-                <ColorInputContent>
-                  <ColorInputTitle>Fill color</ColorInputTitle>
-                  <ColorPicker01
-                    value={fill === 'transparent' ? '#ffffff' : fill}
-                    onChange={(fill) => paint({ fill })}
-                  />
-                </ColorInputContent>
-              </ColorInput>
-            </TokenField>
-          </InspectorRowControl>
-        </InspectorRow>
-        {!combined && (
+                <SegmentedControlItem
+                  value='normal'
+                  className='w-auto px-2 text-xs'
+                >
+                  Normal
+                </SegmentedControlItem>
+                <SegmentedControlItem
+                  value='hover'
+                  className='w-auto px-2 text-xs'
+                >
+                  Hover
+                </SegmentedControlItem>
+              </SegmentedControl>
+            )}
+          </div>
           <InspectorRow>
-            <InspectorRowLabel>{colorLabel}</InspectorRowLabel>
+            <InspectorRowLabel>Fill</InspectorRowLabel>
             <InspectorRowControl>
               <TokenField
-                label={colorLabel}
-                value={look?.color}
+                label='Fill'
+                value={look?.fill}
                 tokens={colorTokens}
                 preview={colorSwatch}
-                onBind={(color) => paint({ color })}
-                onDetach={() => paint({ color })}
+                onBind={(fill) => paint({ fill })}
+                onDetach={() => paint({ fill })}
                 actions={
-                  parent &&
-                  !inherits && (
-                    <TokenMenuItem onSelect={() => paint({ color: 'inherit' })}>
-                      Inherit from parent
-                    </TokenMenuItem>
-                  )
+                  <TokenMenuItem
+                    onSelect={() => paint({ fill: 'transparent' })}
+                  >
+                    Remove fill
+                  </TokenMenuItem>
                 }
               >
                 <ColorInput beside={inspectorPanel}>
-                  <ColorInputTrigger aria-label={colorLabel}>
-                    <ColorInputSwatch style={{ background: color }} />
+                  <ColorInputTrigger aria-label='Fill color'>
+                    <ColorInputSwatch style={{ background: fill }} />
                     <ColorInputValue>
-                      {colorName(color, inherits)}
+                      {fill === 'transparent' ? 'None' : fill}
                     </ColorInputValue>
                   </ColorInputTrigger>
                   <ColorInputContent>
-                    <ColorInputTitle>{colorLabel}</ColorInputTitle>
+                    <ColorInputTitle>Fill color</ColorInputTitle>
                     <ColorPicker01
-                      value={color === 'transparent' ? '#ffffff' : color}
-                      onChange={(color) => paint({ color })}
+                      value={fill === 'transparent' ? '#ffffff' : fill}
+                      onChange={(fill) => paint({ fill })}
                     />
                   </ColorInputContent>
                 </ColorInput>
               </TokenField>
             </InspectorRowControl>
           </InspectorRow>
-        )}
-        {!combined && !hovering && (
+          {!combined && (
+            <InspectorRow>
+              <InspectorRowLabel>{colorLabel}</InspectorRowLabel>
+              <InspectorRowControl>
+                <TokenField
+                  label={colorLabel}
+                  value={look?.color}
+                  tokens={colorTokens}
+                  preview={colorSwatch}
+                  onBind={(color) => paint({ color })}
+                  onDetach={() => paint({ color })}
+                  actions={
+                    parent &&
+                    !inherits && (
+                      <TokenMenuItem
+                        onSelect={() => paint({ color: 'inherit' })}
+                      >
+                        Inherit from parent
+                      </TokenMenuItem>
+                    )
+                  }
+                >
+                  <ColorInput beside={inspectorPanel}>
+                    <ColorInputTrigger aria-label={colorLabel}>
+                      <ColorInputSwatch style={{ background: color }} />
+                      <ColorInputValue>
+                        {colorName(color, inherits)}
+                      </ColorInputValue>
+                    </ColorInputTrigger>
+                    <ColorInputContent>
+                      <ColorInputTitle>{colorLabel}</ColorInputTitle>
+                      <ColorPicker01
+                        value={color === 'transparent' ? '#ffffff' : color}
+                        onChange={(color) => paint({ color })}
+                      />
+                    </ColorInputContent>
+                  </ColorInput>
+                </TokenField>
+              </InspectorRowControl>
+            </InspectorRow>
+          )}
+          {!combined && !hovering && (
+            <InspectorRow>
+              <InspectorRowLabel>Corner radius</InspectorRowLabel>
+              <InspectorRowControl>
+                <TokenField
+                  label='Corner radius'
+                  value={node.appearance?.radius}
+                  tokens={theme?.radii ?? []}
+                  preview={(token) => (
+                    <TokenMenuValue className='order-last'>
+                      {token.value}
+                    </TokenMenuValue>
+                  )}
+                  onBind={(radius) => appearance({ radius })}
+                  onDetach={() => appearance({ radius })}
+                >
+                  <NumberInput
+                    max={10000}
+                    value={radius}
+                    aria-label='Corner radius'
+                    onChange={(event) => {
+                      const radius = inputNumber(event.currentTarget);
+
+                      if (radius !== undefined) {
+                        appearance({ radius });
+                      }
+                    }}
+                  />
+                </TokenField>
+              </InspectorRowControl>
+            </InspectorRow>
+          )}
           <InspectorRow>
-            <InspectorRowLabel>Corner radius</InspectorRowLabel>
+            <InspectorRowLabel>Opacity</InspectorRowLabel>
+            <InspectorRowControl>
+              <NumberInput
+                max={100}
+                value={Math.round((look?.opacity ?? 1) * 100)}
+                aria-label='Opacity'
+                onChange={(event) => {
+                  const value = inputNumber(event.currentTarget);
+
+                  if (value !== undefined) {
+                    paint({ opacity: value / 100 });
+                  }
+                }}
+              />
+            </InspectorRowControl>
+          </InspectorRow>
+          <InspectorRow>
+            <InspectorRowLabel>Border width</InspectorRowLabel>
+            <InspectorRowControl>
+              <NumberInput
+                max={100}
+                value={look?.borderWidth ?? 0}
+                aria-label='Border width'
+                onChange={(event) => {
+                  const borderWidth = inputNumber(event.currentTarget);
+
+                  if (borderWidth !== undefined) {
+                    paint({ borderWidth });
+                  }
+                }}
+              />
+            </InspectorRowControl>
+          </InspectorRow>
+          <InspectorRow>
+            <InspectorRowLabel>Border color</InspectorRowLabel>
             <InspectorRowControl>
               <TokenField
-                label='Corner radius'
-                value={node.appearance?.radius}
-                tokens={theme?.radii ?? []}
-                preview={(token) => (
-                  <TokenMenuValue className='order-last'>
-                    {token.value}
-                  </TokenMenuValue>
-                )}
-                onBind={(radius) => appearance({ radius })}
-                onDetach={() => appearance({ radius })}
+                label='Border color'
+                value={look?.borderColor}
+                tokens={colorTokens}
+                preview={colorSwatch}
+                onBind={(borderColor) => paint({ borderColor })}
+                onDetach={() => paint({ borderColor })}
+                actions={
+                  <TokenMenuItem onSelect={removeBorder}>
+                    Remove border
+                  </TokenMenuItem>
+                }
               >
-                <NumberInput
-                  max={10000}
-                  value={radius}
-                  aria-label='Corner radius'
-                  onChange={(event) => {
-                    const radius = inputNumber(event.currentTarget);
-
-                    if (radius !== undefined) {
-                      appearance({ radius });
-                    }
-                  }}
-                />
+                <ColorInput beside={inspectorPanel}>
+                  <ColorInputTrigger aria-label='Border color'>
+                    <ColorInputSwatch style={{ background: borderColor }} />
+                    <ColorInputValue>
+                      {borderColor === 'transparent' ? 'None' : borderColor}
+                    </ColorInputValue>
+                  </ColorInputTrigger>
+                  <ColorInputContent>
+                    <ColorInputTitle>Border color</ColorInputTitle>
+                    <ColorPicker01
+                      value={
+                        borderColor === 'transparent' ? '#ffffff' : borderColor
+                      }
+                      onChange={(borderColor) => paint({ borderColor })}
+                    />
+                  </ColorInputContent>
+                </ColorInput>
               </TokenField>
             </InspectorRowControl>
           </InspectorRow>
-        )}
-        <InspectorRow>
-          <InspectorRowLabel>Opacity</InspectorRowLabel>
-          <InspectorRowControl>
-            <NumberInput
-              max={100}
-              value={Math.round((look?.opacity ?? 1) * 100)}
-              aria-label='Opacity'
-              onChange={(event) => {
-                const value = inputNumber(event.currentTarget);
-
-                if (value !== undefined) {
-                  paint({ opacity: value / 100 });
-                }
-              }}
-            />
-          </InspectorRowControl>
-        </InspectorRow>
-        <InspectorRow>
-          <InspectorRowLabel>Border width</InspectorRowLabel>
-          <InspectorRowControl>
-            <NumberInput
-              max={100}
-              value={look?.borderWidth ?? 0}
-              aria-label='Border width'
-              onChange={(event) => {
-                const borderWidth = inputNumber(event.currentTarget);
-
-                if (borderWidth !== undefined) {
-                  paint({ borderWidth });
-                }
-              }}
-            />
-          </InspectorRowControl>
-        </InspectorRow>
-        <InspectorRow>
-          <InspectorRowLabel>Border color</InspectorRowLabel>
-          <InspectorRowControl>
-            <TokenField
-              label='Border color'
-              value={look?.borderColor}
-              tokens={colorTokens}
-              preview={colorSwatch}
-              onBind={(borderColor) => paint({ borderColor })}
-              onDetach={() => paint({ borderColor })}
-              actions={
-                <TokenMenuItem onSelect={removeBorder}>
-                  Remove border
-                </TokenMenuItem>
-              }
+          {hovering && hasHover(node) && (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='w-full cursor-pointer'
+              onClick={removeHover}
             >
-              <ColorInput beside={inspectorPanel}>
-                <ColorInputTrigger aria-label='Border color'>
-                  <ColorInputSwatch style={{ background: borderColor }} />
-                  <ColorInputValue>
-                    {borderColor === 'transparent' ? 'None' : borderColor}
-                  </ColorInputValue>
-                </ColorInputTrigger>
-                <ColorInputContent>
-                  <ColorInputTitle>Border color</ColorInputTitle>
-                  <ColorPicker01
-                    value={
-                      borderColor === 'transparent' ? '#ffffff' : borderColor
-                    }
-                    onChange={(borderColor) => paint({ borderColor })}
-                  />
-                </ColorInputContent>
-              </ColorInput>
-            </TokenField>
-          </InspectorRowControl>
-        </InspectorRow>
-        {hovering && hasHover(node) && (
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            className='w-full cursor-pointer'
-            onClick={removeHover}
-          >
-            Remove hover design
-          </Button>
-        )}
-      </InspectorSection>
+              Remove hover design
+            </Button>
+          )}
+        </InspectorSection>
+      )}
       {(node.type === 'text' ||
         node.type === 'component' ||
         (node.type === 'rectangle' && !combined)) && (

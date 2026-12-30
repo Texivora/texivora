@@ -17,7 +17,15 @@ const values = z.record(z.string(), z.unknown());
 const newElement = z.looseObject({
   id: nodeId,
   parentId: nodeId,
-  type: z.enum(['rectangle', 'circle', 'text', 'image', 'icon', 'component']),
+  type: z.enum([
+    'rectangle',
+    'circle',
+    'text',
+    'image',
+    'icon',
+    'component',
+    'plugin',
+  ]),
 });
 
 const place = {
@@ -168,6 +176,7 @@ function usualValues(type: PageNode['type'], parent: PageNode): Values {
     case 'circle':
       return {};
     case 'component':
+    case 'plugin':
       return box;
   }
 }
