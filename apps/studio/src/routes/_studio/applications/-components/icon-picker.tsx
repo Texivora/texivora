@@ -1,6 +1,12 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { ColorPicker01 } from '@texivora/ui/components/color-picker/color-picker-01';
@@ -20,7 +26,7 @@ import {
   ResponsivePopoverTitle,
   ResponsivePopoverTrigger,
 } from '@texivora/ui/components/responsive-popover';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Check, Pipette, RefreshCw, Trash2, Upload } from 'lucide-react';
@@ -71,24 +77,20 @@ export function ApplicationIconPicker() {
 
   return (
     <SettingsGroup>
-      <SettingsRow>
-        <div className='flex items-center gap-3'>
+      <ActionRow>
+        <ActionRowTitle>{iconLabels[icon.source]}</ActionRowTitle>
+        {icon.source === 'favicon' && !icon.faviconUrl && (
+          <ActionRowDescription>
+            No logo found, so a monogram takes its place.
+          </ActionRowDescription>
+        )}
+        <ActionRowAction>
           <ApplicationIcon
             name={application.name}
             url={icon.url}
             monogramColor={icon.monogramColor}
-            className='size-12 text-base'
+            className='size-10 text-sm'
           />
-          <p className='min-w-0 flex-1 text-sm'>
-            <span className='block font-medium'>{iconLabels[icon.source]}</span>
-            {icon.source === 'favicon' && !icon.faviconUrl ? (
-              <span className='block text-muted-foreground'>
-                No logo found, so a monogram takes its place.
-              </span>
-            ) : null}
-          </p>
-        </div>
-        <div className='flex sm:justify-end'>
           <ResponsivePopover open={Boolean(tab)} onOpenChange={onOpenChange}>
             <ResponsivePopoverTrigger asChild>
               <Button type='button' variant='outline'>
@@ -444,8 +446,8 @@ export function ApplicationIconPicker() {
               </ResponsivePopoverBody>
             </ResponsivePopoverContent>
           </ResponsivePopover>
-        </div>
-      </SettingsRow>
+        </ActionRowAction>
+      </ActionRow>
     </SettingsGroup>
   );
 }

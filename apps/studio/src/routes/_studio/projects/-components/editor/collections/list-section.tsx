@@ -1,4 +1,9 @@
 import { Link } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import type {
   CollectionField,
   PageDocument,
@@ -57,11 +62,6 @@ import { addListField, listFieldKinds } from '../../../-utils/layers';
 import { inputNumber } from '../../../-utils/number-input';
 import { referenceKey } from '../../query/column-select';
 import { ValueInput } from '../../query/value-input';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../inspector-row';
 import { InspectorSection, InspectorSectionTitle } from '../inspector-section';
 import { InspectorSelectTrigger } from '../inspector-select-trigger';
 import { NumberInput } from '../number-input';
@@ -362,9 +362,9 @@ export function ListSection({
       )}
       {flow ? (
         <>
-          <InspectorRow>
-            <InspectorRowLabel>Sort by</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Sort by</ActionRowTitle>
+            <ActionRowAction>
               <Select
                 value={ordering ? referenceKey(ordering.reference) : unsorted}
                 onValueChange={(key) => {
@@ -400,12 +400,12 @@ export function ListSection({
                   ))}
                 </SelectContent>
               </Select>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
           {ordering && (
-            <InspectorRow>
-              <InspectorRowLabel>Order</InspectorRowLabel>
-              <InspectorRowControl>
+            <ActionRow isSmall>
+              <ActionRowTitle>Order</ActionRowTitle>
+              <ActionRowAction>
                 <Select
                   value={ordering.direction}
                   onValueChange={(direction) =>
@@ -425,8 +425,8 @@ export function ListSection({
                     <SelectItem value='desc'>Descending</SelectItem>
                   </SelectContent>
                 </Select>
-              </InspectorRowControl>
-            </InspectorRow>
+              </ActionRowAction>
+            </ActionRow>
           )}
           <div className='space-y-1 pt-1'>
             <div className='flex items-center justify-between'>
@@ -494,9 +494,9 @@ export function ListSection({
               Published pages use the UTC date from the last render.
             </p>
           )}
-          <InspectorRow>
-            <InspectorRowLabel>Show at most</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Show at most</ActionRowTitle>
+            <ActionRowAction>
               <NumberInput
                 aria-label='Show at most'
                 min={1}
@@ -520,8 +520,8 @@ export function ListSection({
                   }
                 }}
               />
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
         </>
       ) : (
         variable?.source.type === 'query' && (
@@ -551,9 +551,9 @@ export function ListSection({
           </div>
         )
       )}
-      <InspectorRow>
-        <InspectorRowLabel>Layout</InspectorRowLabel>
-        <InspectorRowControl>
+      <ActionRow isSmall>
+        <ActionRowTitle>Layout</ActionRowTitle>
+        <ActionRowAction>
           <RadioGroup
             aria-label='List layout'
             value={arrangement}
@@ -582,12 +582,12 @@ export function ListSection({
               </RadioGroupItem>
             ))}
           </RadioGroup>
-        </InspectorRowControl>
-      </InspectorRow>
+        </ActionRowAction>
+      </ActionRow>
       {arrangement === 'grid' && (
-        <InspectorRow>
-          <InspectorRowLabel>Columns</InspectorRowLabel>
-          <InspectorRowControl>
+        <ActionRow isSmall>
+          <ActionRowTitle>Columns</ActionRowTitle>
+          <ActionRowAction>
             <NumberInput
               aria-label='Columns'
               min={1}
@@ -610,8 +610,8 @@ export function ListSection({
                 }
               }}
             />
-          </InspectorRowControl>
-        </InspectorRow>
+          </ActionRowAction>
+        </ActionRow>
       )}
     </InspectorSection>
   );

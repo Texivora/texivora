@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   assignSlugs,
   type PageDocument,
   pageAddress,
   pageAddressSlug,
 } from '@texivora/kernel';
-import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { useCollections } from '../../../-hooks/collections';
 import { pagesQueryOptions } from '../../../-utils/pages';
@@ -109,11 +113,13 @@ export function PageDetails() {
             />
             <form.Field name='slug'>
               {(field) => (
-                <Field className='gap-1'>
-                  <FieldLabel htmlFor={`${formId}-slug`} className='text-xs'>
+                <ActionRow isSmall>
+                  <ActionRowTitle controlId={`${formId}-slug`}>
                     Page URL
-                  </FieldLabel>
-                  <div className='flex items-center gap-1 text-sm'>
+                  </ActionRowTitle>
+                  <ActionRowAction
+                    problem={field.state.meta.errors[0]?.message}
+                  >
                     <span className='text-muted-foreground'>/</span>
                     <Input
                       form={formId}
@@ -141,9 +147,8 @@ export function PageDetails() {
                         /item
                       </span>
                     )}
-                  </div>
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
+                  </ActionRowAction>
+                </ActionRow>
               )}
             </form.Field>
           </>

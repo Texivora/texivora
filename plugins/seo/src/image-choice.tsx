@@ -31,12 +31,15 @@ export function ChosenImage({
 export function ImageButtons({
   name,
   value,
+  isRemovable = true,
   onChange,
   imagePicker,
 }: Pick<ProjectImages, 'imagePicker'> & {
   /** What it is, such as `share image`. */
   name: string;
   value: string | null;
+  /** Not where something else takes it away. */
+  isRemovable?: boolean;
   onChange: (assetId: string | null) => void;
 }) {
   return (
@@ -54,7 +57,7 @@ export function ImageButtons({
           </Button>
         ),
       })}
-      {value && (
+      {value && isRemovable && (
         <Button
           type='button'
           variant='ghost'

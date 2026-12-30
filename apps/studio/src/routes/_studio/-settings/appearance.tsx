@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { applicationIconShape, defaultAppearance } from '@texivora/kernel';
-import { FieldContent, FieldDescription } from '@texivora/ui/components/field';
 import {
   Select,
   SelectContent,
@@ -10,7 +15,6 @@ import {
 } from '@texivora/ui/components/select';
 import {
   SettingsGroup,
-  SettingsRow,
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
@@ -43,17 +47,21 @@ export function AppearanceSettings() {
       <SettingsSection aria-labelledby='project-icons-title'>
         <SettingsTitle id='project-icons-title'>Project icons</SettingsTitle>
         <SettingsGroup>
-          <SettingsRow>
-            <FieldContent>
-              <p id='icon-shape-title' className='text-sm font-medium'>
-                Icon shape
-              </p>
-              <FieldDescription id='icon-shape-description'>
+          <ActionRow>
+            <ActionRowTitle>Icon shape</ActionRowTitle>
+            <ActionRowDescription>
+              <span id='icon-shape-description'>
                 Choose how project logos and initials appear throughout Studio.
                 Saved to your account across devices.
-              </FieldDescription>
-            </FieldContent>
-            <div className='space-y-3'>
+              </span>
+            </ActionRowDescription>
+            <ActionRowAction
+              problem={
+                save.isError
+                  ? 'Unable to save appearance. Please choose an option to try again.'
+                  : undefined
+              }
+            >
               <Select
                 value={data.iconShape}
                 disabled={save.isPending}
@@ -107,21 +115,15 @@ export function AppearanceSettings() {
                 </SelectContent>
               </Select>
 
-              <p role='status' className='text-sm text-muted-foreground'>
+              <p role='status' className='w-full text-xs text-muted-foreground'>
                 {save.isPending
                   ? 'Saving appearance…'
                   : save.isSuccess
                     ? 'Appearance saved.'
                     : 'Changes save automatically.'}
               </p>
-              {save.isError ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  Unable to save appearance. Please choose an option to try
-                  again.
-                </p>
-              ) : null}
-            </div>
-          </SettingsRow>
+            </ActionRowAction>
+          </ActionRow>
         </SettingsGroup>
       </SettingsSection>
       <SettingsSection aria-labelledby='saving-title'>

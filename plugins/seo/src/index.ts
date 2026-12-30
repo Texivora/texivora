@@ -1,3 +1,4 @@
+import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, describedSite, siteHead } from '@texivora/core-plugin';
 import { editor, pageSettingsProps } from '@texivora/editor-plugin';
 import { definePlugin } from '@texivora/plugin-sdk';
@@ -44,7 +45,7 @@ export const seo = definePlugin({
     description:
       'Gives a site and its pages their own title and share image, and decides if search engines can list them.',
   },
-  uses: { core, editor, workspace, ...settingsUi },
+  uses: { core, editor, workspace, ...actionRowUi, ...settingsUi },
   queries: {
     site: {
       label: 'See how a site shows elsewhere',

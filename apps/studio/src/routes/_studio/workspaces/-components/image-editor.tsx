@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
-import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { WorkspaceAvatar } from '../../-components/navigation/workspace-avatar';
@@ -74,38 +75,36 @@ export function WorkspaceImageEditor() {
   return (
     <div className='space-y-4'>
       <SettingsGroup>
-        <SettingsRow>
-          <FieldContent>
-            <FieldLabel htmlFor='workspace-image'>Workspace image</FieldLabel>
-            <FieldDescription>
-              PNG, JPEG or WebP, up to 1 MB. Your workspace initial is used when
-              no image is set.
-            </FieldDescription>
-          </FieldContent>
-          <div className='space-y-3'>
-            <div className='flex items-center gap-3'>
-              <WorkspaceAvatar
-                name={workspace.name}
-                imageUrl={workspace.imageUrl}
-                className='size-10 shrink-0 rounded-lg'
-              />
-              <Input
-                className='min-w-0 flex-1'
-                id='workspace-image'
-                type='file'
-                accept='image/png,image/jpeg,image/webp'
-                disabled={busy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
+        <ActionRow>
+          <ActionRowTitle controlId='workspace-image'>
+            Workspace image
+          </ActionRowTitle>
+          <ActionRowDescription>
+            PNG, JPEG or WebP, up to 1 MB. Your workspace initial is used when
+            no image is set.
+          </ActionRowDescription>
+          <ActionRowAction>
+            <WorkspaceAvatar
+              name={workspace.name}
+              imageUrl={workspace.imageUrl}
+              className='size-10 shrink-0 rounded-lg'
+            />
+            <Input
+              className='min-w-0 flex-1'
+              id='workspace-image'
+              type='file'
+              accept='image/png,image/jpeg,image/webp'
+              disabled={busy}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
 
-                  if (file) {
-                    void update(file);
-                  }
+                if (file) {
+                  void update(file);
+                }
 
-                  event.target.value = '';
-                }}
-              />
-            </div>
+                event.target.value = '';
+              }}
+            />
             {workspace.imageUrl ? (
               <Button
                 variant='outline'
@@ -117,8 +116,8 @@ export function WorkspaceImageEditor() {
                 Remove image
               </Button>
             ) : null}
-          </div>
-        </SettingsRow>
+          </ActionRowAction>
+        </ActionRow>
       </SettingsGroup>
       {busy ? (
         <p role='status' className='text-sm text-muted-foreground'>

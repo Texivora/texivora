@@ -1,3 +1,9 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { useAllowed } from '@texivora/plugin-sdk-react';
 import {
   SettingsHeader,
@@ -24,7 +30,7 @@ function RemoveButton(props: ComponentProps<typeof Button>) {
       type='button'
       variant='ghost'
       size='icon-sm'
-      className='ml-auto cursor-pointer'
+      className='cursor-pointer'
       {...props}
     >
       <Trash2 />
@@ -42,19 +48,16 @@ function RemoveFont({
   const remove = useRemoveFont(projectId);
 
   return (
-    <>
-      {remove.isError && (
-        <span role='alert' className='text-xs text-destructive'>
-          {reasonOf(remove.error)}
-        </span>
-      )}
+    <ActionRowAction
+      problem={remove.isError ? reasonOf(remove.error) : undefined}
+    >
       <RemoveButton
         aria-label={`Remove ${name}`}
         title='Text that uses it keeps it'
         disabled={remove.isPending}
         onClick={() => remove.mutate(id)}
       />
-    </>
+    </ActionRowAction>
   );
 }
 
@@ -70,15 +73,18 @@ function AddedFontItem({
 
   return (
     <SettingsItem>
-      <span
-        className='min-w-0 truncate text-base'
-        // Studio loads the fonts of the project.
-        style={{ fontFamily: `"${name}", ${family.split(', ').at(-1)}` }}
-      >
-        {name}
-      </span>
-      <span className='shrink-0 text-xs text-muted-foreground'>{license}</span>
-      {canRemove && <RemoveFont projectId={projectId} font={font} />}
+      <ActionRow>
+        <ActionRowTitle>
+          <span
+            // Studio loads the fonts of the project.
+            style={{ fontFamily: `"${name}", ${family.split(', ').at(-1)}` }}
+          >
+            {name}
+          </span>
+        </ActionRowTitle>
+        <ActionRowDescription>{license}</ActionRowDescription>
+        {canRemove && <RemoveFont projectId={projectId} font={font} />}
+      </ActionRow>
     </SettingsItem>
   );
 }
@@ -88,9 +94,19 @@ function LoadingFont() {
 
   return (
     <SettingsItem>
-      <Skeleton className='h-5 w-32' />
-      <Skeleton className='h-4 w-24' />
-      {canRemove && <RemoveButton aria-label='Remove' disabled />}
+      <ActionRow>
+        <ActionRowTitle>
+          <Skeleton className='my-0.75 h-3.5 w-32' />
+        </ActionRowTitle>
+        <ActionRowDescription>
+          <Skeleton className='my-0.5 h-3 w-24' />
+        </ActionRowDescription>
+        {canRemove && (
+          <ActionRowAction>
+            <RemoveButton aria-label='Remove' disabled />
+          </ActionRowAction>
+        )}
+      </ActionRow>
     </SettingsItem>
   );
 }
@@ -101,15 +117,21 @@ function AddedFonts({ projectId }: { projectId: string }) {
   if (isError) {
     return (
       <SettingsItem>
-        <span role='alert'>Unable to load the project’s fonts.</span>
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          onClick={() => void refetch()}
-        >
-          Retry
-        </Button>
+        <ActionRow>
+          <ActionRowTitle>
+            <span role='alert'>Unable to load the project’s fonts.</span>
+          </ActionRowTitle>
+          <ActionRowAction>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => void refetch()}
+            >
+              Retry
+            </Button>
+          </ActionRowAction>
+        </ActionRow>
       </SettingsItem>
     );
   }
@@ -121,10 +143,12 @@ function AddedFonts({ projectId }: { projectId: string }) {
   if (added.length === 0) {
     return (
       <SettingsItem>
-        <span className='text-xs text-muted-foreground'>
-          Text can use the fonts that every device has. Others that you add show
-          here.
-        </span>
+        <ActionRow>
+          <ActionRowDescription>
+            Text can use the fonts that every device has. Others that you add
+            show here.
+          </ActionRowDescription>
+        </ActionRow>
       </SettingsItem>
     );
   }

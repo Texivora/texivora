@@ -1,3 +1,9 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { usePlugin } from '@texivora/plugin-sdk-react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
@@ -11,7 +17,7 @@ import {
   AlertDialogTrigger,
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Plus } from 'lucide-react';
@@ -73,17 +79,15 @@ function RoleRow({ workspaceId, role }: { workspaceId: string; role: Role }) {
 
   return (
     <li>
-      <SettingsRow>
-        <div className='min-w-0'>
-          <p className='truncate text-sm'>{role.name}</p>
-          <div className='text-xs text-muted-foreground'>
-            {summary ?? (
-              <Skeleton className='inline-block h-3 w-56 max-w-full align-middle' />
-            )}
-          </div>
-        </div>
+      <ActionRow>
+        <ActionRowTitle>{role.name}</ActionRowTitle>
+        <ActionRowDescription>
+          {summary ?? (
+            <Skeleton className='inline-block h-3 w-56 max-w-full align-middle' />
+          )}
+        </ActionRowDescription>
         {!role.isDefault && (
-          <div className='flex gap-2 sm:justify-end'>
+          <ActionRowAction>
             <RoleDialog workspaceId={workspaceId} role={role}>
               <Button
                 variant='outline'
@@ -94,9 +98,9 @@ function RoleRow({ workspaceId, role }: { workspaceId: string; role: Role }) {
               </Button>
             </RoleDialog>
             <DeleteRole workspaceId={workspaceId} role={role} />
-          </div>
+          </ActionRowAction>
         )}
-      </SettingsRow>
+      </ActionRow>
     </li>
   );
 }
@@ -107,16 +111,14 @@ function RolesSkeleton() {
       <ul aria-hidden='true' className='divide-y'>
         {['w-20', 'w-14', 'w-16'].map((width) => (
           <li key={width}>
-            <SettingsRow>
-              <div className='min-w-0'>
-                <div className='flex h-5 items-center'>
-                  <Skeleton className={`h-3.5 ${width}`} />
-                </div>
-                <div className='flex h-4 items-center'>
-                  <Skeleton className='h-3 w-56 max-w-full' />
-                </div>
-              </div>
-            </SettingsRow>
+            <ActionRow>
+              <ActionRowTitle>
+                <Skeleton className={`my-0.75 h-3.5 ${width}`} />
+              </ActionRowTitle>
+              <ActionRowDescription>
+                <Skeleton className='my-0.5 h-3 w-56 max-w-full' />
+              </ActionRowDescription>
+            </ActionRow>
           </li>
         ))}
       </ul>

@@ -77,6 +77,9 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(home));
   await expect(page.getByLabel('Page URL')).toHaveCount(0);
+  await page.getByLabel('Search title').fill('Only for this page');
+  await page.getByRole('button', { name: 'Inherit title' }).click();
+  await expect(page.getByLabel('Search title')).toHaveValue('');
   await page.getByLabel('Search title').fill('Publish test home');
   await page
     .getByLabel('Search description')

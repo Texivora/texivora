@@ -1,7 +1,12 @@
 import { useForm } from '@tanstack/react-form';
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   SettingsBar,
-  SettingsField,
   SettingsGroup,
   SettingsHeader,
   SettingsMain,
@@ -50,14 +55,24 @@ const fields = {
 
 function SiteField({
   name,
-  ...props
+  controlId,
+  problem,
+  children,
 }: {
   name: keyof typeof fields;
   controlId?: string;
   problem?: string | undefined;
   children: ReactNode;
 }) {
-  return <SettingsField {...fields[name]} {...props} />;
+  const { label, hint } = fields[name];
+
+  return (
+    <ActionRow>
+      <ActionRowTitle controlId={controlId}>{label}</ActionRowTitle>
+      <ActionRowDescription>{hint}</ActionRowDescription>
+      <ActionRowAction problem={problem}>{children}</ActionRowAction>
+    </ActionRow>
+  );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -67,11 +82,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <SettingsGroup>{children}</SettingsGroup>
     </SettingsSection>
   );
-}
-
-/** A small image beside the buttons that change it. */
-function ImageControl({ children }: { children: ReactNode }) {
-  return <div className='flex items-center gap-3'>{children}</div>;
 }
 
 function SiteForm({
@@ -166,36 +176,32 @@ function SiteForm({
               <form.Field name='icon'>
                 {({ state: { value }, handleChange }) => (
                   <SiteField name='icon'>
-                    <ImageControl>
-                      <ChosenImage
-                        src={value ? imageUrl(value) : undefined}
-                        className='size-10'
-                      />
-                      <ImageButtons
-                        name='icon'
-                        value={value}
-                        onChange={handleChange}
-                        imagePicker={imagePicker}
-                      />
-                    </ImageControl>
+                    <ChosenImage
+                      src={value ? imageUrl(value) : undefined}
+                      className='size-10'
+                    />
+                    <ImageButtons
+                      name='icon'
+                      value={value}
+                      onChange={handleChange}
+                      imagePicker={imagePicker}
+                    />
                   </SiteField>
                 )}
               </form.Field>
               <form.Field name='image'>
                 {({ state: { value }, handleChange }) => (
                   <SiteField name='image'>
-                    <ImageControl>
-                      <ChosenImage
-                        src={value ? imageUrl(value) : undefined}
-                        className='aspect-[1.91] h-10'
-                      />
-                      <ImageButtons
-                        name='share image'
-                        value={value}
-                        onChange={handleChange}
-                        imagePicker={imagePicker}
-                      />
-                    </ImageControl>
+                    <ChosenImage
+                      src={value ? imageUrl(value) : undefined}
+                      className='aspect-[1.91] h-10'
+                    />
+                    <ImageButtons
+                      name='share image'
+                      value={value}
+                      onChange={handleChange}
+                      imagePicker={imagePicker}
+                    />
                   </SiteField>
                 )}
               </form.Field>
@@ -265,16 +271,12 @@ function ScreenSkeleton() {
             </Section>
             <Section title='Images'>
               <SiteField name='icon'>
-                <ImageControl>
-                  <Skeleton className='size-10' />
-                  <Skeleton className='h-8 w-18' />
-                </ImageControl>
+                <Skeleton className='size-10' />
+                <Skeleton className='h-8 w-18' />
               </SiteField>
               <SiteField name='image'>
-                <ImageControl>
-                  <Skeleton className='aspect-[1.91] h-10' />
-                  <Skeleton className='h-8 w-18' />
-                </ImageControl>
+                <Skeleton className='aspect-[1.91] h-10' />
+                <Skeleton className='h-8 w-18' />
               </SiteField>
             </Section>
           </SettingsSections>

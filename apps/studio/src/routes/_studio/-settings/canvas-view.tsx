@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { type CanvasView, canvasView } from '@texivora/kernel';
 import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@texivora/ui/components/field';
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import { type CanvasView, canvasView } from '@texivora/kernel';
 import {
   Select,
   SelectContent,
@@ -12,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import type { ReactNode } from 'react';
 
 const viewLabels: Record<CanvasView, string> = {
@@ -47,12 +48,16 @@ export function CanvasViewSetting({
 
   return (
     <SettingsGroup>
-      <SettingsRow>
-        <FieldContent>
-          <FieldLabel htmlFor={id}>Default canvas view</FieldLabel>
-          <FieldDescription>{children}</FieldDescription>
-        </FieldContent>
-        <div className='space-y-2'>
+      <ActionRow>
+        <ActionRowTitle controlId={id}>Default canvas view</ActionRowTitle>
+        <ActionRowDescription>{children}</ActionRowDescription>
+        <ActionRowAction
+          problem={
+            save.isError
+              ? 'Unable to save the default view. Choose it again to retry.'
+              : undefined
+          }
+        >
           <Select
             value={value ?? inherit}
             disabled={save.isPending}
@@ -78,13 +83,8 @@ export function CanvasViewSetting({
               ))}
             </SelectContent>
           </Select>
-          {save.isError && (
-            <p role='alert' className='text-sm text-destructive'>
-              Unable to save the default view. Choose it again to retry.
-            </p>
-          )}
-        </div>
-      </SettingsRow>
+        </ActionRowAction>
+      </ActionRow>
     </SettingsGroup>
   );
 }

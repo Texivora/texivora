@@ -1,16 +1,17 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
-import {
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@texivora/ui/components/field';
+import { FieldError } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import { SettingsGroup } from '@texivora/ui/components/settings';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import { useState } from 'react';
@@ -33,22 +34,20 @@ function AccessSkeleton() {
   return (
     <div role='status' aria-label='Loading access' className='divide-y'>
       {['w-44', 'w-36'].map((width) => (
-        <SettingsRow key={width}>
-          <div className='min-w-0'>
-            <div className='flex h-5 items-center'>
-              <Skeleton className={cn('h-3.5', width)} />
-            </div>
-            <div className='flex h-4 items-center'>
-              <Skeleton className='h-3 w-56 max-w-full' />
-            </div>
-          </div>
-          <div className='flex flex-wrap gap-2 sm:justify-end'>
+        <ActionRow key={width}>
+          <ActionRowTitle>
+            <Skeleton className={cn('my-0.75 h-3.5', width)} />
+          </ActionRowTitle>
+          <ActionRowDescription>
+            <Skeleton className='my-0.5 h-3 w-56 max-w-full' />
+          </ActionRowDescription>
+          <ActionRowAction>
             <Skeleton className='h-9 w-36' />
             <Button variant='outline' size='sm' disabled>
               Revoke access
             </Button>
-          </div>
-        </SettingsRow>
+          </ActionRowAction>
+        </ActionRow>
       ))}
     </div>
   );
@@ -137,16 +136,14 @@ export function SharingPanel({
     <WorkspacePlugins workspaceId={workspaceId}>
       <div className='space-y-5'>
         <SettingsGroup>
-          <SettingsRow>
-            <FieldContent>
-              <p className='text-sm font-medium'>Project access</p>
-              <FieldDescription>
-                Each person's role decides what they can change in this project.
-                Only you share it and change its settings, and nobody you invite
-                can manage your workspace or see other projects.
-              </FieldDescription>
-            </FieldContent>
-            <div className='flex sm:justify-end'>
+          <ActionRow>
+            <ActionRowTitle>Project access</ActionRowTitle>
+            <ActionRowDescription>
+              Each person's role decides what they can change in this project.
+              Only you share it and change its settings, and nobody you invite
+              can manage your workspace or see other projects.
+            </ActionRowDescription>
+            <ActionRowAction>
               <Button
                 variant='outline'
                 size='sm'
@@ -154,8 +151,8 @@ export function SharingPanel({
               >
                 Refresh access
               </Button>
-            </div>
-          </SettingsRow>
+            </ActionRowAction>
+          </ActionRow>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -164,53 +161,50 @@ export function SharingPanel({
           >
             <form.Field name='email'>
               {(field) => (
-                <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldContent>
-                    <FieldLabel htmlFor='client-email'>
-                      Invite by email
-                    </FieldLabel>
-                    <FieldDescription>
-                      Invite someone to this project with a role.
-                    </FieldDescription>
-                  </FieldContent>
-                  <div className='space-y-2'>
-                    <div className='flex flex-wrap gap-2'>
-                      <Input
-                        className='min-w-0 flex-1'
-                        id='client-email'
-                        type='email'
-                        required
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
-                      />
-                      <form.Field name='role'>
-                        {(role) => (
-                          <div className='space-y-2'>
-                            <PersonRoleChoice
-                              workspaceId={workspaceId}
-                              label='Invitation role'
-                              role={role.state.value || undefined}
-                              isDisabled={false}
-                              onChange={role.handleChange}
-                            />
-                            <FieldError errors={role.state.meta.errors} />
-                          </div>
-                        )}
-                      </form.Field>
-                      <form.Subscribe selector={(state) => state.isSubmitting}>
-                        {(busy) => (
-                          <Button type='submit' disabled={busy}>
-                            {busy ? 'Sending…' : 'Send invitation'}
-                          </Button>
-                        )}
-                      </form.Subscribe>
-                    </div>
-                    <FieldError errors={field.state.meta.errors} />
-                  </div>
-                </SettingsRow>
+                <ActionRow>
+                  <ActionRowTitle controlId='client-email'>
+                    Invite by email
+                  </ActionRowTitle>
+                  <ActionRowDescription>
+                    Invite someone to this project with a role.
+                  </ActionRowDescription>
+                  <ActionRowAction
+                    problem={field.state.meta.errors[0]?.message}
+                  >
+                    <Input
+                      className='w-full'
+                      id='client-email'
+                      type='email'
+                      required
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                    />
+                    <form.Field name='role'>
+                      {(role) => (
+                        <div className='flex flex-col gap-2'>
+                          <PersonRoleChoice
+                            workspaceId={workspaceId}
+                            label='Invitation role'
+                            role={role.state.value || undefined}
+                            isDisabled={false}
+                            onChange={role.handleChange}
+                          />
+                          <FieldError errors={role.state.meta.errors} />
+                        </div>
+                      )}
+                    </form.Field>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(busy) => (
+                        <Button type='submit' disabled={busy}>
+                          {busy ? 'Sending…' : 'Send invitation'}
+                        </Button>
+                      )}
+                    </form.Subscribe>
+                  </ActionRowAction>
+                </ActionRow>
               )}
             </form.Field>
           </form>
@@ -223,22 +217,22 @@ export function SharingPanel({
           ) : (
             <div className='divide-y'>
               {!access.data.grants.length && !access.data.pending.length && (
-                <p className='p-4 text-sm text-muted-foreground'>
-                  This project has not been shared yet.
-                </p>
+                <ActionRow>
+                  <ActionRowTitle isMuted>
+                    This project has not been shared yet.
+                  </ActionRowTitle>
+                </ActionRow>
               )}
               {access.data.grants.map((grant) => (
-                <SettingsRow key={grant.userId}>
-                  <div className='min-w-0'>
-                    <p className='truncate text-sm'>{grant.email}</p>
-                    <div className='text-xs text-muted-foreground'>
-                      <PersonRoleSummary
-                        workspaceId={workspaceId}
-                        role={grant.role}
-                      />
-                    </div>
-                  </div>
-                  <div className='flex flex-wrap gap-2 sm:justify-end'>
+                <ActionRow key={grant.userId}>
+                  <ActionRowTitle>{grant.email}</ActionRowTitle>
+                  <ActionRowDescription>
+                    <PersonRoleSummary
+                      workspaceId={workspaceId}
+                      role={grant.role}
+                    />
+                  </ActionRowDescription>
+                  <ActionRowAction>
                     <PersonRoleChoice
                       workspaceId={workspaceId}
                       label={`Role of ${grant.email}`}
@@ -256,25 +250,23 @@ export function SharingPanel({
                     >
                       Revoke access
                     </Button>
-                  </div>
-                </SettingsRow>
+                  </ActionRowAction>
+                </ActionRow>
               ))}
               {access.data.pending.map((invitation) => (
-                <SettingsRow key={invitation.id}>
-                  <div className='min-w-0'>
-                    <p className='truncate text-sm'>{invitation.email}</p>
-                    <div className='text-xs text-muted-foreground'>
-                      {new Date(invitation.expiresAt) <= new Date()
-                        ? 'Expired invitation'
-                        : 'Invitation pending'}
-                      {' · '}
-                      <PersonRoleName
-                        workspaceId={workspaceId}
-                        role={invitation.role}
-                      />
-                    </div>
-                  </div>
-                  <div className='flex sm:justify-end'>
+                <ActionRow key={invitation.id}>
+                  <ActionRowTitle>{invitation.email}</ActionRowTitle>
+                  <ActionRowDescription>
+                    {new Date(invitation.expiresAt) <= new Date()
+                      ? 'Expired invitation'
+                      : 'Invitation pending'}
+                    {' · '}
+                    <PersonRoleName
+                      workspaceId={workspaceId}
+                      role={invitation.role}
+                    />
+                  </ActionRowDescription>
+                  <ActionRowAction>
                     <Button
                       variant='outline'
                       size='sm'
@@ -285,8 +277,8 @@ export function SharingPanel({
                     >
                       Revoke invitation
                     </Button>
-                  </div>
-                </SettingsRow>
+                  </ActionRowAction>
+                </ActionRow>
               ))}
             </div>
           )}

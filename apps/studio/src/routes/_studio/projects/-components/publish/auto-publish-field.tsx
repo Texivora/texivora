@@ -1,4 +1,9 @@
-import { FieldLabel } from '@texivora/ui/components/field';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { Switch } from '@texivora/ui/components/switch';
 import type { ComponentProps } from 'react';
 
@@ -9,15 +14,17 @@ export function AutoPublishField({
   ...props
 }: ComponentProps<typeof Switch>) {
   return (
-    <div className='flex items-center justify-between gap-4'>
-      <div>
-        <FieldLabel htmlFor={id}>Auto publish</FieldLabel>
-        <p id={describedBy} className='text-xs text-muted-foreground'>
+    <ActionRow isSmall>
+      <ActionRowTitle controlId={id}>Auto publish</ActionRowTitle>
+      <ActionRowAction>
+        <Switch id={id} aria-describedby={describedBy} {...props} />
+      </ActionRowAction>
+      <ActionRowDescription>
+        <span id={describedBy}>
           Each time you save by hand, except while autosaved changes wait to be
           published
-        </p>
-      </div>
-      <Switch id={id} aria-describedby={describedBy} {...props} />
-    </div>
+        </span>
+      </ActionRowDescription>
+    </ActionRow>
   );
 }

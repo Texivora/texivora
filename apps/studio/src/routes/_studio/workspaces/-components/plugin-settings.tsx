@@ -1,7 +1,11 @@
+import {
+  ActionRow,
+  ActionRowDescription,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
 import {
   SettingsGroup,
-  SettingsRow,
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
@@ -13,16 +17,14 @@ function SectionSkeleton() {
   return (
     <SettingsGroup aria-hidden='true'>
       {['w-20', 'w-14', 'w-16'].map((width) => (
-        <SettingsRow key={width}>
-          <div>
-            <div className='flex h-5 items-center'>
-              <Skeleton className={`h-3.5 ${width}`} />
-            </div>
-            <div className='flex h-4 items-center'>
-              <Skeleton className='h-3 w-56 max-w-full' />
-            </div>
-          </div>
-        </SettingsRow>
+        <ActionRow key={width}>
+          <ActionRowTitle>
+            <Skeleton className={`my-0.75 h-3.5 ${width}`} />
+          </ActionRowTitle>
+          <ActionRowDescription>
+            <Skeleton className='my-0.5 h-3 w-56 max-w-full' />
+          </ActionRowDescription>
+        </ActionRow>
       ))}
     </SettingsGroup>
   );

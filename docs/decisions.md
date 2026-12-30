@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — One row for everything that someone can change
+
+- **Settings, SEO, Fonts, roles and the right sidebar use the same action row.** Each had its own, so spacing, text sizes and the place of buttons differed.
+- **It has three places: a title, a description and an action.** Only the title is needed. A row with only a title, which is then muted, says that a list is empty.
+- **A small one is for the right sidebar,** where the action stays beside the title and the description goes below both. A longer text can have a line of its own there.
+- **A page says where its search title, description and share image come from.** One of its own has a button that inherits the site's again, which emptying the field did without saying so.
+
 ## 2026-12-30 — A merge is released and deployed once, in one run
 
 - **The version pull request stays, without checks of its own.** It adds only versions and notes to what the run just tested, so the same run merges it. Before, its checks and those of its merge ran after each other and found nothing.

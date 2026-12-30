@@ -253,10 +253,11 @@ Most of Studio is a component around another one, so a component can be a value:
 
 ### The settings screen
 
-SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The two sides, the sections, the fields and the bar to save are UI plugins in `plugins/ui/settings`, and each screen only fills them.
+SEO showed what goes wrong without one: every screen put its own layout together, so it did not match the others. The two sides, the sections and the bar to save are UI plugins in `plugins/ui/settings`, and each screen only fills them.
 
 - **A plugin's own screen can use them in its code,** with things inside, and not only place them somewhere.
-- **Their look comes from the pages that Studio has.** SEO and Fonts use them. Permissions waits until the pages of the settings move, as its section has to look like the others there.
+- **Their look comes from the pages that Studio has.** SEO and Fonts use them.
+- **One thing to change or do is an action row,** in `plugins/ui/action-row`: a title, and a description and an action where they are needed. SEO, Fonts, Permissions, all pages of the settings and the right sidebar of the editor use it, with a small one for the sidebar.
 
 ### The sidebar and tabs
 

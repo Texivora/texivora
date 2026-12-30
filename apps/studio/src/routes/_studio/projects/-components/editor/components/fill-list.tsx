@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   type ComponentFill,
   type CopyNode,
   spacingValue,
@@ -10,11 +15,6 @@ import {
 import { Switch } from '@texivora/ui/components/switch';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { useCanvasTheme } from '../canvas/theme';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from '../inspector-row';
 import { SpacingInput } from '../size';
 import { TokenField } from '../token-field';
 import { TokenMenuValue } from '../token-menu';
@@ -90,51 +90,55 @@ export function FillList({
 
   return (
     <>
-      <InspectorRow>
-        <InspectorRowLabel className='w-auto'>
-          One copy per item
-        </InspectorRowLabel>
-        <Switch
-          aria-label='One copy per item'
-          checked={list !== undefined}
-          onCheckedChange={(checked) =>
-            onChange(checked ? { direction: 'vertical', gap: 16 } : undefined)
-          }
-        />
-      </InspectorRow>
+      <ActionRow isSmall>
+        <ActionRowTitle>One copy per item</ActionRowTitle>
+        <ActionRowAction>
+          <Switch
+            aria-label='One copy per item'
+            checked={list !== undefined}
+            onCheckedChange={(checked) =>
+              onChange(checked ? { direction: 'vertical', gap: 16 } : undefined)
+            }
+          />
+        </ActionRowAction>
+      </ActionRow>
       {list && (
         <>
-          <InspectorRow>
-            <InspectorRowLabel>Direction</InspectorRowLabel>
-            <SegmentedControl
-              aria-label='List direction'
-              value={list.direction}
-              onValueChange={(direction) =>
-                arrange({ direction: direction as ListFill['direction'] })
-              }
-            >
-              <SegmentedControlItem value='vertical' aria-label='Down'>
-                <ArrowDown />
-              </SegmentedControlItem>
-              <SegmentedControlItem value='horizontal' aria-label='Across'>
-                <ArrowRight />
-              </SegmentedControlItem>
-            </SegmentedControl>
-          </InspectorRow>
-          <InspectorRow>
-            <InspectorRowLabel>Wrap</InspectorRowLabel>
-            <Switch
-              aria-label='Wrap'
-              checked={wraps}
-              onCheckedChange={(wrap) =>
-                arrange(
-                  across
-                    ? { ...(!wrap && { wrap: false }) }
-                    : { ...(wrap && { rows: 3 }) },
-                )
-              }
-            />
-          </InspectorRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Direction</ActionRowTitle>
+            <ActionRowAction>
+              <SegmentedControl
+                aria-label='List direction'
+                value={list.direction}
+                onValueChange={(direction) =>
+                  arrange({ direction: direction as ListFill['direction'] })
+                }
+              >
+                <SegmentedControlItem value='vertical' aria-label='Down'>
+                  <ArrowDown />
+                </SegmentedControlItem>
+                <SegmentedControlItem value='horizontal' aria-label='Across'>
+                  <ArrowRight />
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </ActionRowAction>
+          </ActionRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Wrap</ActionRowTitle>
+            <ActionRowAction>
+              <Switch
+                aria-label='Wrap'
+                checked={wraps}
+                onCheckedChange={(wrap) =>
+                  arrange(
+                    across
+                      ? { ...(!wrap && { wrap: false }) }
+                      : { ...(wrap && { rows: 3 }) },
+                  )
+                }
+              />
+            </ActionRowAction>
+          </ActionRow>
           {(across || wraps) && (
             <CountInput
               label={!across ? 'Per column' : wraps ? 'Per row' : 'In view'}
@@ -158,31 +162,33 @@ export function FillList({
               }}
             />
           )}
-          <InspectorRow>
-            <InspectorRowLabel className='w-auto'>Overflow</InspectorRowLabel>
-            <SegmentedControl
-              aria-label='Overflow'
-              value={overflowOf(list)}
-              onValueChange={(overflow) => {
-                const { scroll: _scroll, clip: _clip, ...kept } = list;
-                onChange({
-                  ...kept,
-                  ...(overflow === 'scroll' && { scroll: true }),
-                  ...(overflow === 'hide' && { clip: true }),
-                });
-              }}
-            >
-              {overflows.map((overflow) => (
-                <SegmentedControlItem
-                  key={overflow}
-                  value={overflow}
-                  className='w-auto px-2 text-xs'
-                >
-                  {overflowLabels[overflow]}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          </InspectorRow>
+          <ActionRow isSmall>
+            <ActionRowTitle>Overflow</ActionRowTitle>
+            <ActionRowAction>
+              <SegmentedControl
+                aria-label='Overflow'
+                value={overflowOf(list)}
+                onValueChange={(overflow) => {
+                  const { scroll: _scroll, clip: _clip, ...kept } = list;
+                  onChange({
+                    ...kept,
+                    ...(overflow === 'scroll' && { scroll: true }),
+                    ...(overflow === 'hide' && { clip: true }),
+                  });
+                }}
+              >
+                {overflows.map((overflow) => (
+                  <SegmentedControlItem
+                    key={overflow}
+                    value={overflow}
+                    className='w-auto px-2 text-xs'
+                  >
+                    {overflowLabels[overflow]}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </ActionRowAction>
+          </ActionRow>
           {(list.scroll || list.clip) &&
             node.height.mode === 'hug' &&
             node.width.mode === 'hug' && (
@@ -191,9 +197,9 @@ export function FillList({
                 past.
               </p>
             )}
-          <InspectorRow>
-            <InspectorRowLabel>Gap</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall>
+            <ActionRowTitle>Gap</ActionRowTitle>
+            <ActionRowAction>
               <TokenField
                 label='Gap'
                 value={list.gap}
@@ -214,8 +220,8 @@ export function FillList({
                   onChange={(gap) => onChange({ ...list, gap })}
                 />
               </TokenField>
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
         </>
       )}
     </>

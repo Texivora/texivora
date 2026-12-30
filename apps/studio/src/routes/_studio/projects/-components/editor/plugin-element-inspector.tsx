@@ -1,4 +1,9 @@
 import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
+import {
   type ElementField,
   elementProblem,
   type PageElement,
@@ -15,11 +20,6 @@ import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { type ReactNode, useState } from 'react';
 import { usePageElement } from '../../-hooks/page-elements';
-import {
-  InspectorRow,
-  InspectorRowControl,
-  InspectorRowLabel,
-} from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 
@@ -205,17 +205,17 @@ function ElementSettings({
     <>
       <ElementSection title={element.label}>
         {element.fields.map((field) => (
-          <InspectorRow key={field.name}>
-            <InspectorRowLabel>{field.label}</InspectorRowLabel>
-            <InspectorRowControl>
+          <ActionRow isSmall key={field.name}>
+            <ActionRowTitle>{field.label}</ActionRowTitle>
+            <ActionRowAction>
               <FieldControl
                 field={field}
                 value={node.props?.[field.name]}
                 isDisabled={isDisabled}
                 onChange={(value) => changeProp(field, value)}
               />
-            </InspectorRowControl>
-          </InspectorRow>
+            </ActionRowAction>
+          </ActionRow>
         ))}
         {problem && (
           <p role='alert' className='text-xs text-destructive'>

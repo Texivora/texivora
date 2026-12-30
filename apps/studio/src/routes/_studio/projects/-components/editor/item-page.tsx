@@ -1,7 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowTitle,
+} from '@texivora/action-row-ui-plugin';
 import { createVariable, type PageDocument } from '@texivora/kernel';
-import { Field, FieldLabel } from '@texivora/ui/components/field';
 import {
   Select,
   SelectContent,
@@ -113,54 +117,52 @@ export function ItemPageControls({
 
   return (
     <>
-      <Field className='gap-1'>
-        <FieldLabel htmlFor={`${id}-publish`} className='text-xs'>
-          Publish as
-        </FieldLabel>
-
-        <Select
-          value={itemsOf ?? onePage}
-          disabled={choose.isPending}
-          onValueChange={(value) => {
-            if (value === onePage) {
-              onChange(undefined);
-            } else {
-              choose.mutate(value);
-            }
-          }}
-        >
-          <InspectorSelectTrigger id={`${id}-publish`}>
-            <SelectValue placeholder='Missing collection' />
-          </InspectorSelectTrigger>
-          <SelectContent>
-            <SelectItem value={onePage}>One page</SelectItem>
-            {collections.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                A page for each of {item.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      {current && samples.length > 0 && (
-        <Field className='gap-1'>
-          <FieldLabel htmlFor={`${id}-showing`} className='text-xs'>
-            Showing
-          </FieldLabel>
-
-          <Select value={itemSample(current.source)} onValueChange={showItem}>
-            <InspectorSelectTrigger id={`${id}-showing`}>
-              <SelectValue placeholder='Choose an item' />
+      <ActionRow isSmall>
+        <ActionRowTitle controlId={`${id}-publish`}>Publish as</ActionRowTitle>
+        <ActionRowAction>
+          <Select
+            value={itemsOf ?? onePage}
+            disabled={choose.isPending}
+            onValueChange={(value) => {
+              if (value === onePage) {
+                onChange(undefined);
+              } else {
+                choose.mutate(value);
+              }
+            }}
+          >
+            <InspectorSelectTrigger id={`${id}-publish`}>
+              <SelectValue placeholder='Missing collection' />
             </InspectorSelectTrigger>
             <SelectContent>
-              {samples.map((item) => (
-                <SelectItem key={item.slug} value={item.slug}>
-                  {item.title}
+              <SelectItem value={onePage}>One page</SelectItem>
+              {collections.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  A page for each of {item.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Field>
+        </ActionRowAction>
+      </ActionRow>
+      {current && samples.length > 0 && (
+        <ActionRow isSmall>
+          <ActionRowTitle controlId={`${id}-showing`}>Showing</ActionRowTitle>
+          <ActionRowAction>
+            <Select value={itemSample(current.source)} onValueChange={showItem}>
+              <InspectorSelectTrigger id={`${id}-showing`}>
+                <SelectValue placeholder='Choose an item' />
+              </InspectorSelectTrigger>
+              <SelectContent>
+                {samples.map((item) => (
+                  <SelectItem key={item.slug} value={item.slug}>
+                    {item.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ActionRowAction>
+        </ActionRow>
       )}
     </>
   );

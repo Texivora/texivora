@@ -1,3 +1,4 @@
+import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import {
   actionName,
   checkedPerson,
@@ -68,7 +69,7 @@ export const permissions = definePlugin({
     description:
       'Gives people roles, and lets the owner of a workspace make more of them, lock elements and hide pages and elements.',
   },
-  uses: { core, workspace, editor },
+  uses: { core, workspace, editor, ...actionRowUi },
   queries: {
     roles: { label: 'See roles', output: z.array(role) },
     /** Those of the project that it runs for. */
