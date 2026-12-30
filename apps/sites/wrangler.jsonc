@@ -34,9 +34,10 @@
       "workers_dev": false,
       "preview_urls": false,
       "routes": [
-        // People's own domains need another route, which Cloudflare refuses
-        // until the zone is set up for them; see docs/operations.md.
-        { "pattern": "*.texivora.app/*", "zone_name": "texivora.app" }
+        { "pattern": "*.texivora.app/*", "zone_name": "texivora.app" },
+        // People's own domains. Cloudflare takes it only while the zone has
+        // custom hostnames turned on; see docs/operations.md.
+        { "pattern": "*/*", "zone_name": "texivora.app" }
       ],
       "vars": { "SITES_DOMAIN": "texivora.app" },
       "d1_databases": [

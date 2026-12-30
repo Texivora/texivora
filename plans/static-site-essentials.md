@@ -144,7 +144,7 @@ Domains expire and are sold, so a live domain is checked again about once a day.
 1. **Claim and prove** (done): the table, validation, DNS lookups, the service and its rules.
 2. **Connect and serve** (done): the Cloudflare adapter, the scheduled checks and the sites Worker.
 3. **Studio** (done): the site's Domains page, which Publish links to.
-4. **Production,** by an operator, with the steps in [operations](../docs/operations.md#custom-domains). The route and the host that domains point at are in the configuration. What is left is to turn on custom hostnames for the sites zone, store its ID and an API token limited to it as Studio secrets, and try real domains, on Cloudflare and elsewhere. Until then Studio leaves custom domains out.
+4. **Production,** by an operator, with the steps in [operations](../docs/operations.md#custom-domains). The route and the host that domains point at are in the configuration. Custom hostnames are turned on for the sites zone. What is left is to store its ID and an API token limited to it as Studio secrets, and try real domains, on Cloudflare and elsewhere. Until then Studio leaves custom domains out.
 
 Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands during the grace period, which stops the old site before the new one is live; someone without permission; and that an unproven or removed domain is never served.
 
