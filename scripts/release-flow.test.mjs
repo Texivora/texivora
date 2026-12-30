@@ -56,7 +56,9 @@ async function inRelease(run) {
 
 test('a version PR is merged onto the tested commit, which a rerun goes on from', () =>
   inRelease(async ({ tested, version, readMain }) => {
-    assert.equal(resume(tested), true);
+    assert.equal(resume(tested), 'current');
+    // Changesets leaves the first changelog of a project untracked.
+    writeFileSync('version', 'version');
     assert.equal(await mergeRelease('7', tested, () => true), 'merged');
     const merged = git('rev-parse', 'HEAD');
     assert.equal(readMain(), merged);
@@ -65,14 +67,16 @@ test('a version PR is merged onto the tested commit, which a rerun goes on from'
     git('checkout', '-q', tested);
     assert.equal(
       resume(tested, () => true),
-      false,
+      'released',
     );
     assert.equal(git('rev-parse', 'HEAD'), merged);
   }));
 
 test('a version PR that changes more waits for its own checks', () =>
   inRelease(async ({ tested, readMain }) => {
+    writeFileSync('version', 'version');
     assert.equal(await mergeRelease('7', tested, () => false), 'untested');
+    assert.equal(git('status', '--porcelain'), '');
     assert.equal(readMain(), tested);
     assert.equal(git('rev-parse', 'HEAD'), tested);
   }));
@@ -82,14 +86,12 @@ test('nothing is released on top of a commit that was not tested', () =>
     const newer = commit('newer');
     git('push', '-q', 'origin', 'main');
 
-    assert.equal(await mergeRelease('7', tested, () => true), 'outdated');
+    assert.equal(await mergeRelease('7', tested, () => true), 'superseded');
     assert.equal(readMain(), newer);
-    assert.equal(git('rev-parse', 'HEAD'), tested);
     assert.equal(
       resume(tested, () => false),
-      false,
+      'superseded',
     );
-    assert.equal(git('rev-parse', 'HEAD'), tested);
   }));
 
 test('Studio is deployed first, and an app that fails is not recorded', async () => {

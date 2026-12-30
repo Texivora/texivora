@@ -1,7 +1,7 @@
 // Merges the version PR into the commit that CI just passed, in the same run.
 //   merge-release.mjs resume          goes on from the merge of an earlier try
 //   merge-release.mjs merge <number>  merges the version PR
-// Both leave the commit to tag and deploy checked out.
+// Both leave the commit to tag and deploy checked out, if there is one.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +17,15 @@ function git(...args) {
   }).trim();
 }
 
+/**
+ * Changesets leaves its versions here, with the first changelog of a project
+ * untracked, and what is here decides which versions get a tag.
+ */
+function checkOut(commit) {
+  git('checkout', '--force', '--detach', commit);
+  git('clean', '--force', '-d');
+}
+
 function readRemote(name) {
   git('fetch', '--no-tags', 'origin', `refs/heads/${name}`);
 
@@ -24,24 +33,27 @@ function readRemote(name) {
 }
 
 /**
- * Whether `main` still is the tested commit, so its versions can be released.
- * Once it moved on, the run for the newer commit does that. A run that is
- * started again after its merge continues from there.
+ * How far the release of the tested commit is: `current` when it can start, or
+ * `released` when an earlier try merged it, which this one goes on from. Once
+ * `main` moved on it is `superseded`, and the run for the newer commit releases
+ * and deploys everything, so an old run never takes an app back.
  */
 export function resume(tested, isMetadata = addsOnlyMetadata) {
   const main = readRemote('main');
 
   if (main === tested) {
-    return true;
+    return 'current';
   }
 
   const [base] = git('rev-parse', `${main}^@`).split('\n');
 
   if (base === tested && isMetadata(tested, main)) {
-    git('checkout', '--force', '--detach', main);
+    checkOut(main);
+
+    return 'released';
   }
 
-  return false;
+  return 'superseded';
 }
 
 /**
@@ -55,27 +67,32 @@ export async function mergeRelease(
   isMetadata = addsOnlyMetadata,
 ) {
   const head = readRemote(branch);
-  git('checkout', '--force', '--detach', tested);
 
   if (!isMetadata(tested, head)) {
+    checkOut(tested);
+
     return 'untested';
   }
 
-  git(
+  // `head` only adds to `tested`, so the merge has exactly its files.
+  const merged = git(
     '-c',
     'user.name=github-actions[bot]',
     '-c',
     'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-    'merge',
-    '--no-ff',
+    'commit-tree',
+    `${head}^{tree}`,
+    '-p',
+    tested,
+    '-p',
+    head,
     '-m',
     `Merge pull request #${number} from ${branch}`,
-    head,
   );
 
   const isPushed = await retryPush(() => {
     try {
-      git('push', 'origin', 'HEAD:refs/heads/main');
+      git('push', 'origin', `${merged}:refs/heads/main`);
 
       return true;
     } catch (error) {
@@ -88,10 +105,12 @@ export async function mergeRelease(
   });
 
   if (!isPushed) {
-    git('checkout', '--force', '--detach', tested);
+    return 'superseded';
   }
 
-  return isPushed ? 'merged' : 'outdated';
+  checkOut(merged);
+
+  return 'merged';
 }
 
 if (
@@ -102,7 +121,7 @@ if (
   const output =
     process.argv[2] === 'merge'
       ? `result=${await mergeRelease(process.argv[3], tested)}`
-      : `current=${resume(tested)}`;
+      : `state=${resume(tested)}`;
 
   console.log(output);
   appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);

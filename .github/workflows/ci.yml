@@ -208,7 +208,7 @@ jobs:
     # After the release job, so nothing goes live from a run that failed to
     # release. A run that stops there is deployed by a rerun or the next run.
     needs: [passed, release]
-    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.release.outputs.deploy != '[]' }}
+    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.release.outputs.deploy != '' && needs.release.outputs.deploy != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -382,14 +382,18 @@ jobs:
           cache: true
       - name: Record successful main validation
         run: |
-          git tag --force validated/main "$GITHUB_SHA"
-          git push --force origin refs/tags/validated/main
+          # An old run that is started again never takes it back.
+          if ! git rev-parse --quiet --verify refs/tags/validated/main ||
+            git merge-base --is-ancestor validated/main "$GITHUB_SHA"; then
+            git tag --force validated/main "$GITHUB_SHA"
+            git push --force origin refs/tags/validated/main
+          fi
       - name: Check whether main moved on
         id: main
         run: node scripts/merge-release.mjs resume
       - name: Create or update release PR
         id: changesets
-        if: steps.main.outputs.current == 'true'
+        if: steps.main.outputs.state == 'current'
         uses: changesets/action@v2.1.2
         env:
           # Rewrites Studio's changelog as release notes for users. Without a
@@ -423,19 +427,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --ref changeset-release/main
-      # From here on, the merged release is checked out, if there is one.
+      # From here on, the merged release is checked out, if there is one. Once
+      # main moved on, the run for the newer commit does all of this.
       - name: Tag released project versions
         id: tags
+        if: steps.main.outputs.state != 'superseded' && steps.merge.outputs.result != 'superseded'
         run: node scripts/tag-releases.mjs
       # A release for each version takes minutes, and no deploy waits for them.
       # An earlier try may have pushed the tags and then failed to start this.
       - name: Start creating their releases
-        if: steps.tags.outputs.count != '0' || github.run_attempt != '1'
+        if: steps.tags.outputs.count && (steps.tags.outputs.count != '0' || github.run_attempt != '1')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run releases.yml --ref main
       - name: Choose what to deploy
         id: result
+        if: steps.tags.outputs.count
         run: |
           git tag --force validated/main
           git push --force origin refs/tags/validated/main

@@ -1,6 +1,6 @@
 // Deploys the apps in APPS from one machine, checks that each one answers and
 // records what it runs in its deployed/<app> tag.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 /** Runs a command and gives what it printed, so apps don't mix their lines. */
@@ -64,5 +64,18 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  process.exitCode = (await deployApps(JSON.parse(process.env.APPS))) ? 0 : 1;
+  const recorded = execFileSync(
+    'git',
+    ['ls-remote', 'origin', 'refs/tags/deployed/*'],
+    { encoding: 'utf8' },
+  );
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+  // A retry gets the list of the first try, which may have deployed some.
+  const apps = JSON.parse(process.env.APPS).filter(
+    (app) => !recorded.includes(`${commit}\trefs/tags/deployed/${app}\n`),
+  );
+
+  process.exitCode = (await deployApps(apps)) ? 0 : 1;
 }
