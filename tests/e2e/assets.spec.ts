@@ -30,7 +30,22 @@ test('an owner uploads images to the project library and deletes one', async ({
   const workspace = await createWorkspace(page, 'Assets workspace');
   await createApplication(page, workspace, 'Assets app', 'website');
 
-  await (await projectResource(page, 'Assets')).click();
+  // Dragging an entry of the sidebar moves it, and does not follow its link.
+  const assets = await projectResource(page, 'Assets');
+  const theme = await projectResource(page, 'Theme');
+  await theme.scrollIntoViewIfNeeded();
+  await assets.hover();
+  await page.mouse.down();
+  await theme.hover();
+  await theme.hover();
+  await expect(page.getByText('Assets is at place 3 of 3.')).toBeAttached();
+  await page.mouse.up();
+  await expect(
+    page.getByRole('link', { name: /^(Assets|Plugins|Theme)$/ }),
+  ).toHaveText(['Plugins', 'Theme', 'Assets']);
+  await expect(page).not.toHaveURL(/\/assets$/);
+
+  await assets.click();
   const empty = page.getByText('No images yet', { exact: true });
   await expect(empty).toBeVisible();
 

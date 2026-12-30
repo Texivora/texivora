@@ -9,25 +9,24 @@ import {
   SidebarGroupHeader,
   SidebarGroupTrigger,
 } from '@texivora/sidebar-ui-plugin';
+import { Entries } from './entries';
 import { type AppProps, type PlaceProps, sidebar } from './index';
-import { useFolded } from './use-folded';
+import { useFolded } from './kept';
 
-/** Those that a search leaves, by their labels. */
-function arranged<Entry extends { value: { label: string } }>(
-  entries: readonly Entry[],
+function foundIn<Listed extends { value: { label: string } }>(
+  entries: readonly Listed[],
   search: string,
 ) {
-  return entries
-    .filter(({ value }) =>
-      value.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-    )
-    .toSorted((one, other) => one.value.label.localeCompare(other.value.label));
+  return entries.filter(({ value }) =>
+    value.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+  );
 }
 
 function ProjectGroups({ search, ...place }: PlaceProps & { search: string }) {
-  const entries = arranged(useContributions(sidebar, 'project'), search);
+  const entries = foundIn(useContributions(sidebar, 'project'), search);
   const [isFolded, toggle] = useFolded('project');
-  const isShown = !isFolded || search !== '';
+  const isSearch = search !== '';
+  const isShown = !isFolded || isSearch;
 
   return (
     entries.length > 0 && (
@@ -41,14 +40,11 @@ function ProjectGroups({ search, ...place }: PlaceProps & { search: string }) {
         </SidebarGroupHeader>
         {isShown && (
           <SidebarGroupContent>
-            {entries.map(({ id, plugin, value }) => (
-              <PluginView
-                key={id}
-                plugin={plugin}
-                view={value.view}
-                props={place}
-              />
-            ))}
+            <Entries placeholder='project' entries={entries} isFixed={isSearch}>
+              {({ plugin, value }) => (
+                <PluginView plugin={plugin} view={value.view} props={place} />
+              )}
+            </Entries>
           </SidebarGroupContent>
         )}
       </SidebarGroup>
@@ -57,10 +53,14 @@ function ProjectGroups({ search, ...place }: PlaceProps & { search: string }) {
 }
 
 function AppEntries({ search, ...place }: AppProps & { search: string }) {
-  return arranged(useContributions(sidebar, 'app'), search).map(
-    ({ id, plugin, value }) => (
-      <PluginView key={id} plugin={plugin} view={value.view} props={place} />
-    ),
+  const entries = foundIn(useContributions(sidebar, 'app'), search);
+
+  return (
+    <Entries placeholder='app' entries={entries} isFixed={search !== ''}>
+      {({ plugin, value }) => (
+        <PluginView plugin={plugin} view={value.view} props={place} />
+      )}
+    </Entries>
   );
 }
 
