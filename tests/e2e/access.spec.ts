@@ -25,7 +25,7 @@ test('an invited person opens the link, creates an account and accepts', async (
   await page.getByRole('combobox', { name: 'Invitation role' }).click();
   await page.getByRole('option', { name: /^Viewer/ }).click();
   await page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
     'Invitation sent. It expires in 48 hours.',
   );
   const link = await emailLink(
@@ -76,7 +76,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await page.getByRole('combobox', { name: 'Invitation role' }).click();
   await page.getByRole('option', { name: /^Designer/ }).click();
   await page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
     'Invitation sent. It expires in 48 hours.',
   );
   await expect(page.getByText('Invitation pending · Designer')).toBeVisible();
@@ -130,13 +130,17 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await waitForHydration(page);
   await page.getByRole('combobox', { name: `Role of ${email}` }).click();
   await page.getByRole('option', { name: /^Publisher/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Role changed.');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
+    'Role changed.',
+  );
   await designer.goto(pageUrl);
   await waitForHydration(designer);
   await expect(designer).not.toHaveURL(/\/pages\//);
   await page.getByRole('combobox', { name: `Role of ${email}` }).click();
   await page.getByRole('option', { name: /^Viewer/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Role changed.');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
+    'Role changed.',
+  );
   const appUrl = pageUrl.split('/pages/')[0]!;
   await designer.goto(appUrl);
   await waitForHydration(designer);

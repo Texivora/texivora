@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — People arrange the sidebar, and their browser remembers it
+
+- **An entry moves by dragging it,** or with the space bar and the arrow keys. Those that someone never moved come after the others, by their label, so a new plugin joins the end.
+- **It counts for every project,** as each has the same entries, and only in that browser. Nobody else sees it.
+- **An entry stays in its group.** The plugin that brings it says which one it belongs to.
+- **An entry whose plugin is gone keeps its place** for when it comes back.
+
 ## 2026-12-30 — Sidebar, Tabs and Tab link are three plugins
 
 A screen of a project had its place in the sidebar, its tab and its menus written into Studio. Three plugins do that now, and a screen only says that it exists.

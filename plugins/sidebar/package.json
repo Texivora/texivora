@@ -12,13 +12,16 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
     "@texivora/plugin-sdk": "0.23.0",
     "@texivora/plugin-sdk-react": "0.9.1",
     "@texivora/sidebar-ui-plugin": "workspace:*",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
