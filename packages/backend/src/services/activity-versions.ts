@@ -406,6 +406,22 @@ export const entryVersions = Effect.fnUntraced(function* (
     return yield* draftVersions(projectId, entry);
   }
 
+  if (entry.kind === 'event' && entry.event === 'page.deleted' && entry.page) {
+    const { at, page } = entry;
+
+    return {
+      ...nothing,
+      at,
+      partId: yield* appOfPage(projectId, page.id),
+      pages: new Map([
+        [
+          page.id,
+          { before: yield* readPage(projectId, page.id, { at }), after: null },
+        ],
+      ]),
+    } satisfies EntryVersions;
+  }
+
   if (!('revision' in entry)) {
     return undefined;
   }
@@ -471,6 +487,18 @@ const appOfPage = Effect.fnUntraced(function* (
 });
 
 /**
+ * The pages that were deleted at some moment, also those that someone brought
+ * back later. The newest time that this changed before then says so.
+ */
+function deletedThen(projectId: string, until: number) {
+  return sql`(SELECT id FROM (SELECT id, operation, max(at) FROM (
+    SELECT resource_id AS id, operation, created_at AS at FROM audit_events WHERE application_id = ${projectId} AND created_at <= ${until} AND operation IN ('page.deleted', 'page.restored') AND resource_id IS NOT NULL
+    UNION ALL
+    SELECT removed.resource_id, 'page.deleted', closed.closed_at FROM closed_drafts closed JOIN closed_draft_changes removed ON removed.closed_id = closed.id WHERE closed.application_id = ${projectId} AND closed.closed_at <= ${until} AND closed.outcome = 'accepted' AND removed.kind = 'removal' AND removed.document ->> '$.kind' = 'page'
+  ) GROUP BY id) WHERE operation = 'page.deleted')`;
+}
+
+/**
  * An app's pages at some moment, in the order they were made, with one version
  * of those that an entry changed.
  */
@@ -503,7 +531,7 @@ const pagesAt = Effect.fnUntraced(function* (
         and(
           eq(projectPages.applicationId, projectId),
           sql`coalesce(${projectPages.partId}, ${projectId}) = ${partId}`,
-          sql`(${projectPages.id} IN (SELECT value FROM json_each(${changed})) OR (${projectPages.createdAt} <= ${until.getTime()} AND (${projectPages.deletedAt} IS NULL OR ${projectPages.deletedAt} > ${until.getTime()})))`,
+          sql`(${projectPages.id} IN (SELECT value FROM json_each(${changed})) OR (${projectPages.createdAt} <= ${until.getTime()} AND (${projectPages.deletedAt} IS NULL OR ${projectPages.deletedAt} > ${until.getTime()}) AND ${projectPages.id} NOT IN ${deletedThen(projectId, until.getTime())}))`,
           // One made just before can have been saved after that moment only.
           sql`${pageRevisions.revision} = coalesce((SELECT max(own.revision) FROM page_revisions own WHERE own.page_id = ${projectPages.id} AND own.created_at <= ${until.getTime()}), (SELECT min(own.revision) FROM page_revisions own WHERE own.page_id = ${projectPages.id}))`,
         ),

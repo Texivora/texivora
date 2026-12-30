@@ -919,6 +919,8 @@ export const auditEvents = sqliteTable(
     agentId: text('agent_id'),
     /** The person it was done to, such as a member who was removed. */
     memberId: text('member_id'),
+    /** What it was done to, such as a page that was deleted. */
+    resourceId: text('resource_id'),
   },
   (table) => [
     index('audit_workspace_idx').on(table.workspaceId, table.createdAt),

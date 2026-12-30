@@ -610,8 +610,8 @@ const memberCalls = {
         key: 'theme:1',
         version: 'after',
       }),
-    bringBack: () =>
-      operations.activity.bringBack({
+    recover: () =>
+      operations.activity.recover({
         projectId: id,
         key: 'theme:1',
         version: 'before',

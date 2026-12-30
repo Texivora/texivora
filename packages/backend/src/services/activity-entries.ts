@@ -104,10 +104,10 @@ const keptRedirects = z.array(
 );
 
 /**
- * What can be brought back, and what someone has to be able to do for it. The
+ * What can be recovered, and what someone has to be able to do for it. The
  * other kinds keep no versions.
  */
-const returnedBy = {
+const recoveredBy = {
   page: 'editor.editPages',
   component: 'editor.editComponents',
   variable: 'editor.editData',
@@ -326,13 +326,13 @@ const makeActivityEntries = Effect.gen(function* () {
             ...(yield* readUnseen(projectId).pipe(Effect.provide(reads))),
             canRead: yield* checkpoint.allows(projectId, 'editor.editPages'),
           } satisfies Seeing,
-          restorable: yield* restorableKinds(projectId, entry),
+          recoverable: yield* recoverableKinds(projectId, entry),
         }
       : yield* Effect.fail(new AccessDeniedError(undefined));
   });
 
-  /** The kinds that the actor can bring back from an entry. */
-  const restorableKinds = Effect.fnUntraced(function* (
+  /** The kinds that the actor can recover from an entry. */
+  const recoverableKinds = Effect.fnUntraced(function* (
     projectId: string,
     entry: ActivityEntry,
   ) {
@@ -342,7 +342,7 @@ const makeActivityEntries = Effect.gen(function* () {
     }
 
     const kinds = yield* Effect.filter(
-      Object.entries(returnedBy),
+      Object.entries(recoveredBy),
       ([, needed]) => checkpoint.allows(projectId, needed),
     );
 
@@ -526,7 +526,7 @@ const makeActivityEntries = Effect.gen(function* () {
     key: string,
     from?: number,
   ) {
-    const { entry, versions, seeing, restorable } = yield* read(
+    const { entry, versions, seeing, recoverable } = yield* read(
       projectId,
       key,
       from,
@@ -561,8 +561,8 @@ const makeActivityEntries = Effect.gen(function* () {
       changes,
       /** Whether `draw` has something for them. */
       isDrawn: seeing.canRead,
-      /** The kinds of them that the person can bring back. */
-      restorable,
+      /** The kinds of them that the person can recover. */
+      recoverable,
     };
   });
 

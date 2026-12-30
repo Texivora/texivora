@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
   createActivity,
   createActivityEntries,
-  createActivityReturns,
+  createActivityRecovery,
   createAppDrafts,
   createAppEdits,
   createComponents,
@@ -31,6 +31,7 @@ import {
   createPluginServers,
   createProjects,
   createThemes,
+  createVariables,
 } from './helpers';
 
 const box = placedGeometry({ x: 0, y: 0, width: 240, height: 120 });
@@ -879,7 +880,7 @@ describe('activity', () => {
     expect(after!.pages.find(({ id }) => id === pageId)?.file).toMatch(/about/);
   });
 
-  it('brings back what an entry had, only by who can change that', async () => {
+  it('recovers what an entry had, only by who can change that', async () => {
     const { designer, client, projectId, partId, ...ids } = await fixture();
     const pages = createPages(db, designer);
 
@@ -904,7 +905,7 @@ describe('activity', () => {
     const keyOf = (name: string) =>
       entries.find((entry) => entry.kind === 'page' && entry.name === name)!
         .key;
-    const returns = createActivityReturns(db, designer);
+    const recovery = createActivityRecovery(db, designer);
     const back = (key: string, id: string) => ({
       key,
       version: 'before' as const,
@@ -913,9 +914,9 @@ describe('activity', () => {
 
     // One that was deleted since is there again, with its older name.
     expect(
-      await returns.bringBack(projectId, back(keyOf('About us'), about.id)),
+      await recovery.recover(projectId, back(keyOf('About us'), about.id)),
     ).toEqual({
-      returned: [{ id: about.id, name: 'About', problem: null }],
+      results: [{ id: about.id, name: 'About', problem: null }],
       appIds: [partId],
     });
     expect(await pages.getPage(projectId, partId, about.id)).toMatchObject({
@@ -924,20 +925,20 @@ describe('activity', () => {
     });
     // What was not there before it can't be, and nothing is deleted for that.
     await expect(
-      returns.bringBack(projectId, back(keyOf('About'), about.id)),
+      recovery.recover(projectId, back(keyOf('About'), about.id)),
     ).rejects.toMatchObject({ code: 'access_denied' });
 
     // Someone who can't see a page can't change it this way either.
     await ids.hide(ids.pricesId);
     await expect(
-      createActivityReturns(db, client).bringBack(
+      createActivityRecovery(db, client).recover(
         projectId,
         back(keyOf('Costs'), ids.pricesId),
       ),
     ).rejects.toMatchObject({ code: 'access_denied' });
     const elsewhere = await fixture();
     await expect(
-      createActivityReturns(db, elsewhere.owner).bringBack(
+      createActivityRecovery(db, elsewhere.owner).recover(
         elsewhere.projectId,
         back(keyOf('Costs'), ids.pricesId),
       ),
@@ -945,6 +946,119 @@ describe('activity', () => {
     expect(await pages.getPage(projectId, partId, ids.pricesId)).toMatchObject({
       name: 'Costs',
     });
+  });
+
+  it('recovers a page from where it was deleted, or leaves it deleted', async () => {
+    const { designer, projectId, partId, homeId } = await fixture();
+    const pages = createPages(db, designer);
+    const entries = createActivityEntries(db, designer);
+    const recovery = createActivityRecovery(db, designer);
+    const newest = async (event: string) =>
+      (await createActivity(db, designer).list(projectId)).entries.find(
+        (entry) => entry.kind === 'event' && entry.event === event,
+      )!;
+    const team = await pages.createPage(projectId, partId, 'Team');
+    const about = await pages.createPage(projectId, partId, 'About');
+    const { document } = await pages.getPage(projectId, partId, about.id);
+    await pages.savePage(projectId, partId, about.id, 1, {
+      name: 'About',
+      document: {
+        ...document,
+        nodes: document.nodes.map((node) => ({
+          ...node,
+          action: { type: 'navigate', pageId: team.id },
+        })),
+      },
+    });
+    await pages.deletePage(projectId, partId, team.id, 1);
+    const teamDeleted = await newest('page.deleted');
+    await pages.deletePage(projectId, partId, about.id, 2);
+    const aboutDeleted = await newest('page.deleted');
+    const back = (key: string, id: string) =>
+      recovery.recover(projectId, { key, version: 'before', ids: [id] });
+
+    expect(aboutDeleted).toMatchObject({ page: { id: about.id } });
+    expect(await entries.open(projectId, aboutDeleted.key)).toMatchObject({
+      changes: [{ id: about.id, name: 'About', change: 'removed' }],
+      recoverable: expect.arrayContaining(['page']),
+    });
+
+    // Its older version links to a page that is gone, so it stays deleted.
+    const linked = (
+      await createActivity(db, designer).list(projectId)
+    ).entries.find((entry) => entry.kind === 'page' && entry.revision === 2)!;
+    await back(aboutDeleted.key, about.id);
+    const now = await pages.getPage(projectId, partId, about.id);
+    await pages.savePage(projectId, partId, about.id, now.revision, {
+      name: 'About us',
+      document,
+    });
+    await pages.deletePage(projectId, partId, about.id, now.revision + 1);
+    expect(
+      await recovery.recover(projectId, {
+        key: linked.key,
+        version: 'after',
+        ids: [about.id],
+      }),
+    ).toMatchObject({
+      results: [{ id: about.id, problem: expect.any(String) }],
+      appIds: [],
+    });
+    await expect(
+      pages.getPage(projectId, partId, about.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    // What happened while a page was deleted still shows without it.
+    const home = await pages.getPage(projectId, partId, homeId);
+    await pages.savePage(projectId, partId, homeId, home.revision, {
+      name: 'Start',
+      document: home.document,
+    });
+    // Some of what is saved together says only the second.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await back(teamDeleted.key, team.id);
+    const started = (
+      await createActivity(db, designer).list(projectId)
+    ).entries.find((entry) => entry.kind === 'page' && entry.name === 'Start')!;
+    const { pages: shown } = await entries.draw(
+      projectId,
+      started.key,
+      'after',
+    );
+    expect(shown.map(({ id }) => id)).toContain(homeId);
+    expect(shown.map(({ id }) => id)).not.toContain(team.id);
+  });
+
+  it('recovers the other variables when the name of one is taken', async () => {
+    const { designer, projectId } = await fixture();
+    const variables = createVariables(db, designer);
+    const named = (name: string) => ({
+      id: crypto.randomUUID(),
+      name,
+      source: { type: 'value', value: name },
+      scope: { project: true, apps: [], pages: [] },
+      loading: 'automatic',
+    });
+    const [one, two, other] = [named('One'), named('Two'), named('One')];
+    const { variables: start } = await variables.getVariables(projectId);
+    const save = (revision: number, list: unknown[]) =>
+      variables.saveVariables(projectId, revision, {
+        ...start,
+        variables: list,
+      });
+    await save(0, [one, two]);
+    const key = (await createActivity(db, designer).list(projectId)).entries[0]!
+      .key;
+    await save(1, [other]);
+
+    const { results } = await createActivityRecovery(db, designer).recover(
+      projectId,
+      { key, version: 'after', ids: [one!.id, two!.id] },
+    );
+    expect(results).toMatchObject([
+      { name: 'One', problem: 'Two variables are called One. Rename one.' },
+      { name: 'Two', problem: null },
+    ]);
   });
 
   it('names pages and items only for those who can know of them', async () => {
@@ -998,6 +1112,9 @@ describe('activity', () => {
     const theme = createThemes(db, owner);
     const saved = await theme.getTheme(projectId);
     await theme.saveTheme(projectId, saved.revision, saved.theme);
+    const pages = createPages(db, owner);
+    const gone = await pages.createPage(projectId, partId, 'Secret plan');
+    await pages.deletePage(projectId, partId, gone.id, 1);
 
     const all = await createActivity(db, owner).list(projectId);
     const key = all.entries.find(({ kind }) => kind === 'draft')!.key;
@@ -1006,6 +1123,9 @@ describe('activity', () => {
     expect(seen.entries.map(({ kind }) => kind)).toContain('theme');
     expect(JSON.stringify(seen)).not.toMatch(/secret|page:/i);
     expect(JSON.stringify(seen)).not.toContain(homeId);
+    expect(seen.entries).toContainEqual(
+      expect.objectContaining({ event: 'page.deleted', page: null }),
+    );
 
     const entries = createActivityEntries(db, themer);
     await expect(entries.open(projectId, key)).rejects.toMatchObject({

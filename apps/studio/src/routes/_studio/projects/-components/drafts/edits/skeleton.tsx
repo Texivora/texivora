@@ -45,7 +45,7 @@ export function EditsSkeleton() {
           {removed.length > 0 && (
             <EditGroup
               title='Deleted'
-              description='Accepting deletes these. Studio cannot bring them back.'
+              description='Accepting deletes these. Pages, components and variables can be recovered in Activity, and nothing else.'
             >
               {removed.map((removal) => (
                 <ListedItem key={removal.id} edit={removal} change='removed' />

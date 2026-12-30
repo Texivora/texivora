@@ -118,7 +118,12 @@ type Change =
       changes: { kind: string; name: string | null; isRemoved: boolean }[];
       changeCount: number;
     }
-  | { kind: 'event'; event: ActivityEvent }
+  | {
+      kind: 'event';
+      event: ActivityEvent;
+      /** The page that was deleted or recovered, for who can know of it. */
+      page: { id: string; name: string } | null;
+    }
   /** Something that a plugin did, in its own words. */
   | { kind: 'plugin'; plugin: string; label: string };
 
@@ -218,12 +223,13 @@ const makeActivity = Effect.gen(function* () {
 
   function describeEvent(
     operation: string,
+    page: { id: string; name: string } | null,
   ): Extract<Change, { kind: 'event' | 'plugin' }> {
     const done = pluginActions.get(operation);
 
     return done
       ? { kind: 'plugin', ...done }
-      : { kind: 'event', event: operation as ActivityEvent };
+      : { kind: 'event', event: operation as ActivityEvent, page };
   }
 
   /**
@@ -407,9 +413,13 @@ const makeActivity = Effect.gen(function* () {
 
   const readEvents = Effect.fnUntraced(function* (
     projectId: string,
+    { hidden, kinds }: Unseen,
     wanted: Wanted,
   ) {
-    const { createdAt, operation } = auditEvents;
+    const { createdAt, operation, resourceId } = auditEvents;
+    const isKnown = kinds.includes('page')
+      ? sql`FALSE`
+      : sql`${operation} IN ('page.deleted', 'page.restored') AND ${seesPage(hidden, sql`${resourceId}`)}`;
     const key = sql<string>`'event:' || ${auditEvents.id}`;
     const { where, order } = pageOf(createdAt, key, wanted);
     const shown = JSON.stringify([...activityEvents, ...pluginActions.keys()]);
@@ -421,6 +431,11 @@ const makeActivity = Effect.gen(function* () {
           person: user.name,
           agentId: auditEvents.agentId,
           operation,
+          resourceId,
+          // Pages are deleted with the name they had last.
+          pageName: sql<
+            string | null
+          >`CASE WHEN ${isKnown} THEN (SELECT name FROM page_revisions own WHERE own.page_id = ${resourceId} AND own.application_id = ${projectId} AND own.created_at <= ${createdAt} + 999 ORDER BY own.revision DESC LIMIT 1) END`,
         })
         .from(auditEvents)
         .innerJoin(user, eq(user.id, auditEvents.actorId))
@@ -437,11 +452,13 @@ const makeActivity = Effect.gen(function* () {
         .limit(pageSize + 1),
     );
 
-    return rows.map(({ agentId, operation: name, ...row }) => ({
-      ...row,
-      agent: agentId && agentName(agentId),
-      ...describeEvent(name),
-    }));
+    return rows.map(
+      ({ agentId, operation: name, resourceId: id, pageName, ...row }) => ({
+        ...row,
+        agent: agentId && agentName(agentId),
+        ...describeEvent(name, id && pageName ? { id, name: pageName } : null),
+      }),
+    );
   });
 
   /** What each draft changed, without what the actor can't see. */
@@ -483,7 +500,7 @@ const makeActivity = Effect.gen(function* () {
         readPages(projectId, unseen, wanted),
         readShared(projectId, wanted),
         readReleases(projectId, wanted),
-        readEvents(projectId, wanted),
+        readEvents(projectId, unseen, wanted),
       ],
       { concurrency: 'unbounded' },
     );

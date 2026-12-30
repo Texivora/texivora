@@ -21,7 +21,7 @@ import { tellPublished } from '../../routes/_studio/projects/-utils/releases';
 import {
   type ActivityChange,
   activityEntryQueryOptions,
-  bringBackMutationOptions,
+  recoverMutationOptions,
 } from './entries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -30,19 +30,22 @@ const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
 type Version = 'before' | 'after';
 
 /** What of an entry can be as it was in one version of it. */
-function returnable(
-  { changes, restorable }: { changes: ActivityChange[]; restorable: string[] },
+function recoverableOf(
+  {
+    changes,
+    recoverable,
+  }: { changes: ActivityChange[]; recoverable: string[] },
   version: Version,
 ) {
   const missing = version === 'before' ? 'added' : 'removed';
 
   return changes.filter(
-    ({ kind, change }) => restorable.includes(kind) && change !== missing,
+    ({ kind, change }) => recoverable.includes(kind) && change !== missing,
   );
 }
 
 /** Has a change be again as it is shown, with others of the entry if wanted. */
-export function BringBack({
+export function Recover({
   change,
   version,
 }: {
@@ -53,7 +56,7 @@ export function BringBack({
   const { entry: key = '', from } = screenRoute.useSearch();
   const { data } = useQuery(activityEntryQueryOptions(projectId, key, from));
   const [isOpen, setIsOpen] = useState(false);
-  const choices = data ? returnable(data, version) : [];
+  const choices = data ? recoverableOf(data, version) : [];
 
   if (!choices.some(({ id }) => id === change.id)) {
     return null;
@@ -64,11 +67,11 @@ export function BringBack({
       <AlertDialogTrigger asChild>
         <Button size='sm' variant='outline'>
           <Undo2 />
-          Bring back
+          Recover
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <BringBackForm
+        <RecoverForm
           choices={choices}
           first={change.id}
           version={version}
@@ -79,7 +82,7 @@ export function BringBack({
   );
 }
 
-function BringBackForm({
+function RecoverForm({
   choices,
   first,
   version,
@@ -96,25 +99,25 @@ function BringBackForm({
   const [chosen, setChosen] = useState([first]);
   const only = choices.length === 1 ? choices[0] : undefined;
   const isAll = chosen.length === choices.length;
-  const bringBack = useMutation({
-    ...bringBackMutationOptions(projectId),
-    onSuccess: ({ returned, autoPublished }) => {
+  const recover = useMutation({
+    ...recoverMutationOptions(projectId),
+    onSuccess: ({ results, autoPublished }) => {
       onDone();
-      const back = returned.filter(({ problem }) => problem === null);
+      const recovered = results.filter(({ problem }) => problem === null);
 
-      if (back.length > 0) {
+      if (recovered.length > 0) {
         notify.success(
-          `Brought back ${back.length === 1 ? back[0]!.name : `${back.length} things`}`,
+          `Recovered ${recovered.length === 1 ? recovered[0]!.name : `${recovered.length} things`}`,
         );
       }
 
-      for (const { name, problem } of returned) {
+      for (const { name, problem } of results) {
         if (problem !== null) {
-          notify.warning(`Not brought back: ${name}`, problem);
+          notify.warning(`Not recovered: ${name}`, problem);
         }
       }
 
-      tellPublished('Brought back', autoPublished);
+      tellPublished('Recovered', autoPublished);
     },
   });
 
@@ -123,17 +126,17 @@ function BringBackForm({
       <AlertDialogHeader>
         <AlertDialogTitle>
           {only
-            ? `Bring back “${only.name}” as it was ${version} the changes?`
-            : `Bring back how it was ${version} the changes?`}
+            ? `Recover “${only.name}” as it was ${version} the changes?`
+            : `Recover how it was ${version} the changes?`}
         </AlertDialogTitle>
         <AlertDialogDescription>
           This replaces how it is now, which you can still find in Activity.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className='grid max-h-[50dvh] gap-2 overflow-y-auto text-sm'>
-        {bringBack.isError && (
+        {recover.isError && (
           <p role='alert' className='text-destructive'>
-            {bringBack.error.message}
+            {recover.error.message}
           </p>
         )}
         {!only && (
@@ -166,13 +169,13 @@ function BringBackForm({
         )}
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel variant='ghost' disabled={bringBack.isPending}>
+        <AlertDialogCancel variant='ghost' disabled={recover.isPending}>
           Cancel
         </AlertDialogCancel>
         <Button
-          disabled={bringBack.isPending || chosen.length === 0}
+          disabled={recover.isPending || chosen.length === 0}
           onClick={() =>
-            bringBack.mutate({
+            recover.mutate({
               data: {
                 projectId,
                 key,
@@ -183,8 +186,8 @@ function BringBackForm({
             })
           }
         >
-          {bringBack.isPending && <Spinner />}
-          Bring back
+          {recover.isPending && <Spinner />}
+          Recover
         </Button>
       </AlertDialogFooter>
     </>

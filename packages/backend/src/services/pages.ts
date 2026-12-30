@@ -752,13 +752,14 @@ const makePages = Effect.gen(function* () {
       role === 'page'
         ? sql`(SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND ${pageOrder} = 0 AND deleted_at IS NULL) > 1`
         : sql`TRUE`;
+    const deletedAt = new Date();
 
     yield* database.commit(
       sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest}`,
       [
         db
           .update(projectPages)
-          .set({ deletedAt: new Date() })
+          .set({ deletedAt })
           .where(
             and(
               eq(projectPages.id, pageId),
@@ -773,6 +774,8 @@ const makePages = Effect.gen(function* () {
           applicationId: projectId,
           operation: 'page.deleted',
           executionId: execution.id,
+          resourceId: pageId,
+          createdAt: deletedAt,
         }),
       ],
     );
@@ -818,6 +821,44 @@ const makePages = Effect.gen(function* () {
           applicationId: projectId,
           operation: 'page.restored',
           executionId: execution.id,
+          resourceId: pageId,
+          createdAt: new Date(),
+        }),
+      ],
+    );
+  });
+
+  /** Deletes a page again that `restorePage` just recovered. */
+  const undoRestore = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    pageId: string,
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId, partId);
+    const deletedAt = new Date();
+
+    yield* database.commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL)`,
+      [
+        db
+          .update(projectPages)
+          .set({ deletedAt })
+          .where(
+            and(
+              eq(projectPages.id, pageId),
+              eq(projectPages.applicationId, projectId),
+              eq(projectPages.partId, partId),
+            ),
+          ),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'page.deleted',
+          executionId: execution.id,
+          resourceId: pageId,
+          createdAt: deletedAt,
         }),
       ],
     );
@@ -834,6 +875,7 @@ const makePages = Effect.gen(function* () {
     savePage,
     deletePage,
     restorePage,
+    undoRestore,
   };
 });
 

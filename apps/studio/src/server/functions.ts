@@ -175,9 +175,9 @@ export const openActivityEntry = createServerFn({ method: 'GET' })
 export const drawActivityEntry = createServerFn({ method: 'GET' })
   .validator(getActivityInput('draw'))
   .handler(({ data }) => getOperations().activity.draw(data));
-export const bringBackActivity = createServerFn({ method: 'POST' })
-  .validator(getActivityInput('bringBack'))
-  .handler(({ data }) => getOperations().activity.bringBack(data));
+export const recoverActivity = createServerFn({ method: 'POST' })
+  .validator(getActivityInput('recover'))
+  .handler(({ data }) => getOperations().activity.recover(data));
 export const getTheme = createServerFn({ method: 'GET' })
   .validator(getThemeInput('get'))
   .handler(({ data }) => getOperations().themes.get(data));

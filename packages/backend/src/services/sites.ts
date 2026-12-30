@@ -705,15 +705,8 @@ const makeSites = Effect.gen(function* () {
       }),
     );
 
-  /**
-   * Publishes every live site of the project that publishes automatically,
-   * after a change all of them use, such as a saved theme. Lists what
-   * happened for each one that was attempted.
-   */
-  const publishProjectAfterSave = Effect.fnUntraced(function* (
-    projectId: string,
-    options: { ifPluginsChanged?: boolean } = {},
-  ) {
+  /** The apps whose live site publishes automatically. */
+  const autoPublished = Effect.fnUntraced(function* (projectId: string) {
     const targets = yield* database.query(() =>
       db
         .select({ partId: partTargets.partId })
@@ -727,7 +720,21 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const outcomes = yield* Effect.forEach(targets, ({ partId }) =>
+
+    return targets.map(({ partId }) => partId);
+  });
+
+  /**
+   * Publishes every live site of the project that publishes automatically,
+   * after a change all of them use, such as a saved theme. Lists what
+   * happened for each one that was attempted.
+   */
+  const publishProjectAfterSave = Effect.fnUntraced(function* (
+    projectId: string,
+    options: { ifPluginsChanged?: boolean } = {},
+  ) {
+    const partIds = yield* autoPublished(projectId);
+    const outcomes = yield* Effect.forEach(partIds, (partId) =>
       publishAfterSave(projectId, partId, options).pipe(
         Effect.map((outcome) => (outcome ? { partId, ...outcome } : null)),
       ),
@@ -1135,6 +1142,7 @@ const makeSites = Effect.gen(function* () {
     setAutoPublish,
     publishAfterSave,
     publishProjectAfterSave,
+    autoPublished,
     listReleases,
     releasesUsingField,
     restoreRelease,

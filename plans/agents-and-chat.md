@@ -104,7 +104,7 @@ An agent's work was easy to miss, and an agent could only propose themes and new
   1. Keep drafts that were accepted or discarded, with the agent that made them and the versions they led to. **Built.** Discarded ones are kept for 30 days, and drafts that nobody answered are not kept.
   2. An Activity plugin with a screen of its own: everything that happened in a project, newest first, with who did it. **Built.** Items and collections are listed without their name, as the audit does not keep it.
   3. Opening an entry shows it before and after, as a review does, and steps through its pages. **Built.** Items and collections only say what changed, as they keep no versions.
-  4. Bringing back one page, or everything in an entry. **Built.** What an entry added is not deleted by it, and discarded drafts can't be brought back.
+  4. Recovering one page, or everything in an entry. **Built.** What an entry added is not deleted by it, and discarded drafts can't be recovered.
 
 ## 7. The add command and plugins for agents
 

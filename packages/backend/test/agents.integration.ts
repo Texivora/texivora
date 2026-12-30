@@ -3018,7 +3018,11 @@ it('changes the redirects and the name of an app once the person accepts them', 
   // What was there is kept too, as nothing else remembers it.
   const [page, redirected, renamed, ...others] = await closedChanges(projectId);
   expect(others).toEqual([]);
-  expect(page).toMatchObject({ kind: 'page', document: null });
+  expect(page).toMatchObject({
+    kind: 'page',
+    document: { slug: 'about-us' },
+    before: { slug: null },
+  });
   expect(renamed).toMatchObject({
     kind: 'name',
     document: { name: 'Bakery' },

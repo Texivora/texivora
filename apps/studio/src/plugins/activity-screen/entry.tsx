@@ -34,7 +34,6 @@ import {
 import { projectFileUrl } from '../../routes/_studio/projects/-utils/asset-files';
 import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
 import { fieldTypeLabels } from '../../routes/_studio/projects/$projectId/data/-utils/collection-presets';
-import { BringBack } from './bring-back';
 import {
   type ActivityChange,
   activityDrawingQueryOptions,
@@ -49,6 +48,7 @@ import {
   ActivityRowTime,
   ActivityRowTitle,
 } from './list';
+import { Recover } from './recover';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
@@ -317,7 +317,7 @@ function ChangeComparison() {
   const navigate = useNavigate();
   const { chosen, current, version, isDrawn, site, file } = useShownChange();
 
-  if (!isDrawn) {
+  if (!chosen || !drawnKinds.includes(chosen.kind)) {
     return (
       <EditPreview>
         <p className='text-sm font-medium'>{chosen?.name}</p>
@@ -366,10 +366,16 @@ function ChangeComparison() {
             After
           </SegmentedControlItem>
         </SegmentedControl>
-        {current && <BringBack change={current} version={version} />}
+        {current && <Recover change={current} version={version} />}
       </EditBar>
       <DraftSite>
-        {site.isPending && (
+        {!isDrawn && (
+          <p className='text-sm text-muted-foreground'>
+            You can’t open pages in this project, so there is nothing to look
+            at. The list says what changed.
+          </p>
+        )}
+        {isDrawn && site.isPending && (
           <SitePreviewSkeleton
             role='status'
             aria-label={`Loading it ${version} the changes`}

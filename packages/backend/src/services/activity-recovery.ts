@@ -9,6 +9,8 @@ import {
 } from '@texivora/kernel';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
+import { InvalidInputError } from '../errors';
 import {
   type ActivityChange,
   ActivityEntries,
@@ -21,13 +23,15 @@ import { Pages } from './pages';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
-/** Something to bring back, as it was in one version of an entry. */
+type SaveFailure = InstanceType<typeof PlatformError> | InvalidInputError;
+
+/** Something to recover, as it was in one version of an entry. */
 type Wanted<Item> = { id: string; name: string; item: Item };
 
-export type Returned = {
+export type Recovered = {
   id: string;
   name: string;
-  /** Why it is as it was, unless it was brought back. */
+  /** Why it is as it was, unless it was recovered. */
   problem: string | null;
 };
 
@@ -65,12 +69,27 @@ function isSame(one: unknown, other: unknown) {
   return JSON.stringify(one) === JSON.stringify(other);
 }
 
+/** Why something can't be as it was, for the person who wants that. */
+function problemOf(error: SaveFailure) {
+  if (!(error instanceof InvalidInputError)) {
+    return error.message;
+  }
+
+  const issue =
+    error.cause instanceof z.ZodError
+      ? // The others say what is wrong with the data, which nobody typed.
+        error.cause.issues.find(({ code }) => code === 'custom')
+      : undefined;
+
+  return issue?.message ?? 'It no longer fits what the project has.';
+}
+
 /**
- * Brings back what an entry of the activity changed, as it was before or after
+ * Recovers what an entry of the activity changed, as it was before or after
  * it. Everything is saved the way a person saves it, so what they may not
  * change stays, and the version of now is kept as an older one.
  */
-const makeActivityReturns = Effect.gen(function* () {
+const makeActivityRecovery = Effect.gen(function* () {
   const { db, query } = yield* Database;
   const entries = yield* ActivityEntries;
   const themes = yield* Themes;
@@ -84,19 +103,45 @@ const makeActivityReturns = Effect.gen(function* () {
     save: Effect.Effect<unknown, Failure, Needs>,
   ) {
     const say = (problem: string | null) =>
-      wanted.map(({ id, name }): Returned => ({ id, name, problem }));
+      wanted.map(({ id, name }): Recovered => ({ id, name, problem }));
 
     return save.pipe(
       Effect.as(say(null)),
       Effect.catchIf(
-        (error): error is Failure & InstanceType<typeof PlatformError> =>
-          error instanceof PlatformError,
-        (error) => Effect.succeed(say(error.message)),
+        (error): error is Failure & SaveFailure =>
+          error instanceof PlatformError || error instanceof InvalidInputError,
+        (error) => Effect.succeed(say(problemOf(error))),
       ),
     );
   }
 
-  const returnVariables = Effect.fnUntraced(function* (
+  /**
+   * Saves things that are kept in one document together. When that fails, it
+   * finds the ones that are the reason, so that the others are still saved.
+   */
+  function attemptEach<Item, Failure, Needs>(
+    wanted: readonly Wanted<Item>[],
+    save: (
+      wanted: readonly Wanted<Item>[],
+    ) => Effect.Effect<unknown, Failure, Needs>,
+  ): Effect.Effect<Recovered[], Exclude<Failure, SaveFailure>, Needs> {
+    return Effect.gen(function* () {
+      const results = yield* attempt(wanted, save(wanted));
+
+      if (wanted.length < 2 || results.every(({ problem }) => !problem)) {
+        return results;
+      }
+
+      const middle = Math.ceil(wanted.length / 2);
+
+      return [
+        ...(yield* attemptEach(wanted.slice(0, middle), save)),
+        ...(yield* attemptEach(wanted.slice(middle), save)),
+      ];
+    });
+  }
+
+  const recoverVariables = Effect.fnUntraced(function* (
     projectId: string,
     wanted: readonly Wanted<Variable>[],
   ) {
@@ -112,7 +157,7 @@ const makeActivityReturns = Effect.gen(function* () {
     }
   });
 
-  const returnComponents = Effect.fnUntraced(function* (
+  const recoverComponents = Effect.fnUntraced(function* (
     projectId: string,
     wanted: readonly Wanted<Component>[],
   ) {
@@ -128,7 +173,7 @@ const makeActivityReturns = Effect.gen(function* () {
     }
   });
 
-  const returnTheme = Effect.fnUntraced(function* (
+  const recoverTheme = Effect.fnUntraced(function* (
     projectId: string,
     wanted: ProjectTheme,
   ) {
@@ -139,7 +184,7 @@ const makeActivityReturns = Effect.gen(function* () {
     }
   });
 
-  const returnPage = Effect.fnUntraced(function* (
+  const recoverPage = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     { id, item }: Wanted<PageVersion>,
@@ -196,7 +241,7 @@ const makeActivityReturns = Effect.gen(function* () {
     });
   });
 
-  const returnPages = Effect.fnUntraced(function* (
+  const recoverPages = Effect.fnUntraced(function* (
     projectId: string,
     wanted: readonly Wanted<PageVersion>[],
     elementsOf: (pageId: string) => readonly string[],
@@ -217,21 +262,43 @@ const makeActivityReturns = Effect.gen(function* () {
     const left = places.filter(
       ({ page }) => !failed.some(({ id }) => id === page.id),
     );
-    const saved = yield* Effect.forEach(left, ({ page, partId }) =>
-      attempt([page], returnPage(projectId, partId, page, elementsOf(page.id))),
+    const saved = yield* Effect.forEach(
+      left,
+      Effect.fnUntraced(function* ({ page, partId, isDeleted }) {
+        const [result] = yield* attempt(
+          [page],
+          recoverPage(projectId, partId, page, elementsOf(page.id)),
+        );
+
+        // Nobody asked for the page as it was when it was deleted.
+        if (isDeleted && result!.problem !== null) {
+          yield* pagesService.undoRestore(projectId, partId, page.id);
+        }
+
+        return result!;
+      }),
+    );
+    const isBack = new Set(
+      saved.flatMap(({ id, problem }) => (problem === null ? [id] : [])),
     );
 
     return {
-      returned: [...failed, ...saved.flat()],
-      appIds: [...new Set(left.map(({ partId }) => partId))],
+      results: [...failed, ...saved],
+      appIds: [
+        ...new Set(
+          left.flatMap(({ page, partId }) =>
+            isBack.has(page.id) ? [partId] : [],
+          ),
+        ),
+      ],
     };
   });
 
   /**
-   * Brings back these of what an entry changed. Something that it did not have
+   * Recovers these of what an entry changed. Something that it did not have
    * in that version is left as it is, so this never deletes anything.
    */
-  const bringBack = Effect.fnUntraced(function* (
+  const recover = Effect.fnUntraced(function* (
     projectId: string,
     {
       key,
@@ -248,9 +315,9 @@ const makeActivityReturns = Effect.gen(function* () {
     const {
       versions,
       seeing: { hidden },
-      restorable,
+      recoverable,
     } = yield* entries.read(projectId, key, from);
-    const may = (kind: ActivityChange['kind']) => restorable.includes(kind);
+    const may = (kind: ActivityChange['kind']) => recoverable.includes(kind);
     const theme =
       ids.includes('theme') && may('theme') && versions.theme?.[version];
     const variables = may('variable')
@@ -279,30 +346,34 @@ const makeActivityReturns = Effect.gen(function* () {
       ...(theme
         ? yield* attempt(
             [{ id: 'theme', name: 'Theme' }],
-            returnTheme(projectId, theme),
+            recoverTheme(projectId, theme),
           )
         : []),
       ...(variables.length > 0
-        ? yield* attempt(variables, returnVariables(projectId, variables))
+        ? yield* attemptEach(variables, (some) =>
+            recoverVariables(projectId, some),
+          )
         : []),
       ...(components.length > 0
-        ? yield* attempt(components, returnComponents(projectId, components))
+        ? yield* attemptEach(components, (some) =>
+            recoverComponents(projectId, some),
+          )
         : []),
     ];
-    const { returned, appIds } =
+    const { results, appIds } =
       pages.length > 0
-        ? yield* returnPages(projectId, pages, hidden.elementsOf)
-        : { returned: [], appIds: [] };
+        ? yield* recoverPages(projectId, pages, hidden.elementsOf)
+        : { results: [], appIds: [] };
 
-    return { returned: [...shared, ...returned], appIds };
+    return { results: [...shared, ...results], appIds };
   });
 
-  return { bringBack };
+  return { recover };
 });
 
-export class ActivityReturns extends Context.Service<ActivityReturns>()(
-  '@texivora/backend/ActivityReturns',
-  { make: makeActivityReturns },
+export class ActivityRecovery extends Context.Service<ActivityRecovery>()(
+  '@texivora/backend/ActivityRecovery',
+  { make: makeActivityRecovery },
 ) {
-  static layer = Layer.effect(ActivityReturns, ActivityReturns.make);
+  static layer = Layer.effect(ActivityRecovery, ActivityRecovery.make);
 }
