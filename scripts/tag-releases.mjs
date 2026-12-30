@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 /** The folders that have the projects of the workspace. */
 export const projectFolders = ['apps', 'packages', 'plugins', 'plugins/ui'];
@@ -121,8 +122,76 @@ export async function retryPush(push, wait = setTimeout) {
   return push();
 }
 
-// Runs apart from tagging, so a release that failed is retried by the next run.
-async function publishReleases(projects) {
+// GitHub lets a repository create 80 things a minute and 500 an hour.
+const betweenReleases = 800;
+const maximumReleases = 480;
+
+/**
+ * Creates the releases of all projects beside each other, and those of one
+ * project oldest first. One that fails ends only its project's, so the next run
+ * finds the newest release of each project and goes on from there.
+ */
+export async function createReleases(releases, create, wait = setTimeout) {
+  const errors = [];
+  let turn = Promise.resolve();
+
+  // One queue for all of them, so together they stay within GitHub's limit.
+  function nextTurn() {
+    const mine = turn;
+    turn = mine.then(() => wait(betweenReleases));
+
+    return mine;
+  }
+
+  await Promise.all(
+    Object.values(Object.groupBy(releases, ({ project }) => project.name)).map(
+      async (own) => {
+        try {
+          for (const release of own) {
+            await nextTurn();
+            await create(release);
+          }
+        } catch (error) {
+          errors.push(error);
+        }
+      },
+    ),
+  );
+
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'Some releases could not be created.');
+  }
+}
+
+async function createRelease({ project, version, tag }) {
+  const creating = promisify(execFile)('gh', [
+    'release',
+    'create',
+    tag,
+    '--verify-tag',
+    '--title',
+    tag,
+    '--notes-file',
+    '-',
+    `--latest=${project.name === '@texivora/studio'}`,
+  ]);
+  creating.child.stdin.end(readReleaseNotes(project.changelog, version));
+  const { stdout } = await creating;
+  console.log(stdout.trim());
+}
+
+function readTags() {
+  return execFileSync('git', ['ls-remote', '--tags', 'origin'], {
+    encoding: 'utf8',
+  })
+    .trim()
+    .split('\n')
+    .map((line) => line.split('refs/tags/')[1]?.replace(/\^\{\}$/, ''))
+    .filter(Boolean);
+}
+
+// A workflow of its own does this, as nothing has to wait for it.
+async function publishReleases() {
   const published = execFileSync(
     'gh',
     [
@@ -136,48 +205,28 @@ async function publishReleases(projects) {
   )
     .trim()
     .split('\n');
+  const tags = new Set(readTags());
+  // A version that has no tag yet is released by the run after its own.
+  const releases = planReleaseTags(readProjects(), published).filter(
+    ({ tag }) => tags.has(tag),
+  );
 
-  // Oldest first, so a run that stops halfway is continued by the next one.
-  for (const { project, version, tag } of planReleaseTags(
-    projects,
-    published,
-  )) {
-    execFileSync(
-      'gh',
-      [
-        'release',
-        'create',
-        tag,
-        '--verify-tag',
-        '--title',
-        tag,
-        '--notes-file',
-        '-',
-        `--latest=${project.name === '@texivora/studio'}`,
-      ],
-      {
-        input: readReleaseNotes(project.changelog, version),
-        stdio: ['pipe', 'inherit', 'inherit'],
-      },
+  if (releases.length > maximumReleases) {
+    console.warn(
+      `GitHub allows ${maximumReleases} of these ${releases.length} releases in an hour. Run this workflow again after that, or the next release creates the others.`,
     );
-    // GitHub limits how fast releases can be created.
-    await setTimeout(1000);
   }
+
+  await createReleases(releases.slice(0, maximumReleases), createRelease);
 }
 
-async function main() {
-  const projects = readProjects();
-  const existing = execFileSync('git', ['ls-remote', '--tags', 'origin'], {
-    encoding: 'utf8',
-  })
-    .trim()
-    .split('\n')
-    .map((line) => line.split('refs/tags/')[1]?.replace(/\^\{\}$/, ''))
-    .filter(Boolean);
+async function pushTags() {
   const localTags = execFileSync('git', ['tag', '--list'], { encoding: 'utf8' })
     .trim()
     .split('\n');
-  const tags = planReleaseTags(projects, existing).map(({ tag }) => tag);
+  const tags = planReleaseTags(readProjects(), readTags()).map(
+    ({ tag }) => tag,
+  );
 
   for (const tag of tags) {
     if (!localTags.includes(tag)) {
@@ -201,12 +250,14 @@ async function main() {
     );
   }
 
-  await publishReleases(projects);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `count=${tags.length}\n`);
+  }
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  await main();
+  await (process.argv[2] === 'publish' ? publishReleases() : pushTags());
 }

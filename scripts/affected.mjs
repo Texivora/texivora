@@ -364,6 +364,11 @@ export function isReleaseMetadataOnly(files, workspace, readBefore, readAfter) {
         return true;
       }
 
+      // What Studio tells people about a new version. It is only text.
+      if (file === 'apps/studio/release-notes.json') {
+        return Array.isArray(JSON.parse(readAfter(file)));
+      }
+
       if (file === 'pnpm-lock.yaml') {
         return (
           readBefore(file).replaceAll('\r\n', '\n').trimEnd() ===

@@ -1,0 +1,31 @@
+name: Releases
+
+# Creates a GitHub release for every version that has a tag and none yet. CI
+# starts it after tagging. It goes on where the last run stopped, so running it
+# again by hand is always safe.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
+jobs:
+  create:
+    name: Create releases
+    # CI is for main only, so versions of a branch never get a release.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      # Needs no packages, only Node and the GitHub CLI.
+      - run: node scripts/tag-releases.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
