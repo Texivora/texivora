@@ -3,6 +3,8 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  closedDraftChanges,
+  closedDrafts,
   collectionItems,
   draftChanges,
   drafts,
@@ -16,6 +18,7 @@ import { createPageDocument, type PageEdit } from '@texivora/kernel';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { forgetDiscarded } from '../src/services/closed-drafts';
 import {
   createAppDrafts,
   createAppEdits,
@@ -96,6 +99,24 @@ function text(id: string, words: string, more: object = {}): PageEdit {
     do: 'add',
     elements: [{ id, parentId: 'root', type: 'text', text: words, ...more }],
   };
+}
+
+/** What is kept of drafts that a person decided on, the oldest first. */
+async function closedIn(projectId: string) {
+  const closed = await db
+    .select()
+    .from(closedDrafts)
+    .where(eq(closedDrafts.applicationId, projectId))
+    .orderBy(asc(sql`rowid`));
+  const changes = await db
+    .select()
+    .from(closedDraftChanges)
+    .orderBy(asc(sql`rowid`));
+
+  return closed.map((draft) => ({
+    ...draft,
+    changes: changes.filter(({ closedId }) => closedId === draft.id),
+  }));
 }
 
 function appsOf(projectId: string) {
@@ -266,6 +287,30 @@ it('adds only some pages of an app, and keeps the others in the draft as changes
   ).toMatchObject({ appId: part.id, left: 0 });
   expect(await pagesOf()).toHaveLength(3);
   expect(await owner.listDrafts(projectId)).toEqual([]);
+
+  // Each time is kept, with only what was accepted then.
+  const page = { kind: 'page', revision: 1, document: null, before: null };
+  expect(await closedIn(projectId)).toMatchObject([
+    {
+      draftId,
+      agentId,
+      kind: 'app',
+      resourceId: part.id,
+      name: 'New site',
+      outcome: 'accepted',
+      byAgent: false,
+      changes: [{ ...page, resourceId: homePageId }],
+    },
+    {
+      draftId,
+      kind: 'edits',
+      name: 'New site',
+      changes: [
+        { ...page, resourceId: about.id, name: 'About' },
+        { ...page, resourceId: contact.id, name: 'Contact' },
+      ],
+    },
+  ]);
 });
 
 it('keeps every edit an agent makes at the same time', async () => {
@@ -309,6 +354,21 @@ it('accepts only what the person looked at', async () => {
       .from(draftChanges)
       .where(eq(draftChanges.draftId, draftId)),
   ).toEqual([]);
+
+  // Nothing else has what was discarded, so all of it is kept for a while.
+  const [closed] = await closedIn(projectId);
+  expect(closed).toMatchObject({
+    kind: 'app',
+    name: 'Site',
+    outcome: 'discarded',
+    changes: [{ kind: 'page', resourceId: homePageId, revision: null }],
+  });
+  expect(closed!.changes[0]!.document).toContain('Added later');
+  const day = 24 * 60 * 60 * 1000;
+  await forgetDiscarded(db, new Date(Date.now() + 29 * day));
+  expect(await closedIn(projectId)).toHaveLength(1);
+  await forgetDiscarded(db, new Date(Date.now() + 31 * day));
+  expect(await closedIn(projectId)).toEqual([]);
 });
 
 it('refuses pages that would not work in the project', async () => {

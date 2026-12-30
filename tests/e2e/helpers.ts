@@ -225,13 +225,20 @@ export async function projectResource(page: Page, name: string) {
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('button', { name: 'Project resources', exact: true });
 
-  if ((await button.getAttribute('aria-expanded')) !== 'true') {
-    await button.click();
-  }
+  const menu = page.getByRole('dialog', {
+    name: 'Project resources',
+    exact: true,
+  });
+  // After a reload this part of the page can take clicks later than Studio.
+  await expect(async () => {
+    if (!(await menu.isVisible())) {
+      await button.click();
+    }
 
-  return page
-    .getByRole('dialog', { name: 'Project resources', exact: true })
-    .getByRole('link', { name, exact: true });
+    await expect(menu).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+  return menu.getByRole('link', { name, exact: true });
 }
 
 /** Starts a collection from the sidebar, where the Backend begins closed. */

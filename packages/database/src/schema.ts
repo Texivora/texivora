@@ -1516,6 +1516,85 @@ export const draftChanges = sqliteTable(
 );
 
 /**
+ * What became of drafts, which are deleted once a person decides on them. A
+ * draft that is accepted in parts has a row for each time. Discarded ones are
+ * only for the person they were for, and are deleted after a while.
+ */
+export const closedDrafts = sqliteTable(
+  'closed_drafts',
+  {
+    id: text().primaryKey(),
+    /** The draft it was, which can still be there with what was left out. */
+    draftId: text('draft_id').notNull(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    /** The person it was for, who decided on it. */
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id),
+    agentId: text('agent_id').notNull(),
+    // Not checked by the database, as with the kinds of draft changes.
+    kind: text({ enum: ['theme', 'app', 'edits'] }).notNull(),
+    /** The app, or the project for its theme. */
+    resourceId: text('resource_id').notNull(),
+    /** What the app was called. */
+    name: text(),
+    outcome: text({ enum: ['accepted', 'discarded'] }).notNull(),
+    /** Whether the agent saved it by itself, where the person allows that. */
+    byAgent: integer('by_agent', { mode: 'boolean' }).notNull().default(false),
+    executionId: text('execution_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    closedAt: integer('closed_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('closed_drafts_application_idx').on(
+      table.applicationId,
+      table.closedAt,
+    ),
+    index('closed_drafts_outcome_idx').on(table.outcome, table.closedAt),
+    check(
+      'closed_draft_outcome',
+      sql`${table.outcome} IN ('accepted', 'discarded')`,
+    ),
+  ],
+);
+
+/** What was accepted or discarded, one row for each document. */
+export const closedDraftChanges = sqliteTable(
+  'closed_draft_changes',
+  {
+    closedId: text('closed_id')
+      .notNull()
+      .references(() => closedDrafts.id, { onDelete: 'cascade' }),
+    // The kinds of draft changes that say what is changed.
+    kind: text().notNull(),
+    resourceId: text('resource_id').notNull(),
+    name: text(),
+    /**
+     * The saved revision it became, for what keeps all of its revisions: the
+     * page, the theme, or the project's components or variables together.
+     */
+    revision: integer(),
+    /** As the draft had it. Empty where the revision says the same. */
+    document: text(),
+    /** What was there, for what does not keep its earlier revisions. */
+    before: text(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.closedId, table.kind, table.resourceId] }),
+    check(
+      'closed_draft_change_document_json',
+      sql`${table.document} IS NULL OR json_valid(${table.document})`,
+    ),
+    check(
+      'closed_draft_change_before_json',
+      sql`${table.before} IS NULL OR json_valid(${table.before})`,
+    ),
+  ],
+);
+
+/**
  * The stored file of each image in a draft. The row outlives the draft without
  * its `draftId`, which says that the file can be deleted.
  */

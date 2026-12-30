@@ -24,6 +24,7 @@ import { parseWebAddress } from '../website/address';
 import { downloadImage } from '../website/download';
 import { WebsiteFetch } from '../website/read';
 import { maximumAssets } from './assets';
+import { forgetDiscarded } from './closed-drafts';
 import { Database } from './database';
 import { openDrafts } from './draft-records';
 import { DraftStore, roomInDraft } from './draft-store';
@@ -374,6 +375,7 @@ const makeDraftImages = Effect.gen(function* () {
     yield* query(() =>
       db.delete(drafts).where(lte(drafts.expiresAt, new Date())),
     );
+    yield* query(() => forgetDiscarded(db, new Date()));
     const files = yield* query(() =>
       db
         .select({ id: draftFiles.id, key: draftFiles.key })

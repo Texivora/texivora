@@ -5,6 +5,8 @@ import {
   agentEvents,
   applicationGrants,
   auditEvents,
+  closedDraftChanges,
+  closedDrafts,
   draftChanges,
   drafts,
   oauthClient,
@@ -413,6 +415,28 @@ beforeAll(async () => {
 });
 
 afterAll(() => runtime.dispose());
+
+/** What is kept of what was accepted or discarded in a project. */
+async function closedChanges(projectId: string) {
+  const rows = await db
+    .select({
+      kind: closedDraftChanges.kind,
+      resourceId: closedDraftChanges.resourceId,
+      name: closedDraftChanges.name,
+      document: closedDraftChanges.document,
+      before: closedDraftChanges.before,
+    })
+    .from(closedDraftChanges)
+    .innerJoin(closedDrafts, eq(closedDrafts.id, closedDraftChanges.closedId))
+    .where(eq(closedDrafts.applicationId, projectId))
+    .orderBy(asc(sql`${closedDraftChanges}.rowid`));
+
+  return rows.map(({ document, before, ...row }) => ({
+    ...row,
+    document: document && JSON.parse(document),
+    before: before && JSON.parse(before),
+  }));
+}
 
 it('tells an agent where to sign in', async () => {
   const refused = await callTool({});
@@ -2315,6 +2339,16 @@ it('changes items of a project in a draft, and saves those the person accepts', 
   expect((await items.list(place)).items[1]!.draft).toEqual({
     [titleField]: 'Farewell',
   });
+  expect(
+    (await closedChanges(projectId)).filter(({ kind }) => kind === 'item'),
+  ).toMatchObject([
+    // Those that came with the collection were new.
+    { before: null },
+    { before: null },
+    { name: 'later', before: null },
+    { name: 'hello', before: { slug: 'hello', published: false } },
+    { before: { published: true, values: { [titleField]: 'Farewell' } } },
+  ]);
 });
 
 it('changes the fields of a collection in a draft, and saves them once the person accepts', async () => {
@@ -2917,6 +2951,21 @@ it('changes the redirects and the name of an app once the person accepts them', 
     projectId,
   });
   expect(outline.apps).toMatchObject([{ name: 'Bakery' }]);
+
+  // What was there is kept too, as nothing else remembers it.
+  const [page, redirected, renamed, ...others] = await closedChanges(projectId);
+  expect(others).toEqual([]);
+  expect(page).toMatchObject({ kind: 'page', document: null });
+  expect(renamed).toMatchObject({
+    kind: 'name',
+    document: { name: 'Bakery' },
+    before: { name },
+  });
+  expect(redirected).toMatchObject({ kind: 'redirects' });
+  expect(redirected!.before).toContainEqual({
+    source: '/gone',
+    target: '/about',
+  });
 });
 
 it('keeps redirects from a page that is not live yet, however they lead there', async () => {
@@ -3874,6 +3923,47 @@ it('saves its own changes where the person lets it, without what has to wait', a
     { kind: 'saved', change: 'app', name: 'Shop' },
     { kind: 'saved', change: 'edits', parts: { names: ['Events'] } },
   ]);
+
+  // The theme is kept as its own revision, unless nothing was made of it.
+  const themeOf = async () =>
+    (
+      await useTool(person.tokens, 'propose_theme', {
+        projectId,
+        revision: revision + 1,
+        theme: withPrimary('#654321', theme),
+      })
+    ).value.draftId as string;
+  await operationsOf(owner.cookie).drafts.discardTheme({
+    projectId,
+    id: await themeOf(),
+  });
+  expect(
+    await db
+      .select({
+        kind: closedDrafts.kind,
+        name: closedDrafts.name,
+        outcome: closedDrafts.outcome,
+        byAgent: closedDrafts.byAgent,
+      })
+      .from(closedDrafts)
+      .where(eq(closedDrafts.applicationId, projectId))
+      .orderBy(asc(sql`rowid`)),
+  ).toMatchObject([
+    { kind: 'edits', outcome: 'accepted', byAgent: true },
+    { kind: 'edits', outcome: 'accepted', byAgent: true },
+    { kind: 'app', name: 'Shop', outcome: 'accepted', byAgent: true },
+    { kind: 'theme', name: null, outcome: 'accepted', byAgent: true },
+    { kind: 'theme', name: null, outcome: 'discarded', byAgent: false },
+  ]);
+  const closed = await closedChanges(projectId);
+  expect(closed.filter(({ kind }) => kind === 'collection')).toMatchObject([
+    { name: 'Notes', before: null },
+    { name: 'Events', before: null },
+  ]);
+  expect(closed.filter(({ kind }) => kind === 'theme')).toMatchObject([
+    { document: null },
+    { document: withPrimary('#654321', theme) },
+  ]);
 });
 
 it('keeps nothing of an icon pack that could not be copied', async () => {
@@ -3991,6 +4081,10 @@ it('does what plugins offer in a draft, once the person accepts it', async () =>
   expect(await readSite()).toMatchObject({ title: 'Fresh bread' });
   expect(await accept([home])).toMatchObject({ left: 0 });
   expect(await appDrafts.list({ projectId })).toEqual([]);
+  expect(await closedChanges(projectId)).toMatchObject([
+    { kind: 'action', document: { pluginId: 'seo', action: 'saveSite' } },
+    { kind: 'page', resourceId: home },
+  ]);
 });
 
 it('does what plugins offer once a new app is there', async () => {

@@ -30,6 +30,7 @@ import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Checkpoint } from './checkpoint';
+import { type Closing, closingIn } from './closed-drafts';
 import { Database } from './database';
 import {
   type Drafted,
@@ -262,11 +263,15 @@ const makeDraftStore = Effect.gen(function* () {
         executionId: execution.id,
         agentId: execution.agent?.id,
       });
+    const closing = (draftId: string, outcome: Closing['outcome'], now: Date) =>
+      closingIn(execution, draftId, outcome, now);
 
     return {
       actor,
       project,
       audit,
+      /** What says who closes a draft, to keep it with `closeDraft`. */
+      closing,
       authorized: isInProject(actor.id, projectId),
     };
   });

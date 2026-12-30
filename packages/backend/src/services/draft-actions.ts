@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { Actor } from './actor';
 import type { Applying } from './agent-access';
 import { Checkpoint } from './checkpoint';
+import { type Closing, closeActions } from './closed-drafts';
 import { Database } from './database';
 import { openAppDrafts } from './draft-records';
 import {
@@ -426,6 +427,7 @@ const makeDraftActions = Effect.gen(function* () {
     projectId: string,
     { id: draftId, app }: Pick<Draft, 'id' | 'app'>,
     actions: readonly DraftedAction[],
+    closing: Closing,
     applying?: Applying,
   ) {
     const failed: { id: string; name: string; why: string }[] = [];
@@ -475,10 +477,12 @@ const makeDraftActions = Effect.gen(function* () {
       }
     }
 
-    const done = actions
-      .filter(({ id }) => !failed.some((item) => item.id === id))
-      .map(({ name }) => name);
+    const did = actions.filter(
+      ({ id }) => !failed.some((item) => item.id === id),
+    );
+    const done = did.map(({ name }) => name);
     yield* change(projectId, draftId, sql`TRUE`, [
+      ...(did.length > 0 ? closeActions(db, closing, did) : []),
       db
         .delete(drafts)
         .where(
