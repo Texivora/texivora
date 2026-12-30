@@ -1,10 +1,9 @@
-import { paneState } from '../../../../-layout';
 import { DataLoadError } from '../../../-components/load-error';
+import { collectionFrame } from './frame';
 
-/** Why the collections could not load, in the middle of the screen. */
-export const errorState = paneState.createRenderState({
+export const errorState = collectionFrame.createRenderState({
   state: 'Error',
-  render: function DataError({ actions: _actions, ...props }, { composables }) {
+  render: function CollectionError(props, { composables }) {
     return (
       <composables.Ref {...props}>
         <DataLoadError />

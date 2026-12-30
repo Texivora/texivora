@@ -28,7 +28,7 @@ import { PluginScreenSkeleton } from '../-components/plugin-screen';
 import { SiteScreenSkeleton } from '../-components/publish/site-screen';
 import { RedirectsSkeleton } from '../-components/redirects/skeleton';
 import { ReleasesSkeleton } from '../-components/releases-skeleton';
-import { DataPaneSkeleton } from './data/-components/skeletons';
+import { CollectionSkeleton } from './data/-components/skeletons';
 import { PluginsPaneSkeleton } from './plugins/-components/skeletons';
 
 export const {
@@ -39,7 +39,7 @@ export const {
 } = defineResourceSurface({
   resources: [
     'screens',
-    'data',
+    'collections',
     'plugins',
     'releases',
     'domains',
@@ -264,10 +264,10 @@ const PluginScreensPane = defineResourceLayout.lazy({
   states: { Loading: PluginScreenSkeleton },
 });
 
-const DataPane = defineResourceLayout.lazy({
-  resource: 'data',
+const CollectionPane = defineResourceLayout.lazy({
+  resource: 'collections',
   load: () => import('./data/-utils/routing/layout'),
-  states: { Loading: DataPaneSkeleton },
+  states: { Loading: CollectionSkeleton },
 });
 
 const PluginsPane = defineResourceLayout.lazy({
@@ -320,7 +320,9 @@ export const projectPaneConfig = createResourceConfig({
   screens: createResourceConfig.fromPage(PluginScreensPane, {
     states: paneStates,
   }),
-  data: createResourceConfig.fromPage(DataPane, { states: detailPaneStates }),
+  collections: createResourceConfig.fromPage(CollectionPane, {
+    states: [...paneStates, 'NotFound'],
+  }),
   plugins: createResourceConfig.fromPage(PluginsPane, {
     states: detailPaneStates,
   }),

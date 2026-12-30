@@ -23,6 +23,7 @@ import { usePluginsOn } from '../../../../lib/plugins-off';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
 import { views as assetsScreenViews } from '../../../../plugins/assets-screen/views';
 import { views as brandingViews } from '../../../../plugins/branding/views';
+import { views as dataScreenViews } from '../../../../plugins/data-screen/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import { views as projectViews } from '../../../../plugins/projects/views';
 import { views as recentViews } from '../../../../plugins/recent/views';
@@ -52,6 +53,7 @@ const ownPlugins: readonly HostedPlugin[] = [
   assetsScreenViews,
   brandingViews,
   coreViews,
+  dataScreenViews,
   layoutViews,
   projectScreenViews,
   projectViews,

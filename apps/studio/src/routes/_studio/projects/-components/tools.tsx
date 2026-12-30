@@ -1,5 +1,5 @@
 import { getRouteApi, useLocation, useNavigate } from '@tanstack/react-router';
-import { allowsActions, draftActions } from '@texivora/kernel';
+import { allowsActions, draftActions, isAppPart } from '@texivora/kernel';
 import { componentsOf } from '@texivora/plugin-sdk-react';
 import { sidebar } from '@texivora/sidebar-plugin';
 import {
@@ -37,6 +37,11 @@ export function ProjectTools({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const query = explorer?.[project.id] ?? '';
+  const place = {
+    projectId: project.id,
+    location: pathname,
+    search: query.trim(),
+  };
 
   return (
     <ExplorerProjectContext value={project.id}>
@@ -86,15 +91,13 @@ export function ProjectTools({
             >
               {(part) => (
                 <>
-                  {hasEntries && (
-                    <Groups.appEntries
-                      projectId={project.id}
-                      appId={part.id}
-                      location={pathname}
-                      search={query.trim()}
-                    />
+                  {hasEntries && part.kind === 'backend' && (
+                    <Groups.backendGroups {...place} backendId={part.id} />
                   )}
-                  {canEditPages && (
+                  {hasEntries && isAppPart(part.kind) && (
+                    <Groups.appEntries {...place} appId={part.id} />
+                  )}
+                  {canEditPages && isAppPart(part.kind) && (
                     <AppResources
                       project={project}
                       app={part}
@@ -104,13 +107,7 @@ export function ProjectTools({
                 </>
               )}
             </PartTree>
-            {hasEntries && (
-              <Groups.projectGroups
-                projectId={project.id}
-                location={pathname}
-                search={query.trim()}
-              />
-            )}
+            {hasEntries && <Groups.projectGroups {...place} />}
           </SidebarContent>
           {canManage && !preview && (
             <SidebarFooter>

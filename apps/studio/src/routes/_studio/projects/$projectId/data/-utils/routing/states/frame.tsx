@@ -6,12 +6,12 @@ import {
   CollectionHeader,
   CollectionTitle,
   CollectionView,
-} from '../../../../../../-components/collection-frame';
-import { createRenderState } from '../../../../../-layout';
+} from '../../../../../-components/collection-frame';
+import { createRenderState } from '../../../../-layout';
 
 /** One collection's header and content; each state fills only the content. */
-export const detailFrame = createRenderState({
-  state: 'DetailFrame',
+export const collectionFrame = createRenderState({
+  state: 'Frame',
   composables: (create) => ({
     Detail: create({
       name: ({ capitalize, resource }) => `${capitalize(resource)}Detail`,
@@ -43,7 +43,7 @@ export const detailFrame = createRenderState({
       buttons: reactNode().optional(),
     },
   },
-  render: function DetailFrameRender(
+  render: function CollectionFrame(
     { children, heading, address, buttons },
     { composables },
   ) {

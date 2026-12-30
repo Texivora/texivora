@@ -12,6 +12,14 @@ export type PlaceProps = z.infer<z.ZodObject<typeof placeProps>>;
 const appProps = { ...placeProps, appId: z.string() };
 export type AppProps = z.infer<z.ZodObject<typeof appProps>>;
 
+export const backendProps = {
+  ...placeProps,
+  backendId: z.string(),
+  /** What someone looks for in the sidebar, or nothing. */
+  search: z.string(),
+};
+export type BackendProps = z.infer<z.ZodObject<typeof backendProps>>;
+
 /** What an entry is called decides its place, and what a search finds. */
 const label = z.string().trim().min(1).max(30);
 
@@ -29,6 +37,8 @@ export const sidebar = definePlugin({
     projectGroups: { props: { ...placeProps, search: z.string() } },
     /** What each app has besides its pages. */
     appEntries: { props: { ...appProps, search: z.string() } },
+    /** What the Backend that the apps share has. */
+    backendGroups: { props: backendProps },
   },
   placeholders: {
     project: {
@@ -43,6 +53,11 @@ export const sidebar = definePlugin({
         keywords: z.array(label).optional(),
         view: view(appProps),
       }),
+    },
+    /** Each is a group, and finds what someone looks for in it itself. */
+    backend: {
+      label: 'In the Backend',
+      accepts: z.strictObject({ label, view: view(backendProps) }),
     },
   },
 });

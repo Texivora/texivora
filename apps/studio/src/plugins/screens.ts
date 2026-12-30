@@ -1,12 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { contributionsTo, type FeaturePlugin } from '@texivora/plugin-sdk';
+import { tabs } from '@texivora/tabs-plugin';
 import { theme } from '@texivora/theme-plugin';
 import { z } from 'zod';
 import { includedFeatures, loadViews } from '../lib/plugins';
 import { assetsQueryOptions } from '../routes/_studio/projects/-utils/assets';
 import { fontsQueryOptions } from '../routes/_studio/projects/-utils/fonts';
 import { themeQueryOptions } from '../routes/_studio/projects/-utils/theme';
+import { loadCollections } from '../routes/_studio/projects/$projectId/data/-utils/load-collections';
 import { assetsScreen } from './assets-screen';
+import { dataScreen } from './data-screen';
 import { themeScreen } from './theme-screen';
 
 type Loading = { queryClient: QueryClient; projectId: string };
@@ -28,6 +31,14 @@ export const studioScreens: readonly {
       ]),
   },
   {
+    plugin: dataScreen,
+    load: ({ queryClient, projectId }) =>
+      Promise.allSettled([
+        import('./data-screen/screen'),
+        loadCollections(queryClient, projectId),
+      ]),
+  },
+  {
     plugin: themeScreen,
     load: ({ queryClient, projectId }) =>
       Promise.allSettled([
@@ -43,6 +54,17 @@ export const studioScreens: readonly {
       ]),
   },
 ];
+
+/** Loads one that has a route of its own. */
+export async function loadStudioScreen(screen: string, loading: Loading) {
+  await studioScreens
+    .find(({ plugin }) =>
+      contributionsTo(plugin, tabs, 'screens').some(
+        ({ key }) => key === screen,
+      ),
+    )
+    ?.load(loading);
+}
 
 /** What those screens keep in the address. */
 export const studioScreenSearch = z.object({

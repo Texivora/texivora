@@ -1,8 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { renderProjectPane } from '../-layout';
 import { loadCollections } from './-utils/load-collections';
-import { renderData } from './route';
 
-const renderCollection = renderData.forResource('detail');
+const renderCollection = renderProjectPane.forResource('collections');
 
 /** One collection's items, beside the other collections. */
 export const Route = createFileRoute(

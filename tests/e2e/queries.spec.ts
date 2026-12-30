@@ -60,9 +60,6 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(
     page.getByRole('region', { name: 'Posts', exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Data', exact: true }),
-  ).toHaveCount(0);
   const handle = page.getByRole('separator', { name: 'Resize query dock' });
   const dockBefore = (await workbench.boundingBox())!;
   const beforeResize = page.url();

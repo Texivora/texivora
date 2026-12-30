@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-30 — Data is a screen that a plugin brings
+
+- **It keeps its own routes,** `data` and `data/$collectionId`, as `/projects/$projectId/$screen` has one address per screen. A route says which screen it shows in its `staticData`, and the rest works as for the others.
+- **The Backend in the sidebar is a place for plugins,** the placeholder `backend` of Sidebar. Each entry is a whole group, and finds in it what someone looks for. Collections is the first.
+- **A collection is a resource inside that screen,** so its loading, missing and failed states fill only its part of it.
+- **The bar shows the name of the screen,** as on the others. The menu for which data is shown is one of its actions now.
+
 ## 2026-12-30 — Theme and Assets are screens that plugins bring
 
 - **One route shows every screen of a plugin,** `/projects/$projectId/$screen`. A plugin adds one with the placeholder `screens` of Tabs, so Studio has no route, title, skeleton or list of screens to change for it.
