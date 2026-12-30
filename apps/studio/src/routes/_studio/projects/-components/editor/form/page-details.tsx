@@ -32,6 +32,7 @@ export function PageDetails() {
     edits: { source, latest },
   } = useEditor();
   const name = useSelector(form.store, ({ values }) => values.name);
+  const slug = useSelector(form.store, ({ values }) => values.slug);
   const collections = useCollections();
   const { data: pages } = useQuery(
     pagesQueryOptions(initialPage.applicationId, initialPage.partId),
@@ -42,6 +43,9 @@ export function PageDetails() {
     initialPage.id === initialPage.partId;
   const itemCollection = collections.find(({ id }) => id === source.itemsOf);
   const fixed = fixedAddress(initialPage.document.role, isHome);
+  // What it is published at while the field is empty.
+  const ownSlug = slugFromName(itemCollection?.slug ?? name);
+  const path = `${slug || ownSlug}${source.itemsOf ? '/item' : ''}`;
 
   return (
     <>
@@ -72,10 +76,7 @@ export function PageDetails() {
                       form={formId}
                       id={`${formId}-slug`}
                       value={field.state.value}
-                      placeholder={
-                        initialPage.slug ??
-                        slugFromName(itemCollection?.slug ?? name)
-                      }
+                      placeholder={ownSlug}
                       onChange={(event) =>
                         field.handleChange(event.target.value)
                       }
@@ -108,7 +109,7 @@ export function PageDetails() {
           Published with the next save and publish.
         </p>
       </section>
-      <PageSettings isHome={isHome} />
+      <PageSettings isHome={isHome} path={isHome ? '' : path} />
       <PageControls pageId={initialPage.id} />
     </>
   );
