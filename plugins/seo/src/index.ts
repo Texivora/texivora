@@ -76,6 +76,7 @@ export const seo = definePlugin({
       needs: own.saveSite,
       title: 'SEO',
       summary: 'Title, icon and share image',
+      icon: 'search',
       view: own.siteScreen,
     }),
     editor.pageSettings.add({

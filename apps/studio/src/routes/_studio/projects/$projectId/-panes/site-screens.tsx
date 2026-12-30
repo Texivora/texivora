@@ -2,7 +2,7 @@ import {
   SiteScreen,
   SiteScreenSkeleton,
 } from '../../-components/publish/site-screen';
-import { SiteTabs } from '../../-components/publish/site-tabs';
+import { SiteTitle } from '../../-components/publish/site-title';
 import {
   defineResourceLayout,
   errorState,
@@ -33,6 +33,6 @@ export const SiteScreensPane = createResourceLayout({
   hostedBy: 'projects',
   resource: 'siteScreens',
   name: 'SiteScreensPane',
-  title: <SiteTabs />,
+  title: <SiteTitle />,
   subject: 'this screen',
 });

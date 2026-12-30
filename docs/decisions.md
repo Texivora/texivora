@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — What a project has besides its pages is in one menu
+
+- **The sidebar keeps what people work on: pages, components and data.** Theme, Assets, Plugins and the screens of a site are in the menu beside the project's name, which leaves room for long lists of pages.
+- **Releases, Domains, Redirects and SEO each have an entry and a tab of their own.** They were tabs inside the screen Releases, where nobody looked for SEO.
+- **The menu is a part of the Sidebar plugin.** Other plugins still add their entries to it, and a screen of a site brings its own icon.
+
 ## 2026-12-30 — One row for everything that someone can change
 
 - **Settings, SEO, Fonts, roles and the right sidebar use the same action row.** Each had its own, so spacing, text sizes and the place of buttons differed.
@@ -169,7 +175,7 @@ A site needs an icon, a share image and a say in whether search engines list it.
 - **The project's name and description still count** where the plugin has nothing. Deleting its folder leaves every site as it was before.
 - **An image that a plugin shows for a site can't be deleted,** by a person or an agent, until another one is chosen. The message names the plugin.
 - **The address of the share image is made complete when a page is asked for.** Links need the whole address, and one site can have several.
-- **A plugin adds a screen to a site through the Workspace plugin.** Its placeholder `siteScreens` puts the screen beside Releases, Domains and Redirects, only for people who can do what the screen needs.
+- **A plugin adds a screen to a site through the Workspace plugin.** Its placeholder `siteScreens` puts the screen in the menu of the project, with Releases, Domains and Redirects, only for people who can do what the screen needs.
 - **Titles and descriptions of pages stayed in the kernel at first.** They moved to the plugin in the next pull request, as described above.
 
 ## 2026-12-29 — A page or an element can be hidden from a role

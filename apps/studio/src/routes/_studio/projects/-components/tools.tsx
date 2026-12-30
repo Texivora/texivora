@@ -20,7 +20,7 @@ import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
 
 const studioRoute = getRouteApi('/_studio');
-const Groups = componentsOf(sidebar);
+const Entries = componentsOf(sidebar);
 
 export function ProjectTools({
   project,
@@ -37,11 +37,7 @@ export function ProjectTools({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const query = explorer?.[project.id] ?? '';
-  const place = {
-    projectId: project.id,
-    location: pathname,
-    search: query.trim(),
-  };
+  const place = { projectId: project.id, location: pathname };
 
   return (
     <ExplorerProjectContext value={project.id}>
@@ -55,6 +51,14 @@ export function ProjectTools({
               className='size-7'
             />
             <SidebarTitle content={project.name} />
+            {hasEntries && (
+              <Entries.resources
+                {...place}
+                apps={project.parts
+                  .filter(({ kind }) => isAppPart(kind))
+                  .map(({ id, name }) => ({ id, name }))}
+              />
+            )}
           </SidebarHeader>
           <SidebarSearch
             label='Search project explorer'
@@ -92,10 +96,11 @@ export function ProjectTools({
               {(part) => (
                 <>
                   {hasEntries && part.kind === 'backend' && (
-                    <Groups.backendGroups {...place} backendId={part.id} />
-                  )}
-                  {hasEntries && isAppPart(part.kind) && (
-                    <Groups.appEntries {...place} appId={part.id} />
+                    <Entries.backendGroups
+                      {...place}
+                      search={query.trim()}
+                      backendId={part.id}
+                    />
                   )}
                   {canEditPages && isAppPart(part.kind) && (
                     <AppResources
@@ -107,7 +112,6 @@ export function ProjectTools({
                 </>
               )}
             </PartTree>
-            {hasEntries && <Groups.projectGroups {...place} />}
           </SidebarContent>
           {canManage && !preview && (
             <SidebarFooter>

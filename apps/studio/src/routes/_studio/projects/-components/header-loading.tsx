@@ -22,7 +22,7 @@ import { DraftActionsLoading } from './drafts/actions-loading';
 import { CanvasViews } from './editor/canvas-views';
 import { ProjectPaneActions, ProjectPaneBar, ProjectPaneTitle } from './pane';
 import { PluginScreenHeaderLoading, usePluginScreen } from './plugin-screen';
-import { SiteTabs } from './publish/site-tabs';
+import { SiteTitle } from './publish/site-title';
 
 /*
  * The project bar while its screen loads. What it always has is there from the
@@ -49,7 +49,7 @@ function HeadingLoading() {
 function PageTitle() {
   switch (useProjectScreen()) {
     case 'app':
-      return <SiteTabs />;
+      return <SiteTitle />;
     case 'plugins':
       return <span className='sr-only'>Plugins</span>;
     default:

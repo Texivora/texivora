@@ -24,15 +24,7 @@ type Entry = { id: string; value: { label: string } };
 
 const onlyUpAndDown: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-function Draggable({
-  id,
-  isFixed,
-  children,
-}: {
-  id: string;
-  isFixed: boolean;
-  children: ReactNode;
-}) {
+function Draggable({ id, children }: { id: string; children: ReactNode }) {
   const {
     setNodeRef,
     listeners,
@@ -40,7 +32,7 @@ function Draggable({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id, disabled: isFixed });
+  } = useSortable({ id });
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the link inside is what someone uses.
@@ -50,14 +42,7 @@ function Draggable({
       // What someone moves is a link that another plugin draws, so a screen
       // reader hears there how to do it.
       onFocus={({ target }) => {
-        if (isFixed) {
-          target.removeAttribute('aria-describedby');
-        } else {
-          target.setAttribute(
-            'aria-describedby',
-            attributes['aria-describedby'],
-          );
-        }
+        target.setAttribute('aria-describedby', attributes['aria-describedby']);
       }}
       // A browser drags the address of a link otherwise.
       onDragStart={(event) => event.preventDefault()}
@@ -83,13 +68,10 @@ function Draggable({
 export function Entries<Listed extends Entry>({
   placeholder,
   entries,
-  isFixed,
   children,
 }: {
   placeholder: string;
   entries: readonly Listed[];
-  /** While some are left out, there is no telling where one would go. */
-  isFixed: boolean;
   children: (entry: Listed) => ReactNode;
 }) {
   const dndId = useId();
@@ -158,7 +140,7 @@ export function Entries<Listed extends Entry>({
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {arranged.map((entry) => (
-          <Draggable key={entry.id} id={entry.id} isFixed={isFixed}>
+          <Draggable key={entry.id} id={entry.id}>
             {children(entry)}
           </Draggable>
         ))}

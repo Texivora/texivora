@@ -218,12 +218,19 @@ export async function showProjectTools(page: Page) {
   }).toPass();
 }
 
-/** What the sidebar of a project leads to, such as Theme. */
+/** What the menu beside a project's name leads to, such as Theme. */
 export async function projectResource(page: Page, name: string) {
   await showProjectTools(page);
+  const button = page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('button', { name: 'Project resources', exact: true });
+
+  if ((await button.getAttribute('aria-expanded')) !== 'true') {
+    await button.click();
+  }
 
   return page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('dialog', { name: 'Project resources', exact: true })
     .getByRole('link', { name, exact: true });
 }
 

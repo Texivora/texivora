@@ -1027,6 +1027,12 @@ importers:
       '@texivora/sidebar-ui-plugin':
         specifier: workspace:*
         version: link:../ui/sidebar
+      '@texivora/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      lucide-react:
+        specifier: ^1.84.0
+        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1326,6 +1332,9 @@ importers:
 
   plugins/workspace:
     dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/base
       '@texivora/plugin-sdk':
         specifier: 0.23.0
         version: 0.23.0

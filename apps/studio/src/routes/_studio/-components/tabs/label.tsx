@@ -199,11 +199,14 @@ function getMetaData(options: {
     }
 
     case 'site': {
+      const screen = siteScreens.find(
+        ({ key }) => key === resource.screen,
+      )?.value;
+
       return {
-        title: siteScreens.find(({ key }) => key === resource.screen)?.value
-          .title,
+        title: screen?.title,
         description: `Site of ${appDescription}`,
-        icon: <Globe className='size-3.5 shrink-0' />,
+        icon: <Icon name={screen?.icon ?? 'globe'} css={{ root: iconSize }} />,
       };
     }
 

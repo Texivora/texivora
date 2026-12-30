@@ -1,6 +1,5 @@
 import { DomainsView } from '../../-components/domains/domains-view';
 import { DomainsSkeleton } from '../../-components/domains/skeleton';
-import { SiteTabs } from '../../-components/publish/site-tabs';
 import {
   defineResourceLayout,
   errorState,
@@ -31,6 +30,6 @@ export const DomainsPane = createResourceLayout({
   hostedBy: 'projects',
   resource: 'domains',
   name: 'DomainsPane',
-  title: <SiteTabs />,
+  title: 'Domains',
   subject: 'domains',
 });

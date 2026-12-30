@@ -1,3 +1,4 @@
+import { iconName } from '@texivora/base-ui-plugin';
 import { definePlugin, view } from '@texivora/plugin-sdk';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
@@ -75,8 +76,8 @@ export const workspace = definePlugin({
       }),
     },
     /**
-     * A screen beside the releases of a site. With `needs`, only people who
-     * can do that get it.
+     * A screen of a site, such as its releases, which are the core's. With
+     * `needs`, only people who can do that get it.
      */
     siteScreens: {
       label: 'Screens of a site',
@@ -84,6 +85,7 @@ export const workspace = definePlugin({
         title: z.string().trim().min(1).max(30),
         /** What it is for, in a few words. */
         summary: z.string().trim().min(1).max(60),
+        icon: iconName,
         view: view(siteScreenProps),
       }),
     },
