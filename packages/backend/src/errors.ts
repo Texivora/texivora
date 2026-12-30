@@ -15,6 +15,7 @@ import type {
   DraftImageError,
   ElementLimitedError,
   FieldCollectionMissingError,
+  HiddenContentError,
   IconMissingError,
   ImageMissingError,
   InvalidPageLinkError,
@@ -141,6 +142,7 @@ export type BackendError =
   | PayloadTooLargeError
   | PluginInUseError
   | ElementLimitedError
+  | HiddenContentError
   | PluginRefusedError
   | RevisionConflictError
   | ScreenshotError

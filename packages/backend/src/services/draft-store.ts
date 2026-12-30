@@ -31,6 +31,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import {
   type Drafted,
@@ -40,6 +41,7 @@ import {
   openAppDrafts,
 } from './draft-records';
 import { Execution } from './execution';
+import { readHidden, seesPage } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 
@@ -224,6 +226,7 @@ const makeDraftStore = Effect.gen(function* () {
   const { db, query, commit } = yield* Database;
   const applications = yield* Applications;
   const execution = yield* Execution;
+  const checkpoint = yield* Checkpoint;
 
   /**
    * Who asks, for a project they design in. Which drafts they can open there
@@ -266,12 +269,16 @@ const makeDraftStore = Effect.gen(function* () {
       : Effect.void,
   );
 
+  const hiddenFor = (projectId: string) =>
+    readHidden(projectId).pipe(Effect.provideService(Checkpoint, checkpoint));
+
   /** What a draft holds, without the documents themselves. */
   const readDraft = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
   ) {
     const actor = yield* Actor;
+    const hidden = yield* hiddenFor(projectId);
     const changes = yield* query(() =>
       db
         .select({
@@ -292,7 +299,14 @@ const makeDraftStore = Effect.gen(function* () {
         })
         .from(draftChanges)
         .innerJoin(drafts, eq(drafts.id, draftChanges.draftId))
-        .where(and(eq(drafts.id, draftId), openAppDrafts(actor.id, projectId)))
+        .where(
+          and(
+            eq(drafts.id, draftId),
+            openAppDrafts(actor.id, projectId),
+            // A page can be hidden from someone after it was drafted.
+            seesPage(hidden, sql`${draftChanges.resourceId}`),
+          ),
+        )
         .orderBy(asc(sql`${draftChanges}.rowid`)),
     );
     const app = changes.find(({ kind }) => kind === 'app' || kind === 'edits');
@@ -337,8 +351,10 @@ const makeDraftStore = Effect.gen(function* () {
           id: draftChanges.resourceId,
           revision: draftChanges.revision,
           document: draftChanges.document,
+          projectId: drafts.applicationId,
         })
         .from(draftChanges)
+        .innerJoin(drafts, eq(drafts.id, draftChanges.draftId))
         .where(
           and(
             eq(draftChanges.draftId, draftId),
@@ -346,7 +362,7 @@ const makeDraftStore = Effect.gen(function* () {
             resourceId ? eq(draftChanges.resourceId, resourceId) : undefined,
           ),
         )
-        .orderBy(asc(sql`rowid`)),
+        .orderBy(asc(sql`${draftChanges}.rowid`)),
     );
   }
 
@@ -355,8 +371,16 @@ const makeDraftStore = Effect.gen(function* () {
     pageId?: string,
   ) {
     const rows = yield* readDocuments(draftId, ['page'], pageId);
+    const [first] = rows;
 
-    return yield* Effect.forEach(rows, ({ id, revision, document }) =>
+    if (!first) {
+      return [];
+    }
+
+    const { pages: hidden } = yield* hiddenFor(first.projectId);
+    const seen = rows.filter(({ id }) => !hidden.includes(id));
+
+    return yield* Effect.forEach(seen, ({ id, revision, document }) =>
       parseInput(pageChange, JSON.parse(document)).pipe(
         Effect.map((page): DraftPage => ({ ...page, id, revision })),
       ),
@@ -558,7 +582,7 @@ const makeDraftStore = Effect.gen(function* () {
             })
             .from(draftChanges)
             .where(using)
-            .orderBy(asc(sql`rowid`)),
+            .orderBy(asc(sql`${draftChanges}.rowid`)),
         );
 
         if (users.length > 0) {

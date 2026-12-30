@@ -9,11 +9,13 @@ import {
   type PageDocument,
   type ProjectAction,
   pageDocument,
+  withoutHidden,
 } from '@texivora/kernel';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
+import { hiddenBy } from './hidden-content';
 import { parseInput } from './input';
 import { savedComponents } from './saved-components';
 
@@ -93,9 +95,8 @@ const makeElementLimits = Effect.gen(function* () {
       components?: (saved: readonly Component[]) => readonly Component[];
     },
   ) {
-    const limits = (yield* checkpoint.limits(projectId)).filter(({ action }) =>
-      editing.includes(action),
-    );
+    const every = yield* checkpoint.limits(projectId);
+    const limits = every.filter(({ action }) => editing.includes(action));
 
     if (limits.length === 0) {
       return;
@@ -138,8 +139,22 @@ const makeElementLimits = Effect.gen(function* () {
     ].find((node) => node !== undefined);
 
     if (broken) {
+      const hidden = hiddenBy(every);
+      const isSeen = !pages.some(
+        ({ id, document }) =>
+          document.nodes.includes(broken) &&
+          (hidden.pages.includes(id) ||
+            !withoutHidden(document, hidden.elementsOf(id)).nodes.includes(
+              broken,
+            )),
+      );
+
       return yield* Effect.fail(
-        new ElementLimitedError({ name: broken.name ?? broken.type }),
+        new ElementLimitedError({
+          name: isSeen
+            ? (broken.name ?? broken.type)
+            : 'something you can’t see',
+        }),
       );
     }
   });

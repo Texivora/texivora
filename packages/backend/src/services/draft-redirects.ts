@@ -15,6 +15,7 @@ import {
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { withChanges } from './draft-pages';
 import {
@@ -108,6 +109,10 @@ export function requireRedirects(
 /** The redirects a draft gives a new app, or changes for one that is there. */
 const makeDraftRedirects = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const { db, query } = database;
   const store = yield* DraftStore;
 
@@ -167,9 +172,7 @@ const makeDraftRedirects = Effect.gen(function* () {
   ) {
     const pages = yield* store.readPages(id);
     const saved = edits
-      ? yield* appPages(projectId, app.id).pipe(
-          Effect.provideService(Database, database),
-        )
+      ? yield* appPages(projectId, app.id).pipe(Effect.provide(reads))
       : [];
 
     return withChanges(saved, pages, removed).map(({ slug }) => slug);

@@ -27,6 +27,7 @@ import {
   partName,
   usedPluginActions,
   variableReaches,
+  withoutHidden,
 } from '@texivora/kernel';
 import { and, asc, desc, eq, notInArray, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -34,6 +35,7 @@ import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { componentVersion, joinedComponents } from './draft-components';
 import { type AcceptedContents, DraftData } from './draft-data';
@@ -64,6 +66,7 @@ import {
   roomInDraft,
 } from './draft-store';
 import { DrawnSites, homeOf } from './drawn-sites';
+import { readHidden, seesPage, wholePage } from './hidden-content';
 import { Icons } from './icons';
 import { parseInput } from './input';
 import { Pages } from './pages';
@@ -210,6 +213,7 @@ function linkedIds({ nodes }: Pick<PageDocument, 'nodes'>) {
  */
 const makeAppDrafts = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
   const { db, query, commit } = database;
   const store = yield* DraftStore;
   const { scope, readDraft, readPages, readDrafted, retried } = store;
@@ -381,7 +385,7 @@ const makeAppDrafts = Effect.gen(function* () {
       return pages;
     }
 
-    const saved = yield* pagesService.listPages(projectId, app.id).pipe(
+    const saved = yield* pagesService.listLinkable(projectId, app.id).pipe(
       Effect.catchIf(
         (error) => error instanceof AccessDeniedError,
         () => Effect.fail(new AppDraftError({ reason: 'app' })),
@@ -389,19 +393,22 @@ const makeAppDrafts = Effect.gen(function* () {
     );
 
     return [
-      ...withoutRemoved(saved, removed).filter(({ slug }) => !pageRoleOf(slug)),
+      ...withoutRemoved(saved, removed),
       ...pages.filter(({ isNew }) => isNew),
     ];
   });
 
-  /** A page the draft does not change yet, as the app has it now. */
+  const hiddenFor = (projectId: string) =>
+    readHidden(projectId).pipe(Effect.provideService(Checkpoint, checkpoint));
+
+  /** A page the draft does not change yet, all of it as the app has it now. */
   const savedPage = Effect.fnUntraced(function* (
     projectId: string,
     { app, edits }: Draft,
     pageId: string,
   ) {
     const page = edits
-      ? yield* pagesService.getPage(projectId, app.id, pageId).pipe(
+      ? yield* pagesService.readWhole(projectId, app.id, pageId).pipe(
           Effect.catchIf(
             (error) => error instanceof AccessDeniedError,
             () => Effect.succeed(undefined),
@@ -430,6 +437,7 @@ const makeAppDrafts = Effect.gen(function* () {
   /** The person's open drafts in the project, the newest first. */
   const listDrafts = Effect.fnUntraced(function* (projectId: string) {
     const { actor } = yield* scope(projectId);
+    const hidden = yield* hiddenFor(projectId);
     const rows = yield* query(() =>
       db
         .select({
@@ -450,7 +458,12 @@ const makeAppDrafts = Effect.gen(function* () {
         })
         .from(drafts)
         .innerJoin(draftChanges, eq(draftChanges.draftId, drafts.id))
-        .where(openAppDrafts(actor.id, projectId))
+        .where(
+          and(
+            openAppDrafts(actor.id, projectId),
+            seesPage(hidden, sql`${draftChanges.resourceId}`),
+          ),
+        )
         .orderBy(
           desc(drafts.createdAt),
           desc(sql`${drafts}.rowid`),
@@ -624,7 +637,15 @@ const makeAppDrafts = Effect.gen(function* () {
         }
 
         const saved = drafted ?? (yield* savedPage(projectId, draft, pageId));
-        const page = yield* changedPage(saved, input);
+        const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
+        const seen = yield* changedPage(
+          { ...saved, document: withoutHidden(saved.document, hidden) },
+          input,
+        );
+        const page = {
+          ...seen,
+          document: yield* wholePage(saved.document, seen.document, hidden),
+        };
         yield* checkPages(
           projectId,
           app.id,
@@ -642,7 +663,7 @@ const makeAppDrafts = Effect.gen(function* () {
             sql`${roomInDraft(draftId, 'page', maximumPages)} AND ${slugFree(draftId, pageId, page.slug)}`,
           );
 
-          return { ...page, revision: 1 };
+          return { ...seen, revision: 1 };
         }
 
         const revision = yield* store.updateChange(
@@ -654,7 +675,7 @@ const makeAppDrafts = Effect.gen(function* () {
           slugFree(draftId, pageId, page.slug),
         );
 
-        return { ...page, revision };
+        return { ...seen, revision };
       }),
     );
   });
@@ -908,10 +929,15 @@ const makeAppDrafts = Effect.gen(function* () {
     yield* scope(projectId);
     const draft = yield* readDraft(projectId, draftId);
     yield* requireKept(draft, pageId);
-    const [page] = yield* readPages(draftId, pageId);
+    const [drafted] = yield* readPages(draftId, pageId);
+    const page = drafted ?? (yield* savedPage(projectId, draft, pageId));
 
     return {
-      ...(page ?? (yield* savedPage(projectId, draft, pageId))),
+      ...page,
+      document: withoutHidden(
+        page.document,
+        (yield* hiddenFor(projectId)).elementsOf(pageId),
+      ),
       partId: draft.app.id,
       drafted: yield* readDrafted(draftId, draft.app.id),
     };

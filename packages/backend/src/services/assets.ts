@@ -15,6 +15,7 @@ import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { openDrafts } from './draft-records';
 import { Execution } from './execution';
@@ -54,6 +55,10 @@ function activeAsset(projectId: string, assetId: string) {
 
 const makeAssets = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const applications = yield* Applications;
   const storage = yield* Storage;
   const execution = yield* Execution;
@@ -102,7 +107,7 @@ const makeAssets = Effect.gen(function* () {
       projectId,
       // Copies show the images of their components' designs too.
       sql`(${mentions(assetId ?? '"assetId"')} OR ${mentions('"type":"component"')})`,
-    ).pipe(Effect.provideService(Database, database));
+    ).pipe(Effect.provide(reads));
     const saved = yield* savedComponents(projectId).pipe(
       Effect.provideService(Database, database),
     );
@@ -149,11 +154,11 @@ const makeAssets = Effect.gen(function* () {
       pageImages(projectId),
     ]);
 
-    // Each image with the saved pages that show it.
+    // Each image with the saved pages that show it, as far as they see those.
     return assets.map((asset) => ({
       ...asset,
-      usedOn: pages.flatMap(({ assetIds, ...page }) =>
-        assetIds.includes(asset.id) ? [page] : [],
+      usedOn: pages.flatMap(({ assetIds, hidden, ...page }) =>
+        !hidden && assetIds.includes(asset.id) ? [page] : [],
       ),
     }));
   });

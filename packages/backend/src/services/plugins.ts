@@ -18,7 +18,7 @@ import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { installingPlugin } from './agent-access';
 import { Applications } from './applications';
-import { advanceRules, decides } from './checkpoint';
+import { advanceRules, Checkpoint, decides } from './checkpoint';
 import { Database } from './database';
 import { elementActionsOf } from './element-actions';
 import { Execution } from './execution';
@@ -48,6 +48,10 @@ function pluginInUse(projectId: string | SQL, pluginId: string) {
 
 const makePlugins = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const applications = yield* Applications;
   const execution = yield* Execution;
   const workspacePlugins = yield* WorkspacePlugins;
@@ -321,32 +325,31 @@ const makePlugins = Effect.gen(function* () {
   });
 
   /** The saved pages and components that use a plugin in their own design. */
-  const usesOf = Effect.fnUntraced(
-    function* (projectId: string, pluginId: string) {
-      function uses(document: Pick<PageDocument, 'nodes'>) {
-        return (
-          pageIcons(document).some((icon) => icon.pack === pluginId) ||
-          document.nodes
-            .flatMap(nodeActions)
-            .some(
-              (action) =>
-                action.type === 'plugin' && action.plugin === pluginId,
-            )
-        );
-      }
+  const usesOf = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+  ) {
+    function uses(document: Pick<PageDocument, 'nodes'>) {
+      return (
+        pageIcons(document).some((icon) => icon.pack === pluginId) ||
+        document.nodes
+          .flatMap(nodeActions)
+          .some(
+            (action) => action.type === 'plugin' && action.plugin === pluginId,
+          )
+      );
+    }
 
-      const pages = yield* savedPages(projectId, mentions(pluginId));
-      const saved = yield* savedComponents(projectId);
+    const pages = yield* savedPages(projectId, mentions(pluginId));
+    const saved = yield* savedComponents(projectId);
 
-      return {
-        pages: pageNames(pages.filter(({ document }) => uses(document))),
-        components: saved.components.components
-          .filter(({ design }) => uses(design))
-          .map(({ name }) => name),
-      };
-    },
-    Effect.provideService(Database, database),
-  );
+    return {
+      pages: pageNames(pages.filter(({ document }) => uses(document))),
+      components: saved.components.components
+        .filter(({ design }) => uses(design))
+        .map(({ name }) => name),
+    };
+  }, Effect.provide(reads));
 
   /**
    * Removes a plugin from the project, unless it is still used. Its

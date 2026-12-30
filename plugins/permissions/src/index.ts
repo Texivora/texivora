@@ -40,6 +40,19 @@ const elementProps = {
   projectId: z.string(),
   target: z.array(z.string()),
   action: actionName,
+  viewAction: actionName.nullable(),
+};
+const pageProps = {
+  projectId: z.string(),
+  pageId: z.string(),
+  viewAction: actionName,
+};
+const elementControlProps = {
+  ...elementProps,
+  parts: z.array(z.strictObject({ name: z.string(), label: z.string() })),
+  onBeforeChange: z.custom<() => Promise<void>>(
+    (value) => typeof value === 'function',
+  ),
 };
 const workspaceProps = { workspaceId: z.string() };
 const roleProps = { ...workspaceProps, role: roleId };
@@ -51,13 +64,13 @@ export const permissions = definePlugin({
   author: 'Texivora',
   about: {
     description:
-      'Gives people roles, and lets the owner of a workspace make more of them and lock elements.',
+      'Gives people roles, and lets the owner of a workspace make more of them, lock elements and hide pages and elements.',
   },
   uses: { core, workspace, editor },
   queries: {
     roles: { label: 'See roles', output: z.array(role) },
     /** Those of the project that it runs for. */
-    rules: { label: 'See what is locked', output: z.array(rule) },
+    rules: { label: 'See what is locked and hidden', output: z.array(rule) },
     access: {
       label: 'See what someone can do',
       input: checkedPerson,
@@ -77,8 +90,11 @@ export const permissions = definePlugin({
       input: z.strictObject({ id: roleId }),
     },
     /** In place of the one about the same, if there is one. */
-    saveRule: { label: 'Lock things', input: rule },
-    deleteRule: { label: 'Unlock things', input: rule.omit({ parts: true }) },
+    saveRule: { label: 'Lock and hide things', input: rule },
+    deleteRule: {
+      label: 'Unlock and show things',
+      input: rule.omit({ parts: true }),
+    },
   },
   components: {
     rolesScreen: { props: workspaceProps },
@@ -96,16 +112,12 @@ export const permissions = definePlugin({
     },
     roleName: { props: roleProps },
     roleSummary: { props: roleProps },
-    elementLock: {
-      props: {
-        ...elementProps,
-        parts: z.array(z.strictObject({ name: z.string(), label: z.string() })),
-        onBeforeChange: z.custom<() => Promise<void>>(
-          (value) => typeof value === 'function',
-        ),
-      },
-    },
-    elementMark: { props: elementProps },
+    elementLock: { props: elementControlProps },
+    lockMark: { props: elementProps },
+    elementAccess: { props: elementControlProps },
+    accessMark: { props: elementProps },
+    pageAccess: { props: pageProps },
+    pageMark: { props: pageProps },
   },
   contributes: ({ core, workspace, editor }, own) => [
     core.checkpoint.add({ key: 'roles', decides: own.access }),
@@ -123,6 +135,10 @@ export const permissions = definePlugin({
       summary: own.roleSummary,
     }),
     editor.elementControls.add({ key: 'lock', view: own.elementLock }),
-    editor.layerMarks.add({ key: 'lock', view: own.elementMark }),
+    editor.elementControls.add({ key: 'access', view: own.elementAccess }),
+    editor.layerMarks.add({ key: 'lock', view: own.lockMark }),
+    editor.layerMarks.add({ key: 'access', view: own.accessMark }),
+    editor.pageControls.add({ key: 'access', view: own.pageAccess }),
+    editor.pageMarks.add({ key: 'access', view: own.pageMark }),
   ],
 });

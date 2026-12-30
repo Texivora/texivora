@@ -9,7 +9,7 @@ import {
   waitForHydration,
 } from './helpers';
 
-test('an owner locks an element, and a designer can change the rest', async ({
+test('an owner locks one element and hides another from designers', async ({
   page,
   browser,
 }) => {
@@ -27,6 +27,7 @@ test('an owner locks an element, and a designer can change the rest', async ({
   for (const [name, y] of [
     ['Hero', 60],
     ['Footer', 240],
+    ['Prices', 420],
   ] as const) {
     await placeElement(page, 'Text', 60, y);
     await inspector.getByLabel('Layer name').fill(name);
@@ -35,6 +36,15 @@ test('an owner locks an element, and a designer can change the rest', async ({
 
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
+  await inspector.getByRole('button', { name: 'Choose who sees this' }).click();
+  await page.getByRole('checkbox', { name: 'Designer', exact: true }).click();
+  await expect(
+    page
+      .getByRole('treeitem', { name: 'Prices' })
+      .getByLabel('Hidden from a role'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
   await inspector.getByRole('button', { name: 'Lock element' }).click();
   await page.getByRole('checkbox', { name: 'Everything', exact: true }).click();
   await expect(
@@ -69,6 +79,8 @@ test('an owner locks an element, and a designer can change the rest', async ({
 
   const layers = designer.getByRole('tree', { name: 'Page layers' });
   const footer = layers.getByRole('treeitem', { name: 'Footer' });
+  await expect(footer).toBeVisible();
+  await expect(layers.getByRole('treeitem', { name: 'Prices' })).toHaveCount(0);
   await footer.getByRole('button', { name: 'Footer', exact: true }).click();
   await designer.keyboard.press('Delete');
   await expect(
@@ -87,5 +99,11 @@ test('an owner locks an element, and a designer can change the rest', async ({
   await waitForHydration(designer);
   await expect(footer).toBeVisible();
   await expect(layers.getByRole('treeitem', { name: 'Hero' })).toHaveCount(0);
+
+  // What the designer can't see is still there after they saved.
+  await page.goto(pageUrl);
+  await waitForHydration(page);
+  await expect(page.getByRole('treeitem', { name: 'Prices' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Hero' })).toHaveCount(0);
   await context.close();
 });

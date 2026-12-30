@@ -23,6 +23,12 @@ import { Actor } from './actor';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import {
+  type HiddenContent,
+  hiddenBy,
+  seesPage,
+  withoutHiding,
+} from './hidden-content';
 import { includedActions } from './included-actions';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
@@ -42,42 +48,46 @@ type PresentedPart = {
 
 const builder = new QueryBuilder();
 
-// The first page Pages lists for an app, so opening a project needs no list
-// of its pages first.
-const firstPage = builder
-  .select({ id: projectPages.id })
-  .from(projectPages)
-  .where(
-    and(
-      eq(projectPages.applicationId, projectParts.applicationId),
-      eq(projectPages.partId, projectParts.id),
-      isNull(projectPages.deletedAt),
-    ),
-  )
-  .orderBy(...listedPageOrder)
-  .limit(1);
+/**
+ * A project's parts as JSON, oldest first, read alongside the project. Each app
+ * has the first page that Pages lists for the person, so opening a project needs
+ * no list of its pages first.
+ */
+function partsJson(hidden: HiddenContent) {
+  const firstPage = builder
+    .select({ id: projectPages.id })
+    .from(projectPages)
+    .where(
+      and(
+        eq(projectPages.applicationId, projectParts.applicationId),
+        eq(projectPages.partId, projectParts.id),
+        isNull(projectPages.deletedAt),
+        seesPage(hidden, sql`${projectPages.id}`),
+      ),
+    )
+    .orderBy(...listedPageOrder)
+    .limit(1);
+  const listedParts = builder
+    .select({
+      id: projectParts.id,
+      kind: projectParts.kind,
+      name: projectParts.name,
+      revision: projectParts.revision,
+      archivedAt: projectParts.archivedAt,
+      firstPageId: sql<string | null>`(${firstPage})`.as('first_page_id'),
+    })
+    .from(projectParts)
+    .where(eq(projectParts.applicationId, applications.id))
+    .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
+    .as('parts');
 
-const listedParts = builder
-  .select({
-    id: projectParts.id,
-    kind: projectParts.kind,
-    name: projectParts.name,
-    revision: projectParts.revision,
-    archivedAt: projectParts.archivedAt,
-    firstPageId: sql<string | null>`(${firstPage})`.as('first_page_id'),
-  })
-  .from(projectParts)
-  .where(eq(projectParts.applicationId, applications.id))
-  .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
-  .as('parts');
-
-// A project's parts as JSON, oldest first, read alongside the project.
-// Drizzle has no helpers for SQLite's JSON functions.
-const partsJson = sql<string>`(${builder
-  .select({
-    parts: sql`json_group_array(json_object('id', ${listedParts.id}, 'kind', ${listedParts.kind}, 'name', ${listedParts.name}, 'revision', ${listedParts.revision}, 'archived', json(iif(${isNull(listedParts.archivedAt)}, 'false', 'true')), 'firstPageId', ${listedParts.firstPageId}))`,
-  })
-  .from(listedParts)})`;
+  // Drizzle has no helpers for SQLite's JSON functions.
+  return sql<string>`(${builder
+    .select({
+      parts: sql`json_group_array(json_object('id', ${listedParts.id}, 'kind', ${listedParts.kind}, 'name', ${listedParts.name}, 'revision', ${listedParts.revision}, 'archived', json(iif(${isNull(listedParts.archivedAt)}, 'false', 'true')), 'firstPageId', ${listedParts.firstPageId}))`,
+    })
+    .from(listedParts)})`;
+}
 
 const everyAction = includedActions.map(({ name }) => name);
 
@@ -137,11 +147,11 @@ const makeApplications = Effect.gen(function* () {
     return application;
   });
 
-  /** What the person can't do to one thing in the project. */
+  /** What the person can't do to one thing in the project that they see. */
   const listLimits = Effect.fnUntraced(function* (projectId: string) {
     yield* checkpoint.require(projectId, 'workspace.viewProject');
 
-    return yield* checkpoint.limits(projectId);
+    return withoutHiding(yield* checkpoint.limits(projectId));
   });
 
   const listApplications = Effect.fnUntraced(function* () {
@@ -151,7 +161,9 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: partsJson,
+          parts: partsJson(
+            hiddenBy([...access.values()].flatMap(({ limits }) => limits)),
+          ),
           workspaceLinkTarget: workspaces.linkTarget,
         })
         .from(applications)
@@ -198,7 +210,7 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: partsJson,
+          parts: partsJson(hiddenBy([])),
           workspaceLinkTarget: workspaces.linkTarget,
         })
         .from(applications)

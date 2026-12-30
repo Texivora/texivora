@@ -24,12 +24,15 @@ import { parseWebAddress } from '../website/address';
 import { readWebsiteTheme } from '../website/read';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import { readHidden } from './hidden-content';
 import { underHourlyLimit } from './hourly-limit';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { savedComponents } from './saved-components';
+import { shownPageName } from './saved-pages';
 
 /** How many websites can be read in an hour, in all workspaces of an owner. */
 const websitesPerHour = 30;
@@ -42,6 +45,7 @@ function tokenIds(theme: ProjectTheme) {
 
 const makeThemes = Effect.gen(function* () {
   const database = yield* Database;
+  const checkpoint = yield* Checkpoint;
   const applicationsService = yield* Applications;
   const execution = yield* Execution;
   const { db } = database;
@@ -87,10 +91,14 @@ const makeThemes = Effect.gen(function* () {
 
   // The tokens each saved page of the project uses, in any of its apps.
   const usedTokens = Effect.fnUntraced(function* (projectId: string) {
+    const hidden = yield* readHidden(projectId).pipe(
+      Effect.provideService(Checkpoint, checkpoint),
+    );
     const rows = yield* database.query(() =>
       db
         .select({
           name: projectPages.name,
+          id: projectPages.id,
           app: projectParts.name,
           partId: projectPages.partId,
           document: pageRevisions.document,
@@ -127,10 +135,17 @@ const makeThemes = Effect.gen(function* () {
     // Copies use the tokens of their components' designs, and a design
     // uses its own even before it is placed.
     return [
-      ...rows.map((row, index) => ({
-        name: apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
-        tokens: tokenUses(expandCopies(documents[index]!, components)),
-      })),
+      ...rows.map(({ id, name, app }, index) => {
+        const shown = shownPageName({
+          name,
+          hidden: hidden.pages.includes(id),
+        });
+
+        return {
+          name: apps.size > 1 && app ? `${app} / ${shown}` : shown,
+          tokens: tokenUses(expandCopies(documents[index]!, components)),
+        };
+      }),
       ...components.map((item) => ({
         name: `${item.name} component`,
         tokens: tokenUses(item.design),

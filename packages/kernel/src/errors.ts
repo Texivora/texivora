@@ -536,6 +536,17 @@ export class ElementLimitedError extends createPlatformError({
       `The owner of this workspace locked “${name}”, and this would change it.`,
   ) {}
 
+/** A page can't be saved without what someone can't see of it. */
+export class HiddenContentError extends createPlatformError({
+  code: 'hidden_content',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'Something that you can’t see is inside what you deleted or replaced, so that has to stay. Undo it to save the page.',
+  ) {}
+
 /** A plugin refused something, and says why to who asked for it. */
 export class PluginRefusedError extends createPlatformError({
   code: 'plugin_refused',

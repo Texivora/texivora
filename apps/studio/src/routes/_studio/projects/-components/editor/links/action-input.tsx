@@ -70,6 +70,10 @@ export function ActionInput({
   });
   // Nobody goes to a Not found or Error page on purpose.
   const linkable = pages.data?.filter((page) => !pageRoleOf(page.slug));
+  // Nothing for a page that was deleted, or that you can't see.
+  const target = linkable?.find(
+    ({ id }) => action?.type === 'navigate' && id === action.pageId,
+  );
   const { actions: pluginActions = [] } = usePluginActions();
   const { pluginAction, isMissing } = usePluginAction(action);
   const [type, setType] = useState(() => typeOf(action, required));
@@ -175,11 +179,17 @@ export function ActionInput({
           <InspectorRowLabel>Page</InspectorRowLabel>
           <InspectorRowControl>
             <Select
-              value={action?.type === 'navigate' ? action.pageId : ''}
+              value={target?.id ?? ''}
               onValueChange={(pageId) => onChange({ type: 'navigate', pageId })}
             >
               <InspectorSelectTrigger aria-label='Destination page'>
-                <SelectValue placeholder='Choose a page' />
+                <SelectValue
+                  placeholder={
+                    linkable && action?.type === 'navigate'
+                      ? 'Page not available'
+                      : 'Choose a page'
+                  }
+                />
               </InspectorSelectTrigger>
               <SelectContent className='z-100'>
                 {linkable?.map((page) => (

@@ -1,0 +1,584 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createDatabase } from '@texivora/database';
+import {
+  applicationGrants,
+  projectPages,
+  projectParts,
+  user,
+} from '@texivora/database/schema';
+import {
+  createPageDocument,
+  type PageDocument,
+  type PageNode,
+  placedGeometry,
+} from '@texivora/kernel';
+import { server as permissionsServer } from '@texivora/permissions-plugin/server';
+import { roles } from '@texivora/permissions-plugin/tables';
+import { eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import {
+  createAppDrafts,
+  createAppEdits,
+  createComponents,
+  createManagement,
+  createPages,
+  createPluginServers,
+  createProjects,
+} from './helpers';
+
+const box = placedGeometry({ x: 0, y: 0, width: 240, height: 120 });
+const agentId = 'https://claude.ai/oauth/claude-code-client-metadata';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const { db } = createDatabase(binding);
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+/** What the Permissions plugin does for someone, about hiding. */
+function createHiding(actorId: string) {
+  const servers = createPluginServers(db, actorId);
+  const action = 'workspace.viewProject';
+
+  function run(projectId: string, name: string, input?: unknown) {
+    return servers.run(projectId, permissionsServer.id, {
+      kind: name === 'rules' ? 'query' : 'action',
+      name,
+      ...(input !== undefined && { input }),
+    });
+  }
+
+  return {
+    hide: (projectId: string, target: string[], role: string) =>
+      run(projectId, 'saveRule', { role, action, target, parts: [] }),
+    show: (projectId: string, target: string[], role: string) =>
+      run(projectId, 'deleteRule', { role, action, target }),
+    list: (projectId: string) => run(projectId, 'rules'),
+    runForWorkspace: (workspaceId: string, name: string, input: unknown) =>
+      servers.runForWorkspace(workspaceId, permissionsServer.id, {
+        kind: 'action',
+        name,
+        input,
+      }),
+  };
+}
+
+/** A site with the pages Home and Prices, shared with two designers. */
+async function fixture() {
+  const [owner, designer, client] = [
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+  ];
+  await db.insert(user).values(
+    [owner, designer, client].map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      name: 'Hidden pages test',
+    })),
+  );
+  const { id: workspaceId } = await createManagement(db, owner).saveWorkspace({
+    name: 'Hidden pages',
+  });
+  await createHiding(owner).runForWorkspace(workspaceId, 'saveRole', {
+    name: 'Client',
+    startsWith: 'everything',
+    except: [],
+  });
+  const [role] = await db
+    .select({ id: roles.id })
+    .from(roles)
+    .where(eq(roles.workspaceId, workspaceId));
+  const roleId = role!.id;
+  const { id: projectId } = await createProjects(db, owner).createProject(
+    workspaceId,
+    { name: 'Site', description: '', start: 'website' },
+  );
+  await db.insert(applicationGrants).values([
+    { applicationId: projectId, userId: designer, role: 'designer' },
+    { applicationId: projectId, userId: client, role: 'viewer', roleId },
+  ]);
+  const [app] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(eq(projectParts.applicationId, projectId));
+  const partId = app!.id;
+  const pages = createPages(db, owner);
+  const [home] = await pages.listPages(projectId, partId);
+  const prices = await pages.createPage(projectId, partId, 'Prices');
+  // Pages are listed in the order they were made, also within a second.
+  await db
+    .update(projectPages)
+    .set({ createdAt: new Date(Date.now() - 60_000) })
+    .where(eq(projectPages.id, home!.id));
+
+  return {
+    owner,
+    designer,
+    client,
+    workspaceId,
+    roleId,
+    projectId,
+    partId,
+    homeId: home!.id,
+    pricesId: prices.id,
+    hide: (pageId: string, role = roleId) =>
+      createHiding(owner).hide(projectId, [pageId], role),
+    show: (pageId: string) =>
+      createHiding(owner).show(projectId, [pageId], roleId),
+  };
+}
+
+/** The page with a button that leads to another one. */
+function linkingTo(document: PageDocument, pageId: string): PageDocument {
+  const [root, ...nodes] = document.nodes;
+
+  return {
+    ...document,
+    nodes: [
+      { ...root, action: { type: 'navigate', pageId } } as PageNode,
+      ...nodes,
+    ],
+  };
+}
+
+/** A page with a section that holds a title and a secret, for its owner. */
+async function pageWithSecret() {
+  const made = await fixture();
+  const { owner, projectId, partId, homeId, roleId } = made;
+  const own = createPages(db, owner);
+  const { document } = await own.getPage(projectId, partId, homeId);
+  const [root] = document.nodes;
+  const section = {
+    ...root,
+    id: 'section',
+    parentId: root!.id,
+    ...box,
+  } as PageNode;
+  const text = (id: string): PageNode => ({
+    id,
+    parentId: 'section',
+    type: 'text',
+    variant: 'paragraph',
+    text: `The ${id}`,
+    ...box,
+  });
+  await own.savePage(projectId, partId, homeId, 1, {
+    name: 'Home',
+    document: {
+      ...document,
+      nodes: [root!, section, text('secret'), text('title')],
+    },
+  });
+
+  return {
+    ...made,
+    own,
+    hideSecret: () =>
+      createHiding(owner).hide(projectId, [homeId, 'secret'], roleId),
+  };
+}
+
+function ids({ nodes }: PageDocument) {
+  return nodes.slice(1).map(({ id }) => id);
+}
+
+describe('hidden elements', () => {
+  it('leaves one out for a role, and keeps it when they save', async () => {
+    const { client, designer, projectId, partId, homeId, own, hideSecret } =
+      await pageWithSecret();
+    await hideSecret();
+    const pages = createPages(db, client);
+    const { document } = await pages.getPage(projectId, partId, homeId);
+    const other = await createPages(db, designer).getPage(
+      projectId,
+      partId,
+      homeId,
+    );
+
+    expect(ids(document)).toEqual(['section', 'title']);
+    expect(ids(other.document)).toEqual(['section', 'secret', 'title']);
+
+    const saved = await pages.savePage(projectId, partId, homeId, 2, {
+      name: 'Home',
+      document: {
+        ...document,
+        nodes: document.nodes.map((node) =>
+          node.id === 'title' ? ({ ...node, text: 'New' } as PageNode) : node,
+        ),
+      },
+    });
+    expect(ids(saved.document)).toEqual(['section', 'title']);
+    const whole = await own.getPage(projectId, partId, homeId);
+    expect(ids(whole.document)).toEqual(['section', 'secret', 'title']);
+    expect(whole.document.nodes.at(-1)).toMatchObject({ text: 'New' });
+
+    // Without what holds it, there is no place left for it.
+    await expect(
+      pages.savePage(projectId, partId, homeId, 3, {
+        name: 'Home',
+        document: { ...document, nodes: document.nodes.slice(0, 1) },
+      }),
+    ).rejects.toMatchObject({ code: 'hidden_content' });
+  });
+
+  it('does not name one that is locked too', async () => {
+    const { owner, client, projectId, partId, homeId, hideSecret } =
+      await pageWithSecret();
+    await createPluginServers(db, owner).run(projectId, permissionsServer.id, {
+      kind: 'action',
+      name: 'saveRule',
+      input: {
+        role: null,
+        action: 'editor.editPages',
+        target: [homeId, 'secret'],
+        parts: ['text'],
+      },
+    });
+    await hideSecret();
+
+    await expect(
+      createPages(db, client).deletePage(projectId, partId, homeId, 2),
+    ).rejects.toMatchObject({
+      code: 'element_limited',
+      message: expect.stringContaining('something you can’t see'),
+    });
+  });
+
+  it('hides it from the agents of those people, and keeps it in drafts', async () => {
+    const { client, projectId, partId, homeId, own, hideSecret } =
+      await pageWithSecret();
+    const agent = createAppDrafts(db, client, agentId);
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    const change = (text: string) =>
+      agent.changePage(projectId, draftId, homeId, {
+        edits: [{ do: 'change', id: 'title', set: { text } }],
+      });
+    // Also when it is hidden only after the draft has it.
+    await change('First');
+    await hideSecret();
+
+    expect(ids((await change('Second')).document)).toEqual([
+      'section',
+      'title',
+    ]);
+    expect(
+      ids((await agent.readPage(projectId, draftId, homeId)).document),
+    ).toEqual(['section', 'title']);
+    await expect(
+      agent.changePage(projectId, draftId, homeId, {
+        edits: [{ do: 'remove', id: 'section' }],
+      }),
+    ).rejects.toMatchObject({ code: 'hidden_content' });
+
+    const person = createAppEdits(db, client);
+    const review = await person.reviewEdits(projectId, draftId);
+    const before = await person.previewSaved(projectId, draftId);
+    expect(JSON.stringify([review, before])).not.toContain('The secret');
+    expect(JSON.stringify([review, before])).toContain('The title');
+    await person.acceptEdits(projectId, draftId, review.version, [homeId]);
+    const { document } = await own.getPage(projectId, partId, homeId);
+    expect(ids(document)).toEqual(['section', 'secret', 'title']);
+    expect(document.nodes.at(-1)).toMatchObject({ text: 'Second' });
+  });
+
+  it('does not let a draft undo what they cannot see', async () => {
+    const { client, projectId, partId, homeId, own, hideSecret } =
+      await pageWithSecret();
+    await hideSecret();
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await createAppDrafts(db, client, agentId).changePage(
+      projectId,
+      draftId,
+      homeId,
+      { name: 'Start' },
+    );
+    const { document } = await own.getPage(projectId, partId, homeId);
+    await own.savePage(projectId, partId, homeId, 2, {
+      name: 'Home',
+      document: {
+        ...document,
+        nodes: document.nodes.map((node) =>
+          node.id === 'secret' ? ({ ...node, text: 'New' } as PageNode) : node,
+        ),
+      },
+    });
+    const person = createAppEdits(db, client);
+    const { version } = await person.reviewEdits(projectId, draftId);
+
+    await expect(
+      person.acceptEdits(projectId, draftId, version, [homeId]),
+    ).rejects.toMatchObject({ code: 'page_edit_failed' });
+  });
+});
+
+describe('hidden pages', () => {
+  it('leaves a page out for the role it is hidden from, and for no other', async () => {
+    const { owner, designer, client, roleId, projectId, partId, ...ids } =
+      await fixture();
+    await ids.hide(ids.pricesId);
+
+    async function names(actorId: string) {
+      const pages = await createPages(db, actorId).listPages(projectId, partId);
+
+      return pages.map(({ name }) => name).sort();
+    }
+
+    expect(await names(owner)).toEqual(['Home', 'Prices']);
+    expect(await names(designer)).toEqual(['Home', 'Prices']);
+    expect(await names(client)).toEqual(['Home']);
+    const pages = createPages(db, client);
+    expect(
+      (await pages.listLinkTargets(projectId)).map(({ name }) => name),
+    ).toEqual(['Home']);
+    await expect(
+      pages.getPage(projectId, partId, ids.pricesId),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      pages.deletePage(projectId, partId, ids.pricesId, 1),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    async function firstPage(actorId: string) {
+      const [project] = await createManagement(db, actorId).listApplications();
+
+      return project?.parts[0]?.firstPageId;
+    }
+
+    // An app opens at the first page that someone sees.
+    expect(await firstPage(client)).toBe(ids.homeId);
+    await ids.show(ids.pricesId);
+    await ids.hide(ids.homeId);
+    expect(await firstPage(designer)).toBe(ids.homeId);
+    expect(await firstPage(client)).toBe(ids.pricesId);
+  });
+
+  it('keeps a link to a page that whoever saves cannot see', async () => {
+    const { owner, client, roleId, projectId, partId, homeId, ...ids } =
+      await fixture();
+    const own = createPages(db, owner);
+    const home = await own.getPage(projectId, partId, homeId);
+    await own.savePage(projectId, partId, homeId, 1, {
+      name: 'Home',
+      document: linkingTo(home.document, ids.pricesId),
+    });
+    await ids.hide(ids.pricesId);
+    const pages = createPages(db, client);
+    const { document } = await pages.getPage(projectId, partId, homeId);
+
+    await expect(
+      pages.savePage(projectId, partId, homeId, 2, { name: 'Start', document }),
+    ).resolves.toMatchObject({ name: 'Start', revision: 3 });
+  });
+
+  it('hides it from the agents of those people, with what they drafted of it', async () => {
+    const { client, roleId, projectId, partId, pricesId, ...ids } =
+      await fixture();
+    const drafts = createAppDrafts(db, client, agentId);
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await drafts.changePage(projectId, draftId, pricesId, { name: 'Costs' });
+    await drafts.changePage(projectId, draftId, ids.homeId, {
+      name: 'Start',
+      edits: [
+        {
+          do: 'change',
+          id: 'root',
+          set: { action: { type: 'navigate', pageId: pricesId } },
+        },
+      ],
+    });
+    await ids.hide(pricesId);
+    await expect(
+      drafts.readPage(projectId, draftId, pricesId),
+    ).rejects.toMatchObject({ code: 'app_draft_failed' });
+    await expect(
+      drafts.changePage(projectId, draftId, pricesId, { name: 'Fees' }),
+    ).rejects.toMatchObject({ code: 'app_draft_failed' });
+    const [listed] = await drafts.listDrafts(projectId);
+    expect(listed!.pages.map(({ name }) => name)).toEqual(['Start']);
+    const person = createAppEdits(db, client);
+    const review = await person.reviewEdits(projectId, draftId);
+    const before = await person.previewSaved(projectId, draftId);
+
+    expect(review.pages.map(({ name }) => name)).toEqual(['Start']);
+    expect(before.pages.map(({ id }) => id)).toEqual([ids.homeId]);
+    expect(
+      [...review.files, ...before.files].filter(({ path }) =>
+        path.includes('prices'),
+      ),
+    ).toEqual([]);
+    // Nor does a link to it say what its address is.
+    expect(JSON.stringify([review, before])).not.toMatch(/prices|costs/i);
+    await person.acceptEdits(projectId, draftId, review.version, [ids.homeId]);
+    const pages = createPages(db, ids.owner);
+    expect(
+      (await pages.listPages(projectId, partId)).map(({ name }) => name).sort(),
+    ).toEqual(['Prices', 'Start']);
+
+    const next = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await expect(
+      drafts.changePage(projectId, next.draftId, pricesId, { name: 'Costs' }),
+    ).rejects.toMatchObject({ code: 'app_draft_failed' });
+  });
+
+  it('shows a changed component without what a hidden page gives it', async () => {
+    const { owner, client, roleId, projectId, partId, pricesId, ...ids } =
+      await fixture();
+    const own = createPages(db, owner);
+    const design = createPageDocument();
+    const label: PageNode = {
+      id: 'label',
+      parentId: 'root',
+      type: 'text',
+      variant: 'paragraph',
+      text: '',
+      links: { text: [{ prop: 'label' }] },
+      ...box,
+    };
+    const card = {
+      id: crypto.randomUUID(),
+      name: 'Card',
+      scope: { apps: [partId] },
+      design: { ...design, nodes: [...design.nodes, label] },
+      props: [
+        {
+          id: 'label',
+          name: 'Label',
+          kind: 'text',
+          default: '',
+          sample: 'The sample',
+        },
+      ],
+    };
+    await createComponents(db, owner).saveComponents(projectId, 0, {
+      version: 1,
+      components: [card],
+    });
+    const { document } = await own.getPage(projectId, partId, pricesId);
+    await own.savePage(projectId, partId, pricesId, 1, {
+      name: 'Prices',
+      document: {
+        ...document,
+        nodes: [
+          ...document.nodes,
+          {
+            id: 'copy',
+            parentId: 'root',
+            type: 'component',
+            component: card.id,
+            props: { label: 'The secret' },
+            ...box,
+          },
+        ],
+      },
+    });
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await createAppDrafts(db, client, agentId).changeComponent(
+      projectId,
+      draftId,
+      card.id,
+      { edits: [{ do: 'change', id: 'label', set: { variant: 'heading' } }] },
+    );
+
+    async function shown() {
+      const person = createAppEdits(db, client);
+
+      return [
+        await person.reviewEdits(projectId, draftId),
+        await person.previewSaved(projectId, draftId),
+      ].map((site) => JSON.stringify(site));
+    }
+
+    for (const site of await shown()) {
+      expect(site).toContain('The secret');
+    }
+
+    await ids.hide(pricesId);
+
+    for (const site of await shown()) {
+      expect(site).not.toContain('The secret');
+      expect(site).toContain('The sample');
+    }
+  });
+
+  it('lets only the owner hide pages, and only from roles of the workspace', async () => {
+    const { owner, designer, workspaceId, projectId, pricesId, ...ids } =
+      await fixture();
+    const other = await fixture();
+    const theirs = createHiding(designer);
+
+    for (const change of [theirs.hide, theirs.show]) {
+      await expect(
+        change(projectId, [pricesId], ids.roleId),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
+
+    await expect(theirs.list(projectId)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await expect(ids.hide(pricesId, other.roleId)).rejects.toMatchObject({
+      code: 'plugin_refused',
+    });
+
+    // Nor does Studio tell someone that anything is hidden from them.
+    await ids.hide(pricesId, 'designer');
+    expect(await createManagement(db, designer).listLimits(projectId)).toEqual(
+      [],
+    );
+
+    // A deleted role leaves nothing behind.
+    await db
+      .delete(applicationGrants)
+      .where(eq(applicationGrants.roleId, ids.roleId));
+    await ids.hide(pricesId);
+    await createHiding(owner).runForWorkspace(workspaceId, 'deleteRole', {
+      id: ids.roleId,
+    });
+    expect(await createHiding(owner).list(projectId)).toEqual([
+      {
+        role: 'designer',
+        action: 'workspace.viewProject',
+        target: [pricesId],
+        parts: [],
+      },
+    ]);
+  });
+});

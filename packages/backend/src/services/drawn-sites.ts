@@ -22,6 +22,7 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Icons } from './icons';
 import { PluginActions } from './plugin-actions';
+import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
 import { Themes } from './themes';
 import { Variables } from './variables';
@@ -36,6 +37,8 @@ export type UndrawnPage = {
   document: PageDocument;
   /** The page whose variables it can show, if that is another one. */
   dataOf?: string | undefined;
+  /** Whether who asks can't see it, so that nothing tells them its name. */
+  hidden?: boolean | undefined;
 };
 
 // Gives each page without a pinned slug a unique one derived from its name.
@@ -194,7 +197,7 @@ const makeDrawnSites = Effect.gen(function* () {
     if (unresolved.length > 0) {
       return yield* Effect.fail(
         new ThemeTokenMissingError({
-          pages: unresolved.map((page) => page.name),
+          pages: unresolved.map(shownPageName),
         }),
       );
     }
@@ -209,7 +212,7 @@ const makeDrawnSites = Effect.gen(function* () {
 
     if (iconless.length > 0) {
       return yield* Effect.fail(
-        new IconMissingError({ pages: iconless.map((page) => page.name) }),
+        new IconMissingError({ pages: iconless.map(shownPageName) }),
       );
     }
 

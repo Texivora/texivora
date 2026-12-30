@@ -18,6 +18,8 @@ import { sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { Database } from './database';
 import { allReferences } from './draft-items';
+import { readHidden, seesPage } from './hidden-content';
+import { hiddenPageName } from './saved-pages';
 
 type ValuesOf = Parameters<typeof allReferences>[0];
 
@@ -38,11 +40,12 @@ export const readNames = Effect.fnUntraced(function* (
   }
 
   const { db, query } = yield* Database;
+  const hidden = yield* readHidden(projectId);
   const wanted = sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
   const title = sql`(SELECT item.draft ->> ('$."' || (field.value ->> '$.id') || '"') FROM json_each(collection.fields) field WHERE field.value ->> '$.type' = 'text' ORDER BY field.key LIMIT 1)`;
   const rows = yield* query(() =>
     db.all<{ id: string; name: string }>(
-      sql`SELECT resource_id AS id, coalesce(document ->> '$.name', document ->> '$.slug') AS name FROM draft_changes WHERE draft_id = ${draftId} AND resource_id IN ${wanted} UNION ALL SELECT id, name FROM project_assets WHERE application_id = ${projectId} AND id IN ${wanted} UNION ALL SELECT id, name FROM project_pages WHERE application_id = ${projectId} AND id IN ${wanted} UNION ALL SELECT item.id, coalesce(nullif(${title}, ''), item.slug) FROM collection_items item JOIN project_collections collection ON collection.id = item.collection_id WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.id IN ${wanted}`,
+      sql`SELECT resource_id AS id, coalesce(document ->> '$.name', document ->> '$.slug') AS name FROM draft_changes WHERE draft_id = ${draftId} AND resource_id IN ${wanted} UNION ALL SELECT id, name FROM project_assets WHERE application_id = ${projectId} AND id IN ${wanted} UNION ALL SELECT id, CASE WHEN ${seesPage(hidden, sql`project_pages.id`)} THEN name ELSE ${hiddenPageName} END FROM project_pages WHERE application_id = ${projectId} AND id IN ${wanted} UNION ALL SELECT item.id, coalesce(nullif(${title}, ''), item.slug) FROM collection_items item JOIN project_collections collection ON collection.id = item.collection_id WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.id IN ${wanted}`,
     ),
   );
 

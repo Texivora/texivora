@@ -15,6 +15,7 @@ import {
 import { StudioLayersTarget } from '../../../-components/shell/header';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { SplitLink } from '../split/split-link';
+import { PageMarks } from './page-controls';
 
 /** A page in the project sidebar, with its layers beneath it while it is open. */
 export function PageRow({
@@ -53,6 +54,7 @@ export function PageRow({
             >
               <FileText className='size-3.5 shrink-0' />
               <span className='truncate'>{page.name}</span>
+              <PageMarks pageId={page.id} />
             </Link>
           </Button>
           {onDelete && (

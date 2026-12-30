@@ -38,9 +38,10 @@ import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
+import { readHidden } from './hidden-content';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
-import { appPages } from './saved-pages';
+import { appPages, shownPageName } from './saved-pages';
 import { SiteData, variableHashes } from './site-data';
 import {
   dataKey,
@@ -64,6 +65,9 @@ const makeSites = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
   const checkpoint = yield* Checkpoint;
+  const reads = Context.make(Database, database).pipe(
+    Context.add(Checkpoint, checkpoint),
+  );
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
   const images = yield* Storage;
@@ -213,7 +217,7 @@ const makeSites = Effect.gen(function* () {
 
     // Saved revisions only: drafts never reach a release.
     const rows = yield* appPages(projectId, target.partId).pipe(
-      Effect.provideService(Database, database),
+      Effect.provide(reads),
     );
     const {
       site,
@@ -265,7 +269,7 @@ const makeSites = Effect.gen(function* () {
 
     if (imageless.length > 0) {
       return yield* Effect.fail(
-        new ImageMissingError({ pages: imageless.map((page) => page.name) }),
+        new ImageMissingError({ pages: imageless.map(shownPageName) }),
       );
     }
 
@@ -657,24 +661,28 @@ const makeSites = Effect.gen(function* () {
   };
 
   // Each release lists the page revisions it contains, so Studio can tell
-  // when saved pages differ from the live site.
-  function presentRelease({
-    pages,
-    collections,
-    variables: _,
-    ...release
-  }: {
-    pages: string;
-    collections: string | null;
-    variables: string | null;
-    id: string;
-    number: number;
-    actorId: string;
-    actorName: string;
-    size: number;
-    themeRevision: number | null;
-    createdAt: Date;
-  }) {
+  // when saved pages differ from the live site. It leaves out those that who
+  // asks can't see.
+  function presentRelease(
+    {
+      pages,
+      collections,
+      variables: _,
+      ...release
+    }: {
+      pages: string;
+      collections: string | null;
+      variables: string | null;
+      id: string;
+      number: number;
+      actorId: string;
+      actorName: string;
+      size: number;
+      themeRevision: number | null;
+      createdAt: Date;
+    },
+    hidden: readonly string[],
+  ) {
     const contents = JSON.parse(pages) as {
       pageId: string;
       revision: number;
@@ -683,7 +691,7 @@ const makeSites = Effect.gen(function* () {
 
     return {
       ...release,
-      pages: contents,
+      pages: contents.filter(({ pageId }) => !hidden.includes(pageId)),
       pageCount: contents.length,
       /** Whether it shows live data, as it is now rather than as published. */
       liveData: collections !== null,
@@ -714,6 +722,9 @@ const makeSites = Effect.gen(function* () {
     limit = 10,
   ) {
     const { target, authorized } = yield* scope(projectId, partId);
+    const { pages: hidden } = yield* readHidden(projectId).pipe(
+      Effect.provideService(Checkpoint, checkpoint),
+    );
     const [releases, counts, live] = yield* Effect.all([
       database.query(() =>
         db
@@ -758,8 +769,8 @@ const makeSites = Effect.gen(function* () {
         projectId,
         live[0]?.variables ?? null,
       ),
-      live: live[0] ? presentRelease(live[0]) : null,
-      releases: releases.map(presentRelease),
+      live: live[0] ? presentRelease(live[0], hidden) : null,
+      releases: releases.map((release) => presentRelease(release, hidden)),
     };
   });
 
