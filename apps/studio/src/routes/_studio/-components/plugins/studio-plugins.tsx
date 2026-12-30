@@ -15,8 +15,10 @@ import {
   grantableActions,
   hostedPlugins,
 } from '../../../../lib/plugins';
+import { usePluginsOn } from '../../../../lib/plugins-off';
 import { fetchDeployedVersion, studioVersion } from '../../../../lib/version';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
+import { views as layoutViews } from '../../../../plugins/studio-layout/views';
 import {
   runProjectPlugin,
   runWorkspacePlugin,
@@ -28,10 +30,16 @@ import { useAllowsIn } from '../../projects/-hooks/project-access';
 import { refreshSites } from '../../projects/-utils/domains';
 import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
+import { views as coreViews } from '../shell/page';
 import { useStudioTabs } from '../tabs/state';
 
-/** With the screens that Studio has itself, as they use code from here. */
-const studioPlugins = [...hostedPlugins, projectScreenViews];
+/** With what Studio draws itself, as that uses code from here. */
+const studioPlugins = [
+  ...hostedPlugins.filter(({ plugin }) => !isSamePlugin(plugin, core)),
+  coreViews,
+  layoutViews,
+  projectScreenViews,
+];
 
 async function readVersions() {
   const { version, notes, earlier } = await fetchDeployedVersion();
@@ -97,7 +105,7 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
 
   return (
     <PluginHost
-      plugins={studioPlugins}
+      plugins={usePluginsOn(studioPlugins)}
       run={run}
       observer={pluginInspector?.observer}
     >
@@ -156,7 +164,7 @@ function ServerPlugins({
 
   return (
     <PluginHost
-      plugins={studioPlugins}
+      plugins={usePluginsOn(studioPlugins)}
       run={run}
       allows={allows}
       observer={pluginInspector?.observer}

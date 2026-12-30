@@ -1,4 +1,4 @@
-import { answeredBy, definePlugin } from '@texivora/plugin-sdk';
+import { answeredBy, definePlugin, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Such as `workspace.publishSite`, or `notes.create` for one of a plugin. */
@@ -139,7 +139,19 @@ export const core = definePlugin({
   type: 'feature',
   name: 'Core',
   author: 'Texivora',
+  components: {
+    /** The page that someone is on, for a layout to put somewhere. */
+    page: {},
+  },
   placeholders: {
+    /**
+     * All of what someone sees. A layout fills it, and has the `page` in it.
+     * Of several, the first one does.
+     */
+    screen: {
+      label: 'The empty screen',
+      accepts: z.strictObject({ view: view() }),
+    },
     /**
      * Asked before everything that someone does, apart from the workspace's
      * owner, who can always do everything. They can do what every plugin here

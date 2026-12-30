@@ -31,10 +31,10 @@ import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
 import { StudioPlaceholder } from '../plugins/studio-placeholder';
-import { StudioPlugins } from '../plugins/studio-plugins';
 import { StudioCommand } from '../tabs/picker';
 import { useStudioTabs } from '../tabs/state';
 import { StudioHeaderProvider } from './header';
+import { PageBoundary } from './page-boundary';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
@@ -54,7 +54,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   }
 
   return (
-    <StudioPlugins>
+    <>
       <Sidebar
         collapsible={applicationId ? 'none' : 'icon'}
         data-collapsible={applicationId ? 'icon' : undefined}
@@ -169,7 +169,9 @@ export function StudioChrome({ children }: { children: ReactNode }) {
       >
         <StudioHeaderProvider>
           <StudioCommand />
-          <SettingsOutlet />
+          <PageBoundary>
+            <SettingsOutlet />
+          </PageBoundary>
           <div
             id='studio-tab-panel'
             role={tabs.tabs.length ? 'tabpanel' : undefined}
@@ -185,6 +187,6 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           </div>
         </StudioHeaderProvider>
       </SidebarInset>
-    </StudioPlugins>
+    </>
   );
 }

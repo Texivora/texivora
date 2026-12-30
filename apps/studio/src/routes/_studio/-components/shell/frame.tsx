@@ -1,28 +1,16 @@
-import { SidebarProvider } from '@texivora/ui/components/sidebar';
-import type { CSSProperties, ReactNode } from 'react';
-import { useWorkspace } from '../../-hooks/workspace';
+import type { ReactNode } from 'react';
 import { ProjectPreviewProvider } from '../navigation/preview';
+import { StudioPlugins } from '../plugins/studio-plugins';
 import { StudioTabsProvider } from '../tabs/state';
-import { StudioChrome } from './chrome';
+import { StudioScreen } from './screen';
 
 export function StudioFrame({ children }: { children: ReactNode }) {
-  const { applicationId } = useWorkspace();
-
   return (
     <ProjectPreviewProvider>
       <StudioTabsProvider>
-        <SidebarProvider
-          keyboardShortcut={!applicationId}
-          {...(applicationId ? { open: false } : {})}
-          style={
-            {
-              '--sidebar-width': '21rem',
-              '--sidebar-width-icon': '4rem',
-            } as CSSProperties
-          }
-        >
-          <StudioChrome>{children}</StudioChrome>
-        </SidebarProvider>
+        <StudioPlugins>
+          <StudioScreen>{children}</StudioScreen>
+        </StudioPlugins>
       </StudioTabsProvider>
     </ProjectPreviewProvider>
   );

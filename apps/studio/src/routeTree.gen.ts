@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as StudioRouteRouteImport } from './routes/_studio/route'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as AuthConnectAgentRouteImport } from './routes/_auth/connect-agent'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
@@ -74,6 +75,11 @@ const StudioRouteRoute = StudioRouteRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoveryRoute = RecoveryRouteImport.update({
+  id: '/recovery',
+  path: '/recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthConnectAgentRoute = AuthConnectAgentRouteImport.update({
@@ -361,6 +367,7 @@ const ApiProjectsProjectIdAppsPartIdReleasesReleaseIdFilesFileRoute =
 export interface FileRoutesByFullPath {
   '/': typeof StudioIndexRoute
   '/mcp': typeof McpRoute
+  '/recovery': typeof RecoveryRoute
   '/connect-agent': typeof AuthConnectAgentRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
@@ -413,6 +420,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
   '/mcp': typeof McpRoute
+  '/recovery': typeof RecoveryRoute
   '/connect-agent': typeof AuthConnectAgentRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
@@ -466,6 +474,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/_studio': typeof StudioRouteRouteWithChildren
   '/mcp': typeof McpRoute
+  '/recovery': typeof RecoveryRoute
   '/_auth/connect-agent': typeof AuthConnectAgentRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
@@ -522,6 +531,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/mcp'
+    | '/recovery'
     | '/connect-agent'
     | '/forgot-password'
     | '/login'
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/mcp'
+    | '/recovery'
     | '/connect-agent'
     | '/forgot-password'
     | '/login'
@@ -626,6 +637,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_studio'
     | '/mcp'
+    | '/recovery'
     | '/_auth/connect-agent'
     | '/_auth/forgot-password'
     | '/_auth/login'
@@ -682,6 +694,7 @@ export interface RootRouteChildren {
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   StudioRouteRoute: typeof StudioRouteRouteWithChildren
   McpRoute: typeof McpRoute
+  RecoveryRoute: typeof RecoveryRoute
   ApiFeedbackRoute: typeof ApiFeedbackRoute
   ApiFeedbackWebhookRoute: typeof ApiFeedbackWebhookRoute
   ApiVersionRoute: typeof ApiVersionRoute
@@ -722,6 +735,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recovery': {
+      id: '/recovery'
+      path: '/recovery'
+      fullPath: '/recovery'
+      preLoaderRoute: typeof RecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/connect-agent': {
@@ -1233,6 +1253,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRouteRoute: AuthRouteRouteWithChildren,
   StudioRouteRoute: StudioRouteRouteWithChildren,
   McpRoute: McpRoute,
+  RecoveryRoute: RecoveryRoute,
   ApiFeedbackRoute: ApiFeedbackRoute,
   ApiFeedbackWebhookRoute: ApiFeedbackWebhookRoute,
   ApiVersionRoute: ApiVersionRoute,

@@ -19,9 +19,12 @@ export function RootError() {
             Please try again. Your request could not be completed.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='flex gap-2'>
           <Button asChild>
             <a href='/'>Return to Studio</a>
+          </Button>
+          <Button asChild variant='outline'>
+            <a href='/recovery'>Choose plugins</a>
           </Button>
         </CardContent>
       </Card>
