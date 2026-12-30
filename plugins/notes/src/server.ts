@@ -6,7 +6,7 @@ import { notes as notesTable } from './tables';
 /** The last note of a page, which the next page comes after. */
 const cursorSchema = note.pick({ createdAt: true, id: true });
 
-export const notesServer = defineServer(notes, {
+const notesServer = defineServer(notes, {
   tables: { notes: fromDrizzle(notesTable) },
   queries: {
     list: async ({ tables }, { limit, cursor }) => {
@@ -52,3 +52,11 @@ export const notesServer = defineServer(notes, {
     },
   },
 });
+
+/** What the backend runs, for projects that have Notes. */
+export const server = {
+  id: '903b99db-b22a-4a11-8d77-c0859f1e853c',
+  name: 'notes',
+  server: notesServer,
+  tables: { notes: notesTable },
+};

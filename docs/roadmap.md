@@ -59,7 +59,7 @@ Acceptance: develop Notes with SDK only, publish private v1, discover/install, c
 
 The [plugin-first Studio plan](../plans/plugin-first-studio.md) says how plugins fit together, and how Studio and its roles become plugins. Its first step, plugins that build on each other, is built.
 
-The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executes one exactly pinned bundled source implementation, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. The earlier dedicated Notes management UI is superseded by the builder priority above; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
+The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executed one exactly pinned bundled source implementation, which `plugin.run` for [any plugin](decisions.md#2026-12-29--the-backend-runs-any-plugins-server-code) replaced, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. The earlier dedicated Notes management UI is superseded by the builder priority above; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
 
 ## 4. Extensibility and Support
 

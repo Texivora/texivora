@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-29 — The backend runs any plugin's server code
+
+The backend had a service, four operations and a fixed source of its own for Notes. Every plugin with server code would have needed the same.
+
+- **Texivora finds a plugin's server code** by the `src/server.ts` in its folder, as it finds the versions in `src/releases.ts`. It says the plugin's ID, its name for the audit log and where its tables are.
+- **One operation, `plugin.run`, runs a query or action** of any plugin that the project has, whether the project or its workspace installed it. The plugin checks what it is sent.
+- **Until Permissions decides,** everyone who sees the project can read what a plugin has, and only the workspace's owner can write. Every write checks that again, and that the plugin is still installed. What an installation allowed, reading or writing, no longer counts: Texivora only ever set both for Notes, and no screen could take them away. One that is turned off stays closed.
+- **Notes belong to a project, and no longer to one installation** (migration `0059`), so a project keeps them when its workspace installs the plugin. A later migration drops the old column, once no old Studio writes it.
+- **There is one version of a plugin's server code,** the newest. A project that keeps an older version of the plugin runs it too, so it has to keep working with what older versions ask.
+- **An installation is no longer tied to an exact source,** and a plugin with server code no longer needs a Backend part. That replaces the exception for Notes [below](#2026-12-29--each-query-and-action-of-a-plugin-is-a-permission).
+- **Nothing installs Notes for now.** It is a test of all this, and is not offered on the Plugins page.
+
 ## 2026-12-29 — Each query and action of a plugin is a permission
 
 A plugin said for each query and action whether it needs `read` or `write`. With only those two, a role could not tell writing notes from deleting them.

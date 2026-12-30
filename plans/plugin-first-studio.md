@@ -341,6 +341,52 @@ It says which version is running, checks for a newer one, and updates to it. It 
 - **In an app, the designer places them,** like everything that a plugin offers a site. This needs the last step.
 - **Refreshing stays in the core,** so Studio can still get a fix when a plugin is broken.
 
+### The SEO plugin
+
+What search engines, browser tabs and shared links show of an app. Published pages only have a title and a description today.
+
+- **For the app:** a favicon, a default title and description, a default share image, and whether search engines may list it.
+- **For each page:** its own title, description and share image, with a preview of the search result and the shared link. The pages of a collection can take these from its fields.
+- **The core offers a placeholder for the head of a page.** A plugin gives it values, such as a title or an image, and never HTML. The core writes the tags, so a plugin cannot break a page or run code in it.
+- **The titles and descriptions that pages have** move to the plugin without changing a published site.
+
+### The Fonts plugin
+
+Text can only use seven fonts today, which are a fixed list in the kernel.
+
+- **It works like open icon packs:** search a catalog, add a font, and use it in text styles and in the inspector. A workspace can also upload its own.
+- **The files are served with the site,** so visitors never contact another company for them.
+- **Only fonts whose license allows bundling are offered,** as the [document format](platform-neutral-documents.md) asks for native apps.
+- **The core offers a placeholder for fonts,** in place of its fixed list. Pages keep the fonts that they use.
+
+### Devtools for plugins
+
+An inspector of the plugins that the current page uses. The SDK's devtools only follow the questions that a plugin asks when it is installed, and Studio does not use them.
+
+- **It shows** the plugins on the page and who installed them, each placeholder with what fills it and what was left out and why, and the queries and actions that ran. Sensitive values are hidden.
+- **Picking an element on the page** shows its plugin, component and props.
+- **What draws and runs plugins reports what it did,** so the inspector does not work it out again.
+- **It is in the SDK,** for everyone who writes plugins, and a panel of TanStack Devtools, which Studio has.
+- **In development only at first.** In a live app it would show how that works inside.
+
+### Versions of plugins
+
+A plugin gets its next version by itself. The SDK knows everything that a plugin offers, so it can tell how much changed since the last version, and follows semver:
+
+| What changed                                        | Version   | A project that has it                     |
+| --------------------------------------------------- | --------- | ----------------------------------------- |
+| Nothing that others see, such as a fix or a text    | 1.2.**1** | Can update                                |
+| Something new is offered                            | 1.**3**.0 | Can update                                |
+| Something is gone, or takes or gives something else | **2**.0.0 | Is asked first, and told what would break |
+
+- **`version` in `definePlugin` is optional, and says where a plugin starts.** Without it, that is 1.0.0.
+- **The next version is worked out when a plugin is released,** by comparing it with the last release. So each release keeps its definition.
+- **The build writes those definitions to a generated file** in the plugin's folder, with the version that it worked out. Nobody edits it, and it is committed, because a build that starts from nothing could not know the last release. The checks fail when it is out of date. It replaces the `releases.ts` that is written by hand.
+- **The author can make the step larger, and never smaller.** The SDK does not see when something works differently behind the same definition.
+- **The plugin creator in Studio does the same,** and says why, such as that an action is gone which two projects use.
+- **Projects keep the version that they have** until they update, as today.
+- **A maintained library compares and raises versions.** `nextVersion` for icon packs goes, which only knows versions that start with 1.
+
 ### Locks
 
 - **A lock covers an element and everything inside it,** or some groups of properties: text, colors, size, position, links. One definition does both, and can leave out a group, such as "everything but the text".
@@ -401,20 +447,27 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
 3. **What a plugin needs to bring a whole feature**
    - In the SDK: actions, queries and components that a plugin offers, `defineViews` to draw them, and server code that can work for a workspace and has the plugin's tables.
    - In the core: the checkpoint, the list of actions made from what plugins offer in place of the one in the kernel, and drawing the views of a plugin in a placeholder.
-   - Workspace and Editor become plugins that offer the placeholders and actions that Permissions uses. Their screens stay where they are until step 5.
+   - Workspace and Editor become plugins that offer the placeholders and actions that Permissions uses. Their screens stay where they are until step 6.
+   - [Devtools](#devtools-for-plugins), made and tried with Updates: plugins, placeholders and calls first, and picking an element after that. Why someone may not see something comes with Permissions.
+   - In the SDK, last: [versions](#versions-of-plugins) that follow from what changed, before Permissions gets its first one.
    - **Done when** Notes, which has actions and a table, and [Updates](#the-updates-plugin), which has something to see in Studio, each work with only their own folder and the lockfile changed.
 4. **Permissions, as a plugin**
    - Roles and giving them to people first, then locks, then hiding. Each is a rule in the same table.
    - The rules, screens and tests from the first attempt move into the plugin's folder, and out of the kernel, the backend and Studio.
    - Studio's own screens follow the action that a contribution needs.
    - **Done when** taking out the plugin's folder removes all of it without another change but the lockfile, and only the owner gets in.
-5. **Studio's screens as plugins**
+5. **SEO, then Fonts**
+   - [SEO](#the-seo-plugin) first, with the placeholder for the head of a page. It is smaller, and every real site needs it.
+   - [Fonts](#the-fonts-plugin) next, with the placeholder for fonts.
+   - They need plugin views in Studio but not roles, so they can go before step 4 if a site needs them sooner.
+   - **Done when** a published site has its own favicon, share image and font, and the kernel names none of them.
+6. **Studio's screens as plugins**
    - First the empty screen, Studio's layout plugin and the recovery screen, with UI plugins and installing what a plugin uses.
    - The home screen is the first to move. It is small, and has UI, functionality and features in it.
    - Then one at a time: Theme, Assets, Data, the sidebar, the inspector's sections, and the canvas last.
-6. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
+7. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
-Steps 1 to 4 give the client example. Step 6 is the largest and needs a plan of its own.
+Steps 1 to 4 give the client example. Step 7 is the largest and needs a plan of its own.
 
 "Made with Texivora" is not a step. It is a rule set by Texivora, so it needs step 4, and also a paid plan to lift it. Publishing should add it, because an element on the page could be covered or shrunk.
 
@@ -453,5 +506,5 @@ Agreed on 2026-12-28.
 - **Step 1 is built.** Theme offers the color scheme, Editor offers the placeholder for element actions, and Theme toggle uses both. A trial plugin with an element action worked with only its own folder and the lockfile changed.
 - **A new setting still needs the renderer.** Sites can only change the color scheme.
 - **Step 2 is built.** Workspaces have members, and their owner can remove one. Notes defines its own table, and the core adds the tenant to every query of a plugin's table. A workspace's owner can install a plugin once, for every project.
-- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. Next is the core's part. Every operation names its action already, but the kernel has the list of them.
+- **Step 3 is under way.** The SDK has components, views, and queries and actions that a plugin offers, and Notes uses them. It has tables and `commit` too, with a Drizzle adapter as a package of its own, and Notes finds and saves its own rows with them. The backend runs the server code of any plugin, and knows none of them. Next are the checkpoint and the list of actions made from what plugins offer. Every operation names its action already, but the kernel has the list of them.
 - **A first attempt at Permissions was not a plugin.** Roles, locks and hiding were written into the kernel, the backend and Studio, with only their tables in `plugins/permissions`. It came before what a plugin needs to bring a feature, so the [order](#order) now has that first. The attempt is not merged. Its rules, screens and tests move into the plugin in step 4.

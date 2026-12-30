@@ -16,16 +16,15 @@ import {
   PartConflictError,
   pageFrame,
 } from '@texivora/kernel';
-import { note, notePage } from '@texivora/notes-plugin';
-import { notes } from '@texivora/notes-plugin/tables';
+import { notePage } from '@texivora/notes-plugin';
+import { server } from '@texivora/notes-plugin/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
-import { bundledNotesRelease } from '../src/services/notes';
 import {
   createManagement,
-  createNotes,
   createPages,
+  createPluginServers,
   createProjects,
 } from './helpers';
 
@@ -82,20 +81,26 @@ beforeAll(async () => {
       await db.insert(pluginInstallations).values({
         id: legacyInstallationId,
         applicationId: legacyId,
-        pluginId: bundledNotesRelease.pluginId,
-        releaseVersion: bundledNotesRelease.version,
-        artifactDigest: bundledNotesRelease.artifactDigest,
+        pluginId: server.id,
+        releaseVersion: '0.0.0',
+        artifactDigest: 'texivora:0.0.0',
         allowRead: true,
         allowWrite: true,
       });
-      await db.insert(notes).values({
-        id: legacyNoteId,
-        applicationId: legacyId,
-        installationId: legacyInstallationId,
-        title: 'Before migration',
-        body: 'Preserve this content',
-        createdAt: 1,
-      });
+      // Notes belonged to an installation before migration 0059.
+      await binding
+        .prepare(
+          'INSERT INTO notes (id, application_id, installation_id, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          legacyNoteId,
+          legacyId,
+          legacyInstallationId,
+          'Before migration',
+          'Preserve this content',
+          1,
+        )
+        .run();
     }
 
     const migration = await readFile(new URL(filename, directory), 'utf8');
@@ -135,11 +140,11 @@ it('migrates existing application identities and grants without rebuilding table
   ]);
   expect(
     notePage.parse(
-      await createNotes(db, clientId).executeNotes(
-        legacyId,
-        legacyInstallationId,
-        { kind: 'query', name: 'list', input: { limit: 20 } },
-      ),
+      await createPluginServers(db, clientId).run(legacyId, server.id, {
+        kind: 'query',
+        name: 'list',
+        input: { limit: 20 },
+      }),
     ).items,
   ).toMatchObject([
     {
@@ -232,51 +237,23 @@ it('creates projects from starting points only in owned workspaces', async () =>
   expect(await createProjects(db, strangerId).listProjects()).toEqual([]);
 });
 
-it('adds, archives and restores parts, keeping one Backend and its notes', async () => {
+it('adds, archives and restores parts, keeping one Backend', async () => {
   const owner = createProjects(db, ownerId);
   const project = await owner.createProject(workspaceId, {
     name: 'Growing',
     description: '',
     start: 'website',
   });
-  const service = createNotes(db, ownerId);
-
-  // Notes needs a Backend, which a website does not start with.
-  await expect(service.installNotes(project.id)).rejects.toThrow();
   const backend = await owner.addPart(project.id, { kind: 'backend' });
   expect(backend).toMatchObject({ kind: 'backend', name: 'Backend' });
   await expect(owner.addPart(project.id, { kind: 'backend' })).rejects.toThrow(
     BackendExistsError,
   );
-  const install = await service.installNotes(project.id);
-  const created = note.parse(
-    await service.executeNotes(project.id, install.id, {
-      kind: 'action',
-      name: 'create',
-      input: { title: 'Keep me', body: 'Retained' },
-    }),
-  );
 
   await owner.archivePart(project.id, backend.id, backend.revision);
-  await expect(
-    service.executeNotes(project.id, install.id, {
-      kind: 'query',
-      name: 'list',
-      input: { limit: 20 },
-    }),
-  ).rejects.toThrow();
-  // Adding a Backend again brings back the archived one with its data.
+  // Adding a Backend again brings back the archived one.
   const restored = await owner.addPart(project.id, { kind: 'backend' });
   expect(restored).toMatchObject({ id: backend.id, revision: 3 });
-  expect(
-    notePage.parse(
-      await service.executeNotes(project.id, install.id, {
-        kind: 'query',
-        name: 'list',
-        input: { limit: 20 },
-      }),
-    ).items,
-  ).toEqual([created]);
 
   // A second Web app gets its own Home page and site target.
   const admin = await owner.addPart(project.id, {

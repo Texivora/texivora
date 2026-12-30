@@ -31,10 +31,10 @@ import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Members } from '../services/members';
-import { Notes } from '../services/notes';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
 import { Pages } from '../services/pages';
 import { PluginActions } from '../services/plugin-actions';
+import { PluginServers } from '../services/plugin-servers';
 import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
@@ -86,7 +86,7 @@ export function createServices(
     Members.layer,
     Sharing.layer,
     Feedback.layer,
-    Notes.layer,
+    PluginServers.layer,
     Projects.layer,
     AppEdits.layer,
     Sites.layer,

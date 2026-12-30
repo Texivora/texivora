@@ -13,7 +13,6 @@ import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
 import { members } from './members';
-import { notes } from './notes';
 import { pages } from './pages';
 import { parts } from './parts';
 import { plugins } from './plugins';
@@ -44,7 +43,6 @@ export const operations = {
   icons,
   invitations,
   members,
-  notes,
   session,
   workspaces,
   projects,
