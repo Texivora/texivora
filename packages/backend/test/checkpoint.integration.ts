@@ -332,7 +332,17 @@ it('shows no drafts of live items to who can design but not edit items', async (
   expect((await previewNumber()).changes).toMatchObject([
     { lost: 1, examples: ['Secret'] },
   ]);
-  await f.refuse('editor.editItems');
+
+  // Someone who may no longer edit items gets none, even when that changes
+  // while they are read.
+  meanwhile = async () => {
+    meanwhile = async () => undefined;
+    await f.refuse('editor.editItems');
+  };
+
+  await expect(
+    designer.listItems(f.projectId, f.backendId, posts.id, 'live'),
+  ).rejects.toMatchObject({ code: 'access_denied' });
   await expect(preview('live')).rejects.toMatchObject({
     code: 'access_denied',
   });

@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
+  applicationGrants,
   collectionItems,
   partTargets,
   projectParts,
@@ -30,6 +31,7 @@ import {
   createManagement,
   createPages,
   createProjects,
+  createRole,
   createSiteData,
   createSites,
   createVariables,
@@ -362,6 +364,50 @@ describe('published pages with live data', () => {
     );
     await site.follow();
     expect(await site.titles(release.id)).toEqual([]);
+  });
+
+  it('go live for who may only publish, and show them no drafts', async () => {
+    const f = await fixture();
+    await f.publish();
+    const publisherId = crypto.randomUUID();
+    await db.insert(user).values({
+      id: publisherId,
+      email: `${publisherId}@example.test`,
+      name: 'Publisher',
+    });
+    const roleId = await createRole(db, f.ownerId, f.project.workspaceId, {
+      name: 'Publisher',
+      startsWith: 'nothing',
+      except: ['workspace.publishSite'],
+    });
+    await db.insert(applicationGrants).values({
+      applicationId: f.project.id,
+      userId: publisherId,
+      role: 'viewer',
+      roleId,
+    });
+
+    const { release } = await createSites(
+      db,
+      publisherId,
+      bucket,
+      undefined,
+      images,
+    ).publish(f.project.id, f.project.id, {});
+    expect(await f.titles(release.id)).toEqual(['Hello world']);
+
+    const collections = createCollections(db, publisherId);
+    await expect(
+      collections.createCollection(f.project.id, f.partId, {
+        name: 'Mine',
+        fields: [{ id: crypto.randomUUID(), name: 'Title', type: 'text' }],
+      }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(
+      (
+        await collections.listItems(f.project.id, f.partId, f.posts.id, 'live')
+      ).items.map(({ id }) => id),
+    ).toEqual([f.hello.id]);
   });
 
   it('keep a release’s pages, and go live again with the data of now', async () => {

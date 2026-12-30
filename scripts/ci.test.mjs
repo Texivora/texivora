@@ -307,6 +307,10 @@ test('propagates failures and stops subsequent validation commands', () => {
 
 test('of commands that run together, a failure stops what has not started', async () => {
   const visited = [];
+  let fail;
+  const failed = new Promise((resolve) => {
+    fail = resolve;
+  });
   const status = await runTogether(
     [
       [['first'], ['failed'], ['never']],
@@ -314,11 +318,22 @@ test('of commands that run together, a failure stops what has not started', asyn
     ],
     async ([name]) => {
       visited.push(name);
-      await new Promise((resolve) => {
-        setTimeout(resolve, name === 'slow' ? 50 : 1);
-      });
 
-      return name === 'failed' ? 7 : 0;
+      if (name === 'failed') {
+        fail();
+
+        return 7;
+      }
+
+      if (name === 'slow') {
+        await failed;
+        // By the next timer, the failure has been seen.
+        await new Promise((resolve) => {
+          setTimeout(resolve, 1);
+        });
+      }
+
+      return 0;
     },
   );
 

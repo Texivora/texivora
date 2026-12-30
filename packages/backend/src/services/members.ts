@@ -10,6 +10,7 @@ import {
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
+import { advanceRules } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
 import { ownsWorkspace, storedRole } from './ownership';
@@ -104,6 +105,7 @@ const makeMembers = Effect.gen(function* () {
               eq(workspaceMembers.userId, userId),
             ),
           ),
+        advanceRules(database, workspaceId),
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
           actorId,

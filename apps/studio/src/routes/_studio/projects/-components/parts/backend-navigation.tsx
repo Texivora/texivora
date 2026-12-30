@@ -5,7 +5,7 @@ import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus, Table2 } from 'lucide-react';
 import { use } from 'react';
-import { useProjectPermission } from '../../-hooks/project-access';
+import { usePermissionIn } from '../../-hooks/project-access';
 import { collectionsQueryOptions, freshView } from '../../-utils/collections';
 import { collectionDragType } from '../editor/canvas/content-drop';
 import {
@@ -21,7 +21,7 @@ const names = ['w-20', 'w-28', 'w-16'];
 
 export function BackendNavigation({ partId }: { partId: string }) {
   const projectId = use(ExplorerProjectContext);
-  const canCreate = useProjectPermission('editor.editData');
+  const canCreate = usePermissionIn(projectId, 'editor.editData');
   const data = useMatch({
     from: '/_studio/projects/$projectId/data',
     shouldThrow: false,

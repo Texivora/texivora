@@ -261,6 +261,7 @@ const makeSharing = Effect.gen(function* () {
             eq(applicationGrants.userId, target.userId ?? ''),
           ),
         ),
+      advanceRules(database, application.workspaceId),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId,

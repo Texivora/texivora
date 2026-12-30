@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { publishSite } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
-import { releasesKey } from '../-utils/releases';
+import { refreshSites } from '../-utils/domains';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -18,7 +18,7 @@ export function usePublishSite(partId: string) {
       publishSite({ data: { projectId, partId, ...input } }),
     onSuccess: async ({ release }) => {
       notify.success('Site published', `Release #${release.number} is live.`);
-      await queryClient.invalidateQueries({ queryKey: releasesKey(projectId) });
+      await refreshSites(queryClient, projectId);
     },
     onError: (cause) => notify.error('Publish failed', cause.message),
   });

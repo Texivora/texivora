@@ -2,8 +2,8 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Globe } from 'lucide-react';
+import { useProjectPermission } from '../../-hooks/project-access';
 import { domainsQueryOptions } from '../../-utils/domains';
-import { releasesQueryOptions } from '../../-utils/releases';
 import { PaneEmpty } from '../../$projectId/-layout';
 import { SiteSection, SiteSectionList } from '../site-section';
 import { AddDomain } from './add-domain';
@@ -17,28 +17,30 @@ const domainsRoute = getRouteApi(
 /** The owner's own domains for a site. */
 export function DomainsView() {
   const { projectId, partId } = domainsRoute.useParams();
-  const { domains } = useSuspenseQuery(
+  const canPublish = useProjectPermission('workspace.publishSite');
+  const { domains, hasAddress, isLive } = useSuspenseQuery(
     domainsQueryOptions(projectId, partId),
   ).data;
-  const { liveReleaseId, siteSlug } = useSuspenseQuery(
-    releasesQueryOptions(projectId, partId),
-  ).data;
 
-  if (!siteSlug) {
+  if (!hasAddress) {
     return (
       <PaneEmpty
         icon={<Globe />}
-        title='Publish your site first'
-        description='Then you can open it at a domain you own.'
+        title={
+          canPublish ? 'Publish your site first' : 'This site is not published'
+        }
+        description='Once it is, you can open it at a domain you own.'
       >
-        <Button size='sm' asChild>
-          <Link
-            to='.'
-            search={(previous) => ({ ...previous, panel: 'publish' })}
-          >
-            Publish
-          </Link>
-        </Button>
+        {canPublish && (
+          <Button size='sm' asChild>
+            <Link
+              to='.'
+              search={(previous) => ({ ...previous, panel: 'publish' })}
+            >
+              Publish
+            </Link>
+          </Button>
+        )}
       </PaneEmpty>
     );
   }
@@ -51,7 +53,7 @@ export function DomainsView() {
         <SiteSectionList>
           {domains.map((domain) => (
             <li key={domain.id}>
-              <DomainRow domain={domain} published={!!liveReleaseId} />
+              <DomainRow domain={domain} published={isLive} />
             </li>
           ))}
         </SiteSectionList>

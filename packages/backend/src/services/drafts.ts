@@ -8,9 +8,8 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
-  draftActions,
+  agentChangeActions,
   projectTheme,
-  type RequiredActions,
   ThemeProposalError,
 } from '@texivora/kernel';
 import {
@@ -45,13 +44,6 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { Themes } from './themes';
-
-/** What someone has to be able to do to open each kind of draft. */
-const openedBy = {
-  app: 'workspace.manageProject',
-  edits: draftActions,
-  theme: 'theme.edit',
-} as const satisfies Record<string, RequiredActions>;
 
 /** How long after its last change an agent is taken to still be at work. */
 const workingFor = 60_000;
@@ -372,7 +364,7 @@ const makeDrafts = Effect.gen(function* () {
     const open = rows.flatMap(({ change, ...row }) => {
       const kind = z.enum(['app', 'edits', 'theme']).parse(change);
 
-      return access.get(row.projectId)?.can(openedBy[kind])
+      return access.get(row.projectId)?.can(agentChangeActions[kind])
         ? { ...row, change: kind }
         : [];
     });

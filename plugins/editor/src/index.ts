@@ -34,7 +34,8 @@ export const editor = definePlugin({
   author: 'Texivora',
   actions: {
     editPages: { label: 'Change pages' },
-    editComponents: { label: 'Change components' },
+    // Components are opened from a page, which shows them in use.
+    editComponents: { label: 'Change components, along with pages' },
     editImages: { label: 'Add and change images' },
     /** Also variables, and the data to design with. */
     editData: { label: 'Change collections' },

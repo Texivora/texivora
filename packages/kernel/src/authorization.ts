@@ -54,6 +54,14 @@ export const draftActions = [
   'workspace.editRedirects',
 ] as const satisfies readonly ProjectAction[];
 
+/** What someone has to be able to do for each kind of change of an agent. */
+export const agentChangeActions = {
+  app: 'workspace.manageProject',
+  edits: draftActions,
+  theme: 'theme.edit',
+  plugin: 'workspace.installPlugins',
+} as const satisfies Record<string, RequiredActions>;
+
 /** Who needs to know which pages an app has. */
 export const pageReaders = {
   anyOf: [

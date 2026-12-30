@@ -4,6 +4,7 @@ import {
   applicationGrants,
   auditEvents,
   user,
+  workspaces,
 } from '@texivora/database/schema';
 import { starterTheme } from '@texivora/kernel';
 import { server as permissionsServer } from '@texivora/permissions-plugin/server';
@@ -11,6 +12,7 @@ import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
+  createDomains,
   createManagement,
   createMembers,
   createPages,
@@ -571,6 +573,51 @@ describe('project roles', () => {
     ).toEqual([{ memberId: ids.editor }]);
   });
 
+  it.each(['revoked', 'removed'] as const)(
+    'stops a write of someone who is %s while it is checked',
+    async (how) => {
+      const { ids, workspace, project } = await fixture();
+      const revision = async () =>
+        (
+          await db
+            .select({ revision: workspaces.rulesRevision })
+            .from(workspaces)
+            .where(eq(workspaces.id, workspace.id))
+        )[0]!.revision;
+      const before = await revision();
+
+      await (how === 'removed'
+        ? createMembers(db, ids.owner).removeMember(workspace.id, ids.designer)
+        : createSharing(db, {
+            id: ids.owner,
+            email: `${ids.owner}@example.test`,
+          }).revoke(project.id, { userId: ids.designer }));
+
+      // Requests that were checked before carry the revision from then.
+      expect(await revision()).toBe(before + 1);
+    },
+  );
+
+  it('opens the domains of a site to who only sets its address', async () => {
+    const { ids, workspace, project } = await fixture();
+    const id = await createRole(db, ids.owner, workspace.id, {
+      name: 'Addresses',
+      startsWith: 'nothing',
+      except: ['workspace.setSiteAddress'],
+    });
+    await createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    }).changeRole(project.id, ids.viewer, id);
+
+    expect(
+      await createDomains(db, ids.viewer).listDomains(project.id, project.id),
+    ).toMatchObject({ hasAddress: false, isLive: false });
+    await expect(
+      createDomains(db, ids.editor).listDomains(project.id, project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
   it('keeps the role and recipient of a sent invitation fixed', async () => {
     const { ids, project } = await fixture();
     const owner = createSharing(db, {
@@ -585,6 +632,7 @@ describe('project roles', () => {
 
     for (const change of [
       "role = 'designer'",
+      "role_id = 'other'",
       "email = 'other@example.test'",
     ]) {
       await expect(
