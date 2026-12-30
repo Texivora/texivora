@@ -147,8 +147,8 @@ const makeDomains = Effect.gen(function* () {
 
   /**
    * The domains of one of the project's sites, oldest first, whether this
-   * Studio can connect any, and whether the site was and is published. Who
-   * looks after its domains may not see its releases.
+   * Studio can connect any, and whether the site is published. Who looks after
+   * its domains may not see its releases.
    */
   const listDomains = Effect.fnUntraced(function* (
     projectId: string,
@@ -159,10 +159,7 @@ const makeDomains = Effect.gen(function* () {
     });
     const [site] = yield* database.query(() =>
       db
-        .select({
-          slug: partTargets.siteSlug,
-          liveReleaseId: partTargets.liveReleaseId,
-        })
+        .select({ liveReleaseId: partTargets.liveReleaseId })
         .from(partTargets)
         .where(
           and(
@@ -172,10 +169,7 @@ const makeDomains = Effect.gen(function* () {
           ),
         ),
     );
-    const published = {
-      hasAddress: Boolean(site?.slug),
-      isLive: Boolean(site?.liveReleaseId),
-    };
+    const isLive = Boolean(site?.liveReleaseId);
     const claims = yield* database.query(() =>
       db
         .select({ claim: siteDomains })
@@ -194,13 +188,13 @@ const makeDomains = Effect.gen(function* () {
     if (!target) {
       execution.logger.domainsUnavailable(missing);
 
-      return { available: false, domains: [], ...published };
+      return { available: false, domains: [], isLive };
     }
 
     return {
       available: true,
       domains: claims.map(({ claim }) => shown(claim, target)),
-      ...published,
+      isLive,
     };
   });
 

@@ -19,6 +19,7 @@ import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
 import { refreshSites } from '../../projects/-utils/domains';
+import { tellPublished } from '../../projects/-utils/releases';
 import { useStudioTabs } from '../tabs/state';
 
 async function readVersions() {
@@ -171,11 +172,14 @@ export function ProjectPlugins({
   const queryClient = useQueryClient();
   const runOnServer = useCallback(
     async (call: ServerCall) => {
-      const answer = await runProjectPlugin({ data: { projectId, ...call } });
+      const { answer, autoPublish } = await runProjectPlugin({
+        data: { projectId, ...call },
+      });
 
       // It may have changed what a site shows, or even published it.
       if (call.request.kind === 'action') {
         void refreshSites(queryClient, projectId);
+        tellPublished('Saved', autoPublish);
       }
 
       return answer;

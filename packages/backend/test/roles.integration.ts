@@ -612,7 +612,7 @@ describe('project roles', () => {
 
     expect(
       await createDomains(db, ids.viewer).listDomains(project.id, project.id),
-    ).toMatchObject({ hasAddress: false, isLive: false });
+    ).toMatchObject({ domains: [], isLive: false });
     await expect(
       createDomains(db, ids.editor).listDomains(project.id, project.id),
     ).rejects.toMatchObject({ code: 'access_denied' });

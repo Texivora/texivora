@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useParams } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { loadViews } from '../../../../../lib/plugins';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useSiteScreens } from '../../-hooks/site-screens';
 import { domainsQueryOptions } from '../../-utils/domains';
@@ -24,6 +26,13 @@ export function SiteTabs() {
     ...domainsQueryOptions(projectId, partId ?? ''),
     enabled: canManage && !!partId,
   });
+
+  // Opening one then shows how the plugin itself loads, and nothing before it.
+  useEffect(() => {
+    for (const { plugin } of screens) {
+      void loadViews(plugin);
+    }
+  }, [screens]);
 
   if (!partId) {
     return 'Releases';

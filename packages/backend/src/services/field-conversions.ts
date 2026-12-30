@@ -9,7 +9,7 @@ import {
   type ItemValue,
   type RetiredCollectionFields,
 } from '@texivora/kernel';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
 
 /** The fields a collection's stored values were written for, removed ones too. */
 export function knownFields({
@@ -150,6 +150,7 @@ export function readFieldValues(
   collectionId: string,
   fieldIds: string[],
   environment?: ItemEnvironment,
+  authorized?: SQL,
 ) {
   const listed = JSON.stringify(fieldIds);
 
@@ -172,6 +173,7 @@ export function readFieldValues(
         environment === undefined
           ? undefined
           : eq(collectionItems.environment, environment),
+        authorized,
       ),
     );
 }

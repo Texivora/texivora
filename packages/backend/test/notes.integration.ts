@@ -414,13 +414,13 @@ it('executes the typed private transport with identity derived from a real sessi
   });
   await installNotes(application.id);
   const plugin = { projectId: application.id, pluginId: server.id };
-  const created = note.parse(
-    await operations.plugins.run({
-      ...plugin,
-      request: createRequest('Transport'),
-    }),
-  );
+  const { answer, autoPublish } = await operations.plugins.run({
+    ...plugin,
+    request: createRequest('Transport'),
+  });
+  // Notes say nothing about a site, so none is published again.
+  expect(autoPublish).toEqual([]);
   expect(
     await operations.plugins.run({ ...plugin, request: listRequest }),
-  ).toEqual({ items: [created] });
+  ).toMatchObject({ answer: { items: [note.parse(answer)] } });
 });
