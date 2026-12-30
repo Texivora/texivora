@@ -337,6 +337,15 @@ importers:
       '@tanstack/react-start':
         specifier: ^1.170.0
         version: 1.170.0(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/base
+      '@texivora/plugin-sdk-react':
+        specifier: 0.12.0
+        version: 0.12.0(react@19.3.1)
+      '@texivora/sidebar-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/sidebar
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
