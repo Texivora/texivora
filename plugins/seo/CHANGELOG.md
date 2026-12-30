@@ -1,5 +1,36 @@
 # @texivora/seo-plugin
 
+## 0.5.2
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/action-row-ui-plugin@0.1.2
+  - @texivora/core-plugin@0.10.1
+  - @texivora/define-plugin@0.0.1
+  - @texivora/editor-plugin@0.9.3
+  - @texivora/settings-ui-plugin@0.2.2
+  - @texivora/workspace-plugin@0.6.1
+
+## 0.5.1
+
+### Patch Changes
+
+- d60930e: The ⋯ menu closes when you open an entry with a middle click, and Domains leads nowhere until Studio knows whether it can connect them. A search title of only spaces counts as the one of the site
+
+## 0.5.0
+
+### Minor Changes
+
+- 55cd9c1: Agents can use what your plugins do, such as setting the title, icon and share image of a site or adding fonts. It waits in their draft until you accept it. The preview of SEO now shows what Home has of its own
+
+### Patch Changes
+
+- Updated dependencies [55cd9c1]
+  - @texivora/workspace-plugin@0.6.0
+  - @texivora/editor-plugin@0.9.2
+
 ## 0.4.1
 
 ### Patch Changes

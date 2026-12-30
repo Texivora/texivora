@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.135.3",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.135.2",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.135.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.135.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.134.0",
     "changes": [
       "Theme, assets, plugins and the site screens are now found in a menu beside the project name.",
@@ -496,7 +512,10 @@
   },
   {
     "version": "0.91.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Theme, Assets, Plugins, and Releases moved to a menu next to the project name.",
+      "Hovering over an app in the sidebar shows its type."
+    ]
   },
   {
     "version": "0.90.1",
@@ -549,7 +568,12 @@
   },
   {
     "version": "0.88.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "The Plugins page lists all open icon packs for search and installation in one place.",
+      "During installation, a pack's card shows progress and a cancel button.",
+      "\"Upload icons\" opens beside the list.",
+      "Lucide and Simple Icons are now installed like any other pack, and existing projects keep them."
+    ]
   },
   {
     "version": "0.87.1",
@@ -654,11 +678,20 @@
   },
   {
     "version": "0.77.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Projects open much faster.",
+      "Studio prepares a project when you hover over it, so it's ready when you click.",
+      "Moving between screens no longer waits for server authentication checks."
+    ]
   },
   {
     "version": "0.76.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Apps built by an agent now include their images.",
+      "The agent fetches images from a website or uploads the files it works with.",
+      "Images are added to your library when you add the app to the project.",
+      "Images are deleted if you discard the app."
+    ]
   },
   {
     "version": "0.75.0",

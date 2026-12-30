@@ -1,5 +1,25 @@
 # @texivora/permissions-plugin
 
+## 0.3.16
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/action-row-ui-plugin@0.1.2
+  - @texivora/core-plugin@0.10.1
+  - @texivora/define-plugin@0.0.1
+  - @texivora/editor-plugin@0.9.3
+  - @texivora/workspace-plugin@0.6.1
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [55cd9c1]
+  - @texivora/workspace-plugin@0.6.0
+  - @texivora/editor-plugin@0.9.2
+
 ## 0.3.14
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @texivora/tabs-plugin
 
+## 0.2.3
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/base-ui-plugin@0.6.1
+  - @texivora/define-plugin@0.0.1
+
 ## 0.2.2
 
 ### Patch Changes

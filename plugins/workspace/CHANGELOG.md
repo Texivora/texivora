@@ -1,5 +1,20 @@
 # @texivora/workspace-plugin
 
+## 0.6.1
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/base-ui-plugin@0.6.1
+  - @texivora/define-plugin@0.0.1
+
+## 0.6.0
+
+### Minor Changes
+
+- 55cd9c1: Agents can use what your plugins do, such as setting the title, icon and share image of a site or adding fonts. It waits in their draft until you accept it. The preview of SEO now shows what Home has of its own
+
 ## 0.5.0
 
 ### Minor Changes

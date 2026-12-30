@@ -1,5 +1,13 @@
 # @texivora/base-ui-plugin
 
+## 0.6.1
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/define-plugin@0.0.1
+
 ## 0.6.0
 
 ### Minor Changes

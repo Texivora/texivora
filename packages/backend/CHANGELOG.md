@@ -1,5 +1,34 @@
 # @texivora/backend
 
+## 0.98.2
+
+### Patch Changes
+
+- dcc11d4: Studio shows what plugins will save before you add a new app that an agent built, and says when something was saved with the plugin since. An agent that may save by itself then leaves it to you
+
+## 0.98.1
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/core-plugin@0.10.1
+  - @texivora/editor-plugin@0.9.3
+  - @texivora/icons-plugin@0.10.16
+  - @texivora/theme-plugin@0.4.1
+
+## 0.98.0
+
+### Minor Changes
+
+- 55cd9c1: Agents can use what your plugins do, such as setting the title, icon and share image of a site or adding fonts. It waits in their draft until you accept it. The preview of SEO now shows what Home has of its own
+
+### Patch Changes
+
+- Updated dependencies [55cd9c1]
+  - @texivora/database@0.44.2
+  - @texivora/editor-plugin@0.9.2
+
 ## 0.97.3
 
 ### Patch Changes

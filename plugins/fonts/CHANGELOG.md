@@ -1,5 +1,17 @@
 # @texivora/fonts-plugin
 
+## 0.2.11
+
+### Patch Changes
+
+- 0cad6d2: The plugins that come with Texivora say who made them in one place
+- Updated dependencies [0cad6d2]
+  - @texivora/action-row-ui-plugin@0.1.2
+  - @texivora/core-plugin@0.10.1
+  - @texivora/define-plugin@0.0.1
+  - @texivora/settings-ui-plugin@0.2.2
+  - @texivora/theme-plugin@0.4.1
+
 ## 0.2.10
 
 ### Patch Changes
