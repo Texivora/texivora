@@ -154,8 +154,7 @@ export function EditorCanvas({
             ? undefined
             : (collection) => void placement.placeCollection(collection)
         }
-        disabled={disabled}
-        full={document.nodes.length >= maximumPageNodes}
+        isDisabled={disabled || document.nodes.length >= maximumPageNodes}
         preview={preview}
         tool={tool}
         onTool={setTool}

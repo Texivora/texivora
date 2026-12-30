@@ -1,5 +1,6 @@
 import { assetsScreen } from './assets-screen';
 import { branding } from './branding';
+import { canvasTools } from './canvas-tools';
 import { dataScreen } from './data-screen';
 import { inspectorSections } from './inspector-sections';
 import { projectScreens } from './project-screens';
@@ -16,6 +17,7 @@ import { workspaces } from './workspaces';
 export const studioFeatures = [
   assetsScreen,
   branding,
+  canvasTools,
   dataScreen,
   inspectorSections,
   projectScreens,

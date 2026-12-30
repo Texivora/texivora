@@ -60,6 +60,14 @@ export const inspectorSectionProps = {
   isDisabled: z.boolean(),
 };
 
+/** What a tool of the canvas gets. */
+export const canvasToolProps = {
+  projectId: z.string(),
+  /** Whether nothing can be added to the page now. */
+  isDisabled: z.boolean(),
+};
+export type CanvasToolProps = z.infer<z.ZodObject<typeof canvasToolProps>>;
+
 /** Where people build pages, for other plugins to add to. */
 export const editor = definePlugin({
   type: 'feature',
@@ -81,6 +89,17 @@ export const editor = definePlugin({
       label: 'What elements can do',
       accepts: elementAction,
       describe: ({ label, description }) => ({ label, value: description }),
+    },
+    /**
+     * In the toolbar of the canvas, beside each other. The first one that
+     * isn't Texivora's own adds how it puts something on the page.
+     */
+    canvasTools: {
+      label: 'In the toolbar of the canvas',
+      accepts: z.strictObject({
+        label: z.string().trim().min(1).max(30),
+        view: view(canvasToolProps),
+      }),
     },
     /**
      * In the inspector, below each other. Each element gets all of them, and a
