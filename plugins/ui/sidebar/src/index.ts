@@ -1,15 +1,12 @@
 import { Icon, iconName, Row, Stack, Text } from '@texivora/base-ui-plugin';
+import { definePlugin } from '@texivora/define-plugin/react';
 import { doneBy, when } from '@texivora/plugin-sdk';
-import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
-
-const author = 'Texivora';
 
 /** What someone can go to, below each other. It is as tall as its place. */
 export const Sidebar = definePlugin({
   type: 'ui',
   name: 'Sidebar',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -20,7 +17,6 @@ export const Sidebar = definePlugin({
 export const SidebarHeader = definePlugin({
   type: 'ui',
   name: 'Sidebar header',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -35,7 +31,6 @@ export const SidebarHeader = definePlugin({
 export const SidebarTitle = definePlugin({
   type: 'ui',
   name: 'Sidebar title',
-  author,
   props: { content: z.string() },
   render: ({ html, props }) =>
     html.h1({
@@ -57,7 +52,6 @@ export const SidebarTitle = definePlugin({
 export const SidebarSearch = definePlugin({
   type: 'ui',
   name: 'Sidebar search',
-  author,
   props: {
     label: z.string(),
     placeholder: z.string(),
@@ -73,7 +67,6 @@ export const SidebarSearch = definePlugin({
 export const SidebarContent = definePlugin({
   type: 'ui',
   name: 'Sidebar content',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -89,7 +82,6 @@ export const SidebarContent = definePlugin({
 export const SidebarFooter = definePlugin({
   type: 'ui',
   name: 'Sidebar footer',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -110,7 +102,6 @@ export const SidebarFooter = definePlugin({
 export const SidebarGroup = definePlugin({
   type: 'ui',
   name: 'Sidebar group',
-  author,
   children: true,
   render: ({ html, children }) =>
     html.div({
@@ -124,7 +115,6 @@ export const SidebarGroup = definePlugin({
 export const SidebarGroupHeader = definePlugin({
   type: 'ui',
   name: 'Sidebar group header',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -135,7 +125,6 @@ export const SidebarGroupHeader = definePlugin({
 export const SidebarGroupTrigger = definePlugin({
   type: 'ui',
   name: 'Sidebar group trigger',
-  author,
   uses: { icon: Icon },
   props: {
     label: z.string(),
@@ -191,7 +180,6 @@ export const SidebarGroupTrigger = definePlugin({
 export const SidebarGroupContent = definePlugin({
   type: 'ui',
   name: 'Sidebar group content',
-  author,
   children: true,
   render: ({ html, children }) =>
     html.div({
@@ -210,7 +198,6 @@ export const SidebarGroupContent = definePlugin({
 export const SidebarItem = definePlugin({
   type: 'ui',
   name: 'Sidebar item',
-  author,
   uses: { row: Row },
   props: {
     label: z.string(),
@@ -238,7 +225,6 @@ export const SidebarItem = definePlugin({
 export const SidebarNote = definePlugin({
   type: 'ui',
   name: 'Sidebar note',
-  author,
   uses: { text: Text },
   props: { content: z.string() },
   render: ({ text, props }) =>

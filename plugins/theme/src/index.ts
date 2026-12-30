@@ -1,11 +1,11 @@
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** How a site looks, for other plugins to build on. */
 export const theme = definePlugin({
   type: 'feature',
   name: 'Theme',
-  author: 'Texivora',
   actions: {
     edit: { label: 'Change the theme' },
   },

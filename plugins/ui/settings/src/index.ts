@@ -1,9 +1,7 @@
 import { Heading, Stack, Surface, Text } from '@texivora/base-ui-plugin';
+import { definePlugin } from '@texivora/define-plugin/react';
 import { when } from '@texivora/plugin-sdk';
-import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
-
-const author = 'Texivora';
 
 /**
  * Settings with a preview beside them. In a narrow pane, the preview is below
@@ -12,7 +10,6 @@ const author = 'Texivora';
 export const SettingsScreen = definePlugin({
   type: 'ui',
   name: 'Settings screen',
-  author,
   uses: { surface: Surface },
   children: true,
   render: ({ surface, children }) =>
@@ -47,7 +44,6 @@ export const SettingsScreen = definePlugin({
 export const SettingsMain = definePlugin({
   type: 'ui',
   name: 'Settings side',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -64,7 +60,6 @@ export const SettingsMain = definePlugin({
 export const SettingsSections = definePlugin({
   type: 'ui',
   name: 'Settings sections',
-  author,
   uses: { stack: Stack },
   children: true,
   render: ({ stack, children }) =>
@@ -85,7 +80,6 @@ export const SettingsSections = definePlugin({
 export const SettingsPreview = definePlugin({
   type: 'ui',
   name: 'Settings preview',
-  author,
   props: { label: z.string() },
   children: true,
   render: ({ html, props, children }) =>
@@ -105,7 +99,6 @@ export const SettingsPreview = definePlugin({
 export const SettingsSection = definePlugin({
   type: 'ui',
   name: 'Settings section',
-  author,
   props: { title: z.string() },
   children: true,
   render: ({ html, props, children }) =>
@@ -121,7 +114,6 @@ export const SettingsSection = definePlugin({
 export const SettingsHeader = definePlugin({
   type: 'ui',
   name: 'Settings header',
-  author,
   uses: { heading: Heading, stack: Stack },
   props: { title: z.string() },
   children: true,
@@ -142,7 +134,6 @@ export const SettingsHeader = definePlugin({
 export const SettingsGroup = definePlugin({
   type: 'ui',
   name: 'Settings group',
-  author,
   uses: { surface: Surface },
   children: true,
   render: ({ surface, children }) =>
@@ -157,7 +148,6 @@ export const SettingsGroup = definePlugin({
 export const SettingsList = definePlugin({
   type: 'ui',
   name: 'Settings list',
-  author,
   uses: { surface: Surface },
   children: true,
   render: ({ html, surface, children }) =>
@@ -167,7 +157,6 @@ export const SettingsList = definePlugin({
 export const SettingsItem = definePlugin({
   type: 'ui',
   name: 'Settings item',
-  author,
   children: true,
   render: ({ html, children }) =>
     html.li({
@@ -181,7 +170,6 @@ export const SettingsItem = definePlugin({
 export const SettingsBar = definePlugin({
   type: 'ui',
   name: 'Settings bar',
-  author,
   uses: { stack: Stack, text: Text },
   props: { message: z.string().optional() },
   children: true,

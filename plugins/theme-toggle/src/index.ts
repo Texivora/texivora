@@ -1,5 +1,5 @@
+import { definePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 import { theme } from '@texivora/theme-plugin';
 
 const light = { value: 'light', icon: './light.svg' } as const;
@@ -8,7 +8,6 @@ const dark = { value: 'dark', icon: './dark.svg' } as const;
 export const themeToggle = definePlugin({
   type: 'feature',
   name: 'Theme toggle',
-  author: 'Texivora',
   about: {
     description:
       'Lets visitors of a site switch between light and dark. Their browser remembers what they chose.',

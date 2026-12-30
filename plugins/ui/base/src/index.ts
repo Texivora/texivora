@@ -1,14 +1,11 @@
+import { definePlugin } from '@texivora/define-plugin/react';
 import { doneBy, match, when } from '@texivora/plugin-sdk';
-import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
-
-const author = 'Texivora';
 
 /** Things below or beside each other. */
 export const Stack = definePlugin({
   type: 'ui',
   name: 'Stack',
-  author,
   props: {
     /** Below each other, unless it says otherwise. */
     direction: z.enum(['down', 'across']).optional(),
@@ -38,7 +35,6 @@ export const Stack = definePlugin({
 export const Surface = definePlugin({
   type: 'ui',
   name: 'Surface',
-  author,
   props: { look: z.enum(['plain', 'outlined']).optional() },
   children: true,
   render: ({ html, props, children }) =>
@@ -63,7 +59,6 @@ const headingCss =
 export const Heading = definePlugin({
   type: 'ui',
   name: 'Heading',
-  author,
   props: { content: z.string(), level: z.enum(['2', '3']) },
   render: ({ html, props }) =>
     match(props.level, {
@@ -76,7 +71,6 @@ export const Heading = definePlugin({
 export const Text = definePlugin({
   type: 'ui',
   name: 'Text',
-  author,
   props: {
     content: z.string(),
     size: z.enum(['medium', 'small']).optional(),
@@ -135,7 +129,6 @@ export type IconName = z.infer<typeof iconName>;
 export const Icon = definePlugin({
   type: 'ui',
   name: 'Icon',
-  author,
   props: { name: iconName },
   parts: ['root'],
 });
@@ -168,7 +161,6 @@ const rowCss = `
 export const Row = definePlugin({
   type: 'ui',
   name: 'Row',
-  author,
   uses: { icon: Icon },
   props: {
     label: z.string(),

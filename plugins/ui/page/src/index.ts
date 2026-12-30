@@ -1,7 +1,7 @@
-import { definePlugin, match, when } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { match, when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
-const author = 'Texivora';
 const look = z.enum(['soft', 'solid', 'outlined']);
 const lookCss = {
   soft: '',
@@ -17,7 +17,6 @@ const lookCss = {
 export const Badge = definePlugin({
   type: 'ui',
   name: 'Badge',
-  author,
   props: {
     text: z.string().max(200).meta({ title: 'Text' }),
     look: look.meta({ title: 'Look' }),
@@ -51,7 +50,6 @@ export const Badge = definePlugin({
 export const Callout = definePlugin({
   type: 'ui',
   name: 'Callout',
-  author,
   props: {
     title: z.string().max(200).optional().meta({ title: 'Title' }),
     text: z.string().max(2000).meta({ title: 'Text' }),

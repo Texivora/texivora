@@ -1,9 +1,7 @@
 import { Stack, Text } from '@texivora/base-ui-plugin';
+import { definePlugin } from '@texivora/define-plugin/react';
 import { when } from '@texivora/plugin-sdk';
-import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
-
-const author = 'Texivora';
 
 /** The slot of a small row. */
 const inSmall = '[data-row-small=true] > &';
@@ -24,7 +22,6 @@ const beforeAction = '&:has(+ [data-row-action])';
 export const ActionRow = definePlugin({
   type: 'ui',
   name: 'Action row',
-  author,
   props: {
     isSmall: z.boolean().optional(),
     /** Gives the action a line of its own, such as for a longer text. */
@@ -116,7 +113,6 @@ const mutedCss = 'color: var(--muted-foreground); font-weight: 400;';
 export const ActionRowTitle = definePlugin({
   type: 'ui',
   name: 'Action row title',
-  author,
   props: {
     /** The ID of what changes it, for one that the title belongs to. */
     controlId: z.string().optional(),
@@ -146,7 +142,6 @@ export const ActionRowTitle = definePlugin({
 export const ActionRowDescription = definePlugin({
   type: 'ui',
   name: 'Action row description',
-  author,
   children: true,
   render: ({ html, children }) =>
     html.div({
@@ -173,7 +168,6 @@ export const ActionRowDescription = definePlugin({
 export const ActionRowAction = definePlugin({
   type: 'ui',
   name: 'Action row action',
-  author,
   uses: { stack: Stack, text: Text },
   props: {
     /** Why it did not work, below it. */

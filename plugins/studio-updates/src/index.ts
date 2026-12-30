@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { studio } from '@texivora/studio-plugin';
 import { updates } from '@texivora/updates-plugin';
 
@@ -6,7 +6,6 @@ import { updates } from '@texivora/updates-plugin';
 export const studioUpdates = definePlugin({
   type: 'feature',
   name: 'Updates in Studio',
-  author: 'Texivora',
   uses: { studio, updates },
   contributes: ({ studio, updates }) => [
     studio.rail.add({ key: 'update', view: updates.notice() }),

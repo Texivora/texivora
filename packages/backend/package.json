@@ -29,7 +29,7 @@
     "@texivora/icons-plugin": "workspace:*",
     "@texivora/kernel": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
-    "@texivora/plugin-sdk": "0.23.0",
+    "@texivora/plugin-sdk": "0.24.0",
     "@texivora/plugin-sdk-drizzle": "0.2.6",
     "@texivora/queries": "workspace:*",
     "@texivora/theme-import": "workspace:*",

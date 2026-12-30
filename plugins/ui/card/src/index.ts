@@ -1,6 +1,6 @@
 import { Icon, iconName } from '@texivora/base-ui-plugin';
+import { definePlugin } from '@texivora/define-plugin/react';
 import { doneBy, when } from '@texivora/plugin-sdk';
-import { definePlugin } from '@texivora/plugin-sdk-react';
 import { z } from 'zod';
 
 const cardCss = `
@@ -30,7 +30,6 @@ const cardCss = `
 export const Card = definePlugin({
   type: 'ui',
   name: 'Card',
-  author: 'Texivora',
   uses: { icon: Icon },
   props: {
     label: z.string(),

@@ -1,11 +1,10 @@
 import { core } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 
 /** What Studio looks like around its pages. */
 export const studioLayout = definePlugin({
   type: 'feature',
   name: 'Studio layout',
-  author: 'Texivora',
   uses: { core },
   components: { layout: {} },
   contributes: ({ core }, own) => [

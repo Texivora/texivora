@@ -1,5 +1,6 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 const drawn = z.strictObject({ view: view() });
@@ -8,7 +9,6 @@ const drawn = z.strictObject({ view: view() });
 export const studio = definePlugin({
   type: 'feature',
   name: 'Studio',
-  author: 'Texivora',
   placeholders: {
     /**
      * The top of the bar on the left. Only an icon that leads somewhere, so

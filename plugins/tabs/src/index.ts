@@ -1,5 +1,6 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Its key, such as `theme`, which is a part of the address of the screen. */
@@ -22,7 +23,6 @@ export function screenAddress({
 export const tabs = definePlugin({
   type: 'feature',
   name: 'Tabs',
-  author: 'Texivora',
   actions: {
     /** In a tab of its own, or in the one that already shows it. */
     open: { label: 'Open in a new tab', input: openInput, browser: true },

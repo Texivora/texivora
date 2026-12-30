@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -11,7 +11,6 @@ const place = { projectId: z.string() };
 export const assetsScreen = definePlugin({
   type: 'feature',
   name: 'Assets',
-  author: 'Texivora',
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
   components: {
     screen: { props: place },

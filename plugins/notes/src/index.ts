@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { z } from 'zod';
 
 export const noteDraft = z
@@ -32,7 +32,6 @@ export const notePage = z.object({
 export const notes = definePlugin({
   type: 'feature',
   name: 'Notes',
-  author: 'Texivora',
   queries: {
     list: { label: 'See notes', input: listInput, output: notePage },
   },

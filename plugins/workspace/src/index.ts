@@ -1,5 +1,6 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 
@@ -54,7 +55,6 @@ export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
 export const workspace = definePlugin({
   type: 'feature',
   name: 'Workspace',
-  author: 'Texivora',
   queries: {
     viewProject: {
       label: 'Open the project',

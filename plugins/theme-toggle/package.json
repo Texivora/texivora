@@ -13,8 +13,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@texivora/define-plugin": "workspace:*",
     "@texivora/editor-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.23.0",
     "@texivora/theme-plugin": "workspace:*"
   },
   "devDependencies": {

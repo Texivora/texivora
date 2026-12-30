@@ -1,5 +1,6 @@
 import { Stack } from '@texivora/base-ui-plugin';
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Decides the place, as nobody can ask for one. */
@@ -10,7 +11,6 @@ const labelled = z.strictObject({ label, view: view() });
 export const home = definePlugin({
   type: 'feature',
   name: 'Home',
-  author: 'Texivora',
   uses: { stack: Stack },
   components: { screen: {} },
   placeholders: {

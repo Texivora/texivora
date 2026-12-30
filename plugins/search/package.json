@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@texivora/base-ui-plugin": "workspace:*",
-    "@texivora/home-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.23.0"
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/home-plugin": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

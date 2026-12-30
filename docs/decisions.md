@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — Our plugins are defined with one `definePlugin`
+
+- **What all of our plugins have is said once.** `@texivora/define-plugin` gives a `definePlugin` with Texivora as the author, made with `createDefinePlugin` of the plugin SDK. Developers can make their own in the same way.
+- **It is a package, and not a plugin,** because it adds nothing to Studio and only exists while plugins are defined.
+- **Icon packs keep using the SDK's own.** Others made the icons, and each pack says who.
+
 ## 2026-12-30 — Agents can do what plugins do
 
 - **A plugin defines its queries and actions once, for people and agents.** Agents get three tools: one lists what the plugins of a project offer, one asks a query, and one adds an action to a draft. A new plugin needs nothing else for them.

@@ -1,6 +1,6 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, font } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { theme } from '@texivora/theme-plugin';
 import { z } from 'zod';
@@ -71,7 +71,6 @@ export type UploadedFile = z.infer<typeof uploadedFile>;
 export const fonts = definePlugin({
   type: 'feature',
   name: 'Fonts',
-  author: 'Texivora',
   about: {
     description:
       'Adds fonts to a project, from a catalog of open ones or your own files.',
