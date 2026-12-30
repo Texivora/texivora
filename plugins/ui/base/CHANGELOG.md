@@ -1,5 +1,11 @@
 # @texivora/base-ui-plugin
 
+## 0.6.2
+
+### Patch Changes
+
+- fb9f772: See what changed in a project, by whom and by which agent, on the new Activity screen
+
 ## 0.6.1
 
 ### Patch Changes

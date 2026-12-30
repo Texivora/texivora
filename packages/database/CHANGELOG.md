@@ -1,5 +1,23 @@
 # @texivora/database
 
+## 0.45.2
+
+### Patch Changes
+
+- fb9f772: See what changed in a project, by whom and by which agent, on the new Activity screen
+
+## 0.45.1
+
+### Patch Changes
+
+- 7428d6b: Activity names the agent whose theme you accepted, shows the images of a draft you discarded, and says when a draft gave a page another address. A page can be recovered from the entry that says it was deleted, and recovering the theme publishes the sites that do that on their own
+
+## 0.45.0
+
+### Minor Changes
+
+- 92c7740: Studio remembers the drafts of agents that you accept or discard, for the history of a project that comes next
+
 ## 0.44.2
 
 ### Patch Changes

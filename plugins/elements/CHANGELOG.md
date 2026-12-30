@@ -1,5 +1,11 @@
 # @texivora/elements-plugin
 
+## 0.1.5
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.9.4
+
 ## 0.1.4
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @texivora/sidebar-ui-plugin
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [fb9f772]
+  - @texivora/base-ui-plugin@0.6.2
+
 ## 0.1.7
 
 ### Patch Changes

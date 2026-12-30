@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.70.0
+
+### Minor Changes
+
+- fb9f772: See what changed in a project, by whom and by which agent, on the new Activity screen
+
+## 0.69.1
+
+### Patch Changes
+
+- b1dee7f: Open an entry of Activity to see what it changed, before and after
+
 ## 0.69.0
 
 ### Minor Changes

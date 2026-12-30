@@ -1,5 +1,75 @@
 # @texivora/studio
 
+## 0.138.0
+
+### Minor Changes
+
+- fb9f772: See what changed in a project, by whom and by which agent, on the new Activity screen
+
+### Patch Changes
+
+- Updated dependencies [fb9f772]
+  - @texivora/backend@0.101.0
+  - @texivora/kernel@0.70.0
+  - @texivora/base-ui-plugin@0.6.2
+  - @texivora/page-renderer@0.24.3
+  - @texivora/queries@0.10.35
+  - @texivora/theme-import@0.6.8
+  - @texivora/icons-plugin@0.10.18
+  - @texivora/home-plugin@0.1.4
+  - @texivora/search-plugin@0.1.4
+  - @texivora/studio-plugin@0.3.3
+  - @texivora/tabs-plugin@0.2.4
+  - @texivora/card-ui-plugin@0.1.4
+  - @texivora/sidebar-ui-plugin@0.1.8
+  - @texivora/workspace-plugin@0.6.2
+  - @texivora/tab-link-plugin@0.1.9
+  - @texivora/sidebar-plugin@0.4.3
+  - @texivora/editor-plugin@0.9.4
+
+## 0.137.0
+
+### Minor Changes
+
+- 593372f: Recover a page, or everything in an entry of Activity, as it was before or after
+
+### Patch Changes
+
+- Updated dependencies [593372f]
+  - @texivora/backend@0.100.0
+
+## 0.136.1
+
+### Patch Changes
+
+- 7428d6b: Activity names the agent whose theme you accepted, shows the images of a draft you discarded, and says when a draft gave a page another address. A page can be recovered from the entry that says it was deleted, and recovering the theme publishes the sites that do that on their own
+- Updated dependencies [7428d6b]
+  - @texivora/backend@0.99.1
+
+## 0.136.0
+
+### Minor Changes
+
+- b1dee7f: Open an entry of Activity to see what it changed, before and after
+
+### Patch Changes
+
+- Updated dependencies [b1dee7f]
+  - @texivora/backend@0.99.0
+  - @texivora/kernel@0.69.1
+  - @texivora/page-renderer@0.24.2
+  - @texivora/queries@0.10.34
+  - @texivora/theme-import@0.6.7
+  - @texivora/icons-plugin@0.10.17
+
+## 0.135.4
+
+### Patch Changes
+
+- 92c7740: Studio remembers the drafts of agents that you accept or discard, for the history of a project that comes next
+- Updated dependencies [92c7740]
+  - @texivora/backend@0.98.3
+
 ## 0.135.3
 
 ### Patch Changes

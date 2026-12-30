@@ -1,5 +1,42 @@
 # @texivora/sites
 
+## 0.12.23
+
+### Patch Changes
+
+- Updated dependencies [fb9f772]
+  - @texivora/backend@0.101.0
+  - @texivora/kernel@0.70.0
+
+## 0.12.22
+
+### Patch Changes
+
+- Updated dependencies [593372f]
+  - @texivora/backend@0.100.0
+
+## 0.12.21
+
+### Patch Changes
+
+- Updated dependencies [7428d6b]
+  - @texivora/backend@0.99.1
+
+## 0.12.20
+
+### Patch Changes
+
+- Updated dependencies [b1dee7f]
+  - @texivora/backend@0.99.0
+  - @texivora/kernel@0.69.1
+
+## 0.12.19
+
+### Patch Changes
+
+- Updated dependencies [92c7740]
+  - @texivora/backend@0.98.3
+
 ## 0.12.18
 
 ### Patch Changes
