@@ -1,5 +1,62 @@
 # @texivora/database
 
+## 0.44.1
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+
+## 0.44.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.43.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+## 0.42.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+## 0.41.0
+
+### Minor Changes
+
+- 8b503cc: A role works with only one of its actions: someone who may only publish can publish a site with collections, and someone who may only choose its address finds its domains. Taking away access also stops what someone is doing at that moment, and drafts of items stay hidden when a role changes while they are read. A lock on links tells the same words in two places apart, one on texts lets a list change its spacing, and one on a copy lets its component change what the copy doesn't show.
+
+## 0.40.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+## 0.39.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+## 0.38.2
+
+### Patch Changes
+
+- 21ff059: A plugin of a workspace can decide what people can't do in its projects.
+
+## 0.38.1
+
+### Patch Changes
+
+- 5cf1175: The backend runs the server code of any plugin that comes with Texivora, without code for each one.
+
 ## 0.38.0
 
 ### Minor Changes

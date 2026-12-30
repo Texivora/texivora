@@ -1,0 +1,71 @@
+# @texivora/tab-link-plugin
+
+## 0.1.5
+
+### Patch Changes
+
+- @texivora/tabs-plugin@0.2.1
+
+## 0.1.4
+
+### Patch Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+- Updated dependencies [416b1f4]
+  - @texivora/tabs-plugin@0.2.0
+
+## 0.1.3
+
+### Patch Changes
+
+- 0d48441: Keep fonts that no text is drawn in out of published sites, and fix who can upload fonts, find releases and move entries in the sidebar
+
+## 0.1.2
+
+### Patch Changes
+
+- @texivora/tabs-plugin@0.1.2
+
+## 0.1.1
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- @texivora/tabs-plugin@0.1.1
+
+## 0.1.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/tabs-plugin@0.1.0
+
+## 0.0.4
+
+### Patch Changes
+
+- @texivora/tabs-plugin@0.0.2
+
+## 0.0.3
+
+### Patch Changes
+
+- @texivora/tabs-plugin@0.0.1
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2

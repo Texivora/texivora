@@ -1,0 +1,86 @@
+# @texivora/sidebar-plugin
+
+## 0.3.2
+
+### Patch Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+
+## 0.3.1
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.1.4
+
+## 0.3.0
+
+### Minor Changes
+
+- bc92405: Make the Data screen and its place in the sidebar a plugin
+
+## 0.2.4
+
+### Patch Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+
+## 0.2.3
+
+### Patch Changes
+
+- 0d48441: Keep fonts that no text is drawn in out of published sites, and fix who can upload fonts, find releases and move entries in the sidebar
+
+## 0.2.2
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.1.3
+
+## 0.2.1
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/sidebar-ui-plugin@0.1.2
+
+## 0.2.0
+
+### Minor Changes
+
+- 6521a15: Arrange the entries in the sidebar of a project by dragging them
+
+## 0.1.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.1.1
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/sidebar-ui-plugin@0.1.0
+
+## 0.0.3
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.0.3
+
+## 0.0.2
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.0.2
+
+## 0.0.1
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.0.1

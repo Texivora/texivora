@@ -1,0 +1,176 @@
+# @texivora/permissions-plugin
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [d217fd3]
+  - @texivora/editor-plugin@0.9.0
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/editor-plugin@0.8.0
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+
+## 0.3.8
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/core-plugin@0.10.0
+  - @texivora/editor-plugin@0.5.4
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+  - @texivora/editor-plugin@0.5.3
+
+## 0.3.6
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/core-plugin@0.8.1
+  - @texivora/editor-plugin@0.5.2
+  - @texivora/workspace-plugin@0.4.2
+
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.3.4
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/core-plugin@0.8.0
+  - @texivora/editor-plugin@0.5.1
+  - @texivora/workspace-plugin@0.4.1
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/core-plugin@0.7.0
+  - @texivora/editor-plugin@0.5.0
+  - @texivora/workspace-plugin@0.4.0
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/core-plugin@0.6.0
+  - @texivora/workspace-plugin@0.3.0
+  - @texivora/editor-plugin@0.4.2
+
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/editor-plugin@0.4.1
+
+## 0.3.0
+
+### Minor Changes
+
+- 3af630c: The owner of a workspace can hide a page, or an element of one, from a role. People with that role, and their agents, don't see it in Studio, and it stays when they save.
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/editor-plugin@0.4.0
+
+## 0.2.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/core-plugin@0.5.0
+  - @texivora/editor-plugin@0.3.0
+
+## 0.1.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/core-plugin@0.4.0
+  - @texivora/workspace-plugin@0.2.0
+  - @texivora/editor-plugin@0.2.3
+
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+  - @texivora/editor-plugin@0.2.2
+  - @texivora/workspace-plugin@0.1.1
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2
+  - @texivora/core-plugin@0.2.0
+  - @texivora/editor-plugin@0.2.1
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/workspace-plugin@0.1.0
+  - @texivora/editor-plugin@0.2.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/core-plugin@0.1.0
+  - @texivora/editor-plugin@0.1.3
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [3f44e5b]
+  - @texivora/editor-plugin@0.1.2

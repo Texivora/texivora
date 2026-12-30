@@ -1,7 +1,7 @@
 {
   "name": "@texivora/fonts-plugin",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.8",
   "type": "module",
   "sideEffects": false,
   "exports": {

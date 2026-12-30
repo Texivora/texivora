@@ -1,5 +1,154 @@
 # @texivora/theme-toggle-plugin
 
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [d217fd3]
+  - @texivora/editor-plugin@0.9.0
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/editor-plugin@0.8.0
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [416b1f4]
+  - @texivora/theme-plugin@0.4.0
+
+## 0.3.10
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.5.4
+
+## 0.3.9
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.5.3
+
+## 0.3.8
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/editor-plugin@0.5.2
+  - @texivora/theme-plugin@0.3.1
+
+## 0.3.7
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/theme-plugin@0.3.0
+  - @texivora/editor-plugin@0.5.1
+
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/editor-plugin@0.5.0
+
+## 0.3.5
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.4.2
+
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/editor-plugin@0.4.1
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/editor-plugin@0.4.0
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/editor-plugin@0.3.0
+
+## 0.3.1
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.2.3
+
+## 0.3.0
+
+### Minor Changes
+
+- 3a4b0e4: Plugins that projects can install get their next version by themselves, from what changed in them.
+
+## 0.2.6
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/editor-plugin@0.2.2
+  - @texivora/theme-plugin@0.2.1
+
+## 0.2.5
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.2.1
+
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/editor-plugin@0.2.0
+  - @texivora/theme-plugin@0.2.0
+
+## 0.2.3
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.1.3
+
+## 0.2.2
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+- Updated dependencies [3f44e5b]
+  - @texivora/editor-plugin@0.1.2
+  - @texivora/theme-plugin@0.1.2
+
 ## 0.2.1
 
 ### Patch Changes

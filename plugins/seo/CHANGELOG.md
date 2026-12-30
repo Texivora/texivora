@@ -1,0 +1,210 @@
+# @texivora/seo-plugin
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [d217fd3]
+  - @texivora/editor-plugin@0.9.0
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/editor-plugin@0.8.0
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+
+## 0.3.6
+
+### Patch Changes
+
+- @texivora/settings-ui-plugin@0.1.5
+
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+
+## 0.3.4
+
+### Patch Changes
+
+- @texivora/settings-ui-plugin@0.1.4
+
+## 0.3.3
+
+### Patch Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+- Updated dependencies [a96d8e8]
+  - @texivora/settings-ui-plugin@0.1.3
+  - @texivora/core-plugin@0.10.0
+  - @texivora/editor-plugin@0.5.4
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/core-plugin@0.9.0
+  - @texivora/settings-ui-plugin@0.1.2
+  - @texivora/editor-plugin@0.5.3
+
+## 0.3.1
+
+### Patch Changes
+
+- e97eb71: Draw the sidebar of a project with interface plugins
+- Updated dependencies [e97eb71]
+  - @texivora/settings-ui-plugin@0.1.1
+
+## 0.3.0
+
+### Minor Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/settings-ui-plugin@0.1.0
+  - @texivora/core-plugin@0.8.1
+  - @texivora/editor-plugin@0.5.2
+  - @texivora/workspace-plugin@0.4.2
+
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/ui@0.12.3
+
+## 0.2.2
+
+### Patch Changes
+
+- a7ae973: Say when saved SEO settings still have to be published, reach domains from the Publish dialog of a new site, and keep what a missing plugin set on a page when someone saves it.
+
+## 0.2.1
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/core-plugin@0.8.0
+  - @texivora/editor-plugin@0.5.1
+  - @texivora/workspace-plugin@0.4.1
+
+## 0.2.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/core-plugin@0.7.0
+  - @texivora/editor-plugin@0.5.0
+  - @texivora/workspace-plugin@0.4.0
+
+## 0.1.1
+
+### Patch Changes
+
+- 204a26c: Say why a site did not go live after a plugin saved something, connect domains before the first publish, show a plugin's own loading state at once, and let the text around a locked link change.
+
+## 0.1.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/core-plugin@0.6.0
+  - @texivora/workspace-plugin@0.3.0
+  - @texivora/editor-plugin@0.4.2
+
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/editor-plugin@0.4.1
+
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/editor-plugin@0.4.0
+
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/core-plugin@0.5.0
+  - @texivora/editor-plugin@0.3.0
+
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/core-plugin@0.4.0
+  - @texivora/workspace-plugin@0.2.0
+  - @texivora/editor-plugin@0.2.3
+
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [30ff1bb]
+  - @texivora/core-plugin@0.3.0
+  - @texivora/editor-plugin@0.2.2
+  - @texivora/workspace-plugin@0.1.1
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2
+  - @texivora/core-plugin@0.2.0
+  - @texivora/editor-plugin@0.2.1
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/workspace-plugin@0.1.0
+  - @texivora/editor-plugin@0.2.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/core-plugin@0.1.0
+  - @texivora/editor-plugin@0.1.3
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [3f44e5b]
+  - @texivora/editor-plugin@0.1.2

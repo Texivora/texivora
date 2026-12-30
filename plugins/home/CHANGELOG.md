@@ -1,0 +1,47 @@
+# @texivora/home-plugin
+
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/base-ui-plugin@0.5.0
+
+## 0.1.0
+
+### Minor Changes
+
+- d9572f6: Make the home screen from plugins, and let them put screens in the bar on the left
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/base-ui-plugin@0.4.0
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/base-ui-plugin@0.3.1
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/base-ui-plugin@0.3.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/base-ui-plugin@0.2.0
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/base-ui-plugin@0.1.0

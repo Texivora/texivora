@@ -1,0 +1,117 @@
+# @texivora/studio-updates-plugin
+
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/studio-plugin@0.3.0
+
+## 0.1.12
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/studio-plugin@0.2.0
+
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/updates-plugin@0.1.10
+  - @texivora/studio-plugin@0.1.6
+
+## 0.1.10
+
+### Patch Changes
+
+- @texivora/studio-plugin@0.1.5
+  - @texivora/updates-plugin@0.1.9
+
+## 0.1.9
+
+### Patch Changes
+
+- @texivora/studio-plugin@0.1.4
+
+## 0.1.8
+
+### Patch Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+- Updated dependencies [ed8e9d5]
+  - @texivora/studio-plugin@0.1.3
+  - @texivora/updates-plugin@0.1.8
+
+## 0.1.7
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.7
+
+## 0.1.6
+
+### Patch Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+- Updated dependencies [b612aed]
+  - @texivora/studio-plugin@0.1.2
+  - @texivora/updates-plugin@0.1.6
+
+## 0.1.5
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.5
+
+## 0.1.4
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.4
+
+## 0.1.3
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.3
+
+## 0.1.2
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.2
+
+## 0.1.1
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/studio-plugin@0.1.1
+  - @texivora/updates-plugin@0.1.1
+
+## 0.1.0
+
+### Minor Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/studio-plugin@0.1.0
+  - @texivora/updates-plugin@0.1.0
+
+## 0.0.2
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.0.2
+
+## 0.0.1
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.0.1

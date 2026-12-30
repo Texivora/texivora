@@ -1,5 +1,533 @@
 # @texivora/studio
 
+## 0.132.1
+
+### Patch Changes
+
+- d217fd3: Address the reviews of the screens, settings pages and inspector sections of plugins
+- Updated dependencies [d217fd3]
+  - @texivora/backend@0.97.1
+  - @texivora/editor-plugin@0.9.0
+  - @texivora/sidebar-plugin@0.3.2
+  - @texivora/theme-import@0.6.6
+
+## 0.132.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/backend@0.97.0
+  - @texivora/editor-plugin@0.8.0
+  - @texivora/kernel@0.69.0
+  - @texivora/page-renderer@0.24.0
+  - @texivora/queries@0.10.33
+  - @texivora/theme-import@0.6.5
+  - @texivora/icons-plugin@0.10.15
+
+## 0.131.0
+
+### Minor Changes
+
+- 5b48d79: Let plugins put tools in the toolbar of the canvas, and make Studio's own a plugin
+
+### Patch Changes
+
+- Updated dependencies [5b48d79]
+  - @texivora/editor-plugin@0.7.0
+  - @texivora/backend@0.96.10
+
+## 0.130.0
+
+### Minor Changes
+
+- 7d1182a: Let plugins bring pages of the settings, and make Studio's own a plugin
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/base-ui-plugin@0.5.0
+  - @texivora/studio-plugin@0.3.0
+  - @texivora/home-plugin@0.1.1
+  - @texivora/search-plugin@0.1.1
+  - @texivora/tabs-plugin@0.2.1
+  - @texivora/card-ui-plugin@0.1.1
+  - @texivora/sidebar-ui-plugin@0.1.4
+  - @texivora/tab-link-plugin@0.1.5
+  - @texivora/sidebar-plugin@0.3.1
+  - @texivora/backend@0.96.9
+
+## 0.129.0
+
+### Minor Changes
+
+- 8395057: Let plugins put sections in the inspector, and make Studio's own a plugin
+
+### Patch Changes
+
+- Updated dependencies [8395057]
+  - @texivora/editor-plugin@0.6.0
+  - @texivora/backend@0.96.9
+
+## 0.128.0
+
+### Minor Changes
+
+- bc92405: Make the Data screen and its place in the sidebar a plugin
+
+### Patch Changes
+
+- Updated dependencies [bc92405]
+  - @texivora/sidebar-plugin@0.3.0
+
+## 0.127.1
+
+### Patch Changes
+
+- 2071e3b: Keep Studio usable when its home screen or sidebar is turned off, open pages in a new tab with the chosen canvas size, and leave fonts that a text style replaced out of published sites
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+  - @texivora/backend@0.96.8
+  - @texivora/page-renderer@0.23.4
+  - @texivora/queries@0.10.32
+  - @texivora/theme-import@0.6.4
+  - @texivora/icons-plugin@0.10.14
+
+## 0.127.0
+
+### Minor Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+
+### Patch Changes
+
+- Updated dependencies [416b1f4]
+  - @texivora/tabs-plugin@0.2.0
+  - @texivora/theme-plugin@0.4.0
+  - @texivora/sidebar-plugin@0.2.4
+  - @texivora/tab-link-plugin@0.1.4
+  - @texivora/backend@0.96.7
+
+## 0.126.1
+
+### Patch Changes
+
+- 0d48441: Keep fonts that no text is drawn in out of published sites, and fix who can upload fonts, find releases and move entries in the sidebar
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+  - @texivora/sidebar-plugin@0.2.3
+  - @texivora/tab-link-plugin@0.1.3
+  - @texivora/backend@0.96.6
+  - @texivora/page-renderer@0.23.3
+  - @texivora/queries@0.10.31
+  - @texivora/theme-import@0.6.3
+  - @texivora/icons-plugin@0.10.13
+
+## 0.126.0
+
+### Minor Changes
+
+- d9572f6: Make the home screen from plugins, and let them put screens in the bar on the left
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/home-plugin@0.1.0
+  - @texivora/search-plugin@0.1.0
+  - @texivora/card-ui-plugin@0.1.0
+  - @texivora/studio-plugin@0.2.0
+  - @texivora/base-ui-plugin@0.4.0
+  - @texivora/tabs-plugin@0.1.2
+  - @texivora/sidebar-ui-plugin@0.1.3
+  - @texivora/tab-link-plugin@0.1.2
+  - @texivora/sidebar-plugin@0.2.2
+  - @texivora/backend@0.96.5
+
+## 0.125.0
+
+### Minor Changes
+
+- a96d8e8: Make the layout of Studio a plugin, and add a recovery screen where you can turn off a plugin that breaks Studio
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/sidebar-plugin@0.2.1
+  - @texivora/tab-link-plugin@0.1.1
+  - @texivora/base-ui-plugin@0.3.1
+  - @texivora/sidebar-ui-plugin@0.1.2
+  - @texivora/core-plugin@0.10.0
+  - @texivora/backend@0.96.5
+  - @texivora/home-plugin@0.0.4
+  - @texivora/search-plugin@0.0.4
+  - @texivora/studio-plugin@0.1.6
+  - @texivora/tabs-plugin@0.1.1
+  - @texivora/card-ui-plugin@0.0.4
+  - @texivora/editor-plugin@0.5.4
+
+## 0.124.0
+
+### Minor Changes
+
+- 6521a15: Arrange the entries in the sidebar of a project by dragging them
+
+### Patch Changes
+
+- Updated dependencies [6521a15]
+  - @texivora/sidebar-plugin@0.2.0
+
+## 0.123.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/sidebar-plugin@0.1.0
+  - @texivora/tabs-plugin@0.1.0
+  - @texivora/tab-link-plugin@0.1.0
+  - @texivora/base-ui-plugin@0.3.0
+  - @texivora/core-plugin@0.9.0
+  - @texivora/home-plugin@0.0.3
+  - @texivora/search-plugin@0.0.3
+  - @texivora/studio-plugin@0.1.5
+  - @texivora/card-ui-plugin@0.0.3
+  - @texivora/sidebar-ui-plugin@0.1.1
+  - @texivora/backend@0.96.4
+  - @texivora/editor-plugin@0.5.3
+
+## 0.122.0
+
+### Minor Changes
+
+- e97eb71: Draw the sidebar of a project with interface plugins
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/base-ui-plugin@0.2.0
+  - @texivora/sidebar-ui-plugin@0.1.0
+  - @texivora/home-plugin@0.0.2
+  - @texivora/search-plugin@0.0.2
+  - @texivora/studio-plugin@0.1.4
+  - @texivora/tabs-plugin@0.0.2
+  - @texivora/card-ui-plugin@0.0.2
+  - @texivora/sidebar-plugin@0.0.4
+  - @texivora/backend@0.96.3
+  - @texivora/tab-link-plugin@0.0.4
+
+## 0.121.0
+
+### Minor Changes
+
+- ed8e9d5: Give the SEO screen the same look as the other screens of a project, and only show the font buttons that someone can use
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/base-ui-plugin@0.1.0
+  - @texivora/backend@0.96.3
+  - @texivora/core-plugin@0.8.1
+  - @texivora/editor-plugin@0.5.2
+  - @texivora/icons-plugin@0.10.12
+  - @texivora/studio-plugin@0.1.3
+  - @texivora/theme-plugin@0.3.1
+  - @texivora/workspace-plugin@0.4.2
+  - @texivora/home-plugin@0.0.1
+  - @texivora/search-plugin@0.0.1
+  - @texivora/tabs-plugin@0.0.1
+  - @texivora/card-ui-plugin@0.0.1
+  - @texivora/sidebar-ui-plugin@0.0.3
+  - @texivora/tab-link-plugin@0.0.3
+  - @texivora/sidebar-plugin@0.0.3
+
+## 0.120.2
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+- Updated dependencies [0821397]
+  - @texivora/backend@0.96.2
+  - @texivora/kernel@0.68.2
+  - @texivora/theme-import@0.6.2
+  - @texivora/ui@0.12.3
+  - @texivora/page-renderer@0.23.2
+  - @texivora/queries@0.10.30
+  - @texivora/icons-plugin@0.10.11
+  - @texivora/tab-link-plugin@0.0.2
+  - @texivora/sidebar-ui-plugin@0.0.2
+  - @texivora/sidebar-plugin@0.0.2
+
+## 0.120.1
+
+### Patch Changes
+
+- a7ae973: Say when saved SEO settings still have to be published, reach domains from the Publish dialog of a new site, and keep what a missing plugin set on a page when someone saves it.
+- Updated dependencies [a7ae973]
+  - @texivora/backend@0.96.1
+  - @texivora/kernel@0.68.1
+  - @texivora/page-renderer@0.23.1
+  - @texivora/queries@0.10.29
+  - @texivora/theme-import@0.6.1
+  - @texivora/icons-plugin@0.10.10
+
+## 0.120.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/backend@0.96.0
+  - @texivora/kernel@0.68.0
+  - @texivora/page-renderer@0.23.0
+  - @texivora/theme-import@0.6.0
+  - @texivora/core-plugin@0.8.0
+  - @texivora/theme-plugin@0.3.0
+  - @texivora/editor-plugin@0.5.1
+  - @texivora/icons-plugin@0.10.9
+  - @texivora/studio-plugin@0.1.2
+  - @texivora/workspace-plugin@0.4.1
+  - @texivora/queries@0.10.28
+
+## 0.119.1
+
+### Patch Changes
+
+- a8352f3: The previews of a page's search result and shared link show the address that a new page will get, and the Page URL field does too once it is empty.
+
+## 0.119.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/backend@0.95.0
+  - @texivora/kernel@0.67.0
+  - @texivora/page-renderer@0.22.0
+  - @texivora/core-plugin@0.7.0
+  - @texivora/editor-plugin@0.5.0
+  - @texivora/workspace-plugin@0.4.0
+  - @texivora/queries@0.10.27
+  - @texivora/theme-import@0.5.24
+  - @texivora/icons-plugin@0.10.8
+
+## 0.118.2
+
+### Patch Changes
+
+- 204a26c: Say why a site did not go live after a plugin saved something, connect domains before the first publish, show a plugin's own loading state at once, and let the text around a locked link change.
+- Updated dependencies [204a26c]
+  - @texivora/backend@0.94.2
+  - @texivora/kernel@0.66.2
+  - @texivora/page-renderer@0.21.2
+  - @texivora/queries@0.10.26
+  - @texivora/theme-import@0.5.23
+  - @texivora/icons-plugin@0.10.7
+
+## 0.118.1
+
+### Patch Changes
+
+- 6eb67f7: Pages with hidden groups can be saved again, and hiding the home page no longer changes how the rest of an app works.
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+  - @texivora/backend@0.94.1
+  - @texivora/page-renderer@0.21.1
+  - @texivora/queries@0.10.25
+  - @texivora/theme-import@0.5.22
+  - @texivora/icons-plugin@0.10.6
+
+## 0.118.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/backend@0.94.0
+  - @texivora/kernel@0.66.0
+  - @texivora/page-renderer@0.21.0
+  - @texivora/core-plugin@0.6.0
+  - @texivora/workspace-plugin@0.3.0
+  - @texivora/queries@0.10.24
+  - @texivora/theme-import@0.5.21
+  - @texivora/icons-plugin@0.10.5
+  - @texivora/editor-plugin@0.4.2
+
+## 0.117.0
+
+### Minor Changes
+
+- 8b503cc: A role works with only one of its actions: someone who may only publish can publish a site with collections, and someone who may only choose its address finds its domains. Taking away access also stops what someone is doing at that moment, and drafts of items stay hidden when a role changes while they are read. A lock on links tells the same words in two places apart, one on texts lets a list change its spacing, and one on a copy lets its component change what the copy doesn't show.
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/backend@0.93.0
+  - @texivora/kernel@0.65.0
+  - @texivora/editor-plugin@0.4.1
+  - @texivora/page-renderer@0.20.9
+  - @texivora/queries@0.10.23
+  - @texivora/theme-import@0.5.20
+  - @texivora/icons-plugin@0.10.4
+
+## 0.116.0
+
+### Minor Changes
+
+- 3af630c: The owner of a workspace can hide a page, or an element of one, from a role. People with that role, and their agents, don't see it in Studio, and it stays when they save.
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/backend@0.92.0
+  - @texivora/kernel@0.64.0
+  - @texivora/editor-plugin@0.4.0
+  - @texivora/page-renderer@0.20.8
+  - @texivora/queries@0.10.22
+  - @texivora/theme-import@0.5.19
+  - @texivora/icons-plugin@0.10.3
+
+## 0.115.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/backend@0.91.0
+  - @texivora/kernel@0.63.0
+  - @texivora/core-plugin@0.5.0
+  - @texivora/editor-plugin@0.3.0
+  - @texivora/page-renderer@0.20.7
+  - @texivora/queries@0.10.21
+  - @texivora/theme-import@0.5.18
+  - @texivora/icons-plugin@0.10.2
+
+## 0.114.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/backend@0.90.0
+  - @texivora/kernel@0.62.0
+  - @texivora/core-plugin@0.4.0
+  - @texivora/workspace-plugin@0.2.0
+  - @texivora/page-renderer@0.20.6
+  - @texivora/queries@0.10.20
+  - @texivora/theme-import@0.5.17
+  - @texivora/icons-plugin@0.10.1
+  - @texivora/editor-plugin@0.2.3
+
+## 0.113.2
+
+### Patch Changes
+
+- 3a4b0e4: Plugins that projects can install get their next version by themselves, from what changed in them.
+- Updated dependencies [3a4b0e4]
+  - @texivora/backend@0.89.3
+  - @texivora/icons-plugin@0.10.0
+
+## 0.113.1
+
+### Patch Changes
+
+- 30ff1bb: Plugins are defined with plain objects, and their views can use the queries and actions of every plugin they build on.
+- Updated dependencies [30ff1bb]
+  - @texivora/backend@0.89.2
+  - @texivora/core-plugin@0.3.0
+  - @texivora/editor-plugin@0.2.2
+  - @texivora/studio-plugin@0.1.1
+  - @texivora/theme-plugin@0.2.1
+  - @texivora/workspace-plugin@0.1.1
+  - @texivora/icons-plugin@0.9.12
+
+## 0.113.0
+
+### Minor Changes
+
+- bb1b170: The settings show which version of Studio is running, with a button that checks for a newer one.
+
+### Patch Changes
+
+- Updated dependencies [bb1b170]
+  - @texivora/ui@0.12.2
+  - @texivora/core-plugin@0.2.0
+  - @texivora/studio-plugin@0.1.0
+  - @texivora/tab-link-plugin@0.0.1
+  - @texivora/sidebar-ui-plugin@0.0.1
+  - @texivora/backend@0.89.1
+  - @texivora/editor-plugin@0.2.1
+  - @texivora/sidebar-plugin@0.0.1
+
+## 0.112.6
+
+### Patch Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+- Updated dependencies [a4ba3ef]
+  - @texivora/core-plugin@0.1.1
+  - @texivora/backend@0.89.0
+  - @texivora/kernel@0.61.0
+  - @texivora/workspace-plugin@0.1.0
+  - @texivora/editor-plugin@0.2.0
+  - @texivora/theme-plugin@0.2.0
+  - @texivora/page-renderer@0.20.5
+  - @texivora/queries@0.10.19
+  - @texivora/theme-import@0.5.16
+  - @texivora/icons-plugin@0.9.11
+
+## 0.112.5
+
+### Patch Changes
+
+- 21ff059: A plugin of a workspace can decide what people can't do in its projects.
+- Updated dependencies [21ff059]
+  - @texivora/backend@0.88.0
+  - @texivora/core-plugin@0.1.0
+  - @texivora/editor-plugin@0.1.3
+
+## 0.112.4
+
+### Patch Changes
+
+- 5cf1175: The backend runs the server code of any plugin that comes with Texivora, without code for each one.
+- Updated dependencies [5cf1175]
+  - @texivora/backend@0.87.0
+
+## 0.112.3
+
+### Patch Changes
+
+- 3f44e5b: Notes finds and saves its own notes, so the backend no longer needs code for that.
+- Updated dependencies [3f44e5b]
+  - @texivora/backend@0.86.3
+  - @texivora/editor-plugin@0.1.2
+  - @texivora/theme-plugin@0.1.2
+  - @texivora/icons-plugin@0.9.10
+
 ## 0.112.2
 
 ### Patch Changes

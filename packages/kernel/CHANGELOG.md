@@ -1,5 +1,98 @@
 # @texivora/kernel
 
+## 0.69.0
+
+### Minor Changes
+
+- bcdd975: Put what a plugin draws on a page, change its values and its CSS, and publish it
+
+## 0.68.4
+
+### Patch Changes
+
+- 2071e3b: Keep Studio usable when its home screen or sidebar is turned off, open pages in a new tab with the chosen canvas size, and leave fonts that a text style replaced out of published sites
+
+## 0.68.3
+
+### Patch Changes
+
+- 0d48441: Keep fonts that no text is drawn in out of published sites, and fix who can upload fonts, find releases and move entries in the sidebar
+
+## 0.68.2
+
+### Patch Changes
+
+- 0821397: Sites only get the files of fonts that their own pages use, and publish again
+  when one of those gets other files. Fonts from the catalog come with all of
+  their languages, or can't be added. Page settings show the address that a page
+  is really published at.
+
+## 0.68.1
+
+### Patch Changes
+
+- a7ae973: Say when saved SEO settings still have to be published, reach domains from the Publish dialog of a new site, and keep what a missing plugin set on a page when someone saves it.
+
+## 0.68.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+## 0.67.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+## 0.66.2
+
+### Patch Changes
+
+- 204a26c: Say why a site did not go live after a plugin saved something, connect domains before the first publish, show a plugin's own loading state at once, and let the text around a locked link change.
+
+## 0.66.1
+
+### Patch Changes
+
+- 6eb67f7: Pages with hidden groups can be saved again, and hiding the home page no longer changes how the rest of an app works.
+
+## 0.66.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+## 0.65.0
+
+### Minor Changes
+
+- 8b503cc: A role works with only one of its actions: someone who may only publish can publish a site with collections, and someone who may only choose its address finds its domains. Taking away access also stops what someone is doing at that moment, and drafts of items stay hidden when a role changes while they are read. A lock on links tells the same words in two places apart, one on texts lets a list change its spacing, and one on a copy lets its component change what the copy doesn't show.
+
+## 0.64.0
+
+### Minor Changes
+
+- 3af630c: The owner of a workspace can hide a page, or an element of one, from a role. People with that role, and their agents, don't see it in Studio, and it stays when they save.
+
+## 0.63.0
+
+### Minor Changes
+
+- 73e3c6c: Lock an element so that others can change the page around it, but not the element. The owner of a workspace chooses what the lock keeps: everything, or only its text, colors, size, position or links. Agents that work for others keep to it too.
+
+## 0.62.0
+
+### Minor Changes
+
+- f5f15ea: The owner of a workspace can make roles of their own, which say exactly what someone can do in the projects they share.
+
+## 0.61.0
+
+### Minor Changes
+
+- a4ba3ef: What people can do in a project is listed by the plugins that offer it.
+
 ## 0.60.0
 
 ### Minor Changes

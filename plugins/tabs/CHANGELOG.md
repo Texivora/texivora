@@ -1,0 +1,53 @@
+# @texivora/tabs-plugin
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [7d1182a]
+  - @texivora/base-ui-plugin@0.5.0
+
+## 0.2.0
+
+### Minor Changes
+
+- 416b1f4: Let plugins bring whole screens of a project, and make Theme and Assets such plugins
+
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [d9572f6]
+  - @texivora/base-ui-plugin@0.4.0
+
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [a96d8e8]
+  - @texivora/base-ui-plugin@0.3.1
+
+## 0.1.0
+
+### Minor Changes
+
+- 0a53913: Let plugins put entries in the sidebar of a project and open them in tabs, and show Theme, Assets, Plugins and Releases there instead of in a menu
+
+### Patch Changes
+
+- Updated dependencies [0a53913]
+  - @texivora/base-ui-plugin@0.3.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [e97eb71]
+  - @texivora/base-ui-plugin@0.2.0
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/base-ui-plugin@0.1.0

@@ -1,5 +1,222 @@
 # @texivora/sites
 
+## 0.12.12
+
+### Patch Changes
+
+- Updated dependencies [d217fd3]
+  - @texivora/backend@0.97.1
+
+## 0.12.11
+
+### Patch Changes
+
+- Updated dependencies [bcdd975]
+  - @texivora/backend@0.97.0
+  - @texivora/kernel@0.69.0
+
+## 0.12.10
+
+### Patch Changes
+
+- @texivora/backend@0.96.10
+
+## 0.12.9
+
+### Patch Changes
+
+- @texivora/backend@0.96.9
+
+## 0.12.8
+
+### Patch Changes
+
+- Updated dependencies [2071e3b]
+  - @texivora/kernel@0.68.4
+  - @texivora/backend@0.96.8
+
+## 0.12.7
+
+### Patch Changes
+
+- @texivora/backend@0.96.7
+
+## 0.12.6
+
+### Patch Changes
+
+- Updated dependencies [0d48441]
+  - @texivora/kernel@0.68.3
+  - @texivora/backend@0.96.6
+
+## 0.12.5
+
+### Patch Changes
+
+- @texivora/backend@0.96.5
+
+## 0.12.4
+
+### Patch Changes
+
+- @texivora/backend@0.96.4
+
+## 0.12.3
+
+### Patch Changes
+
+- Updated dependencies [ed8e9d5]
+  - @texivora/backend@0.96.3
+
+## 0.12.2
+
+### Patch Changes
+
+- Updated dependencies [0821397]
+  - @texivora/backend@0.96.2
+  - @texivora/kernel@0.68.2
+
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies [a7ae973]
+  - @texivora/backend@0.96.1
+  - @texivora/kernel@0.68.1
+
+## 0.12.0
+
+### Minor Changes
+
+- b612aed: Add fonts to a project, from a catalog of more than 3,000 open ones or your own files, and use them in text styles and on pages. Published sites serve the fonts themselves.
+
+### Patch Changes
+
+- Updated dependencies [b612aed]
+  - @texivora/backend@0.96.0
+  - @texivora/kernel@0.68.0
+
+## 0.11.0
+
+### Minor Changes
+
+- 5dd7e4f: Each page can have its own share image, next to its title and description, with previews of the search result and the shared link. Pages without one show the share image of their site.
+
+### Patch Changes
+
+- Updated dependencies [5dd7e4f]
+  - @texivora/backend@0.95.0
+  - @texivora/kernel@0.67.0
+
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [204a26c]
+  - @texivora/backend@0.94.2
+  - @texivora/kernel@0.66.2
+
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [6eb67f7]
+  - @texivora/kernel@0.66.1
+  - @texivora/backend@0.94.1
+
+## 0.10.0
+
+### Minor Changes
+
+- e16a887: A site can have its own title, description, icon and share image, and can ask search engines to leave it out. The new SEO plugin brings a screen for this beside the releases of a site.
+
+### Patch Changes
+
+- Updated dependencies [e16a887]
+  - @texivora/backend@0.94.0
+  - @texivora/kernel@0.66.0
+
+## 0.9.23
+
+### Patch Changes
+
+- Updated dependencies [8b503cc]
+  - @texivora/backend@0.93.0
+  - @texivora/kernel@0.65.0
+
+## 0.9.22
+
+### Patch Changes
+
+- Updated dependencies [3af630c]
+  - @texivora/backend@0.92.0
+  - @texivora/kernel@0.64.0
+
+## 0.9.21
+
+### Patch Changes
+
+- Updated dependencies [73e3c6c]
+  - @texivora/backend@0.91.0
+  - @texivora/kernel@0.63.0
+
+## 0.9.20
+
+### Patch Changes
+
+- Updated dependencies [f5f15ea]
+  - @texivora/backend@0.90.0
+  - @texivora/kernel@0.62.0
+
+## 0.9.19
+
+### Patch Changes
+
+- Updated dependencies [3a4b0e4]
+  - @texivora/backend@0.89.3
+
+## 0.9.18
+
+### Patch Changes
+
+- Updated dependencies [30ff1bb]
+  - @texivora/backend@0.89.2
+
+## 0.9.17
+
+### Patch Changes
+
+- @texivora/backend@0.89.1
+
+## 0.9.16
+
+### Patch Changes
+
+- Updated dependencies [a4ba3ef]
+  - @texivora/backend@0.89.0
+  - @texivora/kernel@0.61.0
+
+## 0.9.15
+
+### Patch Changes
+
+- Updated dependencies [21ff059]
+  - @texivora/backend@0.88.0
+
+## 0.9.14
+
+### Patch Changes
+
+- Updated dependencies [5cf1175]
+  - @texivora/backend@0.87.0
+
+## 0.9.13
+
+### Patch Changes
+
+- Updated dependencies [3f44e5b]
+  - @texivora/backend@0.86.3
+
 ## 0.9.12
 
 ### Patch Changes
