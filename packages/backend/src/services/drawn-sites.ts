@@ -157,12 +157,14 @@ const makeDrawnSites = Effect.gen(function* () {
       return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 
-    // The saved theme, never a draft. Deleting a used token is refused, so a
-    // missing one comes from a page saved while the theme changed.
-    const theme = yield* themes.currentTheme(project.id);
+    // The saved theme, never one that is proposed. Deleting a used token is
+    // refused, so a missing one comes from a page saved while it changed.
+    const { revision: themeRevision, theme: savedTheme } =
+      yield* themes.currentTheme(project.id);
+    const theme = drafted?.theme ?? savedTheme;
 
     const unresolved = pages.filter(
-      (_, index) => missingTokens(documents[index]!, theme.theme).length > 0,
+      (_, index) => missingTokens(documents[index]!, theme).length > 0,
     );
 
     if (unresolved.length > 0) {
@@ -194,7 +196,7 @@ const makeDrawnSites = Effect.gen(function* () {
     } = yield* fontsService.filesOf(
       project,
       // Only web apps are published, and they are designed for desktops.
-      drawnFonts(documents, theme.theme, baseSizeClass('web')),
+      drawnFonts(documents, theme, baseSizeClass('web')),
     );
     const actions = yield* pluginActions.readActions(project.id, documents);
     const actionless = pages.filter((_, index) =>
@@ -266,7 +268,7 @@ const makeDrawnSites = Effect.gen(function* () {
           ...(image && { image }),
         };
       }),
-      theme: theme.theme,
+      theme,
       ...(icons.size > 0 && {
         icons: Object.fromEntries(icons),
         iconLicenses: licenses,
@@ -289,7 +291,7 @@ const makeDrawnSites = Effect.gen(function* () {
       siteVariables,
       content,
       components: saved,
-      themeRevision: theme.revision,
+      themeRevision,
     };
   });
 

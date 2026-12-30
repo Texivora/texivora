@@ -50,7 +50,7 @@ const maximumTries = 3;
 
 // Not strict, as a draft can still have the title and description that pages
 // had of their own before plugins kept them.
-const pageChange = z.object({
+export const draftedPage = z.object({
   name: pageName,
   // As it is saved, which for a page made for each item says so.
   slug: z
@@ -61,7 +61,7 @@ const pageChange = z.object({
   // The saved revision it started from, for a page the app has already.
   base: z.int().positive().optional(),
 });
-const collectionChange = z.strictObject({
+export const draftedCollection = z.strictObject({
   name: collectionName,
   slug: collectionSlug,
   fields: collectionFields,
@@ -72,16 +72,18 @@ const collectionChange = z.strictObject({
  * A new one is offered only in the draft's app and a changed one where it is
  * already, so their scope is not kept. The same goes for variables.
  */
-const componentChange = component.omit({ id: true, scope: true }).extend({
-  // What the project had when it was changed. A new one has none.
-  base: z.string().max(100).optional(),
-});
-const variableChange = variable.omit({ id: true, scope: true }).extend({
+export const draftedComponent = component
+  .omit({ id: true, scope: true })
+  .extend({
+    // What the project had when it was changed. A new one has none.
+    base: z.string().max(100).optional(),
+  });
+export const draftedVariable = variable.omit({ id: true, scope: true }).extend({
   base: z.string().max(100).optional(),
 });
 
 /** Something of the project that a draft deletes, with all it takes to say so. */
-const removalChange = z.strictObject({
+export const draftedRemoval = z.strictObject({
   kind: z.enum([
     'page',
     'component',
@@ -114,13 +116,13 @@ export type DraftKind =
   | 'removal'
   // Something a plugin does once it is accepted.
   | 'action';
-export type DraftPage = z.infer<typeof pageChange> & Revised;
+export type DraftPage = z.infer<typeof draftedPage> & Revised;
 export type DraftComponent = DraftedComponent & Revised;
-export type DraftCollection = z.infer<typeof collectionChange> &
+export type DraftCollection = z.infer<typeof draftedCollection> &
   QueryCollection &
   Revised;
 export type DraftVariable = DraftedVariable & Revised;
-export type DraftRemoval = z.infer<typeof removalChange> & Revised;
+export type DraftRemoval = z.infer<typeof draftedRemoval> & Revised;
 /** What a draft has for its pages to use, with the revision of each. */
 export type DraftContents = Pick<Drafted, 'draftId'> & {
   components: DraftComponent[];
@@ -400,7 +402,7 @@ const makeDraftStore = Effect.gen(function* () {
     const seen = rows.filter(({ id }) => !hidden.includes(id));
 
     return yield* Effect.forEach(seen, ({ id, revision, document }) =>
-      parseInput(pageChange, JSON.parse(document)).pipe(
+      parseInput(draftedPage, JSON.parse(document)).pipe(
         Effect.map((page): DraftPage => ({ ...page, id, revision })),
       ),
     );
@@ -427,7 +429,7 @@ const makeDraftStore = Effect.gen(function* () {
 
       if (kind === 'component') {
         components.push({
-          ...(yield* parseInput(componentChange, stored)),
+          ...(yield* parseInput(draftedComponent, stored)),
           id,
           revision,
           scope: { apps: [partId] },
@@ -436,7 +438,7 @@ const makeDraftStore = Effect.gen(function* () {
 
       if (kind === 'collection') {
         collections.push({
-          ...(yield* parseInput(collectionChange, stored)),
+          ...(yield* parseInput(draftedCollection, stored)),
           id,
           revision,
         });
@@ -444,7 +446,7 @@ const makeDraftStore = Effect.gen(function* () {
 
       if (kind === 'variable') {
         variables.push({
-          ...(yield* parseInput(variableChange, stored)),
+          ...(yield* parseInput(draftedVariable, stored)),
           id,
           revision,
           scope: { project: false, apps: [partId], pages: [] },
@@ -453,7 +455,7 @@ const makeDraftStore = Effect.gen(function* () {
 
       if (kind === 'removal') {
         removed.push({
-          ...(yield* parseInput(removalChange, stored)),
+          ...(yield* parseInput(draftedRemoval, stored)),
           id,
           revision,
         });

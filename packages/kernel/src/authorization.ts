@@ -72,7 +72,7 @@ export const pageReaders = {
 } as const satisfies RequiredActions;
 
 /** Who can look back at what changed in a project, as whoever changes it can. */
-export const historyReaders = {
+export const activityReaders = {
   anyOf: projectAction.options.filter(
     (action) => action !== 'workspace.viewProject',
   ),

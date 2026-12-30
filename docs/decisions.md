@@ -1,10 +1,19 @@
 # Decision register
 
-## 2026-12-30 — History reads what is saved already
+## 2026-12-30 — An entry shows only its own change, before and after
+
+- **Both sides are the app at the same moment.** Only what the entry changed differs between them, so a change that someone else saved meanwhile doesn't show as part of it.
+- **What changed and how it looked are read apart.** A page can use something that is gone since and can't be drawn any more. The entry then still says what changed.
+- **Everyone finds only what they could find elsewhere.** Knowing which page changed takes what the list of pages takes, and seeing it before and after takes editing pages. An item is named only for who edits items, as nobody else sees one that was never published.
+- **Changes to data are not drawn.** Only pages, components, variables and the theme keep their versions.
+
+## 2026-12-30 — Activity reads what is saved already
+
+It was called History at first. Activity says better that it is about what people and agents did, and not about versions of one thing.
 
 - **It keeps no list of its own.** Saved pages, components, themes, variables and releases already say who saved them and when, and the audit has the rest. So it shows what happened before it was there, too.
 - **A draft is one entry.** The pages it saved, and what accepting it did, are not listed a second time.
-- **It is for people who can change something in the project.** It names pages, which viewers are not told about. Someone who can't see a page doesn't find it in the history, and discarded drafts are only for the person they were for.
+- **It is for people who can change something in the project.** It names pages, which viewers are not told about. Someone who can't see a page doesn't find it there, and discarded drafts are only for the person they were for.
 - **Who can open a project is not in it.** Invitations, roles and what the Permissions plugin does stay in the audit.
 
 ## 2026-12-30 — Drafts are kept once someone decided on them

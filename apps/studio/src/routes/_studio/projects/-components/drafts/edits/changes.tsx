@@ -201,7 +201,13 @@ export function PluginChangedSince() {
 }
 
 /** Only what changed in a text, with a few words around it. */
-function TextChange({ before, after }: { before: string; after: string }) {
+export function TextChange({
+  before,
+  after,
+}: {
+  before: string;
+  after: string;
+}) {
   if (!before || !after) {
     return (
       <dd className='line-clamp-4 min-w-0 break-words whitespace-pre-line'>
@@ -293,7 +299,11 @@ export function DetailChange({
   );
 }
 
-function ElementChanges({ changes }: { changes: EditedComponent['elements'] }) {
+export function ElementChanges({
+  changes,
+}: {
+  changes: EditedComponent['elements'];
+}) {
   return elements.map(
     ({ key, label, className }) =>
       changes[key].length > 0 && (

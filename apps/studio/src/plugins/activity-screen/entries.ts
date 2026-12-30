@@ -1,36 +1,90 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
-import { listHistory } from '../../server/functions';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  drawActivityEntry,
+  listActivity,
+  openActivityEntry,
+} from '../../server/functions';
 
-type HistoryPage = Awaited<ReturnType<typeof listHistory>>;
-export type HistoryEntry = HistoryPage['entries'][number];
-type HistoryEvent = Extract<HistoryEntry, { kind: 'event' }>['event'];
-type KeptDraft = Extract<HistoryEntry, { kind: 'draft' }>;
+type ActivityPage = Awaited<ReturnType<typeof listActivity>>;
+export type ActivityEntry = ActivityPage['entries'][number];
+type ActivityEvent = Extract<ActivityEntry, { kind: 'event' }>['event'];
+type OpenedEntry = Awaited<ReturnType<typeof openActivityEntry>>;
+export type ActivityChange = OpenedEntry['changes'][number];
+type KeptDraft = Extract<ActivityEntry, { kind: 'draft' }>;
 
-/** The history of a project, newest first, read in parts. */
-export function historyQueryOptions(projectId: string) {
+/** The activity of a project, newest first, read in parts. */
+export function activityQueryOptions(projectId: string) {
   return infiniteQueryOptions({
-    queryKey: ['history', projectId],
+    queryKey: ['activity', projectId],
     queryFn: ({ pageParam }) =>
-      listHistory({
+      listActivity({
         data: { projectId, ...(pageParam && { before: pageParam }) },
       }),
-    initialPageParam: null as HistoryPage['next'],
+    initialPageParam: null as ActivityPage['next'],
     getNextPageParam: ({ next }) => next,
     // Everything that is saved adds to it.
     staleTime: 0,
   });
 }
 
+/** What one entry changed. */
+export function activityEntryQueryOptions(
+  projectId: string,
+  key: string,
+  from: number | undefined,
+) {
+  return queryOptions({
+    queryKey: ['activity', projectId, 'entry', key, from],
+    queryFn: () =>
+      openActivityEntry({ data: { projectId, key, ...(from && { from }) } }),
+    retry: false,
+  });
+}
+
+/** The app as it was before or after an entry. */
+export function activityDrawingQueryOptions(
+  projectId: string,
+  key: string,
+  version: 'before' | 'after',
+  from: number | undefined,
+) {
+  return queryOptions({
+    queryKey: ['activity', projectId, 'entry', key, from, version],
+    queryFn: () =>
+      drawActivityEntry({
+        data: { projectId, key, version, ...(from && { from }) },
+      }),
+    retry: false,
+  });
+}
+
+/** The revision an entry saved, if it can show what that changed. */
+function revisionOf(entry: ActivityEntry) {
+  return 'revision' in entry ? entry.revision : undefined;
+}
+
+/** What the address says of an entry that can be opened. */
+export function openedBy({ entry, from }: ActivityRun) {
+  return entry.kind === 'draft' || from !== undefined
+    ? { entry: entry.key, from: from === revisionOf(entry) ? undefined : from }
+    : undefined;
+}
+
 /** The same thing done a few times in a row, as one entry. */
-export type HistoryRun = {
-  entry: HistoryEntry;
+export type ActivityRun = {
+  /** The last of them. */
+  entry: ActivityEntry;
+  /** The revision that the first of them saved. */
+  from: number | undefined;
   title: string;
   detail: string;
   times: number;
 };
 
-const eventTitles: Record<HistoryEvent, string> = {
+const eventTitles: Record<ActivityEvent, string> = {
   'project.created': 'Created the project',
+  'application.created': 'Added the project',
+  'application.updated': 'Changed the name or description of the project',
   'project.unpublished': 'Took a site offline',
   'project.release_restored': 'Made an earlier release live again',
   'project.auto_publish_enabled': 'Turned on automatic publishing',
@@ -90,7 +144,7 @@ function draftTitle({ draft, name, outcome }: KeptDraft) {
   }
 }
 
-function titleOf(entry: HistoryEntry) {
+export function titleOf(entry: ActivityEntry) {
   switch (entry.kind) {
     case 'page':
       return `${entry.revision === 1 ? 'Added' : 'Changed'} the page “${entry.name}”`;
@@ -114,7 +168,7 @@ function titleOf(entry: HistoryEntry) {
 }
 
 /** Who did it, and for whom. */
-function whoOf(entry: HistoryEntry) {
+function whoOf(entry: ActivityEntry) {
   const person = entry.person ?? 'Someone';
 
   if (!entry.agent) {
@@ -159,7 +213,7 @@ function changedIn({ draft, changes, changeCount }: KeptDraft) {
   ]);
 }
 
-function detailOf(entry: HistoryEntry) {
+export function detailOf(entry: ActivityEntry) {
   return [whoOf(entry), entry.kind === 'draft' ? changedIn(entry) : '']
     .filter(Boolean)
     .join(' · ');
@@ -167,15 +221,27 @@ function detailOf(entry: HistoryEntry) {
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'full' });
 
+/** Whether two entries are about one page, as others can have its name. */
+function isSameThing(one: ActivityEntry, other: ActivityEntry) {
+  return (
+    one.kind !== 'page' || other.kind !== 'page' || one.pageId === other.pageId
+  );
+}
+
 /** The entries of each day, with what was done again and again as one. */
-export function historyDays(entries: readonly HistoryEntry[]) {
-  const days: { title: string; runs: HistoryRun[] }[] = [];
+export function activityDays(entries: readonly ActivityEntry[]) {
+  const days: { title: string; runs: ActivityRun[] }[] = [];
 
   for (const entry of entries) {
     const title = day.format(entry.at);
     const today = days.at(-1)?.title === title ? days.at(-1)! : undefined;
     const runs = today?.runs ?? [];
-    const run = { entry, title: titleOf(entry), detail: detailOf(entry) };
+    const run = {
+      entry,
+      from: revisionOf(entry),
+      title: titleOf(entry),
+      detail: detailOf(entry),
+    };
     const last = runs.at(-1);
 
     if (!today) {
@@ -186,9 +252,11 @@ export function historyDays(entries: readonly HistoryEntry[]) {
       last &&
       entry.kind !== 'draft' &&
       last.title === run.title &&
-      last.detail === run.detail
+      last.detail === run.detail &&
+      isSameThing(last.entry, entry)
     ) {
       last.times += 1;
+      last.from = run.from;
     } else {
       runs.push({ ...run, times: 1 });
     }

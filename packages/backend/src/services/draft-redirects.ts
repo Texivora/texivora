@@ -30,7 +30,7 @@ import { parseInput } from './input';
 import { appPages } from './saved-pages';
 
 /** Only what differs, so redirects that people change meanwhile stay. */
-const redirectsChange = z.strictObject({
+export const draftedRedirects = z.strictObject({
   redirects: z.array(siteRedirect).max(maximumRedirects),
   /** The old addresses of those that the site loses. */
   removed: z.array(z.string()).max(maximumRedirects).optional(),
@@ -86,6 +86,33 @@ export function joinedRedirects(
   return [...all.values()];
 }
 
+/** Each redirect that a draft adds, changes or takes out. */
+export function redirectEdits({
+  redirects,
+  removed,
+  before,
+}: {
+  redirects: readonly SiteRedirect[];
+  removed: readonly string[];
+  before: readonly SiteRedirect[];
+}) {
+  return [
+    ...redirects.map(({ source, target }) => ({
+      source,
+      target,
+      before: before.find((item) => item.source === source)?.target,
+    })),
+    // Someone can have taken it out themselves meanwhile.
+    ...before
+      .filter(({ source }) => removed.includes(source))
+      .map(({ source, target }) => ({
+        source,
+        target: undefined,
+        before: target,
+      })),
+  ];
+}
+
 /** Refuses redirects that send visitors around in circles, or are too many. */
 export function requireRedirects(
   redirects: readonly SiteRedirect[],
@@ -125,7 +152,7 @@ const makeDraftRedirects = Effect.gen(function* () {
 
     return {
       saved,
-      ...(yield* parseInput(redirectsChange, JSON.parse(saved.document))),
+      ...(yield* parseInput(draftedRedirects, JSON.parse(saved.document))),
     };
   });
 

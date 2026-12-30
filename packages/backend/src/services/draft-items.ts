@@ -58,7 +58,7 @@ export const newItems = z
   .min(1)
   .max(50);
 
-const storedItem = z.strictObject({
+export const draftedItem = z.strictObject({
   collectionId: z.uuid(),
   slug: collectionSlug,
   values: z.record(z.string(), z.unknown()),
@@ -76,7 +76,7 @@ type ItemInput = {
   slug?: string | undefined;
   published?: boolean | undefined;
 };
-export type DraftItem = Omit<z.infer<typeof storedItem>, 'values'> & {
+export type DraftItem = Omit<z.infer<typeof draftedItem>, 'values'> & {
   id: string;
   revision: number;
   values: ItemValues;
@@ -349,7 +349,7 @@ const makeDraftItems = Effect.gen(function* () {
     const items: DraftItem[] = [];
 
     for (const { id, revision, document } of rows) {
-      const item = yield* parseInput(storedItem, JSON.parse(document));
+      const item = yield* parseInput(draftedItem, JSON.parse(document));
       const itsFields = fields.get(item.collectionId);
 
       if (itsFields) {

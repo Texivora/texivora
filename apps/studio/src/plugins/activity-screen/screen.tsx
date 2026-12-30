@@ -1,5 +1,5 @@
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   AppWindow,
@@ -22,29 +22,33 @@ import { ListEnd } from '../../routes/_studio/projects/-components/list-end';
 import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
 import {
-  type HistoryEntry,
-  type HistoryRun,
-  historyDays,
-  historyQueryOptions,
+  type ActivityEntry,
+  type ActivityRun,
+  activityDays,
+  activityQueryOptions,
+  openedBy,
 } from './entries';
+import { ActivityEntryView } from './entry';
 import {
-  HistoryArea,
-  HistoryDays,
-  HistoryDayTitle,
-  HistoryRow,
-  HistoryRowDetail,
-  HistoryRowIcon,
-  HistoryRowsSkeleton,
-  HistoryRowText,
-  HistoryRowTime,
-  HistoryRowTitle,
+  ActivityArea,
+  ActivityDays,
+  ActivityDayTitle,
+  ActivityRow,
+  ActivityRowDetail,
+  ActivityRowIcon,
+  ActivityRowLink,
+  ActivityRowsSkeleton,
+  ActivityRowText,
+  ActivityRowTime,
+  ActivityRowTitle,
 } from './list';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
 const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
 
 const kindIcons: Record<
-  Exclude<HistoryEntry['kind'], 'event' | 'draft'>,
+  Exclude<ActivityEntry['kind'], 'event' | 'draft'>,
   LucideIcon
 > = {
   page: FileText,
@@ -58,6 +62,7 @@ const kindIcons: Record<
 /** By what the name of an event starts with. */
 const eventIcons: Record<string, LucideIcon> = {
   project: Folder,
+  application: Folder,
   part: AppWindow,
   page: FileText,
   collection: Table2,
@@ -69,7 +74,7 @@ const eventIcons: Record<string, LucideIcon> = {
   site_redirect: Globe,
 };
 
-function EntryIcon({ entry }: { entry: HistoryEntry }) {
+function EntryIcon({ entry }: { entry: ActivityEntry }) {
   if (entry.agent) {
     return <AgentIcon agent={entry.agent} />;
   }
@@ -86,38 +91,49 @@ function EntryIcon({ entry }: { entry: HistoryEntry }) {
   return <Icon aria-hidden />;
 }
 
-function Entry({ run: { entry, title, detail, times } }: { run: HistoryRun }) {
+function Entry({ run }: { run: ActivityRun }) {
+  const { entry, title, detail, times } = run;
+  const search = openedBy(run);
+
   return (
-    <HistoryRow>
-      <HistoryRowIcon>
+    <ActivityRow isOpenable={search !== undefined}>
+      <ActivityRowIcon>
         <EntryIcon entry={entry} />
-      </HistoryRowIcon>
-      <HistoryRowText>
-        <HistoryRowTitle>
-          {title}
+      </ActivityRowIcon>
+      <ActivityRowText>
+        <ActivityRowTitle>
+          {search ? (
+            <ActivityRowLink>
+              <Link to='.' search={search}>
+                {title}
+              </Link>
+            </ActivityRowLink>
+          ) : (
+            title
+          )}
           {times > 1 && (
             <span className='text-muted-foreground'> · {times} times</span>
           )}
-        </HistoryRowTitle>
-        <HistoryRowDetail>{detail}</HistoryRowDetail>
-      </HistoryRowText>
-      <HistoryRowTime
+        </ActivityRowTitle>
+        <ActivityRowDetail>{detail}</ActivityRowDetail>
+      </ActivityRowText>
+      <ActivityRowTime
         dateTime={entry.at.toISOString()}
         title={entry.at.toLocaleString()}
       >
         {time.format(entry.at)}
-      </HistoryRowTime>
-    </HistoryRow>
+      </ActivityRowTime>
+    </ActivityRow>
   );
 }
 
 function Entries() {
   const { projectId } = projectRoute.useParams();
   const scroller = useRef<HTMLDivElement>(null);
-  const history = useSuspenseInfiniteQuery(historyQueryOptions(projectId));
-  const entries = history.data.pages.flatMap((page) => page.entries);
+  const activity = useSuspenseInfiniteQuery(activityQueryOptions(projectId));
+  const entries = activity.data.pages.flatMap((page) => page.entries);
 
-  if (entries.length === 0 && !history.hasNextPage) {
+  if (entries.length === 0 && !activity.hasNextPage) {
     return (
       <PaneEmpty
         icon={<Clock />}
@@ -128,11 +144,11 @@ function Entries() {
   }
 
   return (
-    <HistoryArea ref={scroller}>
-      <HistoryDays>
-        {historyDays(entries).map(({ title, runs }) => (
+    <ActivityArea ref={scroller}>
+      <ActivityDays>
+        {activityDays(entries).map(({ title, runs }) => (
           <section key={title} aria-label={title}>
-            <HistoryDayTitle>{title}</HistoryDayTitle>
+            <ActivityDayTitle>{title}</ActivityDayTitle>
             <ul>
               {runs.map((run) => (
                 <Entry key={run.entry.key} run={run} />
@@ -140,20 +156,20 @@ function Entries() {
             </ul>
           </section>
         ))}
-        {history.hasNextPage && !history.isFetchNextPageError && (
+        {activity.hasNextPage && !activity.isFetchNextPageError && (
           <div>
-            {!history.isFetching && (
+            {!activity.isFetching && (
               <ListEnd
-                key={history.data.pages.length}
+                key={activity.data.pages.length}
                 scroller={scroller}
                 margin='600px'
-                onReach={() => void history.fetchNextPage()}
+                onReach={() => void activity.fetchNextPage()}
               />
             )}
-            <HistoryRowsSkeleton count={6} />
+            <ActivityRowsSkeleton count={6} />
           </div>
         )}
-        {history.isFetchNextPageError && (
+        {activity.isFetchNextPageError && (
           <div
             role='alert'
             className='flex flex-wrap items-center justify-center gap-2 py-4 text-sm text-muted-foreground'
@@ -163,21 +179,23 @@ function Entries() {
               type='button'
               size='sm'
               variant='outline'
-              onClick={() => void history.fetchNextPage()}
+              onClick={() => void activity.fetchNextPage()}
             >
               Try again
             </Button>
           </div>
         )}
-      </HistoryDays>
-    </HistoryArea>
+      </ActivityDays>
+    </ActivityArea>
   );
 }
 
-export default function HistoryScreen() {
+export default function ActivityScreen() {
+  const { entry } = screenRoute.useSearch();
+
   return (
-    <StudioScreenBoundary subject='history'>
-      <Entries />
+    <StudioScreenBoundary subject='activity'>
+      {entry ? <ActivityEntryView /> : <Entries />}
     </StudioScreenBoundary>
   );
 }

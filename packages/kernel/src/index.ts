@@ -16,11 +16,11 @@ export {
   linkTarget,
 } from './appearance';
 export {
+  activityReaders,
   agentChangeActions,
   allowsActions,
   canDo,
   draftActions,
-  historyReaders,
   type NeededActions,
   ownerActions,
   type ProjectAction,
