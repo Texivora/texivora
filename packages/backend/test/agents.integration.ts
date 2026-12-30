@@ -3121,6 +3121,7 @@ async function draftWithImages() {
     projectId,
     draft,
     homePageId: started.homePageId as string,
+    appId: started.appId as string,
     use,
     upload,
     read,
@@ -3899,4 +3900,197 @@ it('keeps nothing of an icon pack that could not be copied', async () => {
       .from(workspacePlugins)
       .where(eq(workspacePlugins.workspaceId, workspaceId)),
   ).toEqual([]);
+});
+
+it('does what plugins offer in a draft, once the person accepts it', async () => {
+  const { owner, tokens, draft, ids, use, accept, appDrafts } =
+    await draftOfChanges([]);
+  const { projectId } = draft;
+  const [home] = ids as [string];
+  const { value: plugins } = await useTool(tokens, 'list_plugin_actions', {
+    projectId,
+  });
+  const offered = plugins as { pluginId: string; actions: object[] }[];
+  expect(offered.find(({ pluginId }) => pluginId === 'seo')).toMatchObject({
+    queries: [{ name: 'site' }],
+    actions: [{ name: 'saveSite', input: { type: 'object' } }],
+  });
+  // Who can do what is up to people.
+  expect(offered.map(({ pluginId }) => pluginId)).not.toContain('permissions');
+
+  for (const refused of [
+    { pluginId: 'permissions', action: 'saveRole', input: {} },
+    { pluginId: 'seo', action: 'site', input: { appId: projectId } },
+    { pluginId: 'seo', action: 'saveSite', input: { appId: projectId } },
+  ]) {
+    expect((await use('use_plugin', refused)).error).toBeDefined();
+  }
+
+  // What only the core asks for is not for agents either.
+  expect(
+    (
+      await useTool(tokens, 'ask_plugin', {
+        projectId,
+        pluginId: 'seo',
+        query: 'head',
+        input: {},
+      })
+    ).error,
+  ).toContain('nothing with this name');
+
+  const readSite = async () =>
+    (
+      await useTool(tokens, 'ask_plugin', {
+        projectId,
+        pluginId: 'seo',
+        query: 'site',
+        input: { appId: projectId },
+      })
+    ).value;
+  const site = await readSite();
+  const save = (title: string) =>
+    use('use_plugin', {
+      pluginId: 'seo',
+      action: 'saveSite',
+      input: { appId: projectId, details: { ...site, title } },
+    });
+  const { value: first } = await save('Fresh bread');
+  const { value: second } = await save('Old bread');
+  await use('edit_page', {
+    pageId: home,
+    settings: { seo: { title: 'Home' } },
+  });
+  await use('undo_change', { id: second.id });
+  expect(await readSite()).toMatchObject({ title: '' });
+
+  const { actions, version } = await appDrafts.reviewEdits(draft);
+  expect(actions).toMatchObject([
+    {
+      id: first.id,
+      plugin: 'SEO',
+      values: expect.arrayContaining([
+        { label: 'Title', value: 'Fresh bread' },
+        { label: 'Show in search engines', value: 'Yes' },
+      ]),
+    },
+  ]);
+  // Nobody else accepts it, not even the owner of the workspace.
+  await expect(
+    operationsOf(owner.cookie).appDrafts.acceptEdits({
+      ...draft,
+      version,
+      ids: [first.id],
+    }),
+  ).rejects.toThrow('no longer there');
+
+  expect(await accept([first.id])).toMatchObject({
+    done: [expect.any(String)],
+    failed: [],
+    left: 1,
+  });
+  expect(await readSite()).toMatchObject({ title: 'Fresh bread' });
+  expect(await accept([home])).toMatchObject({ left: 0 });
+  expect(await appDrafts.list({ projectId })).toEqual([]);
+});
+
+it('does what plugins offer once a new app is there', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { value: app } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Shop',
+  });
+  const draft = { projectId, draftId: app.draftId as string };
+  const input = { appId: app.appId };
+  const readSite = async () =>
+    (
+      await useTool(tokens, 'ask_plugin', {
+        projectId,
+        pluginId: 'seo',
+        query: 'site',
+        input,
+      })
+    ).value;
+  await useTool(tokens, 'use_plugin', {
+    ...draft,
+    pluginId: 'seo',
+    action: 'saveSite',
+    input: { ...input, details: { ...(await readSite()), title: 'My shop' } },
+  });
+  const { appDrafts } = operationsOf(person.cookie);
+  const { version, added } = await appDrafts.preview(draft);
+  expect(added.actions).toHaveLength(1);
+
+  expect(await appDrafts.accept({ ...draft, version })).toMatchObject({
+    left: 0,
+    failed: [],
+  });
+  expect(await readSite()).toMatchObject({ title: 'My shop' });
+  expect(await appDrafts.list({ projectId })).toEqual([]);
+});
+
+it('uses an image of a draft as the icon of a site', async () => {
+  const { person, projectId, draft, appId, use, upload } =
+    await draftWithImages();
+  const { appDrafts, assets } = operationsOf(person.cookie);
+  const tokens = await connect(person.cookie);
+  const readSite = async () =>
+    (
+      await useTool(tokens, 'ask_plugin', {
+        projectId,
+        pluginId: 'seo',
+        query: 'site',
+        input: { appId },
+      })
+    ).value;
+
+  /** Uploads an image to a draft, and makes it the icon there. */
+  async function setIcon(draftId: string) {
+    const { value: prepared } = await use('prepare_image_upload', { draftId });
+    const { assetId: icon } = (await upload(prepared.command, png, draftId))
+      .value;
+    const { value, error } = await use('use_plugin', {
+      draftId,
+      pluginId: 'seo',
+      action: 'saveSite',
+      input: { appId, details: { ...(await readSite()), icon } },
+    });
+    expect(error).toBeUndefined();
+
+    return { icon, id: value.id as string };
+  }
+
+  const first = await setIcon(draft.draftId);
+  const { version } = await appDrafts.preview(draft);
+  await appDrafts.accept({ ...draft, version });
+  expect(await readSite()).toMatchObject({ icon: first.icon });
+
+  // Nothing else in the draft changes, and the image still comes along.
+  const { value: edits } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId,
+  });
+  const second = await setIcon(edits.draftId);
+  const review = await appDrafts.reviewEdits({
+    projectId,
+    draftId: edits.draftId,
+  });
+  expect(review.actions[0]?.values).toContainEqual({
+    label: 'Icon',
+    value: 'team',
+  });
+  expect(
+    await appDrafts.acceptEdits({
+      projectId,
+      draftId: edits.draftId,
+      version: review.version,
+      ids: [second.id],
+    }),
+  ).toMatchObject({ left: 0, failed: [] });
+  await clearDrafts(environment);
+  expect(await readSite()).toMatchObject({ icon: second.icon });
+  expect((await assets.list({ projectId })).map(({ id }) => id).sort()).toEqual(
+    [first.icon, second.icon].sort(),
+  );
 });

@@ -1,11 +1,11 @@
 import { useId } from 'react';
-import type { AppEdits } from '../../../-utils/app-edits';
 
 const addedKinds = [
   { key: 'components', label: 'Components' },
   { key: 'collections', label: 'Collections' },
   { key: 'variables', label: 'Variables' },
   { key: 'images', label: 'Images' },
+  { key: 'actions', label: 'Done by plugins' },
 ] as const;
 
 /** What else the draft has, which comes with whatever is accepted first. */
@@ -16,14 +16,16 @@ export function AddedWithEdits({
   redirectsWait = false,
 }: {
   title?: string;
-  added: AppEdits['added'] | undefined;
+  added:
+    | Partial<Record<(typeof addedKinds)[number]['key'], readonly string[]>>
+    | undefined;
   /** How many redirects a new app comes with. */
   redirects?: number;
   /** Whether a page is left out, which they could lead to. */
   redirectsWait?: boolean;
 }) {
   const heading = useId();
-  const kinds = addedKinds.filter(({ key }) => added?.[key].length);
+  const kinds = addedKinds.filter(({ key }) => added?.[key]?.length);
 
   if (!added || (kinds.length === 0 && redirects === 0)) {
     return null;
@@ -38,7 +40,7 @@ export function AddedWithEdits({
         {kinds.map(({ key, label }) => (
           <div key={key}>
             <dt className='inline text-muted-foreground'>{label}: </dt>
-            <dd className='inline break-words'>{added[key].join(', ')}</dd>
+            <dd className='inline break-words'>{added[key]?.join(', ')}</dd>
           </div>
         ))}
         {redirects > 0 && (

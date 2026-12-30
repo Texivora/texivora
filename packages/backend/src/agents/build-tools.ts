@@ -95,11 +95,30 @@ const imagesInput = projectInput.extend({
 const imageInput = draftInput.extend({
   assetId: z.uuid().describe('The image’s ID, from list_images.'),
 });
+const pluginId = z
+  .string()
+  .min(1)
+  .max(100)
+  .describe('The plugin’s ID, from list_plugin_actions.');
+const pluginValues = z
+  .unknown()
+  .optional()
+  .describe('What it takes, in the format that list_plugin_actions gave.');
+const askInput = projectInput.extend({
+  pluginId,
+  query: z.string().min(1).max(100).describe('The name of the query.'),
+  input: pluginValues,
+});
+const actInput = draftInput.extend({
+  pluginId,
+  action: z.string().min(1).max(100).describe('The name of the action.'),
+  input: pluginValues,
+});
 const undoInput = draftInput.extend({
   id: z
     .uuid()
     .describe(
-      'The ID of the page, component, variable, collection, item or image, or of the redirects or new name, from read_project.',
+      'The ID of the page, component, variable, collection, item or image, or of the redirects, the new name or a plugin’s action, from read_project.',
     ),
 });
 const downloadInput = draftInput.extend({
@@ -466,6 +485,43 @@ export function registerBuildTools(
           : 'It is large and still being copied. Call add_plugin again in a while to see if it is done.',
       );
     },
+  );
+
+  server.registerTool(
+    'list_plugin_actions',
+    {
+      title: 'List what plugins can do',
+      description:
+        'Lists what the plugins of a project let you do, such as setting a site’s title, icon and share image, or adding fonts. Each has queries, which only read, and actions, which change something, with the format of what they take. Use them with ask_plugin and use_plugin.',
+      inputSchema: projectInput,
+      annotations: readOnly,
+    },
+    async (input) =>
+      answer(await operations.appDrafts.listPluginActions(input)),
+  );
+
+  server.registerTool(
+    'ask_plugin',
+    {
+      title: 'Ask a plugin',
+      description:
+        'Reads something that a plugin keeps or finds, with one of its queries. It changes nothing. Do this before an action that replaces what is there.',
+      inputSchema: askInput,
+      annotations: { ...readOnly, openWorldHint: true },
+    },
+    async (input) => answer(await operations.appDrafts.askPlugin(input)),
+  );
+
+  server.registerTool(
+    'use_plugin',
+    {
+      title: 'Use a plugin',
+      description:
+        'Adds an action of a plugin to a draft from create_app or edit_app. The plugin does it when the draft is accepted, after everything else in it is saved, so it can use an image of the draft. Actions run in the order you add them. undo_change takes one back with the ID in the answer. Until it is accepted, ask_plugin and take_screenshot do not show it.',
+      inputSchema: actInput,
+      annotations: writes,
+    },
+    async (input) => answer(await operations.appDrafts.usePlugin(input)),
   );
 
   server.registerTool(

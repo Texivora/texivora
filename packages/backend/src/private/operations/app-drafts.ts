@@ -13,6 +13,7 @@ import { Effect } from 'effect';
 import { z } from 'zod';
 import { AppDrafts, maximumPages } from '../../services/app-drafts';
 import { AppEdits } from '../../services/app-edits';
+import { DraftActions } from '../../services/draft-actions';
 import {
   collectionFieldEdits,
   DraftCollections,
@@ -103,6 +104,19 @@ const changeRedirectsInput = draftInput.extend({
   remove: z.array(z.string()).max(maximumRedirects).optional(),
 });
 const renameInput = draftInput.extend({ name: partName });
+const pluginId = z.string().min(1).max(100);
+const capabilityName = z.string().min(1).max(100);
+const askPluginInput = projectInput.extend({
+  pluginId,
+  query: capabilityName,
+  // The plugin says what it takes, and checks it.
+  input: z.unknown().optional(),
+});
+const usePluginInput = draftInput.extend({
+  pluginId,
+  action: capabilityName,
+  input: z.unknown().optional(),
+});
 const photographInput = pageInput.extend(photographOptions.shape);
 const changeInput = draftInput.extend({ id: z.uuid() });
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
@@ -325,6 +339,24 @@ export const appDrafts = {
       DraftRedirects.use((service) =>
         service.changeRedirects(projectId, draftId, changes),
       ),
+    ),
+  listPluginActions: define
+    .member('plugin.list_actions')
+    .input(projectInput)
+    .run(({ projectId }) =>
+      DraftActions.use((service) => service.list(projectId)),
+    ),
+  askPlugin: define
+    .member('plugin.ask')
+    .input(askPluginInput)
+    .run(({ projectId, ...question }) =>
+      DraftActions.use((service) => service.ask(projectId, question)),
+    ),
+  usePlugin: define
+    .member('app_draft.use_plugin')
+    .input(usePluginInput)
+    .run(({ projectId, draftId, ...action }) =>
+      DraftActions.use((service) => service.add(projectId, draftId, action)),
     ),
   photographPage: define
     .member('app_draft.photograph_page')

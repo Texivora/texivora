@@ -25,9 +25,33 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
 import { type ReactNode, useId } from 'react';
 import { ChosenImage, ImageButtons } from './image-choice';
-import { type SiteDetails, siteDetails } from './index';
+import { pageDetails, type SiteDetails, siteDetails } from './index';
 import { Previews, PreviewsSkeleton } from './previews';
 import { reasonOf, useSaveSite, useSite } from './use-site';
+
+/** What the site opens with has of its own, which shows in place of these. */
+function useHome({ home, imageUrl }: SiteScreenProps) {
+  const {
+    title = '',
+    description = '',
+    image = '',
+  } = pageDetails.safeParse(home?.values).data ?? {};
+  const own = [
+    title && 'title',
+    description && 'description',
+    image && 'share image',
+  ].filter(Boolean);
+
+  return {
+    title,
+    description,
+    image: image ? imageUrl(image) : undefined,
+    note:
+      home && own.length > 0
+        ? `${home.name} has its own ${new Intl.ListFormat('en').format(own)}, which ${own.length > 1 ? 'show' : 'shows'} here in place of the site’s. Choose Inherit under Search and sharing on that page to use the site’s.`
+        : undefined,
+  };
+}
 
 /** What each field is called and is for, also while its value loads. */
 const fields = {
@@ -86,14 +110,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function SiteForm({
   saved,
-  appId,
-  siteName,
-  siteDescription,
-  address,
-  imageUrl,
-  imagePicker,
+  ...screen
 }: SiteScreenProps & { saved: SiteDetails }) {
+  const { appId, siteName, siteDescription, address, imageUrl, imagePicker } =
+    screen;
   const id = useId();
+  const home = useHome(screen);
   const save = useSaveSite(appId);
   const form = useForm({
     defaultValues: saved,
@@ -235,13 +257,20 @@ function SiteForm({
         </form>
       </SettingsMain>
       <SettingsPreview label='Preview'>
+        {home.note && (
+          <p className='mx-auto mb-6 max-w-md text-xs text-muted-foreground'>
+            {home.note}
+          </p>
+        )}
         <form.Subscribe selector={({ values }) => values}>
           {({ title, description, icon, image, isListed }) => (
             <Previews
-              title={title.trim() || siteName}
-              description={description.trim() || siteDescription}
+              title={home.title || title.trim() || siteName}
+              description={
+                home.description || description.trim() || siteDescription
+              }
               icon={icon ? imageUrl(icon) : undefined}
-              image={image ? imageUrl(image) : undefined}
+              image={home.image ?? (image ? imageUrl(image) : undefined)}
               isListed={isListed}
               address={address ?? 'Your site’s address'}
             />

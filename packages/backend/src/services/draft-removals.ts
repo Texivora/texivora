@@ -716,8 +716,12 @@ const makeDraftRemovals = Effect.gen(function* () {
       );
     }
 
-    // Nothing in the draft depends on the redirects or the name of its app.
-    if (change.kind === 'redirects' || change.kind === 'name') {
+    // Nothing in the draft depends on these.
+    if (
+      change.kind === 'redirects' ||
+      change.kind === 'name' ||
+      change.kind === 'action'
+    ) {
       return yield* retried(
         store.writeDraft(projectId, draftId, draftUnchanged(draft), [
           db.delete(draftChanges).where(changeOf(draftId, change.kind, id)),

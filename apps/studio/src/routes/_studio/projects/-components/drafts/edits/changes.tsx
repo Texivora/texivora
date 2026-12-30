@@ -6,6 +6,7 @@ import type {
   EditedName,
   EditedPage,
   EditedVariable,
+  PluginAct,
 } from '../../../-utils/app-edits';
 import { textChanges } from '../../../-utils/text-changes';
 
@@ -134,6 +135,21 @@ export function NameChanges({
   return (
     <Changes>
       <DetailChange label='Name' before={before.name} after={after} />
+    </Changes>
+  );
+}
+
+/** What a plugin is given for what it does. */
+export function PluginValues({ act: { values } }: { act: PluginAct }) {
+  return (
+    <Changes>
+      {values.map(({ label, value }, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a list can repeat them
+        <Change key={index}>
+          <ChangeLabel className='break-words'>{label}</ChangeLabel>
+          <dd className='min-w-0 break-words whitespace-pre-line'>{value}</dd>
+        </Change>
+      ))}
     </Changes>
   );
 }

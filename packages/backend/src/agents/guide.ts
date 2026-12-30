@@ -121,8 +121,9 @@ export const buildingGuide = `
 5. Add the images the app needs that list_images does not have, with download_image or prepare_image_upload. They join the library together with the app.
 6. Build each page section by section with edit_page. Keep the edits of one section together in one call.
 7. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
-8. Give the person the address in reviewAt. They look through the app there and add it to the project, all of its pages or some. They publish it themselves later. You can keep editing until they decide. Pages they leave out stay in the draft, which then changes the app that is there.
-9. Where \`whenDone\` of create_app lets you, save the app yourself with apply_draft instead. Finish it and look at every page first. The person still publishes it.
+8. Give the site its title, description, icon and share image. list_plugin_actions says how: ask_plugin reads what is set, and use_plugin adds the change to the draft.
+9. Give the person the address in reviewAt. They look through the app there and add it to the project, all of its pages or some. They publish it themselves later. You can keep editing until they decide. Pages they leave out stay in the draft, which then changes the app that is there.
+10. Where \`whenDone\` of create_app lets you, save the app yourself with apply_draft instead. Finish it and look at every page first. The person still publishes it.
 
 To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words and images. Say what you left out. Keep the addresses of its pages where you can, and send the others to their new ones with edit_redirects.
 

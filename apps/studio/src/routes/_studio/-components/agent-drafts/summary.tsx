@@ -60,6 +60,7 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     collections,
     items,
     settings,
+    actions,
     removed,
   } = apps;
   const parts = [
@@ -74,6 +75,7 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
       ({ isNew }) => !isNew,
     ),
     ...settings,
+    ...actions,
   ];
   const chips = [
     ...removed.map(({ id, name }) => ({

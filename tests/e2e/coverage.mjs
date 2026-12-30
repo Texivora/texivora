@@ -46,6 +46,8 @@ export const coverage = {
     'packages/backend/src/services/agents.ts',
     'packages/backend/src/services/drafts.ts',
     'packages/backend/src/services/app-drafts.ts',
+    'packages/backend/src/services/draft-actions.ts',
+    'packages/backend/src/services/plugin-input.ts',
     'packages/backend/src/services/draft-records.ts',
     'apps/studio/src/routes/mcp.ts',
     // The folder is `[.]well-known`, and brackets mean something in a pattern.

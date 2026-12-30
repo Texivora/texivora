@@ -10,6 +10,8 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
+  projectResource,
   waitForHydration,
 } from './helpers';
 
@@ -372,4 +374,57 @@ test('someone looks through the app their agent built, and adds it', async ({
   await expect(page).toHaveURL(/\/apps\//);
   await expect(page.getByText('Added Portfolio')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);
+});
+
+test('someone accepts what a plugin does for their agent', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `agent-${crypto.randomUUID().slice(0, 8)}@example.test`,
+    'Agent tester',
+  );
+  const workspace = await createWorkspace(page, 'Agent workspace');
+  await createApplication(page, workspace, 'Bakery');
+  const token = await connectAgent(page, request);
+  const [{ id: projectId }] = await toolAnswer(
+    request,
+    token,
+    'list_projects',
+    {},
+  );
+  const { draftId, reviewAt } = await toolAnswer(request, token, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const seo = { projectId, pluginId: 'seo' };
+  const input = { appId: projectId };
+  const details = await toolAnswer(request, token, 'ask_plugin', {
+    ...seo,
+    query: 'site',
+    input,
+  });
+  await toolAnswer(request, token, 'use_plugin', {
+    ...seo,
+    draftId,
+    action: 'saveSite',
+    input: { ...input, details: { ...details, title: 'Fresh bread' } },
+  });
+
+  await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
+  await expect(
+    page.getByRole('definition').filter({ hasText: 'Fresh bread' }),
+  ).toBeVisible({ timeout: 20000 });
+  await page
+    .getByRole('toolbar', { name: 'Project bar' })
+    .getByRole('button', { name: /^Accept/ })
+    .click();
+  await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);
+  await dismissPublishOffer(page);
+  await (await projectResource(page, 'SEO')).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'Fresh bread',
+  );
 });
