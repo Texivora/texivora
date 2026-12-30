@@ -568,7 +568,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - On the canvas, each element remembers which plugin and component it came from, with the props and CSS it was given. Only the HTML or styles that result would not be enough for a [code editor](#later-a-code-editor).
 7. **Published apps:** sign-in for visitors, then limited pages, then limited elements.
 
-Steps 1 to 4 give the client example. Step 7 is the largest and needs a plan of its own.
+Steps 1 to 4 give the client example. Step 7 is the largest and has a [plan of its own](published-apps.md).
 
 "Made with Texivora" is not a step. It is a rule set by Texivora, so it needs step 4, and also a paid plan to lift it. Publishing should add it, because an element on the page could be covered or shrunk.
 
