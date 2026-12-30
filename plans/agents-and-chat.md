@@ -100,11 +100,11 @@ An agent's work was easy to miss, and an agent could only propose themes and new
 - **Drafts of what is there already.** An agent can change existing pages, components and data, not only build new apps. Pages are first, then components, then collections with their items. In the end it can do everything that the person can.
 - **How much an agent may do** is a setting with three choices: always make drafts, make drafts unless the person says otherwise in their request, or work directly. It has a default, which a workspace or a project can override. An agent can never change its own permission.
 - **Watching an agent work,** with its changes appearing as it makes them.
-- **A history of what changed** (asked for on 2026-12-30, steps proposed), by people and by agents. A draft is deleted once it is accepted or discarded, so nobody can look back at it. Pages, components, the theme and variables keep every saved version, but not which of them belong together.
+- **A history of what changed** (asked for on 2026-12-30), by people and by agents. A draft is deleted once it is accepted or discarded, so nobody can look back at it. Pages, components, the theme and variables keep every saved version, but not which of them belong together.
   1. Keep drafts that were accepted or discarded, with the agent that made them and the versions they led to. **Built.** Discarded ones are kept for 30 days, and drafts that nobody answered are not kept.
   2. An Activity plugin with a screen of its own: everything that happened in a project, newest first, with who did it. **Built.** Items and collections are listed without their name, as the audit does not keep it.
   3. Opening an entry shows it before and after, as a review does, and steps through its pages. **Built.** Items and collections only say what changed, as they keep no versions.
-  4. Bringing back one page, or everything in an entry.
+  4. Bringing back one page, or everything in an entry. **Built.** What an entry added is not deleted by it, and discarded drafts can't be brought back.
 
 ## 7. The add command and plugins for agents
 

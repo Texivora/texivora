@@ -40,6 +40,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  isNotNull,
   isNull,
   ne,
   not,
@@ -777,6 +778,51 @@ const makePages = Effect.gen(function* () {
     );
   });
 
+  /** Has a deleted page be there again, as it was when that happened. */
+  const restorePage = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    pageId: string,
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId, partId);
+    const hidden = yield* hiddenFor(projectId);
+    const deleted = and(
+      eq(projectPages.id, pageId),
+      eq(projectPages.applicationId, projectId),
+      eq(projectPages.partId, partId),
+      isNotNull(projectPages.deletedAt),
+    );
+    const [page] = yield* database.query(() =>
+      db
+        .select({ slug: projectPages.slug })
+        .from(projectPages)
+        .where(and(deleted, seesPage(hidden, sql`${pageId}`))),
+    );
+
+    if (!page) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    if (yield* slugInUse(partId, pageId, page.slug)) {
+      return yield* Effect.fail(new PageSlugTakenError(undefined));
+    }
+
+    yield* database.commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${page.slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+      [
+        db.update(projectPages).set({ deletedAt: null }).where(deleted),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'page.restored',
+          executionId: execution.id,
+        }),
+      ],
+    );
+  });
+
   return {
     listPages,
     listLinkable,
@@ -787,6 +833,7 @@ const makePages = Effect.gen(function* () {
     checkContents,
     savePage,
     deletePage,
+    restorePage,
   };
 });
 

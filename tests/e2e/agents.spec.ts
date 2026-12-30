@@ -429,7 +429,7 @@ test('someone accepts what a plugin does for their agent', async ({
   );
 });
 
-test('someone looks back at what their agent changed, before and after', async ({
+test('someone looks back at what their agent changed, and brings back how it was', async ({
   page,
   request,
 }) => {
@@ -492,8 +492,15 @@ test('someone looks back at what their agent changed, before and after', async (
   });
   await expect(before.contentFrame().getByText('Fresh bread')).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'Bring back' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Bring back' })
+    .click();
+  await expect(page.getByText('Brought back Home')).toBeVisible();
+
   await page.getByRole('link', { name: 'Back to Activity' }).click();
   await expect(
-    page.getByRole('link', { name: 'Changed “Web app”' }),
+    page.getByRole('link', { name: 'Changed the page “Home”' }),
   ).toBeVisible();
 });

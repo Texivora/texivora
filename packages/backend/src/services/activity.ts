@@ -62,6 +62,7 @@ export const activityEvents = [
   'part.renamed',
   'part.copied',
   'page.deleted',
+  'page.restored',
   'collection.created',
   'collection.saved',
   'collection.deleted',

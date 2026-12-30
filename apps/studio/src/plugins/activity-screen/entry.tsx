@@ -34,6 +34,7 @@ import {
 import { projectFileUrl } from '../../routes/_studio/projects/-utils/asset-files';
 import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
 import { fieldTypeLabels } from '../../routes/_studio/projects/$projectId/data/-utils/collection-presets';
+import { BringBack } from './bring-back';
 import {
   type ActivityChange,
   activityDrawingQueryOptions,
@@ -365,6 +366,7 @@ function ChangeComparison() {
             After
           </SegmentedControlItem>
         </SegmentedControl>
+        {current && <BringBack change={current} version={version} />}
       </EditBar>
       <DraftSite>
         {site.isPending && (

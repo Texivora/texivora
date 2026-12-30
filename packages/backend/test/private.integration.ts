@@ -610,6 +610,13 @@ const memberCalls = {
         key: 'theme:1',
         version: 'after',
       }),
+    bringBack: () =>
+      operations.activity.bringBack({
+        projectId: id,
+        key: 'theme:1',
+        version: 'before',
+        ids: ['theme'],
+      }),
   },
   themes: {
     get: () => operations.themes.get({ projectId: id }),
