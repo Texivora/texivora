@@ -73,6 +73,7 @@ import {
   useCanvasTheme,
 } from '../-components/editor/canvas/theme';
 import { PageCreation } from '../-components/editor/page-creation';
+import { ProjectFonts } from '../-components/fonts';
 import { AddPart } from '../-components/parts/add-part';
 import { PartDialogs } from '../-components/parts/part-dialogs';
 import { PublishPopover } from '../-components/publish/publish-popover';
@@ -259,6 +260,7 @@ function Project() {
     <DndProvider backend={MultiBackend} options={canvasBackends}>
       <ProjectCanvasTheme>
         <ProjectPlugins projectId={projectId}>
+          <ProjectFonts projectId={projectId} />
           <section className='h-full min-h-0 min-w-0 overflow-hidden'>
             {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
             <aside

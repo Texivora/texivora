@@ -1,4 +1,5 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin, view } from '@texivora/plugin-sdk';
+import { z } from 'zod';
 
 /** How a site looks, for other plugins to build on. */
 export const theme = definePlugin({
@@ -7,6 +8,16 @@ export const theme = definePlugin({
   author: 'Texivora',
   actions: {
     edit: { label: 'Change the theme' },
+  },
+  placeholders: {
+    /** Below the text styles, for what else decides how a site looks. */
+    sections: {
+      label: 'Sections of the theme',
+      accepts: z.strictObject({
+        title: z.string().trim().min(1).max(30),
+        view: view({ projectId: z.string() }),
+      }),
+    },
   },
   settings: {
     /** Which of its two values each color has. A visitor can change it. */

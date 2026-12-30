@@ -482,6 +482,7 @@ const memberCalls = {
         query: 'SELECT 1',
       }),
   },
+  fonts: { list: () => operations.fonts.list({ projectId: id }) },
   icons: {
     list: () => operations.icons.list({ projectId: id }),
     read: () =>

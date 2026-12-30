@@ -79,6 +79,8 @@ export const operations = [
   ),
   ...registerOperations('project_plugins', 'list', 'find'),
   ...registerOperations('project_icons', 'list', 'read'),
+  ...registerOperations('project_fonts', 'list'),
+  ...registerOperations('project_font', 'read'),
   ...registerOperations('project_plugin', 'install', 'add', 'remove'),
   ...registerOperations(
     'workspace_plugin',
@@ -126,13 +128,7 @@ export const operations = [
   ...registerOperations('project_assets', 'list'),
   ...registerOperations('project_asset', 'read', 'upload', 'delete'),
   ...registerOperations('project_releases', 'list', 'using_field'),
-  ...registerOperations(
-    'project_release',
-    'export',
-    'restore',
-    'read',
-    'image',
-  ),
+  ...registerOperations('project_release', 'export', 'restore', 'read', 'file'),
   ...registerOperations('site_domains', 'list'),
   ...registerOperations('site_domain', 'add', 'check', 'remove'),
   ...registerOperations('site_redirects', 'list'),

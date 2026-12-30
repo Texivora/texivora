@@ -85,7 +85,7 @@ function placed(x: number, y: number) {
 
 function documentOf(nodes: object[], gap = 0) {
   return pageDocument.parse({
-    version: 25,
+    version: 26,
     nodes: [
       {
         ...box('root', ''),

@@ -3,12 +3,11 @@ import {
   applications,
   projectAssets,
   projectParts,
-  projectPlugins,
 } from '@texivora/database/schema';
 import type { PageDocument } from '@texivora/kernel';
 import type { SiteHead } from '@texivora/page-renderer';
 import { contributionsTo } from '@texivora/plugin-sdk';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { DatabaseError } from '../errors';
@@ -16,7 +15,7 @@ import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
-import { askPlugin } from './plugin-questions';
+import { askPlugin, installedIn } from './plugin-questions';
 
 type Described = {
   id: string;
@@ -65,42 +64,6 @@ const makeSiteHeads = Effect.gen(function* () {
   const { db } = database;
   const describing = servers.filter(describesSites);
 
-  /** The plugins that a project has, with what each of them is installed as. */
-  const readInstalled = Effect.fnUntraced(function* (projectId: string) {
-    const installable = describing.filter(({ isBuiltIn }) => !isBuiltIn);
-    const rows =
-      installable.length === 0
-        ? []
-        : yield* database.query(() =>
-            db
-              .select({
-                id: projectPlugins.id,
-                pluginId: projectPlugins.pluginId,
-              })
-              .from(projectPlugins)
-              .where(
-                and(
-                  eq(projectPlugins.applicationId, projectId),
-                  inArray(
-                    projectPlugins.pluginId,
-                    installable.map(({ id }) => id),
-                  ),
-                  sql`NOT EXISTS (SELECT 1 FROM plugin_installations WHERE id = ${projectPlugins.id} AND enabled = 0)`,
-                ),
-              ),
-          );
-
-    return describing.flatMap((server) => {
-      if (server.isBuiltIn) {
-        return [{ server, installationId: server.id }];
-      }
-
-      const row = rows.find(({ pluginId }) => pluginId === server.id);
-
-      return row ? [{ server, installationId: row.id }] : [];
-    });
-  });
-
   /**
    * What each plugin says about one site, with what the plugin is called. It
    * only gets what it keeps itself about the pages.
@@ -111,7 +74,7 @@ const makeSiteHeads = Effect.gen(function* () {
     pages: readonly DescribedPage[] = [],
   ) {
     const actor = yield* Actor;
-    const installed = yield* readInstalled(project.id);
+    const installed = yield* installedIn(database, describing, project.id);
     const answers = yield* Effect.tryPromise({
       try: () =>
         Promise.all(

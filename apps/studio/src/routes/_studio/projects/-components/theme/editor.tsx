@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import {
+  isMonospace,
   type ProjectTheme,
   pageFontFamily,
   pageFontWeight,
@@ -35,6 +36,7 @@ import { createContext, type ReactNode, useContext } from 'react';
 import { saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
+import { useProjectFonts } from '../../-utils/fonts';
 import { inputNumber } from '../../-utils/number-input';
 import { releasesKey, tellPublished } from '../../-utils/releases';
 import {
@@ -43,6 +45,7 @@ import {
   useProjectTheme,
 } from '../../-utils/theme';
 import { NumberInput } from '../editor/number-input';
+import { FontItems } from '../fonts';
 import { SortableTokenRow } from './sortable-row';
 import {
   TokenList,
@@ -68,6 +71,7 @@ export function useThemeForm() {
   const { projectId } = projectRoute.useParams();
   const { data: saved } = useSuspenseQuery(themeQueryOptions(projectId));
   const { draft } = useProjectTheme(projectId);
+  const fonts = useProjectFonts(projectId);
   const tabs = useStudioTabs();
   const queryClient = useQueryClient();
   // A draft keeps the revision it started from, so a save made elsewhere
@@ -132,7 +136,10 @@ export function useThemeForm() {
   }
 
   function randomize() {
-    replace(randomizeTheme(form.state.values));
+    const families = fonts
+      .filter(({ isOffered, family }) => isOffered && !isMonospace(family))
+      .map(({ family }) => family);
+    replace(randomizeTheme(form.state.values, families));
   }
 
   return {
@@ -419,6 +426,8 @@ export function NumberTokens({
 }
 
 export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
+  const { projectId } = projectRoute.useParams();
+
   return (
     <form.Field name='textStyles' mode='array'>
       {(list) => (
@@ -490,15 +499,10 @@ export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {pageFontFamily.options.map((family) => (
-                            <SelectItem
-                              key={family}
-                              value={family}
-                              className='cursor-pointer'
-                            >
-                              {family}
-                            </SelectItem>
-                          ))}
+                          <FontItems
+                            projectId={projectId}
+                            current={field.state.value}
+                          />
                         </SelectContent>
                       </Select>
                     )}

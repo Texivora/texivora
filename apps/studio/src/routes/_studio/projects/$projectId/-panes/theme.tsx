@@ -19,6 +19,7 @@ import {
   ThemePreviews,
   ThemeTokens,
 } from '../../-components/theme/layout';
+import { PluginSections } from '../../-components/theme/plugin-sections';
 import { ThemePreview } from '../../-components/theme/preview';
 import { ThemeReview } from '../../-components/theme/review/dialog';
 import { ThemeSkeleton } from '../../-components/theme/skeleton';
@@ -114,6 +115,7 @@ function ThemeFields() {
         <NumberTokens form={form} kind='spacing' />
         <NumberTokens form={form} kind='radii' />
         <TextStyleTokens form={form} />
+        <PluginSections projectId={projectId} />
       </ThemeTokens>
       <form.Subscribe selector={(state) => state.values}>
         {(theme) => (

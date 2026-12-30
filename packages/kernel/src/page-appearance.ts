@@ -1,19 +1,10 @@
 import { z } from 'zod';
+import { pageFontFamily } from './fonts';
 import { tokenRef } from './tokens';
 
 export const pageColor = z
   .string()
   .regex(/^(?:#[0-9a-fA-F]{3,8}|transparent)$/);
-
-export const pageFontFamily = z.enum([
-  'sans-serif',
-  'serif',
-  'monospace',
-  'Arial',
-  'Georgia',
-  'Verdana',
-  'Trebuchet MS',
-]);
 
 export const pageFontWeight = z.enum([
   '300',

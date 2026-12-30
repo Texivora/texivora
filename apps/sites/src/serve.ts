@@ -40,7 +40,7 @@ export const schemeScriptHashes = [
 
 /**
  * Published pages contain no forms or frames, so the policy allows only their
- * own images and styles: stylesheets, and in a page rendered for a visit, the
+ * own images, fonts and styles: stylesheets, and in a page rendered for a visit, the
  * styles whose hash is `styleHash`. The one script that a page can have is
  * Texivora's own.
  */
@@ -51,7 +51,7 @@ function contentPolicy(styleHash?: string) {
     .map((hash) => `'sha256-${hash}'`)
     .join(' ');
 
-  return `default-src 'none'; script-src ${scripts}; style-src ${styles}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  return `default-src 'none'; script-src ${scripts}; style-src ${styles}; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 }
 
 const securityHeaders = {

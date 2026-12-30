@@ -41,6 +41,7 @@ import {
   openDrafts,
 } from './draft-records';
 import { Execution } from './execution';
+import { Fonts } from './fonts';
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { Themes } from './themes';
@@ -59,6 +60,7 @@ const makeDrafts = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const checkpoint = yield* Checkpoint;
   const themes = yield* Themes;
+  const fonts = yield* Fonts;
   const execution = yield* Execution;
   const { BETTER_AUTH_URL } = yield* Config;
   const { origin } = new URL(BETTER_AUTH_URL);
@@ -104,6 +106,10 @@ const makeDrafts = Effect.gen(function* () {
 
     if (!changes) {
       return yield* Effect.fail(new ThemeProposalError({ reason: 'same' }));
+    }
+
+    if ((yield* fonts.missing(projectId, theme)).length > 0) {
+      return yield* Effect.fail(new ThemeProposalError({ reason: 'font' }));
     }
 
     const id = crypto.randomUUID();

@@ -16,7 +16,7 @@ import {
   requestPagesFile,
   type Variable,
 } from '@texivora/kernel';
-import { siteImagePath } from '@texivora/page-renderer';
+import { siteFontPath, siteImagePath } from '@texivora/page-renderer';
 import {
   describeQuery,
   type QueryCollection,
@@ -32,6 +32,7 @@ import {
   type DataPage,
   type DrawnPage,
   dataKey,
+  fontFaces,
   headImages,
   pagedCollections,
   type ReleaseSource,
@@ -343,6 +344,7 @@ const makeSiteData = Effect.gen(function* () {
           `${prefix}${siteImagePath({ assetId: image.id, contentType: image.contentType })}`,
       ),
       ...headImages(source).map((image) => `${prefix}${siteImagePath(image)}`),
+      ...fontFaces(source).map((face) => `${prefix}${siteFontPath(face)}`),
     ]);
 
     yield* Effect.forEach(

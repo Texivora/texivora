@@ -28,8 +28,9 @@ import {
   handleAssetUpload,
   handleAuth,
   handleDraftImage,
+  handleFontRead,
   handleReleaseExport,
-  handleReleaseImage,
+  handleReleaseFile,
   handleWorkspaceImage,
 } from './http';
 import {
@@ -285,7 +286,7 @@ export function createPrivateBackend(
         handleReleaseExport(projectId, partId, releaseId),
       ),
     // Only GET: anything else gets 405.
-    handleReleaseImage: (
+    handleReleaseFile: (
       request: Request,
       projectId: string,
       partId: string,
@@ -293,9 +294,9 @@ export function createPrivateBackend(
       file: string,
     ) =>
       respondByMethod(
-        { GET: 'project_release.image' },
+        { GET: 'project_release.file' },
         request,
-        handleReleaseImage(projectId, partId, releaseId, file),
+        handleReleaseFile(projectId, partId, releaseId, file),
       ),
     handleAssetUpload: (request: Request, projectId: string) =>
       respondByMethod(
@@ -327,6 +328,13 @@ export function createPrivateBackend(
         { GET: 'project_asset.read' },
         request,
         handleAssetRead(projectId, assetId),
+      ),
+    // Only GET: anything else gets 405.
+    handleFontRead: (request: Request, projectId: string, file: string) =>
+      respondByMethod(
+        { GET: 'project_font.read' },
+        request,
+        handleFontRead(projectId, file),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

@@ -19,13 +19,13 @@ export function releasePages(files: { path: string }[]) {
 /**
  * One page of a release as a self-contained document for a sandboxed frame.
  * Its stylesheet is inlined, because the frame has no address to load files
- * from, and its images load from the release through `imageSrc`. Studio
- * follows its links itself, through `releaseLink`.
+ * from, and its images and fonts load through `fileSrc`. Studio follows its
+ * links itself, through `releaseLink`.
  */
 export function releasePreview(
   files: { path: string; body: string }[],
   path: string,
-  imageSrc?: (file: string) => string,
+  fileSrc?: (file: string) => string,
 ) {
   const page = files.find((file) => file.path === path);
 
@@ -46,7 +46,11 @@ export function releasePreview(
       )
       .replace(
         /src="\/_site\/images\/([0-9a-f-]{36}\.[a-z]+)"/g,
-        (match, file: string) => (imageSrc ? `src="${imageSrc(file)}"` : match),
+        (match, file: string) => (fileSrc ? `src="${fileSrc(file)}"` : match),
+      )
+      .replace(
+        /url\("\/_site\/fonts\/([a-z\d-]+\.[a-f\d]{64}\.woff2)"\)/g,
+        (match, file: string) => (fileSrc ? `url("${fileSrc(file)}")` : match),
       )
   );
 }

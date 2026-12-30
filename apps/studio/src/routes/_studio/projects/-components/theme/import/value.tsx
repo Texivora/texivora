@@ -1,4 +1,4 @@
-import type { ProjectTheme } from '@texivora/kernel';
+import { fontName, type ProjectTheme } from '@texivora/kernel';
 import type { ImportedFont } from '@texivora/theme-import';
 
 type Value =
@@ -30,17 +30,18 @@ export function ImportValue({
   }
 
   if ('family' in value) {
+    const name = fontName(value.family);
+
     // The file's own font is not copied, so say what is used instead.
-    return value.original.toLowerCase() ===
-      value.family.toLowerCase() ? null : (
-      <span className='text-muted-foreground'>as {value.family}</span>
+    return value.original.toLowerCase() === name.toLowerCase() ? null : (
+      <span className='text-muted-foreground'>as {name}</span>
     );
   }
 
   return (
     <span className='text-muted-foreground'>
       {[
-        value.fontFamily,
+        typeof value.fontFamily === 'string' && fontName(value.fontFamily),
         value.fontSize && `${value.fontSize}px`,
         value.fontWeight,
       ]

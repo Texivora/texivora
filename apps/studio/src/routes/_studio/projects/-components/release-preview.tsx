@@ -87,9 +87,9 @@ export function ReleasePreview({
             title={`Release #${release.number} preview`}
             files={files.data.files}
             page={page}
-            // The release's own copy, which outlives the library image.
-            imageSrc={(file) =>
-              `/api/projects/${projectId}/apps/${partId}/releases/${release.id}/images/${file}`
+            // The release's own copies, which outlive those of the project.
+            fileSrc={(file) =>
+              `/api/projects/${projectId}/apps/${partId}/releases/${release.id}/files/${file}`
             }
           />
         )}

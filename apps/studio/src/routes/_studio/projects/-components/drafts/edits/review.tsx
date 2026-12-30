@@ -20,7 +20,7 @@ import {
   isRemoved,
   savedAppQueryOptions,
 } from '../../../-utils/app-edits';
-import { assetUrl } from '../../../-utils/asset-files';
+import { assetUrl, projectFileUrl } from '../../../-utils/asset-files';
 import { SitePreview, SitePreviewSkeleton } from '../../site-preview';
 import { DraftError } from '../error';
 import { DraftArea, DraftSite } from '../layout';
@@ -476,10 +476,8 @@ function EditComparison() {
             title={`${current?.name ?? 'The app'} ${version} the changes`}
             files={files}
             page={file}
-            // Named after the image, which the draft shows from the library.
-            imageSrc={(name) =>
-              assetUrl(projectId, name.replace(/\.[a-z]+$/, ''))
-            }
+            // A draft has no copies of its own.
+            fileSrc={(name) => projectFileUrl(projectId, name)}
           />
         )}
       </DraftSite>

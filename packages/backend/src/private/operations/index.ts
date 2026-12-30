@@ -9,6 +9,7 @@ import { components } from './components';
 import { domains } from './domains';
 import { drafts } from './drafts';
 import { feedback } from './feedback';
+import { fonts } from './fonts';
 import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
@@ -40,6 +41,7 @@ export const operations = {
   redirects,
   drafts,
   feedback,
+  fonts,
   icons,
   invitations,
   members,

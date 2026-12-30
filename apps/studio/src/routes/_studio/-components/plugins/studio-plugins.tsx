@@ -19,6 +19,7 @@ import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
 import { refreshSites } from '../../projects/-utils/domains';
+import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
 import { useStudioTabs } from '../tabs/state';
 
@@ -179,6 +180,9 @@ export function ProjectPlugins({
       // It may have changed what a site shows, or even published it.
       if (call.request.kind === 'action') {
         void refreshSites(queryClient, projectId);
+        void queryClient.invalidateQueries({
+          queryKey: fontsQueryOptions(projectId).queryKey,
+        });
         tellPublished('Saved', autoPublish);
       }
 

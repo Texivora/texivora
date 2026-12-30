@@ -1,4 +1,4 @@
-export { applyImport, newTokens } from './apply';
+export { applyImport, newTokens, withFonts } from './apply';
 export { exportTheme } from './export';
 export { fontTargets, suggestMatches } from './match';
 export type {

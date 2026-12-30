@@ -28,6 +28,7 @@ import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { ElementLimits } from '../src/services/element-limits';
 import { Execution } from '../src/services/execution';
+import { Fonts } from '../src/services/fonts';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
@@ -124,7 +125,12 @@ function servicesFor(
     Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(
-      Layer.mergeAll(Icons.layer, PluginActions.layer, SiteHeads.layer),
+      Layer.mergeAll(
+        Fonts.layer,
+        Icons.layer,
+        PluginActions.layer,
+        SiteHeads.layer,
+      ),
     ),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
@@ -234,6 +240,7 @@ export function createPluginServers(
   actorId: string,
   executionId: string = crypto.randomUUID(),
   servers?: readonly IncludedServer[],
+  images?: R2Bucket,
 ) {
   return promised(
     PluginServers.use(Effect.succeed),
@@ -241,9 +248,24 @@ export function createPluginServers(
     { id: actorId },
     executionId,
     undefined,
-    undefined,
+    images,
     undefined,
     servers,
+  );
+}
+
+export function createFonts(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    Fonts.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
   );
 }
 
