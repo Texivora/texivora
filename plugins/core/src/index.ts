@@ -63,26 +63,40 @@ export const versions = z.strictObject({
   earlier: z.number().int().nonnegative(),
 });
 
+/** What a plugin keeps about a page, by names of its own. */
+export const pageValues = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+
 /** One site of a project, as the project describes it. */
 export const describedSite = z.strictObject({
   appId: z.string().min(1),
   name: z.string(),
   description: z.string(),
+  /** Those that have something of the plugin that is asked. */
+  pages: z.array(z.strictObject({ id: z.string().min(1), values: pageValues })),
+});
+
+/** What a page shows elsewhere in place of what its site does. */
+export const pageHead = z.strictObject({
+  title: z.string().min(1).max(100).optional(),
+  description: z.string().min(1).max(300).optional(),
+  /** The image that goes with links to it, by its ID in the library. */
+  image: z.string().min(1).optional(),
 });
 
 /**
  * What browsers, search engines and links show of a site. Only values, as the
  * core writes the page. What is left out stays as the project has it.
  */
-export const siteHead = z.strictObject({
-  title: z.string().min(1).max(100).optional(),
-  description: z.string().min(1).max(300).optional(),
-  /** The image for browser tabs, by its ID in the project's library. */
+export const siteHead = pageHead.extend({
+  /** The image for browser tabs. */
   icon: z.string().min(1).optional(),
-  /** The image that goes with links to the site. */
-  image: z.string().min(1).optional(),
   /** Whether search engines may list it. */
   isListed: z.boolean().optional(),
+  /** Its pages that show something else, by their ID. */
+  pages: z.record(z.string(), pageHead).optional(),
 });
 
 export const refreshInput = z.strictObject({

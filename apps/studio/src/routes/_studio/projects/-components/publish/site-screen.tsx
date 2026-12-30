@@ -1,16 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { PluginView } from '@texivora/plugin-sdk-react';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
-import { type ReactNode, useState } from 'react';
-import {
-  useOpenProject,
-  useProjectPermission,
-} from '../../-hooks/project-access';
+import { useOpenProject } from '../../-hooks/project-access';
+import { useSiteAddress } from '../../-hooks/site-address';
 import { useSiteScreens } from '../../-hooks/site-screens';
-import { assetUrl } from '../../-utils/asset-files';
-import { releasesQueryOptions, siteUrl } from '../../-utils/releases';
-import { AssetPicker } from '../assets/picker';
+import { useProjectImages } from '../assets/project-images';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
 
 const screenRoute = getRouteApi(
@@ -30,49 +24,13 @@ export function SiteScreenSkeleton() {
   );
 }
 
-/** Opens the project's images from a button that a plugin draws. */
-function ImagePicker({
-  onPick,
-  children,
-}: {
-  onPick: (assetId: string) => void;
-  children: ReactNode;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <AssetPicker
-      open={isOpen}
-      onOpenChange={setIsOpen}
-      onPick={({ assetId }) => {
-        onPick(assetId);
-        setIsOpen(false);
-      }}
-    >
-      {children}
-    </AssetPicker>
-  );
-}
-
-/** Where a site opens, for people who can publish it. */
-function useSiteAddress(projectId: string, partId: string) {
-  const canPublish = useProjectPermission('workspace.publishSite');
-  const { data: site } = useQuery({
-    ...releasesQueryOptions(projectId, partId),
-    enabled: canPublish,
-  });
-
-  return site?.sitesUrl && site.siteSlug
-    ? new URL(siteUrl(site.sitesUrl, site.siteSlug)).host
-    : null;
-}
-
 /** The screen of a site that a plugin draws. */
 export function SiteScreen() {
   const { projectId, partId, screen } = screenRoute.useParams();
   const project = useOpenProject();
   const shown = useSiteScreens(projectId).find(({ key }) => key === screen);
   const address = useSiteAddress(projectId, partId);
+  const images = useProjectImages(projectId);
 
   if (!project || !shown) {
     return null;
@@ -97,8 +55,7 @@ export function SiteScreen() {
             siteName: project.name,
             siteDescription: project.description,
             address,
-            imageUrl: (assetId) => assetUrl(projectId, assetId),
-            imagePicker: (options) => <ImagePicker {...options} />,
+            ...images,
           } satisfies SiteScreenProps
         }
         loading={<ContentSkeleton />}

@@ -17,10 +17,8 @@ import {
   PageEditError,
   pageAddress,
   pageAddressSlug,
-  pageDescription,
   pageDocument,
   pageName,
-  pageTitle,
   type RequiredActions,
   variable,
 } from '@texivora/kernel';
@@ -56,8 +54,6 @@ const pageChange = z.strictObject({
     .string()
     .refine((slug) => pageAddress.safeParse(pageAddressSlug(slug)).success)
     .nullable(),
-  title: pageTitle,
-  description: pageDescription,
   document: pageDocument,
   // The saved revision it started from, for a page the app has already.
   base: z.int().positive().optional(),

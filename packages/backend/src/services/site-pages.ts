@@ -94,6 +94,8 @@ export const releaseSource = z
           slug: z.string(),
           title: z.string().nullable(),
           description: z.string().nullable(),
+          /** Goes with links to it, in place of the image of the site. */
+          image: siteImage.optional(),
           document: pageDocument,
         })
         .strict(),
@@ -448,9 +450,14 @@ export function shownImages(pages: readonly DrawnPage[]) {
   ];
 }
 
-/** The images in the head of a site, which no page shows. */
-export function headImages({ head }: Pick<ReleaseSource, 'head'>) {
-  return [head?.icon, head?.image].filter((image) => image !== undefined);
+/** The images in the heads of a site and its pages, which no page shows. */
+export function headImages({
+  head,
+  pages,
+}: Pick<ReleaseSource, 'head' | 'pages'>) {
+  return [head?.icon, head?.image, ...pages.map(({ image }) => image)].filter(
+    (image) => image !== undefined,
+  );
 }
 
 /** What every page of a site is rendered with. */

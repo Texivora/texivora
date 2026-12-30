@@ -2,10 +2,8 @@ import {
   componentProp,
   currentPageDocument,
   pageAddress,
-  pageDescription,
   pageDocument,
   pageName,
-  pageTitle,
 } from '@texivora/kernel';
 import { dequal } from 'dequal';
 import { z } from 'zod';
@@ -19,8 +17,6 @@ export type EditedKind = 'page' | 'component';
 export const detailsSchema = z.object({
   name: pageName,
   slug: pageAddress.or(z.literal('')),
-  title: pageTitle,
-  description: pageDescription,
 });
 
 export const editorSchema = detailsSchema.extend({
@@ -51,21 +47,16 @@ export type SavedPage = {
   submitted: EditorValues;
 };
 
-export function detailsOf({
-  name,
-  slug,
-  title,
-  description,
-}: EditorValues): PageDetails {
-  return { name, slug, title, description };
+export function detailsOf({ name, slug }: EditorValues): PageDetails {
+  return { name, slug };
 }
 
 export function joinValues(
-  { name, slug, title, description }: PageDetails,
+  { name, slug }: PageDetails,
   { document, props }: PageDesign,
 ): EditorValues {
   // In the order of saved values, as drafts are compared as text.
-  return { name, document, slug, title, description, props };
+  return { name, document, slug, props };
 }
 
 /** Editor values for what is edited, with a component's props. */

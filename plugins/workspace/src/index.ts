@@ -13,6 +13,17 @@ type ImagePicker = (options: {
   onPick: (assetId: string) => void;
 }) => ReactNode;
 
+/** The project's library of images, for a component that uses some. */
+export const projectImages = {
+  /** Where an image is, by its ID. */
+  imageUrl: z.custom<(assetId: string) => string>(
+    (value) => typeof value === 'function',
+  ),
+  /** Draws a button that chooses an image. */
+  imagePicker: z.custom<ImagePicker>((value) => typeof value === 'function'),
+};
+export type ProjectImages = z.infer<z.ZodObject<typeof projectImages>>;
+
 /** What a screen of a site gets. */
 export const siteScreenProps = {
   projectId: z.string(),
@@ -22,12 +33,7 @@ export const siteScreenProps = {
   siteDescription: z.string(),
   /** Where the site is, once it was published. */
   address: z.string().nullable(),
-  /** Where an image of the project's library is, by its ID. */
-  imageUrl: z.custom<(assetId: string) => string>(
-    (value) => typeof value === 'function',
-  ),
-  /** Draws a button that chooses an image from the project's library. */
-  imagePicker: z.custom<ImagePicker>((value) => typeof value === 'function'),
+  ...projectImages,
 };
 export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
 

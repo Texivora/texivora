@@ -21,12 +21,10 @@ import {
   PageSlugTakenError,
   pageAddress,
   pageAddressSlug,
-  pageDescription,
   pageDocument,
   pageName,
   pageReaders,
   pageRoleOf,
-  pageTitle,
   type RequiredActions,
   RevisionConflictError,
   readPageDocument,
@@ -58,6 +56,7 @@ import {
 import { parseInput } from './input';
 import { isInProject } from './ownership';
 import { listedPageOrder, pageOrder } from './page-order';
+import { checkedSettings } from './page-settings';
 import { activeAppPart } from './parts';
 import { Variables } from './variables';
 
@@ -286,8 +285,6 @@ const makePages = Effect.gen(function* () {
         .select({
           page: projectPages,
           document: pageRevisions.document,
-          title: pageRevisions.title,
-          description: pageRevisions.description,
         })
         .from(projectPages)
         .innerJoin(
@@ -330,8 +327,6 @@ const makePages = Effect.gen(function* () {
       document,
       // What converting an older stored version could not keep exactly.
       conversionNotes: read.success ? read.notes : [],
-      title: record.title ?? '',
-      description: record.description ?? '',
     };
   });
 
@@ -541,8 +536,6 @@ const makePages = Effect.gen(function* () {
       document: unknown;
       // Omitted details keep their current values.
       slug?: unknown;
-      title?: unknown;
-      description?: unknown;
       /** The `hiddenVersion` of the page that was changed. */
       hiddenVersion?: string | undefined;
       /** Saved by Studio on its own, so it may replace the autosave before. */
@@ -564,10 +557,13 @@ const makePages = Effect.gen(function* () {
     const name = yield* parseInput(pageName, input.name);
     const parsed = yield* parseInput(pageDocument, input.document);
     const { role } = current.document;
-    const document = yield* wholePage(
+    const document = yield* checkedSettings(
+      yield* wholePage(
+        current.document,
+        role ? rolePage(parsed, role) : ordinary(parsed),
+        hidden,
+      ),
       current.document,
-      role ? rolePage(parsed, role) : ordinary(parsed),
-      hidden,
     );
     const checked = yield* checkContents(projectId, partId, [
       { id: pageId, document, previous: current.document },
@@ -586,11 +582,6 @@ const makePages = Effect.gen(function* () {
         : own && document.itemsOf
           ? itemPageAddress(own)
           : own;
-    const title = yield* parseInput(pageTitle, input.title ?? current.title);
-    const description = yield* parseInput(
-      pageDescription,
-      input.description ?? current.description,
-    );
     const slugTaken = slugInUse(partId, pageId, slug);
 
     if (yield* slugTaken) {
@@ -658,8 +649,6 @@ const makePages = Effect.gen(function* () {
             revision,
             name,
             document: JSON.stringify(document),
-            title: title || null,
-            description: description || null,
             actorId: actor.id,
             autosaveStartedAt: run.startedAt,
           }),
@@ -711,8 +700,6 @@ const makePages = Effect.gen(function* () {
       partId,
       document: withoutHidden(document, hidden),
       hiddenVersion: hiddenVersion(hidden),
-      title,
-      description,
       conversionNotes: [],
     };
   });

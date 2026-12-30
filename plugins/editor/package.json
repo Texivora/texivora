@@ -12,7 +12,9 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@texivora/plugin-sdk": "0.17.0",
+    "@texivora/core-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.17.1",
+    "@texivora/workspace-plugin": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

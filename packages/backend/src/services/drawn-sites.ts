@@ -33,8 +33,6 @@ export type UndrawnPage = {
   id: string;
   name: string;
   slug: string | null;
-  title: string | null;
-  description: string | null;
   document: PageDocument;
   /** The page whose variables it can show, if that is another one. */
   dataOf?: string | undefined;
@@ -256,17 +254,30 @@ const makeDrawnSites = Effect.gen(function* () {
       dataPages,
     );
     const drawn = yield* siteData.drawPages(dataPages, siteVariables, content);
-    const { answer, ...described } = yield* siteHeads.describe(project, partId);
+    const {
+      answer,
+      pages: heads,
+      ...described
+    } = yield* siteHeads.describe(project, partId, pages);
     const site = {
       ...described,
-      pages: pages.map((page, index) => ({
-        id: page.id,
-        name: page.name,
-        slug: page.assigned,
-        document: savedDocuments[index]!,
-        title: page.title,
-        description: page.description,
-      })),
+      pages: pages.map((page, index) => {
+        const {
+          title = null,
+          description = null,
+          image,
+        } = heads.get(page.id) ?? {};
+
+        return {
+          id: page.id,
+          name: page.name,
+          slug: page.assigned,
+          document: savedDocuments[index]!,
+          title,
+          description,
+          ...(image && { image }),
+        };
+      }),
       theme: theme.theme,
       ...(icons.size > 0 && {
         icons: Object.fromEntries(icons),

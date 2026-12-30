@@ -411,11 +411,27 @@ export const pageNode = z.discriminatedUnion('type', [
 /** The most elements a page or a main design holds. */
 export const maximumPageNodes = 100;
 
+const settingName = z.string().min(1).max(60);
+
+/** Plain values only, which their plugins check when a page is saved. */
+export const pageSettings = z
+  .record(
+    settingName,
+    z.record(
+      settingName,
+      z.union([z.string().max(2000), z.number(), z.boolean()]),
+    ),
+  )
+  .refine((settings) => JSON.stringify(settings).length <= 20_000, {
+    message: 'The settings of this page are too long.',
+  });
+export type PageSettings = z.infer<typeof pageSettings>;
+
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 24;
+export const pageDocumentVersion = 25;
 
 /**
- * A version 24 page document, as Studio saves it. Version 5 added theme
+ * A version 25 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -429,7 +445,8 @@ export const pageDocumentVersion = 24;
  * pages made for each item of a collection. Version 20 adds how a list's
  * copies share lines, how many show and hiding what overflows. Version 21
  * adds elements that stay in view, version 22 icons, version 23 links on
- * words of a text and version 24 hover designs. Version 4 to 23 pages read
+ * words of a text, version 24 hover designs and version 25 what plugins keep
+ * about the page. Version 4 to 24 pages read
  * unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
@@ -447,6 +464,8 @@ export const currentPageDocument = z
      * it does; false shows its own values and overrides only.
      */
     adapt: z.boolean().optional(),
+    /** What plugins keep about the page, by the name of each. */
+    settings: pageSettings.optional(),
   })
   .strict()
   .superRefine((document, context) => {
@@ -1189,7 +1208,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 23 lack only newer optional fields and element types, so
+// Versions 4 to 24 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1215,6 +1234,7 @@ const earlierPageDocument = z
       z.literal(21),
       z.literal(22),
       z.literal(23),
+      z.literal(24),
     ]),
     nodes: z.array(z.unknown()),
   })

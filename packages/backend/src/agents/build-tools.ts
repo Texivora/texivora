@@ -3,14 +3,13 @@ import {
   componentName,
   maximumRedirects,
   pageAddress,
-  pageDescription,
   pageEdits,
   pageName,
-  pageTitle,
   partName,
 } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
+import { pageSettingChanges } from '../services/page-settings';
 import {
   answer,
   draftInput,
@@ -39,12 +38,11 @@ const pageDetails = z.strictObject({
     .describe(
       'Its address, such as about or work/notes, with up to 5 parts. Left out, it follows the name. Home needs none.',
     ),
-  title: pageTitle
+  settings: pageSettingChanges
     .optional()
-    .describe('Its title in browser tabs and search results.'),
-  description: pageDescription
-    .optional()
-    .describe('A sentence for search results.'),
+    .describe(
+      'What plugins keep about the page. Only what you give changes, and empty text takes a value away.',
+    ),
   itemsOf: z
     .uuid()
     .or(z.literal(''))

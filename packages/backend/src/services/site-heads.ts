@@ -1,10 +1,11 @@
-import { core, siteHead } from '@texivora/core-plugin';
+import { core, pageHead, siteHead } from '@texivora/core-plugin';
 import {
   applications,
   projectAssets,
   projectParts,
   projectPlugins,
 } from '@texivora/database/schema';
+import type { PageDocument } from '@texivora/kernel';
 import type { SiteHead } from '@texivora/page-renderer';
 import { contributionsTo } from '@texivora/plugin-sdk';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -17,34 +18,41 @@ import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { askPlugin } from './plugin-questions';
 
-type Answer = z.output<typeof siteHead>;
 type Described = {
   id: string;
   workspaceId: string;
   name: string;
   description: string;
 };
+type DescribedPage = { id: string; document: Pick<PageDocument, 'settings'> };
 
 /** Whether a plugin says what browsers and search engines see of a site. */
 function describesSites({ plugin }: IncludedServer) {
   return contributionsTo(plugin, core, 'head').length > 0;
 }
 
-/** Without what nobody said, so that the same answers are the same text. */
-function together(answers: readonly Answer[]): Answer {
-  const given = (key: keyof Answer) =>
-    answers.find((answer) => answer[key] !== undefined)?.[key];
-
-  return siteHead.parse(
+/**
+ * Of each value, the first that a plugin gave. The values are in a fixed order,
+ * so that the same answers are the same text.
+ */
+function together<Values extends object>(
+  schema: z.ZodObject & z.ZodType<Values>,
+  answers: readonly Values[],
+): Values {
+  return schema.parse(
     Object.fromEntries(
-      siteHead.keyof().options.flatMap((key) => {
-        const value = given(key);
+      schema.keyof().options.flatMap((key) => {
+        const value = answers.find(
+          (answer) => answer[key as keyof Values] !== undefined,
+        )?.[key as keyof Values];
 
         return value === undefined ? [] : [[key, value]];
       }),
     ),
   );
 }
+
+const headOfSite = siteHead.omit({ pages: true });
 
 /**
  * Asks the plugins what goes in the head of a site. It knows none of them, and
@@ -93,8 +101,15 @@ const makeSiteHeads = Effect.gen(function* () {
     });
   });
 
-  /** What each plugin says about one site, with what the plugin is called. */
-  const ask = Effect.fnUntraced(function* (project: Described, appId: string) {
+  /**
+   * What each plugin says about one site, with what the plugin is called. It
+   * only gets what it keeps itself about the pages.
+   */
+  const ask = Effect.fnUntraced(function* (
+    project: Described,
+    appId: string,
+    pages: readonly DescribedPage[] = [],
+  ) {
     const actor = yield* Actor;
     const installed = yield* readInstalled(project.id);
     const answers = yield* Effect.tryPromise({
@@ -111,6 +126,11 @@ const makeSiteHeads = Effect.gen(function* () {
                       appId,
                       name: project.name,
                       description: project.description,
+                      pages: pages.flatMap(({ id, document }) => {
+                        const values = document.settings?.[server.name];
+
+                        return values ? [{ id, values }] : [];
+                      }),
                     },
                     scope: {
                       workspaceId: project.workspaceId,
@@ -138,11 +158,27 @@ const makeSiteHeads = Effect.gen(function* () {
   const describe = Effect.fnUntraced(function* (
     project: Described,
     appId: string,
+    pages: readonly DescribedPage[] = [],
   ) {
-    const answer = together(
-      (yield* ask(project, appId)).map((given) => given.answer),
+    const answers = (yield* ask(project, appId, pages)).map(
+      (given) => given.answer,
     );
-    const ids = [answer.icon, answer.image].filter((id) => id !== undefined);
+    const answer = together(
+      headOfSite,
+      answers.map(({ pages: _, ...given }) => given),
+    );
+    const pageAnswers = pages.map(({ id }) => ({
+      id,
+      ...together(
+        pageHead,
+        answers.flatMap((given) => given.pages?.[id] ?? []),
+      ),
+    }));
+    const ids = [
+      answer.icon,
+      answer.image,
+      ...pageAnswers.map((page) => page.image),
+    ].filter((id) => id !== undefined);
     // One that was deleted meanwhile is left out.
     const images =
       ids.length === 0
@@ -157,7 +193,7 @@ const makeSiteHeads = Effect.gen(function* () {
               .where(
                 and(
                   eq(projectAssets.applicationId, project.id),
-                  inArray(projectAssets.id, ids),
+                  sql`${projectAssets.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
                   isNull(projectAssets.deletedAt),
                 ),
               ),
@@ -175,6 +211,12 @@ const makeSiteHeads = Effect.gen(function* () {
       name: answer.title || project.name,
       description: answer.description || project.description,
       head: Object.keys(head).length > 0 ? head : undefined,
+      pages: new Map(
+        pageAnswers.map(({ id, image: imageId, ...page }) => [
+          id,
+          { ...page, image: imageOf(imageId) },
+        ]),
+      ),
       answer: JSON.stringify(answer),
     };
   });

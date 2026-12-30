@@ -472,8 +472,6 @@ const makeProjects = Effect.gen(function* () {
         .select({
           page: projectPages,
           document: pageRevisions.document,
-          title: pageRevisions.title,
-          description: pageRevisions.description,
         })
         .from(projectPages)
         .innerJoin(
@@ -542,8 +540,6 @@ const makeProjects = Effect.gen(function* () {
               revision: 1,
               name: record.page.name,
               document: JSON.stringify(copy.document),
-              title: record.title,
-              description: record.description,
             }),
           ];
         }),

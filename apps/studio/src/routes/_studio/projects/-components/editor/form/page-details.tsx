@@ -3,11 +3,11 @@ import { useSelector } from '@tanstack/react-store';
 import { type PageDocument, pageAddress, slugFromName } from '@texivora/kernel';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { Textarea } from '@texivora/ui/components/textarea';
 import { useCollections } from '../../../-hooks/collections';
 import { pagesQueryOptions } from '../../../-utils/pages';
 import { ItemPageControls } from '../item-page';
 import { PageControls } from '../page-controls';
+import { PageSettings } from '../page-settings';
 import { useEditor } from './editor';
 
 /** Where a page with a fixed address shows, or undefined for other pages. */
@@ -24,7 +24,7 @@ function fixedAddress(role: PageDocument['role'], isHome: boolean) {
   }
 }
 
-/** The page's address and what searches and shared links say about it. */
+/** The page's address, and what plugins add to its settings. */
 export function PageDetails() {
   const {
     initialPage,
@@ -46,7 +46,7 @@ export function PageDetails() {
   return (
     <>
       <section aria-label='Page details' className='space-y-3 p-4'>
-        <h3 className='text-xs font-semibold'>Search and sharing</h3>
+        <h3 className='text-xs font-semibold'>Address</h3>
         {fixed ? (
           <p className='text-xs text-muted-foreground'>{fixed}</p>
         ) : (
@@ -104,49 +104,11 @@ export function PageDetails() {
             </form.Field>
           </>
         )}
-        <form.Field name='title'>
-          {(field) => (
-            <Field className='gap-1'>
-              <FieldLabel htmlFor={`${formId}-title`} className='text-xs'>
-                Search title
-              </FieldLabel>
-              <Input
-                form={formId}
-                id={`${formId}-title`}
-                value={field.state.value}
-                maxLength={100}
-                placeholder={name}
-                onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={field.handleBlur}
-              />
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name='description'>
-          {(field) => (
-            <Field className='gap-1'>
-              <FieldLabel htmlFor={`${formId}-description`} className='text-xs'>
-                Search description
-              </FieldLabel>
-              <Textarea
-                form={formId}
-                id={`${formId}-description`}
-                value={field.state.value}
-                maxLength={300}
-                rows={3}
-                placeholder='Uses the project description'
-                onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={field.handleBlur}
-              />
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
-        </form.Field>
         <p className='text-xs text-muted-foreground'>
           Published with the next save and publish.
         </p>
       </section>
+      <PageSettings isHome={isHome} />
       <PageControls pageId={initialPage.id} />
     </>
   );
