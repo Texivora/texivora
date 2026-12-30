@@ -47,6 +47,14 @@ describe('workspace project settings locations', () => {
     });
   });
 
+  it('opens the pages of plugins by their keys', () => {
+    for (const settings of ['themeOptions', 'oauth2', 'index']) {
+      expect(settingsSearchSchema.parse({ settings })).toEqual({ settings });
+    }
+
+    expect(settingsLocation('/settings/index').scope).toBeUndefined();
+  });
+
   it('rejects invalid identifiers and extra nested path segments', () => {
     expect(
       settingsLocation(`/settings/workspaces/${workspaceId}/projects/invalid`)

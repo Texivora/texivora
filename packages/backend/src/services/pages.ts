@@ -34,7 +34,17 @@ import {
   withoutHidden,
   withPageFrame,
 } from '@texivora/kernel';
-import { and, asc, eq, inArray, isNull, ne, not, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  ne,
+  not,
+  sql,
+} from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { InvalidInputError } from '../errors';
@@ -184,8 +194,21 @@ const makePages = Effect.gen(function* () {
     const homeId = yield* readHomeId(projectId, partId);
     const pages = yield* database.query(() =>
       db
-        .select()
+        .select({
+          ...getTableColumns(projectPages),
+          /** The collection that it is made for each item of. */
+          itemsOf: sql<
+            string | null
+          >`json_extract(${pageRevisions.document}, '$.itemsOf')`,
+        })
         .from(projectPages)
+        .innerJoin(
+          pageRevisions,
+          and(
+            eq(pageRevisions.pageId, projectPages.id),
+            eq(pageRevisions.revision, projectPages.revision),
+          ),
+        )
         .where(
           and(
             eq(projectPages.applicationId, projectId),

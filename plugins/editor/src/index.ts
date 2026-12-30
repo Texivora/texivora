@@ -55,7 +55,8 @@ export type PageSettingsProps = z.infer<z.ZodObject<typeof pageSettingsProps>>;
 /** What a section of the inspector is about. */
 export const inspectorSectionProps = {
   projectId: z.string(),
-  elementId: z.string(),
+  /** The page or the component that it is in, and the element. */
+  target: z.array(z.string().min(1)).min(1),
   /** Whether nothing of the element can be changed now. */
   isDisabled: z.boolean(),
 };

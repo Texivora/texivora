@@ -71,15 +71,12 @@ function AppEntries({ search, ...place }: AppProps & { search: string }) {
 }
 
 function BackendGroups(props: BackendProps) {
-  const groups = useContributions(sidebar, 'backend');
-
-  return (
-    <Entries placeholder='backend' entries={groups} isFixed>
-      {({ plugin, value }) => (
-        <PluginView plugin={plugin} view={value.view} props={props} />
-      )}
-    </Entries>
-  );
+  // Not `Entries`, which would stop what is inside a group from being dragged.
+  return useContributions(sidebar, 'backend')
+    .toSorted((one, other) => one.value.label.localeCompare(other.value.label))
+    .map(({ id, plugin, value }) => (
+      <PluginView key={id} plugin={plugin} view={value.view} props={props} />
+    ));
 }
 
 export const views = defineViews(sidebar, {

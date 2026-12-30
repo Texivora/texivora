@@ -196,9 +196,11 @@ type DetailedFont = z.infer<typeof details>;
  */
 function filesOf(font: DetailedFont, weightRange: string | undefined) {
   const { id, npmVersion, unicodeRange, variants, weights } = font;
-  const subsets = keptSubsets(font);
-  const folder = `${files}/fontsource/fonts/${id}${weightRange ? ':vf' : ''}@${npmVersion}`;
   const regular = regularWeight(weights);
+  // Italic has files of its own, and needs as many as the upright ones.
+  const styles = variants[regular]?.italic ? 2 : 1;
+  const subsets = keptSubsets(font).slice(0, maximumFiles / styles);
+  const folder = `${files}/fontsource/fonts/${id}${weightRange ? ':vf' : ''}@${npmVersion}`;
 
   /** Regular, bold and then italic, before weights that few sites use. */
   function rank(weight: number, style: FontFace['style']) {

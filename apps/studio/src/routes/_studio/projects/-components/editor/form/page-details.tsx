@@ -46,13 +46,20 @@ export function PageDetails() {
   const isHome =
     pages?.find(({ id }) => id === initialPage.id)?.isHome ??
     initialPage.id === initialPage.partId;
-  const itemCollection = collections.find(({ id }) => id === source.itemsOf);
+
+  /** What the address of a page for each item is made from. */
+  function itemsNameOf(itemsOf: string | null | undefined, usual: string) {
+    return itemsOf
+      ? (collections.find(({ id }) => id === itemsOf)?.slug ?? usual)
+      : undefined;
+  }
+
   const fixed = fixedAddress(initialPage.document.role, isHome);
   const self = {
     id: initialPage.id,
     name,
     slug: null,
-    itemsName: source.itemsOf && (itemCollection?.slug ?? name),
+    itemsName: itemsNameOf(source.itemsOf, name),
   };
   // What it is published at while the field is empty, as other pages can
   // already have the address that its name makes.
@@ -60,7 +67,14 @@ export function PageDetails() {
     assignSlugs(
       pages?.some(({ id }) => id === self.id)
         ? pages.map((page) =>
-            page.id === self.id ? self : { ...page, itemsName: undefined },
+            page.id === self.id
+              ? self
+              : {
+                  ...page,
+                  itemsName: page.isHome
+                    ? undefined
+                    : itemsNameOf(page.itemsOf, page.name),
+                },
           )
         : [self],
       pages?.find((page) => page.isHome)?.id,

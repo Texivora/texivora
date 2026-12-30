@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** What the address of a page can be. `index` is the list of all of them. */
+export const settingsPageKey = /^(?!index$)[a-z][a-zA-Z0-9-]*$/;
+
 export const settingsViewSearchSchema = z.object({
   fromWorkspace: z.uuid().optional().catch(undefined),
   workspace: z.uuid().optional().catch(undefined),
@@ -22,7 +25,7 @@ export const settingsSearchSchema = settingsViewSearchSchema.extend({
 
 const scopeSchema = z.object({
   /** The page of a plugin, by its key. Only Studio's own have more in it. */
-  section: z.string().regex(/^[a-z-]+$/),
+  section: z.string().regex(settingsPageKey),
   workspaceId: z.uuid().optional(),
   applicationId: z.uuid().optional(),
   isNew: z.boolean(),

@@ -397,9 +397,10 @@ const makeSites = Effect.gen(function* () {
       .commit(
         sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${canMove ? 1 : 0} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
           // A rollback or unpublish while this was uploading turned auto
-          // publish off, and wins.
+          // publish off, and wins. A newer release may have what this lacks,
+          // so then it is made again.
           options.automatic
-            ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL) AND NOT ${pending}`
+            ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id = ${target.liveReleaseId}) AND NOT ${pending}`
             : sql``
         }${
           // A theme saved while this was uploading would otherwise be
@@ -495,13 +496,25 @@ const makeSites = Effect.gen(function* () {
 
               const [state] = yield* database.query(() =>
                 db
-                  .select({ current: revisionsExist.mapWith(Boolean) })
+                  .select({
+                    current: revisionsExist.mapWith(Boolean),
+                    autoPublish: partTargets.autoPublish,
+                    liveReleaseId: partTargets.liveReleaseId,
+                  })
                   .from(partTargets)
                   .where(eq(partTargets.id, target.id)),
               );
 
+              const isReplaced =
+                options.automatic &&
+                state?.autoPublish &&
+                state.liveReleaseId !== null &&
+                state.liveReleaseId !== target.liveReleaseId;
+
               return yield* Effect.fail(
-                state?.current ? error : new PublishConflictError(undefined),
+                state?.current && !isReplaced
+                  ? error
+                  : new PublishConflictError(undefined),
               );
             }),
         ),

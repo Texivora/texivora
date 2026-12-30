@@ -22,16 +22,16 @@ function Sections({
   isDisabled: boolean;
 }) {
   const {
-    initialPage: { applicationId: projectId },
+    initialPage: { id, applicationId: projectId },
   } = useEditor();
 
   return useContributions(editor, 'inspectorSections').map(
-    ({ id, plugin, value }) => (
+    ({ id: key, plugin, value }) => (
       <PluginView
-        key={id}
+        key={key}
         plugin={plugin}
         view={value.view}
-        props={{ projectId, elementId, isDisabled }}
+        props={{ projectId, target: [id, elementId], isDisabled }}
         failed={
           <p role='alert' className='px-4 py-3 text-xs text-muted-foreground'>
             {value.label} can’t be shown right now.

@@ -5,13 +5,13 @@ type Value =
   | Pick<ProjectTheme['colors'][number], 'light' | 'dark'>
   | { value: number }
   | Pick<ImportedFont, 'family' | 'original'>
-  | {
+  | ({
       [Field in
         | 'fontFamily'
         | 'fontSize'
         | 'fontWeight'
         | 'originalFont']?: unknown;
-    };
+    } & { isFontMissing?: boolean | undefined });
 
 /** The font of a text style, and what it asked for if that is another one. */
 function fontOf(family: unknown, original: unknown) {
@@ -62,6 +62,7 @@ export function ImportValue({
     <span className='text-muted-foreground'>
       {[
         fontOf(value.fontFamily, value.originalFont),
+        value.isFontMissing && '(not in this project)',
         value.fontSize && `${value.fontSize}px`,
         value.fontWeight,
       ]

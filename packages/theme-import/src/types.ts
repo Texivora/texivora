@@ -26,6 +26,8 @@ export type ImportedTextStyle = Imported<TextStyle['role']> & {
 } & {
   /** The font the file asked for, when it is not one that every device has. */
   originalFont?: string | undefined;
+  /** Whether the project it goes to does not have its font. */
+  isFontMissing?: boolean | undefined;
 };
 /** A font, as the closest one Texivora offers. */
 export type ImportedFont = Imported<undefined> & {

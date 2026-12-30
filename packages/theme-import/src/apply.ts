@@ -173,6 +173,11 @@ export function withFonts(
     textStyles: imported.textStyles.map((style) => ({
       ...style,
       fontFamily: ownFont(style.originalFont) ?? style.fontFamily,
+      // A theme from another project names fonts that this one may lack.
+      isFontMissing:
+        !style.originalFont &&
+        style.fontFamily !== undefined &&
+        !ownFont(fontName(style.fontFamily)),
     })),
   };
 }

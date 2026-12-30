@@ -1,15 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { core } from '@texivora/core-plugin';
 import { allowsActions, type RequiredActions } from '@texivora/kernel';
-import {
-  type CapabilityRef,
-  type FeaturePlugin,
-  isSamePlugin,
-} from '@texivora/plugin-sdk';
+import type { CapabilityRef, FeaturePlugin } from '@texivora/plugin-sdk';
 import type { AskedCapability } from '@texivora/plugin-sdk-react';
 import { useCallback } from 'react';
-import { actionNameOf, builtInId } from '../../../../lib/plugins';
+import { canUse, canUseContribution } from '../../../../lib/plugins';
 import { applicationQueryOptions } from '../../-utils/queries';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -56,12 +51,7 @@ export function useAllowsIn(projectId: string) {
   const actions = projects.data?.find((item) => item.id === projectId)?.actions;
 
   return useCallback(
-    ({ plugin, name }: AskedCapability) =>
-      // What the core offers is for everyone, and so is what only happens in
-      // their own browser.
-      isSamePlugin(plugin, core) ||
-      (plugin.queries?.[name] ?? plugin.actions?.[name])?.browser ||
-      (actions?.includes(`${builtInId(plugin)}.${name}`) ?? false),
+    (asked: AskedCapability) => canUse(actions ?? [], asked),
     [actions],
   );
 }
@@ -80,8 +70,7 @@ export function useAllowedIn<
   const project = projects.data?.find((item) => item.id === projectId);
 
   return contributions.filter(
-    ({ plugin, needs }) =>
-      project &&
-      (!needs || project.actions.includes(actionNameOf(plugin, needs))),
+    (contribution) =>
+      project && canUseContribution(project.actions, contribution),
   );
 }
