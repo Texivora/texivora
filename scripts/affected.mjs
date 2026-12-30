@@ -16,6 +16,7 @@
 // run. The PR must have run whole suites, because main never runs less.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
+// `affected.mjs deploy` prints the apps to deploy from the current commit.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -429,6 +430,77 @@ function readGit(...args) {
   }
 }
 
+/**
+ * Whether CI already passed for exactly these files, given the CI runs of the
+ * merged PR head. A run that was started by hand compared the head with what
+ * `main` had validated, so it left nothing out. The run of a PR only compared it
+ * with `main`, so that has to have been validated itself.
+ */
+export function passedWhole({ checks, runs, isBaseValidated }) {
+  const passed = new Set(
+    checks
+      .filter(
+        ({ name, conclusion }) =>
+          name === 'CI passed' && conclusion === 'success',
+      )
+      .map(({ suite }) => suite),
+  );
+
+  return runs.some(
+    ({ event, suite }) =>
+      passed.has(suite) &&
+      (event === 'workflow_dispatch' ||
+        (event === 'pull_request' && isBaseValidated)),
+  );
+}
+
+function readApi(path, filter) {
+  return JSON.parse(
+    execFileSync(
+      'gh',
+      ['api', `repos/${process.env.GITHUB_REPOSITORY}/${path}`, '--jq', filter],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ),
+  );
+}
+
+function readChecks(commit) {
+  return readApi(
+    `commits/${commit}/check-runs?per_page=100`,
+    '[.check_runs[] | {name, conclusion, suite: .check_suite.id}]',
+  );
+}
+
+// Fails closed, as below. Browser tests have a rule of their own there, because
+// a PR can have run only some of them.
+function mergeAlreadyPassed() {
+  const [base, head, ...others] = readGit('rev-parse', 'HEAD^@').split('\n');
+  const tree = readGit('rev-parse', 'HEAD^{tree}');
+
+  if (
+    !head ||
+    others.length > 0 ||
+    !tree ||
+    tree !== readGit('rev-parse', `${head}^{tree}`)
+  ) {
+    return false;
+  }
+
+  try {
+    return passedWhole({
+      checks: readChecks(head),
+      runs: readApi(
+        `actions/workflows/ci.yml/runs?head_sha=${head}&per_page=100`,
+        '[.workflow_runs[] | {event, suite: .check_suite_id}]',
+      ),
+      isBaseValidated:
+        base === readGit('rev-parse', `${validatedRef}^{commit}`),
+    });
+  } catch {
+    return false;
+  }
+}
+
 // Fails closed: anything unreadable means the merge is tested again.
 function mergeAlreadyTested(needed) {
   const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
@@ -446,20 +518,7 @@ function mergeAlreadyTested(needed) {
   }
 
   try {
-    merge.tested = testedApps(
-      JSON.parse(
-        execFileSync(
-          'gh',
-          [
-            'api',
-            `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?per_page=100`,
-            '--jq',
-            '[.check_runs[] | {name, conclusion, suite: .check_suite.id}]',
-          ],
-          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-        ),
-      ),
-    );
+    merge.tested = testedApps(readChecks(parents[1]));
   } catch {
     return false;
   }
@@ -508,7 +567,33 @@ function printPendingDeploys(from, to) {
   console.log(`pending_deploys=${JSON.stringify(pending)}`);
 }
 
+/** Deployment retries use their own baselines, independently of validation. */
+function readDeploys(workspace) {
+  return deployable.filter((app) =>
+    resolveAffected(
+      readChangedFiles(`refs/tags/deployed/${app}`, '..'),
+      workspace,
+    ).deploy.includes(app),
+  );
+}
+
+/** Whether a commit only adds release metadata to another one. */
+export function addsOnlyMetadata(from, to) {
+  return isReleaseMetadataOnly(
+    readChangedFiles(from, '..', to),
+    readWorkspace(),
+    (file) => readGitFile(from, file),
+    (file) => readGitFile(to, file),
+  );
+}
+
 function main() {
+  if (process.argv[2] === 'deploy') {
+    console.log(`deploy=${JSON.stringify(readDeploys(readWorkspace()))}`);
+
+    return;
+  }
+
   if (process.argv[2] === 'pending') {
     printPendingDeploys(process.argv[3], process.argv[4]);
 
@@ -579,15 +664,18 @@ function main() {
     result.specs = [];
   }
 
-  result.shards = shardSpecs(result.specs, suites);
+  if (
+    process.env.GITHUB_EVENT_NAME === 'push' &&
+    result.packages.length + result.configs.length > 0 &&
+    mergeAlreadyPassed()
+  ) {
+    console.error('The merged PR head already passed the checks.');
+    result.packages = [];
+    result.configs = [];
+  }
 
-  // Deployment retries use their own baselines, independently of validation.
-  result.deploy = deployable.filter((app) =>
-    resolveAffected(
-      readChangedFiles(`refs/tags/deployed/${app}`, '..'),
-      workspace,
-    ).deploy.includes(app),
-  );
+  result.shards = shardSpecs(result.specs, suites);
+  result.deploy = readDeploys(workspace);
 
   for (const [key, value] of Object.entries(result)) {
     console.log(`${key}=${JSON.stringify(value)}`);

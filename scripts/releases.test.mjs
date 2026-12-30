@@ -21,6 +21,7 @@ import {
   readNotesSince,
   readProjects,
   readReleaseNotes,
+  remainingReleases,
   retryPush,
 } from './tag-releases.mjs';
 import { orderChangesets, versionPackages } from './version-packages.mjs';
@@ -94,6 +95,25 @@ test('checks each changed project and allows an explicit no-release changeset', 
       [{ id: 'change', releases: [] }],
     ),
     [],
+  );
+});
+
+test('releases of the last hour count towards what GitHub allows', () => {
+  const now = Date.parse('2026-12-30T12:00:00Z');
+
+  assert.equal(
+    remainingReleases(
+      [
+        ...Array(470).fill('2026-12-30T11:30:00Z'),
+        ...Array(50).fill('2026-12-30T10:30:00Z'),
+      ],
+      now,
+    ),
+    10,
+  );
+  assert.equal(
+    remainingReleases(Array(500).fill('2026-12-30T11:30:00Z'), now),
+    0,
   );
 });
 

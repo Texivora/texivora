@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-30 — A merge is released and deployed once, in one run
+
+- **The version pull request stays, without checks of its own.** It adds only versions and notes to what the run just tested, so the same run merges it. Before, its checks and those of its merge ran after each other and found nothing.
+- **Everything is deployed once, with its new version.** It used to be deployed after the merge and again after the version pull request.
+- **Nothing untested is released.** The merge is refused when `main` moved on, and a version pull request that changes anything else still gets a run.
+- **One machine deploys all apps,** Studio first and then the other two together, because getting a machine ready takes longer than deploying.
+- **A merge doesn't repeat checks that passed for the same files.** It relies on a run that left nothing out, and tests again when it can't tell.
+- **The notes of several versions are written in one request.** Asked for one by one they ran out of time, and most said only "Fixes and improvements". Those are written again with the next releases.
+
 ## 2026-12-30 — Releasing takes as long for a large stack as for a small one
 
 - **Every version keeps its tag and its GitHub release.** A stack of 35 pull requests made 445 of them, and creating those one by one held back the deploy for 15 minutes.

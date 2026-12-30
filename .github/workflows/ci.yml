@@ -31,7 +31,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # Reads whether a merged PR head already passed browser tests.
+      # Reads whether a merged PR head already passed its checks.
+      actions: read
       checks: read
       # Reads a PR's current base, which can change after the run was triggered.
       pull-requests: read
@@ -42,7 +43,6 @@ jobs:
       since: ${{ steps.affected.outputs.since }}
       configs: ${{ steps.affected.outputs.configs }}
       shards: ${{ steps.affected.outputs.shards }}
-      deploy: ${{ steps.affected.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -204,62 +204,53 @@ jobs:
         run: exit 1
 
   deploy:
-    name: Deploy ${{ matrix.app }}
+    name: Deploy
     # After the release job, so nothing goes live from a run that failed to
     # release. A run that stops there is deployed by a rerun or the next run.
-    needs: [affected, passed, release]
-    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.affected.outputs.deploy != '[]' }}
+    needs: [passed, release]
+    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.release.outputs.deploy != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      # Studio first, so its migrations apply before the sites Worker reads
-      # them and Website never links to a page that does not exist yet.
-      max-parallel: 1
-      matrix:
-        app: ${{ fromJSON(needs.affected.outputs.deploy) }}
-    env:
-      APP: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # With the new versions, which the release job merged.
+          ref: ${{ needs.release.outputs.commit }}
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           node-version: "24"
           cache: true
-      - name: Deploy
+      # One machine for all apps, because getting it ready takes longer than
+      # deploying one of them.
+      - run: node scripts/deploy-apps.mjs
         env:
+          APPS: ${{ needs.release.outputs.deploy }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/deploy.mjs "$APP"
-      - name: Smoke test
-        run: node scripts/smoke.mjs "$APP"
-      - name: Record the deployed commit
-        run: |
-          git tag --force "deployed/$APP"
-          git push --force origin "refs/tags/deployed/$APP"
 
   notify-deploy:
     name: Notify Discord of deployment
-    needs: [affected, deploy, release]
-    # Waits for release preparation. Apps a pending version PR redeploys are
-    # announced by its merged main run; every other deployed app is announced now.
+    needs: [deploy, release]
+    # Apps that a version PR with a run of its own redeploys are announced by
+    # its merged main run; every other deployed app is announced now.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.release.outputs.commit }}
           # The commit before the merge, to compare versions with.
           fetch-depth: 2
       - name: Notify Discord of deploy
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
-          APPS: ${{ needs.affected.outputs.deploy }}
+          APPS: ${{ needs.release.outputs.deploy }}
           PENDING: ${{ needs.release.outputs.pending_deploys || '[]' }}
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ needs.release.outputs.commit }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
@@ -378,7 +369,8 @@ jobs:
       pull-requests: write
       actions: write
     outputs:
-      release_pr: ${{ steps.changesets.outputs.pr-number }}
+      commit: ${{ steps.result.outputs.commit }}
+      deploy: ${{ steps.result.outputs.deploy }}
       pending_deploys: ${{ steps.pending.outputs.pending_deploys }}
     steps:
       - uses: actions/checkout@v7
@@ -392,17 +384,12 @@ jobs:
         run: |
           git tag --force validated/main "$GITHUB_SHA"
           git push --force origin refs/tags/validated/main
-      - name: Tag released project versions
-        id: tags
-        run: pnpm release:tag
-      # A release for each version takes minutes, and no deploy waits for them.
-      - name: Start creating their releases
-        if: steps.tags.outputs.count != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run releases.yml --ref main
+      - name: Check whether main moved on
+        id: main
+        run: node scripts/merge-release.mjs resume
       - name: Create or update release PR
         id: changesets
+        if: steps.main.outputs.current == 'true'
         uses: changesets/action@v2.1.2
         env:
           # Rewrites Studio's changelog as release notes for users. Without a
@@ -413,26 +400,49 @@ jobs:
           version-script: pnpm version:packages
           commit-message: "chore(release): version projects"
           pr-title: "chore(release): version projects"
-      # The version merge redeploys only what the version PR changes.
+      # It adds only versions and notes to what this run tested, so it needs no
+      # checks of its own, and everything is deployed once, with its version.
+      - name: Merge release PR
+        id: merge
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          RELEASE_PR: ${{ steps.changesets.outputs.pr-number }}
+        run: node scripts/merge-release.mjs merge "$RELEASE_PR"
+      # Only when it changes something else, such as the lockfile. Then the run
+      # for the PR merges it, and the version merge redeploys what it changes.
       - name: List apps the release PR redeploys
         id: pending
-        if: steps.changesets.outputs.pr-number != ''
+        if: steps.merge.outputs.result == 'untested'
         run: |
           git fetch origin changeset-release/main
           node scripts/affected.mjs pending "$GITHUB_SHA" FETCH_HEAD >> "$GITHUB_OUTPUT"
       # GITHUB_TOKEN-created PRs do not trigger pull_request workflows.
       # workflow_dispatch is allowed and runs the same CI, which then merges the PR.
       - name: Run CI for the release PR
-        if: steps.changesets.outputs.pr-number != ''
+        if: steps.merge.outputs.result == 'untested'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_PR: ${{ steps.changesets.outputs.pr-number }}
+        run: gh workflow run ci.yml --ref changeset-release/main
+      # From here on, the merged release is checked out, if there is one.
+      - name: Tag released project versions
+        id: tags
+        run: node scripts/tag-releases.mjs
+      # A release for each version takes minutes, and no deploy waits for them.
+      # An earlier try may have pushed the tags and then failed to start this.
+      - name: Start creating their releases
+        if: steps.tags.outputs.count != '0' || github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run releases.yml --ref main
+      - name: Choose what to deploy
+        id: result
         run: |
-          RELEASE_BRANCH=$(gh pr view "$RELEASE_PR" --json headRefName --jq .headRefName)
-          gh workflow run ci.yml --ref "$RELEASE_BRANCH"
+          git tag --force validated/main
+          git push --force origin refs/tags/validated/main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          node scripts/affected.mjs deploy | tee -a "$GITHUB_OUTPUT"
 
-  # Runs in the CI that the release job starts for the release PR.
+  # Runs in the CI that the release job starts for a release PR it can't merge.
   merge-release:
     name: Merge release PR
     needs: passed
