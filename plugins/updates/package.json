@@ -14,8 +14,8 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@texivora/core-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.18.0",
-    "@texivora/plugin-sdk-react": "0.5.2",
+    "@texivora/plugin-sdk": "0.23.0",
+    "@texivora/plugin-sdk-react": "0.9.1",
     "@texivora/ui": "workspace:*",
     "lucide-react": "^1.84.0"
   },
