@@ -48,7 +48,13 @@ async function findAll(table: TableReader<typeof stored>) {
 const fontsServer = defineServer(fonts, {
   tables: { fonts: stored },
   queries: {
-    find: (_, { search }) => findFonts(search),
+    find: (_, { search }) =>
+      findFonts(search).catch((cause) => {
+        throw new fonts.errors.find(
+          'The catalog can’t be reached right now. Try again.',
+          { cause },
+        );
+      }),
     added: async ({ tables }) =>
       (await findAll(tables.fonts))
         .filter(({ isOffered }) => isOffered)

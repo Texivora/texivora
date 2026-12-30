@@ -11,10 +11,6 @@ import { selectedApp, selectedWebApp } from '../-utils/parts';
 import { projectScreen } from '../-utils/screens';
 import { useOpenProject } from './project-access';
 
-// Every screen fills the project's content area itself, except its overview
-// and those that open over it.
-const contentScreens = ['canvas', 'app', 'plugins', 'drafts'];
-
 /** The screen of the project that is open. */
 export function useProjectScreen() {
   return useLocation({ select: ({ pathname }) => projectScreen(pathname) });
@@ -32,8 +28,8 @@ export function useProjectBar() {
   const screen = useProjectScreen();
   const drawn = usePluginScreen(screen);
   const { zones } = useSplit(projectId);
-  const contentOpen =
-    screen !== undefined && (!!drawn || contentScreens.includes(screen));
+  // Only the overview is not a screen that fills the content area itself.
+  const contentOpen = screen !== undefined;
   // Pages and the theme beside another screen are drawn as the canvas is.
   const showsCanvas =
     screen === 'canvas' ||

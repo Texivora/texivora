@@ -840,6 +840,39 @@ it('lets a rollback win over an automatic publish that was already uploading', a
   });
 });
 
+it('publishes again when a newer release went live while uploading', async () => {
+  const { ownerId, owner, project } = await fixture();
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  let isNewer = false;
+  // It may have what this one read too early, such as a font.
+  const racing = {
+    get: bucket.get.bind(bucket),
+    list: bucket.list.bind(bucket),
+    put: async (...args: Parameters<R2Bucket['put']>) => {
+      if (!isNewer) {
+        isNewer = true;
+        await owner.publish(project.id, project.id, {});
+      }
+
+      return bucket.put(...args);
+    },
+  } as unknown as R2Bucket;
+  const automatic = await createSites(db, ownerId, racing).publishAfterSave(
+    project.id,
+    project.id,
+  );
+  const { liveReleaseId, releases } = await owner.listReleases(
+    project.id,
+    project.id,
+  );
+
+  expect(automatic).toEqual({ published: true, releaseNumber: 3 });
+  expect(releases[0]).toMatchObject({ id: liveReleaseId, number: 3 });
+});
+
 it('gives Home to another page without keeping two addresses for it', async () => {
   const { owner, pages, project } = await fixture();
   const about = await pages.createPage(project.id, project.id, 'About');

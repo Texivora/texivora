@@ -1,4 +1,5 @@
 import { views as baseViews } from '@texivora/base-ui-plugin/views';
+import { core } from '@texivora/core-plugin';
 import { featuresIn, personActions } from '@texivora/core-plugin/features';
 import { ownerActions } from '@texivora/kernel';
 import {
@@ -7,7 +8,11 @@ import {
   isSamePlugin,
   resolveCapability,
 } from '@texivora/plugin-sdk';
-import type { DefinedViews, HostedPlugin } from '@texivora/plugin-sdk-react';
+import type {
+  AskedCapability,
+  DefinedViews,
+  HostedPlugin,
+} from '@texivora/plugin-sdk-react';
 import { views as sidebarViews } from '@texivora/sidebar-ui-plugin/views';
 import { type ComponentProps, createElement, use } from 'react';
 
@@ -90,6 +95,40 @@ export function actionNameOf(plugin: FeaturePlugin, capability: CapabilityRef) {
   const { owner, name } = resolveCapability(plugin, capability);
 
   return `${builtInId(owner)}.${name}`;
+}
+
+/**
+ * Whether someone can use a query or action of a plugin, with what their role
+ * allows in a project.
+ */
+export function canUse(
+  allowed: readonly string[],
+  { plugin, name }: Pick<AskedCapability, 'plugin' | 'name'>,
+) {
+  return (
+    // What the core offers is for everyone, and so is what only happens in
+    // their own browser.
+    isSamePlugin(plugin, core) ||
+    (plugin.queries?.[name] ?? plugin.actions?.[name])?.browser ||
+    allowed.includes(`${builtInId(plugin)}.${name}`)
+  );
+}
+
+/** Whether someone can use what a plugin contributes. */
+export function canUseContribution(
+  allowed: readonly string[],
+  {
+    plugin,
+    needs,
+  }: { plugin: FeaturePlugin; needs?: CapabilityRef | undefined },
+) {
+  if (!needs) {
+    return true;
+  }
+
+  const { owner, name } = resolveCapability(plugin, needs);
+
+  return canUse(allowed, { plugin: owner, name });
 }
 
 /** What the owner of a workspace can let others do. */

@@ -1,4 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { contributionsTo } from '@texivora/plugin-sdk';
+import { studio } from '@texivora/studio-plugin';
+import { includedFeatures, loadViews } from '../../../lib/plugins';
 import { loadStudioData } from '../-utils/queries';
 import { settingsLocation } from './location';
 import { agentsQueryOptions } from './queries';
@@ -27,6 +30,17 @@ export async function loadSettings(
   if (scope.section === 'agents') {
     await queryClient.ensureQueryData(agentsQueryOptions);
   }
+
+  // So that the page of a plugin is there at once.
+  await Promise.all(
+    includedFeatures
+      .filter(({ plugin }) =>
+        contributionsTo(plugin, studio, 'settingsPages').some(
+          ({ key }) => key === scope.section,
+        ),
+      )
+      .map(({ plugin }) => loadViews(plugin)),
+  );
 
   const { workspaces, applications } = await loadStudioData(queryClient);
   const owns = (workspaceId: string | undefined) =>

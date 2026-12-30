@@ -179,11 +179,19 @@ export async function findFonts(search: string): Promise<CatalogFont[]> {
 
 type CatalogFile = Omit<FontFace, 'file'> & { url: string };
 
-/** Of the languages it has, the ones to keep: its own first, then Latin. */
-function keptSubsets({ defSubset, subsets, unicodeRange }: DetailedFont) {
-  return [
-    ...new Set([defSubset, 'latin', 'latin-ext', ...Object.keys(unicodeRange)]),
-  ].filter((subset) => subsets.includes(subset));
+/**
+ * The languages that it has, the ones to keep first: its own, Latin, the other
+ * ones and then the rare characters of those.
+ */
+function orderedSubsets({ defSubset, subsets, unicodeRange }: DetailedFont) {
+  const others = Object.keys(unicodeRange).toSorted(
+    (one, other) =>
+      Number(one.endsWith('-ext')) - Number(other.endsWith('-ext')),
+  );
+
+  return [...new Set([defSubset, 'latin', 'latin-ext', ...others])].filter(
+    (subset) => subsets.includes(subset),
+  );
 }
 
 type DetailedFont = z.infer<typeof details>;
@@ -196,9 +204,12 @@ type DetailedFont = z.infer<typeof details>;
  */
 function filesOf(font: DetailedFont, weightRange: string | undefined) {
   const { id, npmVersion, unicodeRange, variants, weights } = font;
-  const subsets = keptSubsets(font);
-  const folder = `${files}/fontsource/fonts/${id}${weightRange ? ':vf' : ''}@${npmVersion}`;
   const regular = regularWeight(weights);
+  const hasBold = !weightRange && regular !== 700 && weights.includes(700);
+  // Regular, bold and italic each need a file for every language.
+  const needed = 1 + Number(hasBold) + Number(!!variants[regular]?.italic);
+  const subsets = orderedSubsets(font).slice(0, maximumFiles / needed);
+  const folder = `${files}/fontsource/fonts/${id}${weightRange ? ':vf' : ''}@${npmVersion}`;
 
   /** Regular, bold and then italic, before weights that few sites use. */
   function rank(weight: number, style: FontFace['style']) {

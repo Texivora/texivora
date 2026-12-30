@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { contributionsTo, type FeaturePlugin } from '@texivora/plugin-sdk';
 import { tabs } from '@texivora/tabs-plugin';
 import {
-  actionNameOf,
+  canUseContribution,
   includedFeatures,
   loadViews,
 } from '../../../../lib/plugins';
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_studio/projects/$projectId/$screen')({
         ({ key, value, needs }) =>
           key === screen &&
           value.view &&
-          (!needs || project?.actions.includes(actionNameOf(plugin, needs))),
+          canUseContribution(project?.actions ?? [], { plugin, needs }),
       );
     const own = studioScreens.find(has);
     const included = includedFeatures.find(has);

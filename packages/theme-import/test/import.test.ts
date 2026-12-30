@@ -318,6 +318,19 @@ it('uses the fonts of the project, also in text styles', () => {
     { fontFamily: 'serif', originalFont: 'Lora' },
   ]);
   expect(withFonts(theme, ['Lora, serif']).textStyles).toMatchObject([
-    { fontFamily: 'Lora, serif' },
+    { fontFamily: 'Lora, serif', isFontMissing: false },
+  ]);
+
+  // A theme from another project keeps the font, and says when it is not here.
+  const own = {
+    ...theme,
+    textStyles: [{ key: 'one', name: 'Body', fontFamily: 'Lora, serif' }],
+  };
+  expect(withFonts(own, ['serif']).textStyles).toMatchObject([
+    { fontFamily: 'Lora, serif', isFontMissing: true },
+  ]);
+  // Files are found by the whole value, so the project's own one is used.
+  expect(withFonts(own, ['Lora, sans-serif']).textStyles).toMatchObject([
+    { fontFamily: 'Lora, sans-serif', isFontMissing: false },
   ]);
 });
