@@ -321,9 +321,9 @@ test('an owner gives a site another address, and the old one leads there', async
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(dialog.getByRole('link', { name: urlOf(old) })).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Change address' }).click();
+  await dialog.getByRole('button', { name: 'Change Texivora address' }).click();
   const change = page.getByRole('dialog', {
-    name: 'Change the site’s address',
+    name: 'Change the Texivora address',
   });
   const submit = change.getByRole('button', { name: 'Change address' });
   await expect(submit).toBeDisabled();

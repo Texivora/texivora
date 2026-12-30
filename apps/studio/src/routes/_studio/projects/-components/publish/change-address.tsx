@@ -49,7 +49,8 @@ export function ChangeAddress(site: SiteAt) {
         <Button
           size='icon-xs'
           variant='ghost'
-          aria-label='Change address'
+          aria-label='Change Texivora address'
+          title='Change Texivora address'
           className='shrink-0 cursor-pointer'
         >
           <Pencil />
@@ -57,7 +58,7 @@ export function ChangeAddress(site: SiteAt) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change the site’s address</DialogTitle>
+          <DialogTitle>Change the Texivora address</DialogTitle>
           <DialogDescription>
             {hostOf(site.sitesUrl, site.address)} stays yours, and sends
             visitors to the new address.
@@ -116,6 +117,7 @@ function AddressForm({
               autoComplete='off'
               spellCheck={false}
               maxLength={52}
+              readOnly={change.isPending}
               aria-invalid={change.isError || !field.state.meta.isValid}
               value={field.state.value}
               onChange={(event) => {
