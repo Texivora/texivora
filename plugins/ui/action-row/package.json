@@ -1,7 +1,7 @@
 {
   "name": "@texivora/action-row-ui-plugin",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.1",
   "type": "module",
   "sideEffects": false,
   "exports": {

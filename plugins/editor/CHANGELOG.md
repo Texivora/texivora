@@ -1,5 +1,12 @@
 # @texivora/editor-plugin
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/workspace-plugin@0.5.0
+
 ## 0.9.0
 
 ### Minor Changes

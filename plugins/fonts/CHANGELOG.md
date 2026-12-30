@@ -1,5 +1,22 @@
 # @texivora/fonts-plugin
 
+## 0.2.10
+
+### Patch Changes
+
+- @texivora/action-row-ui-plugin@0.1.1
+  - @texivora/settings-ui-plugin@0.2.1
+
+## 0.2.9
+
+### Patch Changes
+
+- 8aa33c8: Settings, SEO, fonts, roles and the right sidebar of the editor now show what you can change in the same way. A page also says whether its search title, description and share image are its own, with a button to inherit the site's
+- Updated dependencies [8aa33c8]
+  - @texivora/ui@0.12.4
+  - @texivora/action-row-ui-plugin@0.1.0
+  - @texivora/settings-ui-plugin@0.2.0
+
 ## 0.2.8
 
 ### Patch Changes

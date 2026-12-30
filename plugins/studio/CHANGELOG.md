@@ -1,5 +1,12 @@
 # @texivora/studio-plugin
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/base-ui-plugin@0.6.0
+
 ## 0.3.0
 
 ### Minor Changes

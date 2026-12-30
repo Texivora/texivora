@@ -1,5 +1,12 @@
 # @texivora/tabs-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/base-ui-plugin@0.6.0
+
 ## 0.2.1
 
 ### Patch Changes

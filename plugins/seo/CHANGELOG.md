@@ -1,5 +1,29 @@
 # @texivora/seo-plugin
 
+## 0.4.1
+
+### Patch Changes
+
+- 2e01bae: Theme, Assets, Plugins and the screens of your site are in a menu beside the project's name. Releases, Domains, Redirects and SEO each have their own entry there and open in their own tab
+- Updated dependencies [2e01bae]
+  - @texivora/workspace-plugin@0.5.0
+  - @texivora/action-row-ui-plugin@0.1.1
+  - @texivora/settings-ui-plugin@0.2.1
+  - @texivora/editor-plugin@0.9.1
+
+## 0.4.0
+
+### Minor Changes
+
+- 8aa33c8: Settings, SEO, fonts, roles and the right sidebar of the editor now show what you can change in the same way. A page also says whether its search title, description and share image are its own, with a button to inherit the site's
+
+### Patch Changes
+
+- Updated dependencies [8aa33c8]
+  - @texivora/ui@0.12.4
+  - @texivora/action-row-ui-plugin@0.1.0
+  - @texivora/settings-ui-plugin@0.2.0
+
 ## 0.3.9
 
 ### Patch Changes

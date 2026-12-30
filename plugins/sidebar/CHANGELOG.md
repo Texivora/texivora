@@ -1,5 +1,23 @@
 # @texivora/sidebar-plugin
 
+## 0.4.0
+
+### Minor Changes
+
+- 2e01bae: Theme, Assets, Plugins and the screens of your site are in a menu beside the project's name. Releases, Domains, Redirects and SEO each have their own entry there and open in their own tab
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.1.6
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [8aa33c8]
+  - @texivora/ui@0.12.4
+  - @texivora/sidebar-ui-plugin@0.1.5
+
 ## 0.3.2
 
 ### Patch Changes

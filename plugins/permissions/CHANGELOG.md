@@ -1,5 +1,23 @@
 # @texivora/permissions-plugin
 
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/workspace-plugin@0.5.0
+  - @texivora/action-row-ui-plugin@0.1.1
+  - @texivora/editor-plugin@0.9.1
+
+## 0.3.13
+
+### Patch Changes
+
+- 8aa33c8: Settings, SEO, fonts, roles and the right sidebar of the editor now show what you can change in the same way. A page also says whether its search title, description and share image are its own, with a button to inherit the site's
+- Updated dependencies [8aa33c8]
+  - @texivora/ui@0.12.4
+  - @texivora/action-row-ui-plugin@0.1.0
+
 ## 0.3.12
 
 ### Patch Changes

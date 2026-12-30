@@ -1,5 +1,42 @@
 # @texivora/studio
 
+## 0.134.0
+
+### Minor Changes
+
+- 2e01bae: Theme, Assets, Plugins and the screens of your site are in a menu beside the project's name. Releases, Domains, Redirects and SEO each have their own entry there and open in their own tab
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/base-ui-plugin@0.6.0
+  - @texivora/sidebar-plugin@0.4.0
+  - @texivora/workspace-plugin@0.5.0
+  - @texivora/home-plugin@0.1.2
+  - @texivora/search-plugin@0.1.2
+  - @texivora/studio-plugin@0.3.1
+  - @texivora/tabs-plugin@0.2.2
+  - @texivora/card-ui-plugin@0.1.2
+  - @texivora/sidebar-ui-plugin@0.1.6
+  - @texivora/backend@0.97.3
+  - @texivora/editor-plugin@0.9.1
+  - @texivora/tab-link-plugin@0.1.7
+
+## 0.133.0
+
+### Minor Changes
+
+- 8aa33c8: Settings, SEO, fonts, roles and the right sidebar of the editor now show what you can change in the same way. A page also says whether its search title, description and share image are its own, with a button to inherit the site's
+
+### Patch Changes
+
+- Updated dependencies [8aa33c8]
+  - @texivora/ui@0.12.4
+  - @texivora/sidebar-plugin@0.3.3
+  - @texivora/tab-link-plugin@0.1.6
+  - @texivora/sidebar-ui-plugin@0.1.5
+  - @texivora/backend@0.97.2
+
 ## 0.132.2
 
 ### Patch Changes

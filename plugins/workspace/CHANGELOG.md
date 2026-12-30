@@ -1,5 +1,16 @@
 # @texivora/workspace-plugin
 
+## 0.5.0
+
+### Minor Changes
+
+- 2e01bae: Theme, Assets, Plugins and the screens of your site are in a menu beside the project's name. Releases, Domains, Redirects and SEO each have their own entry there and open in their own tab
+
+### Patch Changes
+
+- Updated dependencies [2e01bae]
+  - @texivora/base-ui-plugin@0.6.0
+
 ## 0.4.2
 
 ### Patch Changes
