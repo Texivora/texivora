@@ -1,4 +1,8 @@
-import { draftChanges, projectAssets } from '@texivora/database/schema';
+import {
+  closedDraftChanges,
+  draftChanges,
+  projectAssets,
+} from '@texivora/database/schema';
 import {
   baseSizeClass,
   collectionFields,
@@ -52,7 +56,7 @@ import {
   queryReadsClock,
   readStoredQuery,
 } from '@texivora/queries';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { StorageError } from '../errors';
@@ -977,25 +981,36 @@ const makeSitePages = Effect.gen(function* () {
           ),
         );
 
+      const drafted = (
+        table: typeof draftChanges | typeof closedDraftChanges,
+        ofDraft: SQL,
+      ) =>
+        db
+          .select({
+            id: table.resourceId,
+            key: sql<string>`${assetKey(projectId, '')} || ${table.resourceId}`,
+            contentType: sql<string>`${table.document} ->> '$.contentType'`,
+            size: sql<number>`${table.document} ->> '$.size'`,
+            deletedAt: sql<null>`NULL`,
+          })
+          .from(table)
+          .where(
+            and(
+              ofDraft,
+              eq(table.kind, 'image'),
+              sql`${table.resourceId} IN ${wanted}`,
+            ),
+          );
+
       return draftId
-        ? saved.unionAll(
-            db
-              .select({
-                id: draftChanges.resourceId,
-                key: sql<string>`${assetKey(projectId, '')} || ${draftChanges.resourceId}`,
-                contentType: sql<string>`${draftChanges.document} ->> '$.contentType'`,
-                size: sql<number>`${draftChanges.document} ->> '$.size'`,
-                deletedAt: sql<null>`NULL`,
-              })
-              .from(draftChanges)
-              .where(
-                and(
-                  eq(draftChanges.draftId, draftId),
-                  eq(draftChanges.kind, 'image'),
-                  sql`${draftChanges.resourceId} IN ${wanted}`,
-                ),
+        ? saved
+            .unionAll(drafted(draftChanges, eq(draftChanges.draftId, draftId)))
+            .unionAll(
+              drafted(
+                closedDraftChanges,
+                eq(closedDraftChanges.closedId, draftId),
               ),
-          )
+            )
         : saved;
     });
 

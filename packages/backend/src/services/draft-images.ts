@@ -1,4 +1,5 @@
 import {
+  closedDraftChanges,
   draftChanges,
   draftFiles,
   drafts,
@@ -383,6 +384,8 @@ const makeDraftImages = Effect.gen(function* () {
         .where(
           and(
             isNull(draftFiles.draftId),
+            // Someone can look back at what they discarded for a while.
+            sql`${draftFiles.id} NOT IN (SELECT ${closedDraftChanges.resourceId} FROM ${closedDraftChanges} WHERE ${closedDraftChanges.kind} = 'image')`,
             // Never one that the library has, whatever went wrong before.
             sql`NOT EXISTS (SELECT 1 FROM ${projectAssets} WHERE ${projectAssets.id} = ${draftFiles.id})`,
           ),

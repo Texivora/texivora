@@ -9,15 +9,16 @@ import { publishAfterSave } from '../../routes/_studio/projects/-utils/releases'
 import { variablesQueryOptions } from '../../routes/_studio/projects/-utils/saved-variables';
 import { themeQueryOptions } from '../../routes/_studio/projects/-utils/theme';
 import {
-  bringBackActivity,
   drawActivityEntry,
   listActivity,
   openActivityEntry,
+  recoverActivity,
 } from '../../server/functions';
 
 type ActivityPage = Awaited<ReturnType<typeof listActivity>>;
 export type ActivityEntry = ActivityPage['entries'][number];
-type ActivityEvent = Extract<ActivityEntry, { kind: 'event' }>['event'];
+type KeptEvent = Extract<ActivityEntry, { kind: 'event' }>;
+type ActivityEvent = KeptEvent['event'];
 type OpenedEntry = Awaited<ReturnType<typeof openActivityEntry>>;
 export type ActivityChange = OpenedEntry['changes'][number];
 type KeptDraft = Extract<ActivityEntry, { kind: 'draft' }>;
@@ -69,10 +70,8 @@ export function activityDrawingQueryOptions(
 }
 
 /** Saves things as they were, then publishes the apps that do that. */
-async function bringBackAndPublish(
-  input: Parameters<typeof bringBackActivity>[0],
-) {
-  const { returned, appIds } = await bringBackActivity(input);
+async function recoverAndPublish(input: Parameters<typeof recoverActivity>[0]) {
+  const { results, appIds } = await recoverActivity(input);
   const autoPublished: NonNullable<
     Awaited<ReturnType<typeof publishAfterSave>>
   >[] = [];
@@ -85,12 +84,12 @@ async function bringBackAndPublish(
     }
   }
 
-  return { returned, appIds, autoPublished };
+  return { results, appIds, autoPublished };
 }
 
-export function bringBackMutationOptions(projectId: string) {
+export function recoverMutationOptions(projectId: string) {
   return mutationOptions({
-    mutationFn: bringBackAndPublish,
+    mutationFn: recoverAndPublish,
     // Some of it can be saved also when the rest failed.
     onSettled: (result, _error, _input, _context, { client }) =>
       Promise.all([
@@ -117,7 +116,10 @@ function revisionOf(entry: ActivityEntry) {
 
 /** What the address says of an entry that can be opened. */
 export function openedBy({ entry, from }: ActivityRun) {
-  return entry.kind === 'draft' || from !== undefined
+  const isDeletion =
+    entry.kind === 'event' && entry.event === 'page.deleted' && entry.page;
+
+  return entry.kind === 'draft' || isDeletion || from !== undefined
     ? { entry: entry.key, from: from === revisionOf(entry) ? undefined : from }
     : undefined;
 }
@@ -147,7 +149,7 @@ const eventTitles: Record<ActivityEvent, string> = {
   'part.renamed': 'Renamed an app',
   'part.copied': 'Copied an app',
   'page.deleted': 'Deleted a page',
-  'page.restored': 'Brought back a deleted page',
+  'page.restored': 'Recovered a deleted page',
   'collection.created': 'Added a collection',
   'collection.saved': 'Changed a collection',
   'collection.deleted': 'Deleted a collection',
@@ -216,8 +218,19 @@ export function titleOf(entry: ActivityEntry) {
     case 'plugin':
       return `${entry.plugin}: ${entry.label}`;
     default:
-      return eventTitles[entry.event];
+      return eventTitle(entry);
   }
+}
+
+/** Says which page was deleted or recovered, for who can know of it. */
+function eventTitle({ event, page }: KeptEvent) {
+  if (!page) {
+    return eventTitles[event];
+  }
+
+  return event === 'page.deleted'
+    ? `Deleted the page “${page.name}”`
+    : `Recovered the deleted page “${page.name}”`;
 }
 
 /** Who did it, and for whom. */
@@ -276,9 +289,18 @@ const day = new Intl.DateTimeFormat('en', { dateStyle: 'full' });
 
 /** Whether two entries are about one page, as others can have its name. */
 function isSameThing(one: ActivityEntry, other: ActivityEntry) {
-  return (
-    one.kind !== 'page' || other.kind !== 'page' || one.pageId === other.pageId
-  );
+  return pageOf(one) === pageOf(other);
+}
+
+function pageOf(entry: ActivityEntry) {
+  switch (entry.kind) {
+    case 'page':
+      return entry.pageId;
+    case 'event':
+      return entry.page?.id;
+    default:
+      return undefined;
+  }
 }
 
 /** The entries of each day, with what was done again and again as one. */

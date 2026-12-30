@@ -22,11 +22,14 @@ export function withoutRemoved<Item extends { id: string }>(
  * change, then its new ones. Changes to something that was deleted since are
  * left out. The project can also have got one of the same name since the agent
  * chose it, so each keeps a name of its own. A change stays where the project
- * offers it, since a draft does not say where that is.
+ * offers it, unless it says where that is, which a draft does not.
  */
 export function withDrafted<
   Item extends Shared,
-  Change extends Item & { base?: string | undefined },
+  Change extends Item & {
+    base?: string | undefined;
+    hasOwnScope?: true | undefined;
+  },
 >(
   saved: readonly Item[],
   drafted: readonly Change[],
@@ -57,7 +60,7 @@ export function withDrafted<
     ofDraft.set(id, {
       ...itemOf(change),
       name: own,
-      scope: (before ?? change).scope,
+      scope: (change.hasOwnScope ? change : (before ?? change)).scope,
     });
   }
 

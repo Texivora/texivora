@@ -53,6 +53,7 @@ const resource = sql`${draftChanges.resourceId}`;
  * revision. Something new has nothing before it.
  */
 const savedBefore = sql<string | null>`CASE ${draftChanges.kind}
+  WHEN 'page' THEN (SELECT json_object('slug', slug) FROM project_pages WHERE id = ${resource})
   WHEN 'collection' THEN (SELECT json_object('name', name, 'slug', slug, 'fields', json(fields)) FROM project_collections WHERE id = ${resource})
   WHEN 'item' THEN (SELECT json_object('collectionId', collection_id, 'slug', slug, 'values', json(draft), 'published', json(CASE WHEN published IS NULL THEN 'false' ELSE 'true' END)) FROM collection_items WHERE id = ${resource} AND environment = 'live')
   WHEN 'name' THEN (SELECT json_object('name', name) FROM project_parts WHERE id = (SELECT resource_id FROM draft_changes app WHERE app.draft_id = ${draftChanges.draftId} AND app.kind = 'edits'))
@@ -134,10 +135,10 @@ export function closeDraft(
           revision: sql<
             number | null
           >`${isAccepted ? nextRevision : sql`NULL`}`.as('saved_revision'),
-          // Pages and the theme keep the whole document as that revision.
+          // That revision has the whole theme, and a page without its address.
           document: sql<
             string | null
-          >`${isAccepted ? sql`CASE WHEN ${draftChanges.kind} NOT IN ('page', 'theme') THEN ${draftChanges.document} END` : sql`${draftChanges.document}`}`.as(
+          >`${isAccepted ? sql`CASE ${draftChanges.kind} WHEN 'page' THEN json_object('slug', ${draftChanges.document} ->> '$.slug') WHEN 'theme' THEN NULL ELSE ${draftChanges.document} END` : sql`${draftChanges.document}`}`.as(
             'change_document',
           ),
           before: sql<string | null>`${savedBefore}`.as('saved_before'),

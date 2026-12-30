@@ -6,7 +6,7 @@ import { Feedback } from '../feedback/feedback';
 import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
 import { Activity } from '../services/activity';
 import { ActivityEntries } from '../services/activity-entries';
-import { ActivityReturns } from '../services/activity-returns';
+import { ActivityRecovery } from '../services/activity-recovery';
 import { AgentSaves } from '../services/agent-saves';
 import { Agents } from '../services/agents';
 import { AppDrafts } from '../services/app-drafts';
@@ -103,7 +103,7 @@ export function createServices(
     Redirects.layer,
     DomainUpkeep.layer,
     Drafts.layer,
-    ActivityReturns.layer.pipe(
+    ActivityRecovery.layer.pipe(
       Layer.provideMerge(ActivityEntries.layer),
       Layer.provideMerge(Activity.layer),
     ),

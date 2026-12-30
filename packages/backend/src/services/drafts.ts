@@ -286,6 +286,50 @@ const makeDrafts = Effect.gen(function* () {
     return { saved: names, waiting: [] };
   });
 
+  /**
+   * Saves what a person made of a theme that an agent proposed, which can be
+   * only some of it. Once that is gone or outdated, it is a save like any other.
+   */
+  const acceptTheme = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    revision: number,
+    theme: unknown,
+  ) {
+    const actor = yield* Actor;
+
+    if (execution.agent) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const [draft] = yield* query(() =>
+      db
+        .select({ id: drafts.id })
+        .from(drafts)
+        .innerJoin(
+          draftChanges,
+          and(
+            eq(draftChanges.draftId, drafts.id),
+            eq(draftChanges.kind, 'theme'),
+            eq(draftChanges.revision, revision),
+          ),
+        )
+        .where(and(eq(drafts.id, draftId), openDrafts(actor.id, projectId))),
+    );
+
+    return yield* themes.saveTheme(projectId, revision, theme, {
+      statements: draft
+        ? [
+            ...closeDraft(
+              db,
+              closingIn(execution, draftId, 'accepted', new Date()),
+            ),
+            db.delete(drafts).where(eq(drafts.id, draftId)),
+          ]
+        : [],
+    });
+  });
+
   /** The newest theme proposed to the person in this project, by its ID. */
   const latestTheme = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
@@ -443,6 +487,7 @@ const makeDrafts = Effect.gen(function* () {
     readTheme,
     kindOf,
     applyTheme,
+    acceptTheme,
     latestTheme,
     askForTheme,
     listWaiting,

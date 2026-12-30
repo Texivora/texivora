@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   SegmentedControl,
@@ -34,7 +35,6 @@ import {
 import { projectFileUrl } from '../../routes/_studio/projects/-utils/asset-files';
 import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
 import { fieldTypeLabels } from '../../routes/_studio/projects/$projectId/data/-utils/collection-presets';
-import { BringBack } from './bring-back';
 import {
   type ActivityChange,
   activityDrawingQueryOptions,
@@ -49,6 +49,7 @@ import {
   ActivityRowTime,
   ActivityRowTitle,
 } from './list';
+import { Recover } from './recover';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
@@ -317,7 +318,7 @@ function ChangeComparison() {
   const navigate = useNavigate();
   const { chosen, current, version, isDrawn, site, file } = useShownChange();
 
-  if (!isDrawn) {
+  if (!chosen || !drawnKinds.includes(chosen.kind)) {
     return (
       <EditPreview>
         <p className='text-sm font-medium'>{chosen?.name}</p>
@@ -366,29 +367,31 @@ function ChangeComparison() {
             After
           </SegmentedControlItem>
         </SegmentedControl>
-        {current && <BringBack change={current} version={version} />}
+        {current && <Recover change={current} version={version} />}
       </EditBar>
       <DraftSite>
-        {site.isPending && (
+        {!isDrawn && (
+          <p className='text-sm text-muted-foreground'>
+            You can’t open pages in this project, so there is nothing to look
+            at. The list says what changed.
+          </p>
+        )}
+        {isDrawn && site.isPending && (
           <SitePreviewSkeleton
             role='status'
             aria-label={`Loading it ${version} the changes`}
           />
         )}
         {site.isError && (
-          <div role='alert' className='space-y-2 text-sm'>
-            <p>
-              This can’t be shown as it was, because something that it used is
-              gone. The list says what changed.
-            </p>
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => void site.refetch()}
-            >
-              Retry
-            </Button>
-          </div>
+          <Alert variant='destructive'>
+            <AlertDescription>
+              Unable to show how this was. Something that it used can be gone.
+              The list still says what changed.
+              <Button variant='link' onClick={() => void site.refetch()}>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
         {site.isSuccess && !file && (
           <p className='text-sm text-muted-foreground'>

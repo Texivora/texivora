@@ -67,7 +67,7 @@ If the agent is not signed in yet, it asks the person to sign in. When its theme
 - **Stacks and tokens, not pixels.** Some of Studio's functions depend on sizes measured in the browser. Agents build with stacks, rows and theme tokens, and get no tool that needs a measured size.
 - **Tools** to create an app, pages, components, and collections with their items, and to upload images, all inside one draft. A new app only appears in the project when the draft is accepted.
 - **Review:** the person looks through the draft page by page, and accepts or discards it as a whole. Accepting saves everything or nothing, runs the same checks as Studio, and never auto publishes.
-- **Uploaded images** get the same checks as in Studio, and are removed again if the draft is discarded or expires.
+- **Uploaded images** get the same checks as in Studio, and are removed again once the draft expires, or 30 days after it is discarded.
 
 An agent reads the old site from its source code, or with a browser of its own. The page a server sends is often not enough, because many sites render their content with JavaScript.
 
@@ -104,7 +104,7 @@ An agent's work was easy to miss, and an agent could only propose themes and new
   1. Keep drafts that were accepted or discarded, with the agent that made them and the versions they led to. **Built.** Discarded ones are kept for 30 days, and drafts that nobody answered are not kept.
   2. An Activity plugin with a screen of its own: everything that happened in a project, newest first, with who did it. **Built.** Items and collections are listed without their name, as the audit does not keep it.
   3. Opening an entry shows it before and after, as a review does, and steps through its pages. **Built.** Items and collections only say what changed, as they keep no versions.
-  4. Bringing back one page, or everything in an entry. **Built.** What an entry added is not deleted by it, and discarded drafts can't be brought back.
+  4. Recovering one page, or everything in an entry. **Built.** What an entry added is not deleted by it, and discarded drafts can't be recovered.
 
 ## 7. The add command and plugins for agents
 

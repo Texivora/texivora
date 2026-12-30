@@ -85,6 +85,8 @@ const themeDraft = z.object({
   values: themeDraftValues,
   /** The saved revision the draft started from. */
   revision: z.number(),
+  /** What an agent proposed, if the draft has something of it. */
+  proposalId: z.string().optional(),
 });
 /**
  * A variable's query being edited: the SQL as written and the SQL applied,

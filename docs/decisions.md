@@ -1,11 +1,18 @@
 # Decision register
 
-## 2026-12-30 — Bringing back is an ordinary save
+## 2026-12-30 — A theme that someone accepts stays the agent's in Activity
 
-- **It saves as a person does.** Permissions, locks and hidden parts are checked where they always are, and it shows in Activity like any other change, so it can be brought back too.
-- **It never deletes.** Before an entry, something that it added was not there. Bringing that moment back leaves it alone, as someone can have built on it since.
-- **One thing that can't be brought back stops no other.** The person is told which one, and why. A page's address can be taken by now, or pages can use a token that an older theme lacks.
-- **Discarded drafts can't be brought back.** What they held never was the project's, and what it was made from has changed since.
+- **The save says which proposal it is from.** Someone can take only some of the changes, or save them later with their own, and the entry still names the agent. It shows what was saved, and not what was proposed.
+- **A proposal that is gone doesn't stop a save.** The person has the changes in front of them. It is then a save like any other, as nothing says any more who proposed it.
+- **Images of discarded drafts are kept as long as the draft.** Otherwise, someone who looks back at it finds empty places. They stay out of the library, and only that person can open them.
+
+## 2026-12-30 — Recovering is an ordinary save
+
+- **It saves as a person does.** Permissions, locks and hidden parts are checked where they always are, and it shows in Activity like any other change, so it can be recovered too.
+- **It never deletes.** Before an entry, something that it added was not there. Recovering that moment leaves it alone, as someone can have built on it since.
+- **A page that is deleted can be recovered where it says so.** The audit now says which page was deleted (`audit_events.resource_id`), so that entry opens with the page as it was, and older entries know that it was gone then.
+- **One thing that can't be recovered stops no other.** The person is told which one, and why. A page's address can be taken by now, or pages can use a token that an older theme lacks.
+- **Discarded drafts can't be recovered.** What they held never was the project's, and what it was made from has changed since.
 
 ## 2026-12-30 — An entry shows only its own change, before and after
 
@@ -542,7 +549,7 @@ An agent could move a page to another address, but not keep the old one working,
 
 An agent could change everything in a project and delete nothing, so what it replaced stayed behind.
 
-- **A deletion waits in the draft like any change.** The review lists deletions first, shows each thing as it is now, and says that Studio cannot bring them back.
+- **A deletion waits in the draft like any change.** The review lists deletions first, shows each thing as it is now, and says what can't be recovered.
 - **Something only the draft has is deleted at once.** Nobody has accepted it, so there is nothing to ask.
 - **Nothing goes that something else still uses,** in any app of the project. The agent is told what uses it, to change that first. Deleting it anyway was rejected, because it leaves broken links and pages that cannot be published.
 - **Accepting checks that again.** A page cannot be deleted while the change that takes its link away is left out, or when someone linked to it since.

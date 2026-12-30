@@ -69,11 +69,11 @@ export function ThemeChanges({
   const form = useForm({
     defaultValues: { chosen: changes.map(keyOf) },
     onSubmit: ({ value }) => {
-      replace(accepted(value.chosen));
+      replace(accepted(value.chosen), draft.id);
       onClose();
 
       if (!unsaved) {
-        void themeForm.handleSubmit();
+        void themeForm.handleSubmit({ proposalId: draft.id });
       }
     },
   });

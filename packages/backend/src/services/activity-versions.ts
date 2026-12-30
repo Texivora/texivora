@@ -19,6 +19,7 @@ import {
 } from '@texivora/kernel';
 import { and, asc, desc, eq, lt, lte, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
+import { z } from 'zod';
 import type { ActivityEntry } from './activity';
 import { Database } from './database';
 import { joinedComponents } from './draft-components';
@@ -39,13 +40,21 @@ export type Versions<Item> = { before: Item | null; after: Item | null };
 export type PageVersion = {
   name: string;
   document: PageDocument;
-  /** Its address, for one that only a draft had. */
+  /** Its address, where a draft says it. Revisions don't have one. */
   slug?: string | null | undefined;
 };
+/** What a kept draft has of a page beside its revision. */
+const keptPage = z.object({ slug: z.string().nullable() });
+
 type DraftEntry = Extract<ActivityEntry, { kind: 'draft' }>;
 
 /** Which of the kept revisions to read. */
-type Wanted = { revision: number } | { below: number } | { at: Date };
+type Wanted =
+  | { revision: number }
+  | { below: number }
+  | { at: Date }
+  /** Exactly then, for an entry that knows more than the second. */
+  | { moment: Date };
 
 const shared = {
   components: { table: componentRevisions, schema: componentsDocument },
@@ -54,11 +63,13 @@ const shared = {
 } as const;
 
 /**
- * Until when something counts as there in the moment of an entry. Some of what
- * is saved together says only the second.
+ * Until when something counts as there in the moment of an entry. What was
+ * saved before Studio kept the exact time says only the second.
  */
 function endOf(at: Date) {
-  return new Date(at.getTime() + 999);
+  const isExact = at.getMilliseconds() !== 0;
+
+  return isExact ? at : new Date(at.getTime() + 999);
 }
 
 function wanted(
@@ -69,9 +80,11 @@ function wanted(
     return eq(revision, which.revision);
   }
 
-  return 'below' in which
-    ? lt(revision, which.below)
-    : lte(createdAt, endOf(which.at));
+  if ('below' in which) {
+    return lt(revision, which.below);
+  }
+
+  return lte(createdAt, 'moment' in which ? which.moment : endOf(which.at));
 }
 
 /** A saved revision of a page, or the newest one of those that are wanted. */
@@ -329,18 +342,28 @@ const draftVersions = Effect.fnUntraced(function* (
   return result;
 });
 
+/** The address that a kept draft has of a page, before or after it. */
+function keptAddress(stored: string | null) {
+  return stored === null
+    ? Effect.succeed({})
+    : parseInput(keptPage, JSON.parse(stored));
+}
+
 const pageVersions = Effect.fnUntraced(function* (
   projectId: string,
   {
     id,
     at,
     removal,
-    row: { revision, document },
+    row: { revision, document, before: stored },
   }: {
     id: string;
     at: Date;
     removal: unknown;
-    row: { revision: number | null; document: string | null };
+    row: Pick<
+      typeof closedDraftChanges.$inferSelect,
+      'revision' | 'document' | 'before'
+    >;
   },
 ) {
   if (removal) {
@@ -351,9 +374,14 @@ const pageVersions = Effect.fnUntraced(function* (
   }
 
   if (revision !== null) {
+    const [before, after] = [
+      yield* readPage(projectId, id, { below: revision }),
+      yield* readPage(projectId, id, { revision }),
+    ];
+
     return {
-      before: yield* readPage(projectId, id, { below: revision }),
-      after: yield* readPage(projectId, id, { revision }),
+      before: before && { ...before, ...(yield* keptAddress(stored)) },
+      after: after && { ...after, ...(yield* keptAddress(document)) },
     } satisfies Versions<PageVersion>;
   }
 
@@ -362,13 +390,14 @@ const pageVersions = Effect.fnUntraced(function* (
     draftedPage,
     JSON.parse(document!),
   );
+  const before =
+    base === undefined
+      ? null
+      : // Its run of autosaves can have replaced it.
+        yield* readPage(projectId, id, { below: base + 1 });
 
   return {
-    before:
-      base === undefined
-        ? null
-        : // Its run of autosaves can have replaced it.
-          yield* readPage(projectId, id, { below: base + 1 }),
+    before: before && { ...before, ...(yield* keptAddress(stored)) },
     after,
   } satisfies Versions<PageVersion>;
 });
@@ -384,6 +413,26 @@ export const entryVersions = Effect.fnUntraced(function* (
 ) {
   if (entry.kind === 'draft') {
     return yield* draftVersions(projectId, entry);
+  }
+
+  if (entry.kind === 'event' && entry.event === 'page.deleted' && entry.page) {
+    const { at, page } = entry;
+
+    return {
+      ...nothing,
+      at,
+      partId: yield* appOfPage(projectId, page.id),
+      pages: new Map([
+        [
+          page.id,
+          {
+            // Someone can have recovered and saved it right after.
+            before: yield* readPage(projectId, page.id, { moment: at }),
+            after: null,
+          },
+        ],
+      ]),
+    } satisfies EntryVersions;
   }
 
   if (!('revision' in entry)) {
@@ -451,6 +500,18 @@ const appOfPage = Effect.fnUntraced(function* (
 });
 
 /**
+ * The pages that were deleted at some moment, also those that someone brought
+ * back later. The newest time that this changed before then says so.
+ */
+function deletedThen(projectId: string, until: number) {
+  return sql`(SELECT id FROM (SELECT id, operation, max(at) FROM (
+    SELECT resource_id AS id, operation, created_at AS at FROM audit_events WHERE application_id = ${projectId} AND created_at <= ${until} AND operation IN ('page.deleted', 'page.restored') AND resource_id IS NOT NULL
+    UNION ALL
+    SELECT removed.resource_id, 'page.deleted', closed.closed_at FROM closed_drafts closed JOIN closed_draft_changes removed ON removed.closed_id = closed.id WHERE closed.application_id = ${projectId} AND closed.closed_at <= ${until} AND closed.outcome = 'accepted' AND removed.kind = 'removal' AND removed.document ->> '$.kind' = 'page'
+  ) GROUP BY id) WHERE operation = 'page.deleted')`;
+}
+
+/**
  * An app's pages at some moment, in the order they were made, with one version
  * of those that an entry changed.
  */
@@ -483,13 +544,19 @@ const pagesAt = Effect.fnUntraced(function* (
         and(
           eq(projectPages.applicationId, projectId),
           sql`coalesce(${projectPages.partId}, ${projectId}) = ${partId}`,
-          sql`(${projectPages.id} IN (SELECT value FROM json_each(${changed})) OR (${projectPages.createdAt} <= ${until.getTime()} AND (${projectPages.deletedAt} IS NULL OR ${projectPages.deletedAt} > ${until.getTime()})))`,
+          sql`(${projectPages.id} IN (SELECT value FROM json_each(${changed})) OR (${projectPages.createdAt} <= ${until.getTime()} AND (${projectPages.deletedAt} IS NULL OR ${projectPages.deletedAt} > ${until.getTime()}) AND ${projectPages.id} NOT IN ${deletedThen(projectId, until.getTime())}))`,
           // One made just before can have been saved after that moment only.
           sql`${pageRevisions.revision} = coalesce((SELECT max(own.revision) FROM page_revisions own WHERE own.page_id = ${projectPages.id} AND own.created_at <= ${until.getTime()}), (SELECT min(own.revision) FROM page_revisions own WHERE own.page_id = ${projectPages.id}))`,
         ),
       )
       .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
   );
+  /** The address a page had then, unless another page has that one now. */
+  const addressOf = (id: string, now: string | null, then?: string | null) =>
+    then === undefined ||
+    (then !== null && rows.some((row) => row.id !== id && row.slug === then))
+      ? now
+      : then;
   const saved = yield* Effect.forEach(rows, (row) => {
     const versions = pages.get(row.id);
 
@@ -498,7 +565,7 @@ const pagesAt = Effect.fnUntraced(function* (
           versions[version] && {
             ...row,
             ...versions[version],
-            slug: row.slug,
+            slug: addressOf(row.id, row.slug, versions[version].slug),
           },
         )
       : parseInput(pageDocument, JSON.parse(row.document)).pipe(

@@ -78,8 +78,8 @@ export function useThemeForm() {
   // meanwhile is a conflict rather than lost.
   const revision = draft?.revision ?? saved.revision;
   const save = useMutation({
-    mutationFn: (theme: ProjectTheme) =>
-      saveTheme({ data: { projectId, expectedRevision: revision, theme } }),
+    mutationFn: (input: { theme: ProjectTheme; proposalId?: string }) =>
+      saveTheme({ data: { projectId, expectedRevision: revision, ...input } }),
     onSuccess: async ({ autoPublish, ...next }) => {
       tabs.setThemeDraft(projectId, undefined);
       queryClient.setQueryData(themeQueryOptions(projectId).queryKey, next);
@@ -96,19 +96,20 @@ export function useThemeForm() {
   });
 
   /** Keeps the values as the draft, or forgets it when they match the save. */
-  function keep(values: ProjectTheme) {
+  function keep(values: ProjectTheme, proposalId = draft?.proposalId) {
     tabs.setThemeDraft(
       projectId,
       JSON.stringify(values) === JSON.stringify(saved.theme)
         ? undefined
-        : { values, revision },
+        : { values, revision, ...(proposalId && { proposalId }) },
     );
   }
 
   const form = useForm({
     defaultValues: draft?.values ?? saved.theme,
     listeners: { onChange: ({ formApi }) => keep(formApi.state.values) },
-    onSubmit: async ({ value }) => {
+    onSubmitMeta: { proposalId: draft?.proposalId },
+    onSubmit: async ({ value, meta: { proposalId } }) => {
       const parsed = projectTheme.safeParse(value);
 
       if (!parsed.success) {
@@ -120,7 +121,12 @@ export function useThemeForm() {
         return;
       }
 
-      await save.mutateAsync(parsed.data).catch(() => undefined);
+      await save
+        .mutateAsync({
+          theme: parsed.data,
+          ...(proposalId && { proposalId }),
+        })
+        .catch(() => undefined);
     },
   });
 
@@ -129,10 +135,10 @@ export function useThemeForm() {
     tabs.setThemeDraft(projectId, undefined);
   }
 
-  /** Puts other values in the form, as the draft. */
-  function replace(next: ProjectTheme) {
+  /** Puts other values in the form, as the draft. An agent can propose them. */
+  function replace(next: ProjectTheme, proposalId?: string) {
     form.reset(next);
-    keep(next);
+    keep(next, proposalId);
   }
 
   function randomize() {

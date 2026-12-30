@@ -239,10 +239,10 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
     'Gold',
   );
 
-  // The theme moved on, so the same proposal no longer opens.
+  // It is saved, so the same proposal no longer opens.
   await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
   await expect(review.getByRole('alert')).toContainText(
-    'The theme changed after this was proposed.',
+    'This proposal is no longer there.',
     { timeout: 20000 },
   );
   await page.keyboard.press('Escape');
@@ -429,7 +429,7 @@ test('someone accepts what a plugin does for their agent', async ({
   );
 });
 
-test('someone looks back at what their agent changed, and brings back how it was', async ({
+test('someone looks back at what their agent changed, and recovers how it was', async ({
   page,
   request,
 }) => {
@@ -492,12 +492,12 @@ test('someone looks back at what their agent changed, and brings back how it was
   });
   await expect(before.contentFrame().getByText('Fresh bread')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Bring back' }).click();
+  await page.getByRole('button', { name: 'Recover' }).click();
   await page
     .getByRole('alertdialog')
-    .getByRole('button', { name: 'Bring back' })
+    .getByRole('button', { name: 'Recover' })
     .click();
-  await expect(page.getByText('Brought back Home')).toBeVisible();
+  await expect(page.getByText('Recovered Home')).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to Activity' }).click();
   await expect(

@@ -8,7 +8,7 @@ import type { z } from 'zod';
 import { Config } from '../src/config/config';
 import { Activity } from '../src/services/activity';
 import { ActivityEntries } from '../src/services/activity-entries';
-import { ActivityReturns } from '../src/services/activity-returns';
+import { ActivityRecovery } from '../src/services/activity-recovery';
 import { Actor } from '../src/services/actor';
 import { AppDrafts } from '../src/services/app-drafts';
 import { AppEdits } from '../src/services/app-edits';
@@ -118,7 +118,7 @@ function servicesFor(
     Domains.layer,
     Redirects.layer,
     DomainUpkeep.layer,
-    ActivityReturns.layer.pipe(
+    ActivityRecovery.layer.pipe(
       Layer.provideMerge(ActivityEntries.layer),
       Layer.provideMerge(Activity.layer),
     ),
@@ -469,9 +469,9 @@ export function createActivityEntries(db: DatabaseClient, actorId: string) {
   );
 }
 
-export function createActivityReturns(db: DatabaseClient, actorId: string) {
+export function createActivityRecovery(db: DatabaseClient, actorId: string) {
   return promised(
-    ActivityReturns.use(Effect.succeed),
+    ActivityRecovery.use(Effect.succeed),
     db,
     { id: actorId },
     crypto.randomUUID(),

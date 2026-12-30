@@ -1,5 +1,7 @@
 import {
   auditEvents,
+  closedDraftChanges,
+  closedDrafts,
   draftFiles,
   drafts,
   projectAssets,
@@ -170,7 +172,7 @@ const makeAssets = Effect.gen(function* () {
 
   /**
    * An image's stored bytes, for anyone who can read the project. One in a
-   * draft is only for the person the draft is for.
+   * draft is only for the person the draft is for, also once they discarded it.
    */
   const readAsset = Effect.fnUntraced(function* (
     projectId: string,
@@ -190,6 +192,17 @@ const makeAssets = Effect.gen(function* () {
             .innerJoin(drafts, eq(drafts.id, draftFiles.draftId))
             .where(
               and(eq(draftFiles.id, assetId), openDrafts(actor.id, projectId)),
+            ),
+        )
+        .unionAll(
+          db
+            .select({ key: draftFiles.key })
+            .from(draftFiles)
+            .where(
+              and(
+                eq(draftFiles.id, assetId),
+                sql`EXISTS (SELECT 1 FROM ${closedDrafts} JOIN ${closedDraftChanges} ON ${closedDraftChanges.closedId} = ${closedDrafts.id} WHERE ${closedDrafts.applicationId} = ${projectId} AND ${closedDrafts.ownerId} = ${actor.id} AND ${closedDrafts.outcome} = 'discarded' AND ${closedDraftChanges.kind} = 'image' AND ${closedDraftChanges.resourceId} = ${assetId})`,
+              ),
             ),
         ),
     );

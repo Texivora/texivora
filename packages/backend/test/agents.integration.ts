@@ -1439,6 +1439,69 @@ it('reads, checks and proposes a theme, which changes nothing by itself', async 
   ).toEqual([{ actorId: person.id, agentId: codex }]);
 });
 
+it('remembers whose theme a person accepted, also when they change it', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const id = proposalIn(
+    await useTool(tokens, 'propose_theme', {
+      projectId,
+      revision: 1,
+      theme: withPrimary('#0f766e'),
+    }),
+  );
+  const colleague = await signUp();
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  const save = (cookie: string, expectedRevision: number, primary: string) =>
+    operationsOf(cookie).themes.save({
+      projectId,
+      expectedRevision,
+      theme: withPrimary(primary),
+      proposalId: id,
+    });
+  const { activity, drafts: proposals } = operationsOf(person.cookie);
+  const newest = async () => (await activity.list({ projectId })).entries[0];
+
+  await save(person.cookie, 1, '#0e7490');
+  expect(await newest()).toMatchObject({
+    kind: 'draft',
+    draft: 'theme',
+    outcome: 'accepted',
+    agent: expect.any(String),
+    byAgent: false,
+  });
+  const { changes } = await activity.open({
+    projectId,
+    key: (await newest())!.key,
+  });
+  // It shows what was saved, and not what was proposed.
+  expect(JSON.stringify(changes)).toContain('#0e7490');
+  expect(JSON.stringify(changes)).not.toContain('#0f766e');
+  await expect(proposals.readTheme({ projectId, id })).rejects.toThrow(
+    'This proposal is no longer there.',
+  );
+
+  // Someone else's proposal makes a save nobody's but their own.
+  const other = proposalIn(
+    await useTool(tokens, 'propose_theme', {
+      projectId,
+      revision: 2,
+      theme: withPrimary('#b45309'),
+    }),
+  );
+  await operationsOf(colleague.cookie).themes.save({
+    projectId,
+    expectedRevision: 2,
+    theme: withPrimary('#b45309'),
+    proposalId: other,
+  });
+  expect(await newest()).toMatchObject({ kind: 'theme', agent: null });
+});
+
 it('keeps an outdated proposal from replacing newer work', async () => {
   const person = await signUp();
   const { id: projectId } = await project(person.id, 'Mine');
@@ -2955,7 +3018,11 @@ it('changes the redirects and the name of an app once the person accepts them', 
   // What was there is kept too, as nothing else remembers it.
   const [page, redirected, renamed, ...others] = await closedChanges(projectId);
   expect(others).toEqual([]);
-  expect(page).toMatchObject({ kind: 'page', document: null });
+  expect(page).toMatchObject({
+    kind: 'page',
+    document: { slug: 'about-us' },
+    before: { slug: null },
+  });
   expect(renamed).toMatchObject({
     kind: 'name',
     document: { name: 'Bakery' },
@@ -3168,6 +3235,7 @@ async function draftWithImages() {
   return {
     person,
     projectId,
+    tokens,
     draft,
     homePageId: started.homePageId as string,
     appId: started.appId as string,
@@ -3254,9 +3322,69 @@ it('keeps an agent’s images in the draft until the person accepts it', async (
   expect(await read(photo, colleague.cookie)).toBe(200);
 });
 
-it('deletes the images of a draft that is discarded or expires', async () => {
-  for (const end of ['removed', 'discarded', 'expired']) {
-    const { person, draft, use, upload, stored } = await draftWithImages();
+it('shows the images of a discarded draft to its person, until it is deleted', async () => {
+  const { person, projectId, tokens, use, upload, read, stored } =
+    await draftWithImages();
+  const { appDrafts, activity } = operationsOf(person.cookie);
+  const { value: started } = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const draft = { projectId, draftId: started.draftId as string };
+  const { value: prepared } = await use('prepare_image_upload', draft);
+  const { value } = await upload(prepared.command, png, draft.draftId);
+  const photo = value.assetId;
+  const edited = await use('edit_page', {
+    ...draft,
+    pageId: projectId,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'photo',
+            parentId: 'root',
+            type: 'image',
+            assetId: photo,
+            height: { mode: 'fixed', value: 200 },
+          },
+        ],
+      },
+    ],
+  });
+  expect(edited.error).toBeUndefined();
+  await appDrafts.discard(draft);
+  await clearDrafts(environment);
+
+  const [discarded] = (await activity.list({ projectId })).entries;
+  const { files } = await activity.draw({
+    projectId,
+    key: discarded!.key,
+    version: 'after',
+  });
+  expect(files.find(({ path }) => path === 'index.html')?.body).toContain(
+    `${photo}.png`,
+  );
+  expect(await read(photo)).toBe(200);
+  const colleague = await signUp();
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  expect(await read(photo, colleague.cookie)).toBe(404);
+
+  await db
+    .update(closedDrafts)
+    .set({ closedAt: new Date(0) })
+    .where(eq(closedDrafts.draftId, draft.draftId));
+  await clearDrafts(environment);
+  expect(await stored(photo)).toBeNull();
+});
+
+it('deletes the images that a draft no longer has, or that expire with it', async () => {
+  for (const end of ['removed', 'expired']) {
+    const { draft, use, upload, stored } = await draftWithImages();
     const { value: prepared } = await use('prepare_image_upload');
     const { value } = await upload(prepared.command, png);
     await clearDrafts(environment);
@@ -3264,10 +3392,6 @@ it('deletes the images of a draft that is discarded or expires', async () => {
 
     if (end === 'removed') {
       await use('remove_image', { assetId: value.assetId });
-    }
-
-    if (end === 'discarded') {
-      await operationsOf(person.cookie).appDrafts.discard(draft);
     }
 
     if (end === 'expired') {

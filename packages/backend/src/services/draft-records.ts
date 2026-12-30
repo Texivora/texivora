@@ -19,10 +19,13 @@ const maximumDrafts = 20;
 export type DraftedComponent = Component & {
   /** The version of the project's own that was changed. A new one has none. */
   base?: string | undefined;
+  /** Whether its scope is known too, as for how something was. */
+  hasOwnScope?: true | undefined;
 };
 
 /** A variable of a draft, in the same way. */
-export type DraftedVariable = Variable & { base?: string | undefined };
+export type DraftedVariable = Variable &
+  Pick<DraftedComponent, 'base' | 'hasOwnScope'>;
 
 /** A collection of a draft, with the saved revision that was changed. */
 export type DraftedCollection = QueryCollection & {

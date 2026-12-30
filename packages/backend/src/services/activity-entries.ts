@@ -11,6 +11,7 @@ import {
   type PageChanges,
   type ProjectAction,
   type ProjectTheme,
+  pageAddressSlug,
   pageChanges,
   type SiteRedirect,
   type Variable,
@@ -29,6 +30,7 @@ import {
   appAt,
   type EntryVersions,
   entryVersions,
+  type PageVersion,
   type Versions,
 } from './activity-versions';
 import { Applications } from './applications';
@@ -102,10 +104,10 @@ const keptRedirects = z.array(
 );
 
 /**
- * What can be brought back, and what someone has to be able to do for it. The
+ * What can be recovered, and what someone has to be able to do for it. The
  * other kinds keep no versions.
  */
-const returnedBy = {
+const recoveredBy = {
   page: 'editor.editPages',
   component: 'editor.editComponents',
   variable: 'editor.editData',
@@ -128,6 +130,20 @@ function changeOf({ before, after }: Versions<unknown>) {
 /** A value before and after, unless it is the same. */
 function detail(label: string, before: string, after: string): Detail[] {
   return before === after ? [] : [{ label, before, after }];
+}
+
+/**
+ * The address of a page, if a draft gave it another one. Without one, a page
+ * gets its address from its name when it is published.
+ */
+function addressChanged(before: PageVersion, after: PageVersion) {
+  return after.slug !== undefined && before.slug !== undefined
+    ? detail(
+        'Address',
+        pageAddressSlug(before.slug ?? ''),
+        pageAddressSlug(after.slug ?? ''),
+      )
+    : [];
 }
 
 /** The things of one kind that differ, by their IDs. */
@@ -178,6 +194,7 @@ function pagesChanged(
           ? {
               details: [
                 ...detail('Name', before.name, after.name),
+                ...addressChanged(before, after),
                 ...changedSettings(before.document, after.document),
               ],
               elements: pageChanges(seen(before), seen(after)),
@@ -309,13 +326,13 @@ const makeActivityEntries = Effect.gen(function* () {
             ...(yield* readUnseen(projectId).pipe(Effect.provide(reads))),
             canRead: yield* checkpoint.allows(projectId, 'editor.editPages'),
           } satisfies Seeing,
-          restorable: yield* restorableKinds(projectId, entry),
+          recoverable: yield* recoverableKinds(projectId, entry),
         }
       : yield* Effect.fail(new AccessDeniedError(undefined));
   });
 
-  /** The kinds that the actor can bring back from an entry. */
-  const restorableKinds = Effect.fnUntraced(function* (
+  /** The kinds that the actor can recover from an entry. */
+  const recoverableKinds = Effect.fnUntraced(function* (
     projectId: string,
     entry: ActivityEntry,
   ) {
@@ -325,7 +342,7 @@ const makeActivityEntries = Effect.gen(function* () {
     }
 
     const kinds = yield* Effect.filter(
-      Object.entries(returnedBy),
+      Object.entries(recoveredBy),
       ([, needed]) => checkpoint.allows(projectId, needed),
     );
 
@@ -509,7 +526,7 @@ const makeActivityEntries = Effect.gen(function* () {
     key: string,
     from?: number,
   ) {
-    const { entry, versions, seeing, restorable } = yield* read(
+    const { entry, versions, seeing, recoverable } = yield* read(
       projectId,
       key,
       from,
@@ -544,8 +561,8 @@ const makeActivityEntries = Effect.gen(function* () {
       changes,
       /** Whether `draw` has something for them. */
       isDrawn: seeing.canRead,
-      /** The kinds of them that the person can bring back. */
-      restorable,
+      /** The kinds of them that the person can recover. */
+      recoverable,
     };
   });
 
@@ -555,8 +572,18 @@ const makeActivityEntries = Effect.gen(function* () {
    */
   const chooseApp = Effect.fnUntraced(function* (
     projectId: string,
+    entry: ActivityEntry,
     { partId, components, variables }: EntryVersions,
   ) {
+    // The project never got it, but the draft has all of its pages.
+    if (
+      entry.kind === 'draft' &&
+      entry.draft === 'app' &&
+      entry.outcome === 'discarded'
+    ) {
+      return partId;
+    }
+
     const changed = JSON.stringify(
       [
         ...(components ? differing(components) : []),
@@ -601,6 +628,7 @@ const makeActivityEntries = Effect.gen(function* () {
   ) {
     const {
       project,
+      entry,
       versions,
       seeing: { hidden, canRead },
     } = yield* read(projectId, key, from);
@@ -610,7 +638,7 @@ const makeActivityEntries = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const partId = yield* chooseApp(projectId, versions);
+    const partId = yield* chooseApp(projectId, entry, versions);
     const app =
       partId === undefined
         ? undefined
@@ -645,10 +673,14 @@ const makeActivityEntries = Effect.gen(function* () {
         ...changedComponents.map((item) => componentPage(item, visible)),
       ],
       {
-        // It has nothing else of a draft.
-        draftId: '',
-        components,
-        variables,
+        // The images of a discarded draft are nowhere else.
+        draftId:
+          entry.kind === 'draft' && entry.outcome === 'discarded'
+            ? entry.id
+            : '',
+        // Where they were offered then, which can have changed since.
+        components: components.map((item) => ({ ...item, hasOwnScope: true })),
+        variables: variables.map((item) => ({ ...item, hasOwnScope: true })),
         collections: version === 'after' ? versions.collections : [],
         removed: [
           ...withoutRemoved(now.components, components),

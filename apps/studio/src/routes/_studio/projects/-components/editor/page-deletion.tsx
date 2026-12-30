@@ -77,8 +77,8 @@ export function PageDeletion({
           <AlertDialogTitle>Delete {page?.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             {pageRoleOf(page?.slug)
-              ? 'Your site goes back to the default design from the next publish. Saved revisions are retained.'
-              : 'This removes the page from your project and discards its unsaved draft. Saved revisions are retained. Links to this page will stop working.'}
+              ? 'Your site goes back to the default design from the next publish. You can recover this one in Activity.'
+              : 'This removes the page from your project and discards its unsaved draft. You can recover it in Activity. Links to this page will stop working.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {mutation.isError && (

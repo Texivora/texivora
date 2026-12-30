@@ -1,7 +1,9 @@
+import { Effect } from 'effect';
 import { z } from 'zod';
 import { Activity } from '../../services/activity';
 import { ActivityEntries } from '../../services/activity-entries';
-import { ActivityReturns } from '../../services/activity-returns';
+import { ActivityRecovery } from '../../services/activity-recovery';
+import { Sites } from '../../services/sites';
 import { define } from './define';
 
 const listInput = z.strictObject({
@@ -22,8 +24,9 @@ const entryInput = z.strictObject({
   from: z.int().positive().optional(),
 });
 const drawInput = entryInput.extend({ version: z.enum(['before', 'after']) });
-const bringBackInput = drawInput.extend({
-  ids: z.array(z.string().min(1).max(200)).min(1).max(100),
+const recoverInput = drawInput.extend({
+  // More than an entry can have.
+  ids: z.array(z.string().min(1).max(200)).min(1).max(1000),
 });
 
 export const activity = {
@@ -47,10 +50,20 @@ export const activity = {
         service.draw(projectId, key, version, from),
       ),
     ),
-  bringBack: define
-    .member('project_activity.bring_back')
-    .input(bringBackInput)
+  recover: define
+    .member('project_activity.recover')
+    .input(recoverInput)
     .run(({ projectId, ...wanted }) =>
-      ActivityReturns.use((service) => service.bringBack(projectId, wanted)),
+      Effect.gen(function* () {
+        const { results, appIds, isThemed } = yield* ActivityRecovery.use(
+          (service) => service.recover(projectId, wanted),
+        );
+        // All sites of a project use its theme.
+        const themed = isThemed
+          ? yield* Sites.use((service) => service.autoPublished(projectId))
+          : [];
+
+        return { results, appIds: [...new Set([...appIds, ...themed])] };
+      }),
     ),
 };

@@ -289,7 +289,12 @@ it('adds only some pages of an app, and keeps the others in the draft as changes
   expect(await owner.listDrafts(projectId)).toEqual([]);
 
   // Each time is kept, with only what was accepted then.
-  const page = { kind: 'page', revision: 1, document: null, before: null };
+  const page = {
+    kind: 'page',
+    revision: 1,
+    document: JSON.stringify({ slug: null }),
+    before: null,
+  };
   expect(await closedIn(projectId)).toMatchObject([
     {
       draftId,
