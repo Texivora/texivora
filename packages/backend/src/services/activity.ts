@@ -12,7 +12,12 @@ import {
   user,
   variableRevisions,
 } from '@texivora/database/schema';
-import { historyReaders } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  activityReaders,
+  pageReaders,
+  type RequiredActions,
+} from '@texivora/kernel';
 import {
   and,
   desc,
@@ -30,7 +35,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
-import { type HiddenContent, readHidden, seesPage } from './hidden-content';
+import { readHidden, seesPage } from './hidden-content';
 import { IncludedServers } from './included-servers';
 
 /** How many entries one request reads. */
@@ -43,8 +48,10 @@ const namedChanges = 3;
  * variables and releases are read from what was saved, which says more. Who can
  * open the project, and how it looks to one person, are not changes to it.
  */
-export const historyEvents = [
+export const activityEvents = [
   'project.created',
+  'application.created',
+  'application.updated',
   'project.unpublished',
   'project.release_restored',
   'project.auto_publish_enabled',
@@ -80,10 +87,10 @@ export const historyEvents = [
   'app_draft.accepted',
   'app_draft.edits_accepted',
 ] as const;
-export type HistoryEvent = (typeof historyEvents)[number];
+export type ActivityEvent = (typeof activityEvents)[number];
 
 /** Where the next entries start: after the last one that was read. */
-export type HistoryCursor = { at: number; key: string };
+export type ActivityCursor = { at: number; key: string };
 
 type Happened = {
   key: string;
@@ -110,11 +117,11 @@ type Change =
       changes: { kind: string; name: string | null; isRemoved: boolean }[];
       changeCount: number;
     }
-  | { kind: 'event'; event: HistoryEvent }
+  | { kind: 'event'; event: ActivityEvent }
   /** Something that a plugin did, in its own words. */
   | { kind: 'plugin'; plugin: string; label: string };
 
-export type HistoryEntry = Happened & Change;
+export type ActivityEntry = Happened & Change;
 
 /** Newest first, and in the same order each time for what is as old. */
 function byAge(
@@ -129,33 +136,68 @@ function byAge(
   return other.key > one.key ? 1 : -1;
 }
 
-/** One of the sources: what comes after `before`, by its time and its key. */
-function pageOf(
-  createdAt: SQLWrapper,
-  key: SQL<string>,
-  before: HistoryCursor | undefined,
-) {
+/** One entry, those after one, or else the newest ones. */
+type Wanted = { only: string } | { after: ActivityCursor } | undefined;
+
+/** What to read of one of the sources, by its time and its key. */
+function pageOf(createdAt: SQLWrapper, key: SQL<string>, wanted: Wanted) {
+  const order = [desc(createdAt), desc(key)];
+
+  if (!wanted) {
+    return { where: undefined, order };
+  }
+
   return {
     where:
-      before &&
-      // The first part is for the index.
-      sql`${createdAt} <= ${before.at} AND (${createdAt}, ${key}) < (${before.at}, ${before.key})`,
-    order: [desc(createdAt), desc(key)],
+      'only' in wanted
+        ? sql`${key} = ${wanted.only}`
+        : // The first part is for the index.
+          sql`${createdAt} <= ${wanted.after.at} AND (${createdAt}, ${key}) < (${wanted.after.at}, ${wanted.after.key})`,
+    order,
   };
 }
 
-/** Whether someone can see what a kept draft changed. */
-function seesClosedChange(hidden: HiddenContent) {
-  const { kind, document, resourceId } = closedDraftChanges;
+/**
+ * What someone has to be able to do to know of things of a kind, as anywhere
+ * else in Studio. Everyone who can open a project sees the others.
+ */
+const kindReaders: Record<string, RequiredActions> = {
+  // Links of items name the pages they lead to.
+  page: { anyOf: [...pageReaders.anyOf, 'editor.editItems'] },
+  // One can be a draft that no site shows.
+  item: 'editor.editItems',
+  redirects: 'workspace.editRedirects',
+};
 
-  return sql`((${kind} <> 'page' AND NOT (${kind} = 'removal' AND ${document} ->> '$.kind' = 'page')) OR ${seesPage(hidden, sql`${resourceId}`)})`;
+/** What the actor can't see of a project, as single things and as kinds. */
+export const readUnseen = Effect.fnUntraced(function* (projectId: string) {
+  const checkpoint = yield* Checkpoint;
+  const hidden = yield* readHidden(projectId);
+  const kinds = yield* Effect.filter(
+    Object.entries(kindReaders),
+    ([, needed]) =>
+      checkpoint
+        .allows(projectId, needed)
+        .pipe(Effect.map((isAllowed) => !isAllowed)),
+  );
+
+  return { hidden, kinds: kinds.map(([kind]) => kind) };
+});
+type Unseen = Effect.Success<ReturnType<typeof readUnseen>>;
+
+/** What a change of a kept draft is about, also when it deletes that. */
+const changedKind = sql<string>`CASE ${closedDraftChanges.kind} WHEN 'removal' THEN ${closedDraftChanges.document} ->> '$.kind' ELSE ${closedDraftChanges.kind} END`;
+
+/** Whether someone can see what a kept draft changed. */
+function seesClosedChange({ hidden, kinds }: Unseen) {
+  return sql`(${changedKind} NOT IN (SELECT value FROM json_each(${JSON.stringify(kinds)})) AND (${changedKind} <> 'page' OR ${seesPage(hidden, sql`${closedDraftChanges.resourceId}`)}))`;
 }
 
 /**
  * What happened in a project, newest first. Everything that is saved already
  * says who saved it, so this reads that rather than keeping a list of its own.
  */
-const makeHistory = Effect.gen(function* () {
+const makeActivity = Effect.gen(function* () {
   const { db, query } = yield* Database;
   const applications = yield* Applications;
   const checkpoint = yield* Checkpoint;
@@ -180,7 +222,7 @@ const makeHistory = Effect.gen(function* () {
 
     return done
       ? { kind: 'plugin', ...done }
-      : { kind: 'event', event: operation as HistoryEvent };
+      : { kind: 'event', event: operation as ActivityEvent };
   }
 
   /**
@@ -191,17 +233,17 @@ const makeHistory = Effect.gen(function* () {
     projectId: string,
     kind: 'component' | 'variable' | 'theme',
   ) {
-    return sql`(SELECT ${closedDraftChanges.revision} FROM ${closedDraftChanges} JOIN ${closedDrafts} ON ${closedDrafts.id} = ${closedDraftChanges.closedId} WHERE ${closedDrafts.applicationId} = ${projectId} AND ${closedDraftChanges.revision} IS NOT NULL AND CASE ${closedDraftChanges.kind} WHEN 'removal' THEN ${closedDraftChanges.document} ->> '$.kind' ELSE ${closedDraftChanges.kind} END = ${kind})`;
+    return sql`(SELECT ${closedDraftChanges.revision} FROM ${closedDraftChanges} JOIN ${closedDrafts} ON ${closedDrafts.id} = ${closedDraftChanges.closedId} WHERE ${closedDrafts.applicationId} = ${projectId} AND ${closedDraftChanges.revision} IS NOT NULL AND ${changedKind} = ${kind})`;
   }
 
   /** The drafts that the actor can look back at. Discarded ones are private. */
   const readDrafts = Effect.fnUntraced(function* (
     projectId: string,
     actorId: string,
-    before: HistoryCursor | undefined,
+    wanted: Wanted,
   ) {
     const key = sql<string>`'draft:' || ${closedDrafts.id}`;
-    const { where, order } = pageOf(closedDrafts.closedAt, key, before);
+    const { where, order } = pageOf(closedDrafts.closedAt, key, wanted);
 
     return yield* query(() =>
       db
@@ -235,12 +277,16 @@ const makeHistory = Effect.gen(function* () {
 
   const readPages = Effect.fnUntraced(function* (
     projectId: string,
-    hidden: HiddenContent,
-    before: HistoryCursor | undefined,
+    { hidden, kinds }: Unseen,
+    wanted: Wanted,
   ) {
+    if (kinds.includes('page')) {
+      return [];
+    }
+
     const { pageId, revision, createdAt } = pageRevisions;
     const key = sql<string>`'page:' || ${pageId} || ':' || ${revision}`;
-    const { where, order } = pageOf(createdAt, key, before);
+    const { where, order } = pageOf(createdAt, key, wanted);
     const rows = yield* query(() =>
       db
         .select({
@@ -273,7 +319,7 @@ const makeHistory = Effect.gen(function* () {
   /** The saved revisions of what the whole project shares. */
   const readShared = Effect.fnUntraced(function* (
     projectId: string,
-    before: HistoryCursor | undefined,
+    wanted: Wanted,
   ) {
     const sources = [
       {
@@ -294,7 +340,7 @@ const makeHistory = Effect.gen(function* () {
     ] as const;
     const all = yield* Effect.forEach(sources, ({ kind, table, taken }) => {
       const key = sql<string>`${sql.raw(`'${kind}:'`)} || ${table.revision}`;
-      const { where, order } = pageOf(table.createdAt, key, before);
+      const { where, order } = pageOf(table.createdAt, key, wanted);
 
       return query(() =>
         db
@@ -328,11 +374,11 @@ const makeHistory = Effect.gen(function* () {
 
   const readReleases = Effect.fnUntraced(function* (
     projectId: string,
-    before: HistoryCursor | undefined,
+    wanted: Wanted,
   ) {
     const { createdAt } = projectReleases;
     const key = sql<string>`'release:' || ${projectReleases.id}`;
-    const { where, order } = pageOf(createdAt, key, before);
+    const { where, order } = pageOf(createdAt, key, wanted);
     const rows = yield* query(() =>
       db
         .select({
@@ -360,12 +406,12 @@ const makeHistory = Effect.gen(function* () {
 
   const readEvents = Effect.fnUntraced(function* (
     projectId: string,
-    before: HistoryCursor | undefined,
+    wanted: Wanted,
   ) {
     const { createdAt, operation } = auditEvents;
     const key = sql<string>`'event:' || ${auditEvents.id}`;
-    const { where, order } = pageOf(createdAt, key, before);
-    const shown = JSON.stringify([...historyEvents, ...pluginActions.keys()]);
+    const { where, order } = pageOf(createdAt, key, wanted);
+    const shown = JSON.stringify([...activityEvents, ...pluginActions.keys()]);
     const rows = yield* query(() =>
       db
         .select({
@@ -400,22 +446,22 @@ const makeHistory = Effect.gen(function* () {
   /** What each draft changed, without what the actor can't see. */
   const readDraftChanges = Effect.fnUntraced(function* (
     ids: readonly string[],
-    hidden: HiddenContent,
+    unseen: Unseen,
   ) {
     if (ids.length === 0) {
       return [];
     }
 
-    const { closedId, kind, name, document } = closedDraftChanges;
+    const { closedId, kind, name } = closedDraftChanges;
 
     return yield* query(() =>
       db
         .select({
           closedId,
-          kind: sql<string>`CASE ${kind} WHEN 'removal' THEN ${document} ->> '$.kind' ELSE ${kind} END`,
+          kind: changedKind,
           name,
           isRemoved: sql`${kind} = 'removal'`.mapWith(Boolean),
-          isSeen: sql`${seesClosedChange(hidden)}`.mapWith(Boolean),
+          isSeen: sql`${seesClosedChange(unseen)}`.mapWith(Boolean),
         })
         .from(closedDraftChanges)
         .where(inArray(closedId, [...ids]))
@@ -423,35 +469,30 @@ const makeHistory = Effect.gen(function* () {
     );
   });
 
-  /** A part of the history, from the newest or from where another part ended. */
-  const list = Effect.fnUntraced(function* (
-    projectId: string,
-    before?: HistoryCursor,
-  ) {
+  /** What is wanted of every source that the actor can see, newest first. */
+  const read = Effect.fnUntraced(function* (projectId: string, wanted: Wanted) {
     const actor = yield* Actor;
-    yield* applications.requireApplication(projectId, historyReaders);
-    const hidden = yield* readHidden(projectId).pipe(
+    yield* applications.requireApplication(projectId, activityReaders);
+    const unseen = yield* readUnseen(projectId).pipe(
       Effect.provideService(Checkpoint, checkpoint),
     );
     const [drafts, ...others] = yield* Effect.all(
       [
-        readDrafts(projectId, actor.id, before),
-        readPages(projectId, hidden, before),
-        readShared(projectId, before),
-        readReleases(projectId, before),
-        readEvents(projectId, before),
+        readDrafts(projectId, actor.id, wanted),
+        readPages(projectId, unseen, wanted),
+        readShared(projectId, wanted),
+        readReleases(projectId, wanted),
+        readEvents(projectId, wanted),
       ],
       { concurrency: 'unbounded' },
     );
     const found = [...drafts, ...others.flat()].sort(byAge);
     const shown = found.slice(0, pageSize);
-    const last = shown.at(-1);
     const changes = yield* readDraftChanges(
       shown.flatMap((entry) => ('draft' in entry ? [entry.id] : [])),
-      hidden,
+      unseen,
     );
-
-    const entries = shown.flatMap((entry): HistoryEntry[] => {
+    const entries = shown.flatMap((entry): ActivityEntry[] => {
       if (!('draft' in entry)) {
         return [entry];
       }
@@ -480,26 +521,45 @@ const makeHistory = Effect.gen(function* () {
           ];
     });
 
+    return { entries, last: shown.at(-1), hasMore: found.length > pageSize };
+  });
+
+  /** A part of the activity, from the newest or from where another part ended. */
+  const list = Effect.fnUntraced(function* (
+    projectId: string,
+    before?: ActivityCursor,
+  ) {
+    const { entries, last, hasMore } = yield* read(
+      projectId,
+      before && { after: before },
+    );
+
     return {
       entries,
       /** Where to go on, unless this was everything. */
-      next:
-        last && found.length > pageSize
-          ? { at: last.at.getTime(), key: last.key }
-          : null,
+      next: last && hasMore ? { at: last.at.getTime(), key: last.key } : null,
     };
   });
 
-  return { list };
+  /** One entry, for those who have it in their activity. */
+  const find = Effect.fnUntraced(function* (projectId: string, key: string) {
+    const {
+      entries: [entry],
+    } = yield* read(projectId, { only: key });
+
+    return entry ?? (yield* Effect.fail(new AccessDeniedError(undefined)));
+  });
+
+  return { list, find };
 });
 
 function agentName(agentId: string) {
   return findApprovedAgent(agentId)?.name ?? agentId;
 }
 
-export class History extends Context.Service<History>()(
-  '@texivora/backend/History',
-  { make: makeHistory },
+export class Activity extends Context.Service<Activity>()(
+  '@texivora/backend/Activity',
+  { make: makeActivity },
 ) {
-  static layer = Layer.effect(History, History.make);
+  static layer = Layer.effect(Activity, Activity.make);
 }

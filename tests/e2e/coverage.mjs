@@ -49,6 +49,7 @@ export const coverage = {
     'packages/backend/src/services/draft-actions.ts',
     'packages/backend/src/services/plugin-input.ts',
     'packages/backend/src/services/draft-records.ts',
+    'packages/backend/src/services/activity*.ts',
     'apps/studio/src/routes/mcp.ts',
     // The folder is `[.]well-known`, and brackets mean something in a pattern.
     'apps/studio/src/routes/*well-known/**',
@@ -57,6 +58,7 @@ export const coverage = {
     'apps/studio/src/routes/_auth/-components/agent-request.tsx',
     'apps/studio/src/routes/_studio/-components/agent-setup.tsx',
     'apps/studio/src/routes/_studio/-settings/agents.tsx',
+    'apps/studio/src/plugins/activity-screen/**',
     'apps/studio/src/routes/_studio/projects/$projectId/drafts/**',
     'apps/studio/src/routes/_studio/projects/$projectId/-panes/drafts.tsx',
     'apps/studio/src/routes/_studio/projects/-components/drafts/**',

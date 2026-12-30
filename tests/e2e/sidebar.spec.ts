@@ -17,7 +17,7 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   const workspace = await createWorkspace(page, 'Sidebar workspace');
   await createApplication(page, workspace, 'Sidebar app', 'website');
   const entries = page.getByRole('link', {
-    name: /^(Assets|History|Plugins|Theme)$/,
+    name: /^(Assets|Activity|Plugins|Theme)$/,
   });
 
   // Dragging an entry moves it, and does not follow its link.
@@ -30,12 +30,12 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   await theme.hover();
   await expect(page.getByText('Assets is at place 4 of 4.')).toBeAttached();
   await page.mouse.up();
-  await expect(entries).toHaveText(['History', 'Plugins', 'Theme', 'Assets']);
+  await expect(entries).toHaveText(['Activity', 'Plugins', 'Theme', 'Assets']);
   await expect(page).not.toHaveURL(/\/assets$/);
 
   await page.reload();
   await projectResource(page, 'Assets');
-  await expect(entries).toHaveText(['History', 'Plugins', 'Theme', 'Assets']);
+  await expect(entries).toHaveText(['Activity', 'Plugins', 'Theme', 'Assets']);
 
   // With the keyboard too, and a screen reader says how on the link itself.
   await assets.focus();
@@ -45,7 +45,7 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   await page.keyboard.press('ArrowUp');
   await expect(page.getByText('Assets is at place 3 of 4.')).toBeAttached();
   await page.keyboard.press('Space');
-  await expect(entries).toHaveText(['History', 'Plugins', 'Assets', 'Theme']);
+  await expect(entries).toHaveText(['Activity', 'Plugins', 'Assets', 'Theme']);
 
   // Opening one in a new tab leaves nothing over the page.
   await (await projectResource(page, 'SEO')).click({ button: 'middle' });

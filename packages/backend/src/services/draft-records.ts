@@ -1,6 +1,11 @@
 import type { Database } from '@texivora/database';
 import { draftChanges, drafts } from '@texivora/database/schema';
-import { type Component, draftActions, type Variable } from '@texivora/kernel';
+import {
+  type Component,
+  draftActions,
+  type ProjectTheme,
+  type Variable,
+} from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { and, desc, eq, gt, lte, notInArray, type SQL, sql } from 'drizzle-orm';
 import { isInProject, ownsProject } from './ownership';
@@ -31,6 +36,8 @@ export type Drafted = {
   collections: readonly DraftedCollection[];
   variables: readonly DraftedVariable[];
   removed: readonly { id: string }[];
+  /** Another theme than the saved one, to look at how something was. */
+  theme?: ProjectTheme | undefined;
 };
 
 /**

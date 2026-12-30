@@ -601,8 +601,15 @@ const memberCalls = {
     read: () =>
       operations.sites.read({ projectId: id, partId: id, releaseId: id }),
   },
-  history: {
-    list: () => operations.history.list({ projectId: id }),
+  activity: {
+    list: () => operations.activity.list({ projectId: id }),
+    open: () => operations.activity.open({ projectId: id, key: 'theme:1' }),
+    draw: () =>
+      operations.activity.draw({
+        projectId: id,
+        key: 'theme:1',
+        version: 'after',
+      }),
   },
   themes: {
     get: () => operations.themes.get({ projectId: id }),
@@ -691,7 +698,7 @@ const memberCalls = {
     | 'domains'
     | 'items'
     | 'pages'
-    | 'history'
+    | 'activity'
     | 'themes'
     | 'variables'
     ? Calls<Category>

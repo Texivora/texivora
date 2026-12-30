@@ -12,6 +12,7 @@ import {
   type QueryCollection,
   readStoredQuery,
 } from '@texivora/queries';
+import { variableSource } from '../agents/outline';
 import { contentVersion, withDrafted } from './draft-overlay';
 import type { DraftedVariable } from './draft-records';
 
@@ -128,4 +129,22 @@ export function shownColumns(
       .filter(({ key }) => shown?.has(key))
       .map((column) => ({ page: name, column: column.name }));
   });
+}
+
+/** A variable's data as someone would write it, with its query's inputs. */
+export function sourceText(
+  variable: Variable,
+  collections: readonly QueryCollection[],
+) {
+  const { source } = variable;
+  const inputs =
+    source.type === 'query'
+      ? Object.entries(source.inputs).map(([name, input]) =>
+          input.type === 'value'
+            ? `:${name} is ${JSON.stringify(input.value)}`
+            : `:${name} is ${input.name} in the address`,
+        )
+      : [];
+
+  return [variableSource(variable, collections), ...inputs].join('\n');
 }

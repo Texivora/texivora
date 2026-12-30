@@ -7,7 +7,6 @@ import {
   changedFields,
   componentChanges,
   hasPageAt,
-  itemPageAddress,
   itemReferences,
   keepsHidden,
   loopingRedirect,
@@ -26,12 +25,10 @@ import {
   type Variable,
   withoutHidden,
 } from '@texivora/kernel';
-import type { QueryCollection } from '@texivora/queries';
 import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
-import { variableSource } from '../agents/outline';
 import { Config } from '../config/config';
 import { type Applying, readAgentAccess } from './agent-access';
 import { AppDrafts, asPage, settingNames } from './app-drafts';
@@ -81,6 +78,7 @@ import {
 import {
   DraftRedirects,
   joinedRedirects,
+  redirectEdits,
   requireRedirects,
 } from './draft-redirects';
 import { DraftRemovals, type Removal } from './draft-removals';
@@ -101,9 +99,11 @@ import {
   joinedVariables,
   ownColumns,
   pagesOfVariable,
+  sourceText,
   unreadableVariables,
   variableVersion,
 } from './draft-variables';
+import { drawnApp } from './drawn-app';
 import { addressedPages, DrawnSites, type UndrawnPage } from './drawn-sites';
 import { knownFields } from './field-conversions';
 import { readHidden } from './hidden-content';
@@ -111,7 +111,7 @@ import { changedSettings } from './page-settings';
 import { activeAppPart } from './parts';
 import { savedComponents } from './saved-components';
 import { appPages } from './saved-pages';
-import { pageFiles, SitePages, shownImages, siteFiles } from './site-pages';
+import { SitePages } from './site-pages';
 import { Variables } from './variables';
 
 type SavedPage = Effect.Success<ReturnType<typeof appPages>>[number];
@@ -167,29 +167,6 @@ type OpenedDraft = OpenedChanges & {
   variables: readonly Variable[];
   actions: readonly DraftedAction[];
 };
-
-/** Each redirect that a draft adds, changes or takes out. */
-function redirectEdits({
-  redirects,
-  removed,
-  before,
-}: NonNullable<Settings['redirects']>) {
-  return [
-    ...redirects.map(({ source, target }) => ({
-      source,
-      target,
-      before: before.find((item) => item.source === source)?.target,
-    })),
-    // Someone can have taken it out themselves meanwhile.
-    ...before
-      .filter(({ source }) => removed.includes(source))
-      .map(({ source, target }) => ({
-        source,
-        target: undefined,
-        before: target,
-      })),
-  ];
-}
 
 /** Whether items lose values, or lack some, once a collection has these fields. */
 function changesItems(before: SavedCollection, fields: CollectionFields) {
@@ -452,24 +429,6 @@ function requireItems({ collections, items }: ItemEdits, chosen: ItemEdits) {
   return Effect.void;
 }
 
-/** A variable's data as someone would write it, with its query's inputs. */
-function sourceText(
-  variable: Variable,
-  collections: readonly QueryCollection[],
-) {
-  const { source } = variable;
-  const inputs =
-    source.type === 'query'
-      ? Object.entries(source.inputs).map(([name, input]) =>
-          input.type === 'value'
-            ? `:${name} is ${JSON.stringify(input.value)}`
-            : `:${name} is ${input.name} in the address`,
-        )
-      : [];
-
-  return [variableSource(variable, collections), ...inputs].join('\n');
-}
-
 /**
  * Refuses to accept some changes when variables could then not be read:
  * because a collection has something new that is left out, or no longer has
@@ -634,8 +593,9 @@ const makeAppEdits = Effect.gen(function* () {
   const draftActions = yield* DraftActions;
   const variablesService = yield* Variables;
   const collectionsService = yield* Collections;
-  const drawnSites = yield* DrawnSites;
-  const sitePages = yield* SitePages;
+  const drawing = Context.make(DrawnSites, yield* DrawnSites).pipe(
+    Context.add(SitePages, yield* SitePages),
+  );
   const { BETTER_AUTH_URL } = yield* Config;
   const { origin } = new URL(BETTER_AUTH_URL);
   const { scope } = store;
@@ -819,55 +779,6 @@ const makeAppEdits = Effect.gen(function* () {
     };
   });
 
-  /** An app's site as publishing these pages now would make it. */
-  const draw = Effect.fnUntraced(function* (
-    project: {
-      id: string;
-      workspaceId: string;
-      name: string;
-      description: string;
-    },
-    partId: string,
-    pages: readonly UndrawnPage[],
-    drafted?: DraftContents,
-  ) {
-    const { site, drawn: all } = yield* drawnSites.drawSite(
-      project,
-      partId,
-      // Links to a page that the person can't see don't tell its address.
-      pages.map((page) =>
-        page.hidden
-          ? {
-              ...page,
-              slug: page.document.itemsOf ? itemPageAddress(page.id) : page.id,
-            }
-          : page,
-      ),
-      drafted,
-    );
-    const hidden = new Set(
-      pages.filter((page) => page.hidden).map(({ id }) => id),
-    );
-    // Others can link to a page that the person can't see, so it is left out
-    // only once all are drawn.
-    const drawn = all.map((page) =>
-      hidden.has(page.pageId) ? { ...page, missing: true } : page,
-    );
-    const images = yield* sitePages.libraryImages(
-      project.id,
-      shownImages(drawn.filter(({ missing }) => !missing)),
-      drafted?.draftId,
-    );
-
-    return {
-      files: siteFiles(site, drawn, images),
-      fileOf: (pageId: string, item?: string) =>
-        pageFiles(site, drawn, pageId).find(
-          (page) => item === undefined || page.item === item,
-        )?.file,
-    };
-  });
-
   /**
    * Refuses to accept some changes when a column that pages show then comes or
    * goes without them.
@@ -1026,12 +937,12 @@ const makeAppEdits = Effect.gen(function* () {
           .pipe(Effect.map((effects) => ({ item, before, effects })));
       },
     );
-    const { files, fileOf } = yield* draw(
+    const { files, fileOf } = yield* drawnApp(
       project,
       app.id,
       [...all, ...changed.map((item) => componentPage(item, after))],
       drafted,
-    );
+    ).pipe(Effect.provide(drawing));
 
     return {
       appId: app.id,
@@ -1240,7 +1151,11 @@ const makeAppEdits = Effect.gen(function* () {
         changes: redirectEdits(settings.redirects),
       },
       /** What plugins do once it is accepted, in this order. */
-      actions: yield* draftActions.describe(projectId, draft, actions),
+      actions: yield* draftActions.describe(
+        projectId,
+        [...draft.images, app],
+        actions,
+      ),
       added: {
         components: drafted.components
           .filter((item) => !isChange(item))
@@ -1285,10 +1200,10 @@ const makeAppEdits = Effect.gen(function* () {
       projectId,
       removals.flatMap(({ kind, id }) => (kind === 'item' ? [id] : [])),
     );
-    const { files, fileOf } = yield* draw(project, draft.app.id, [
+    const { files, fileOf } = yield* drawnApp(project, draft.app.id, [
       ...shown,
       ...changed.map((item) => componentPage(item, visible)),
-    ]);
+    ]).pipe(Effect.provide(drawing));
 
     return {
       files,

@@ -3,6 +3,7 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  closedDraftChanges,
   projectPages,
   projectParts,
   user,
@@ -15,18 +16,20 @@ import {
 } from '@texivora/kernel';
 import { server as permissionsServer } from '@texivora/permissions-plugin/server';
 import { roles } from '@texivora/permissions-plugin/tables';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
+  createActivity,
+  createActivityEntries,
   createAppDrafts,
   createAppEdits,
   createComponents,
-  createHistory,
   createManagement,
   createPages,
   createPluginServers,
   createProjects,
+  createThemes,
 } from './helpers';
 
 const box = placedGeometry({ x: 0, y: 0, width: 240, height: 120 });
@@ -639,7 +642,7 @@ describe('hidden pages', () => {
   });
 });
 
-describe('history', () => {
+describe('activity', () => {
   it('names nothing that someone can’t see, and what each person did', async () => {
     const { owner, designer, client, projectId, partId, ...ids } =
       await fixture();
@@ -669,7 +672,7 @@ describe('history', () => {
     await ids.hide(ids.pricesId);
 
     const read = async (actorId: string) =>
-      (await createHistory(db, actorId).list(projectId)).entries;
+      (await createActivity(db, actorId).list(projectId)).entries;
     const drafts = (entries: Awaited<ReturnType<typeof read>>) =>
       entries.flatMap((entry) =>
         entry.kind === 'draft'
@@ -738,9 +741,9 @@ describe('history', () => {
       );
     }
 
-    const history = createHistory(db, owner);
-    const first = await history.list(projectId);
-    const second = await history.list(projectId, first.next!);
+    const activity = createActivity(db, owner);
+    const first = await activity.list(projectId);
+    const second = await activity.list(projectId, first.next!);
     const keys = [...first.entries, ...second.entries].map(({ key }) => key);
     expect(first.entries).toHaveLength(50);
     expect(second.next).toBeNull();
@@ -753,8 +756,186 @@ describe('history', () => {
 
     for (const someone of [viewer, stranger]) {
       await expect(
-        createHistory(db, someone).list(projectId),
+        createActivity(db, someone).list(projectId),
       ).rejects.toMatchObject({ code: 'access_denied' });
     }
+  });
+
+  it('shows each entry before and after, without what someone can’t see', async () => {
+    const { owner, designer, client, projectId, ...ids } = await fixture();
+    const agent = createAppDrafts(db, client, agentId);
+    const { draftId } = await createAppEdits(db, client, agentId).startEdits(
+      projectId,
+      ids.partId,
+    );
+    await agent.changePage(projectId, draftId, ids.homeId, { name: 'Start' });
+    await agent.changePage(projectId, draftId, ids.pricesId, { name: 'Costs' });
+    const edits = createAppEdits(db, client);
+    const { version } = await edits.reviewEdits(projectId, draftId);
+    await edits.acceptEdits(projectId, draftId, version, [
+      ids.homeId,
+      ids.pricesId,
+    ]);
+    const { draftId: discardedId } = await createAppEdits(
+      db,
+      client,
+      agentId,
+    ).startEdits(projectId, ids.partId);
+    await agent.changePage(projectId, discardedId, ids.homeId, {
+      name: 'Never',
+    });
+    await createAppDrafts(db, client).discardDraft(projectId, discardedId);
+    await ids.hide(ids.pricesId);
+
+    const keysOf = async (actorId: string) =>
+      (await createActivity(db, actorId).list(projectId)).entries.flatMap(
+        (entry) => (entry.kind === 'draft' ? [entry.key] : []),
+      );
+    const [discarded, accepted] = await keysOf(client);
+    const seen = createActivityEntries(db, client);
+    const { changes } = await seen.open(projectId, accepted!);
+    expect(changes).toMatchObject([
+      {
+        id: ids.homeId,
+        name: 'Start',
+        change: 'changed',
+        details: [{ label: 'Name', after: 'Start' }],
+      },
+    ]);
+    expect((await seen.open(projectId, discarded!)).changes).toMatchObject([
+      { id: ids.homeId, details: [{ before: 'Start', after: 'Never' }] },
+    ]);
+
+    for (const version of ['before', 'after'] as const) {
+      const drawn = await seen.draw(projectId, accepted!, version);
+      expect(drawn.pages.find(({ id }) => id === ids.homeId)?.file).toBe(
+        'index.html',
+      );
+      expect(JSON.stringify([changes, drawn])).not.toMatch(/prices|costs/i);
+    }
+
+    // Everyone sees what was accepted, and nobody else what was discarded.
+    const others = createActivityEntries(db, designer);
+    expect((await others.open(projectId, accepted!)).changes).toHaveLength(2);
+    await expect(others.open(projectId, discarded!)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await expect(
+      others.draw(projectId, discarded!, 'after'),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    // A key of another project opens nothing here.
+    const elsewhere = await fixture();
+    await expect(
+      createActivityEntries(db, elsewhere.owner).open(
+        elsewhere.projectId,
+        accepted!,
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      createActivityEntries(db, elsewhere.owner).open(projectId, accepted!),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(owner).not.toBe(elsewhere.owner);
+  });
+
+  it('keeps showing how something was once it changed again or is gone', async () => {
+    const { owner, projectId, partId } = await fixture();
+    const pages = createPages(db, owner);
+    const { id: pageId } = await pages.createPage(projectId, partId, 'About');
+    const first = await pages.getPage(projectId, partId, pageId);
+    await pages.savePage(projectId, partId, pageId, first.revision, {
+      name: 'About us',
+      document: first.document,
+    });
+    await pages.deletePage(projectId, partId, pageId, first.revision + 1);
+
+    const activity = createActivity(db, owner);
+    const entry = (await activity.list(projectId)).entries.find(
+      (item) => item.kind === 'page' && item.pageId === pageId,
+    )!;
+    const entries = createActivityEntries(db, owner);
+    // Both revisions as one, from before it was there.
+    const { changes } = await entries.open(projectId, entry.key, 1);
+    expect(changes).toMatchObject([{ id: pageId, change: 'added' }]);
+    const [before, after] = await Promise.all(
+      (['before', 'after'] as const).map((version) =>
+        entries.draw(projectId, entry.key, version, 1),
+      ),
+    );
+    expect(before!.pages.map(({ id }) => id)).not.toContain(pageId);
+    expect(after!.pages.find(({ id }) => id === pageId)?.file).toMatch(/about/);
+  });
+
+  it('names pages and items only for those who can know of them', async () => {
+    const { owner, workspaceId, projectId, partId, homeId } = await fixture();
+    const themer = crypto.randomUUID();
+    await db.insert(user).values({
+      id: themer,
+      email: `${themer}@example.test`,
+      name: 'Someone else',
+    });
+    await createHiding(owner).runForWorkspace(workspaceId, 'saveRole', {
+      name: 'Colors only',
+      startsWith: 'nothing',
+      except: ['theme.edit'],
+    });
+    const [role] = await db
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.name, 'Colors only'));
+    await db.insert(applicationGrants).values({
+      applicationId: projectId,
+      userId: themer,
+      role: 'viewer',
+      roleId: role!.id,
+    });
+    const { draftId } = await createAppEdits(db, owner, agentId).startEdits(
+      projectId,
+      partId,
+    );
+    await createAppDrafts(db, owner, agentId).changePage(
+      projectId,
+      draftId,
+      homeId,
+      { name: 'Secret page' },
+    );
+    const edits = createAppEdits(db, owner);
+    const { version } = await edits.reviewEdits(projectId, draftId);
+    await edits.acceptEdits(projectId, draftId, version, [homeId]);
+    // As accepting a draft that deletes an item keeps it.
+    await db.insert(closedDraftChanges).values({
+      closedId: sql`(SELECT id FROM closed_drafts WHERE application_id = ${projectId})`,
+      kind: 'removal',
+      resourceId: crypto.randomUUID(),
+      name: 'Secret item',
+      document: JSON.stringify({
+        kind: 'item',
+        name: 'Secret item',
+        base: '1',
+      }),
+    });
+    const theme = createThemes(db, owner);
+    const saved = await theme.getTheme(projectId);
+    await theme.saveTheme(projectId, saved.revision, saved.theme);
+
+    const all = await createActivity(db, owner).list(projectId);
+    const key = all.entries.find(({ kind }) => kind === 'draft')!.key;
+    expect(JSON.stringify(all)).toMatch(/Secret page.*Secret item/);
+    const seen = await createActivity(db, themer).list(projectId);
+    expect(seen.entries.map(({ kind }) => kind)).toContain('theme');
+    expect(JSON.stringify(seen)).not.toMatch(/secret|page:/i);
+    expect(JSON.stringify(seen)).not.toContain(homeId);
+
+    const entries = createActivityEntries(db, themer);
+    await expect(entries.open(projectId, key)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    const themed = seen.entries.find(({ kind }) => kind === 'theme')!.key;
+    expect(await entries.open(projectId, themed)).toMatchObject({
+      isDrawn: false,
+    });
+    await expect(
+      entries.draw(projectId, themed, 'after'),
+    ).rejects.toMatchObject({ code: 'access_denied' });
   });
 });

@@ -428,3 +428,72 @@ test('someone accepts what a plugin does for their agent', async ({
     'Fresh bread',
   );
 });
+
+test('someone looks back at what their agent changed, before and after', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `agent-${crypto.randomUUID().slice(0, 8)}@example.test`,
+    'Agent tester',
+  );
+  const workspace = await createWorkspace(page, 'Agent workspace');
+  await createApplication(page, workspace, 'Bakery', 'website');
+  const token = await connectAgent(page, request);
+  const [{ id: projectId }] = await toolAnswer(
+    request,
+    token,
+    'list_projects',
+    {},
+  );
+  const { apps } = await toolAnswer(request, token, 'read_project', {
+    projectId,
+  });
+  const { draftId, reviewAt } = await toolAnswer(request, token, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  await toolAnswer(request, token, 'edit_page', {
+    projectId,
+    draftId,
+    pageId: apps[0].pages[0].id,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          { id: 'fresh', parentId: 'root', type: 'text', text: 'Fresh bread' },
+        ],
+      },
+    ],
+  });
+  await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
+  await page
+    .getByRole('toolbar', { name: 'Project bar' })
+    .getByRole('button', { name: /^Accept/ })
+    .click({ timeout: 20000 });
+  await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);
+  await dismissPublishOffer(page);
+
+  await (await projectResource(page, 'Activity')).click();
+  await page.getByRole('link', { name: 'Changed “Web app”' }).click();
+  const after = page.locator('iframe[title$="after the changes"]');
+  await expect(after.contentFrame().getByText('Fresh bread')).toBeVisible({
+    timeout: 20000,
+  });
+  await page
+    .getByRole('radiogroup', { name: 'Version' })
+    .getByText('Before')
+    .click();
+  const before = page.locator('iframe[title$="before the changes"]');
+  await expect(before).toHaveAttribute('aria-busy', 'false', {
+    timeout: 20000,
+  });
+  await expect(before.contentFrame().getByText('Fresh bread')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Back to Activity' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Changed “Web app”' }),
+  ).toBeVisible();
+});

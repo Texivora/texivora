@@ -6,6 +6,8 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { Effect, Layer } from 'effect';
 import type { z } from 'zod';
 import { Config } from '../src/config/config';
+import { Activity } from '../src/services/activity';
+import { ActivityEntries } from '../src/services/activity-entries';
 import { Actor } from '../src/services/actor';
 import { AppDrafts } from '../src/services/app-drafts';
 import { AppEdits } from '../src/services/app-edits';
@@ -30,7 +32,6 @@ import { DrawnSites } from '../src/services/drawn-sites';
 import { ElementLimits } from '../src/services/element-limits';
 import { Execution } from '../src/services/execution';
 import { Fonts } from '../src/services/fonts';
-import { History } from '../src/services/history';
 import { Hostnames } from '../src/services/hostnames';
 import { IconPacks } from '../src/services/icon-packs';
 import { Icons } from '../src/services/icons';
@@ -116,7 +117,7 @@ function servicesFor(
     Domains.layer,
     Redirects.layer,
     DomainUpkeep.layer,
-    History.layer,
+    ActivityEntries.layer.pipe(Layer.provideMerge(Activity.layer)),
     Assets.layer,
     Plugins.layer,
     IconPacks.layer,
@@ -446,9 +447,18 @@ export function commitMutation<
   );
 }
 
-export function createHistory(db: DatabaseClient, actorId: string) {
+export function createActivity(db: DatabaseClient, actorId: string) {
   return promised(
-    History.use(Effect.succeed),
+    Activity.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
+}
+
+export function createActivityEntries(db: DatabaseClient, actorId: string) {
+  return promised(
+    ActivityEntries.use(Effect.succeed),
     db,
     { id: actorId },
     crypto.randomUUID(),

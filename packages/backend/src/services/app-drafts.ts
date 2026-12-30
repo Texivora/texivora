@@ -1023,7 +1023,7 @@ const makeAppDrafts = Effect.gen(function* () {
       /** What plugins do once the app is there, with what they are given. */
       actions: yield* draftActions.describe(
         projectId,
-        { app, images: draft.images },
+        [...draft.images, app],
         yield* draftActions.read(projectId, draftId),
       ),
       /** How many it has, which wait until no page is left out. */

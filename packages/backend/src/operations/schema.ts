@@ -96,7 +96,7 @@ export const operations = [
     'install',
     'delete',
   ),
-  ...registerOperations('project_history', 'list'),
+  ...registerOperations('project_activity', 'list', 'open', 'draw'),
   ...registerOperations('project_variables', 'read', 'save'),
   ...registerOperations('project_components', 'read', 'save'),
   ...registerOperations('collections', 'list', 'activity', 'update_sites'),

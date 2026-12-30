@@ -42,7 +42,7 @@ const maximumActions = 20;
 /** The longest input that a draft keeps, as JSON. */
 const maximumInput = 100_000;
 
-const actionChange = z.strictObject({
+export const draftedAction = z.strictObject({
   /** What the action is called, as the plugin says it. */
   name: z.string(),
   pluginId: z.string(),
@@ -54,7 +54,7 @@ const actionChange = z.strictObject({
 
 type Kind = 'query' | 'action';
 type Offered = NonNullable<IncludedServer['plugin']['actions']>[string];
-export type DraftedAction = z.infer<typeof actionChange> & {
+export type DraftedAction = z.infer<typeof draftedAction> & {
   id: string;
   revision: number;
   /** How often the plugin has changed something in the project by now. */
@@ -300,7 +300,7 @@ const makeDraftActions = Effect.gen(function* () {
 
         const id = crypto.randomUUID();
         const writesOf = yield* countWrites(projectId);
-        const document: z.infer<typeof actionChange> = {
+        const document: z.infer<typeof draftedAction> = {
           name: offered.label,
           pluginId,
           action,
@@ -333,7 +333,7 @@ const makeDraftActions = Effect.gen(function* () {
     const writesOf = yield* countWrites(projectId);
 
     return yield* Effect.forEach(rows, ({ id, revision, document }) =>
-      parseInput(actionChange, JSON.parse(document)).pipe(
+      parseInput(draftedAction, JSON.parse(document)).pipe(
         Effect.map(
           (change): DraftedAction => ({
             ...change,
@@ -349,7 +349,8 @@ const makeDraftActions = Effect.gen(function* () {
   /** What each action would do, in words, for the person who decides. */
   const describe = Effect.fnUntraced(function* (
     projectId: string,
-    draft: Pick<Draft, 'app' | 'images'>,
+    /** What only the draft has that a value can stand for. */
+    own: readonly { id: string; name: string }[],
     actions: readonly DraftedAction[],
   ) {
     if (actions.length === 0) {
@@ -377,9 +378,7 @@ const makeDraftActions = Effect.gen(function* () {
     );
     // An app can have the ID of its project, but no image has that of an app.
     const names = new Map(
-      [...saved, ...draft.images, ...apps, draft.app].map(
-        ({ id, name }) => [id, name] as const,
-      ),
+      [...saved, ...apps, ...own].map(({ id, name }) => [id, name] as const),
     );
 
     return actions.map((drafted) => {

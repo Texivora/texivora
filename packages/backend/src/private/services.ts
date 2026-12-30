@@ -4,6 +4,8 @@ import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
 import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
+import { Activity } from '../services/activity';
+import { ActivityEntries } from '../services/activity-entries';
 import { AgentSaves } from '../services/agent-saves';
 import { Agents } from '../services/agents';
 import { AppDrafts } from '../services/app-drafts';
@@ -30,7 +32,6 @@ import { DrawnSites } from '../services/drawn-sites';
 import { ElementLimits } from '../services/element-limits';
 import { Execution } from '../services/execution';
 import { Fonts } from '../services/fonts';
-import { History } from '../services/history';
 import { Hostnames } from '../services/hostnames';
 import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
@@ -101,7 +102,7 @@ export function createServices(
     Redirects.layer,
     DomainUpkeep.layer,
     Drafts.layer,
-    History.layer,
+    ActivityEntries.layer.pipe(Layer.provideMerge(Activity.layer)),
     Screenshots.layer,
     Assets.layer,
     OpenPacks.layer(environment.ICON_PACKS),
