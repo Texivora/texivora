@@ -630,9 +630,10 @@ export const currentPageDocument = z
       }
     }
 
-    if (
-      new TextEncoder().encode(JSON.stringify(document)).byteLength > 131072
-    ) {
+    // Settings have a limit of their own, so they take no room from the design.
+    const { settings: _, ...design } = document;
+
+    if (new TextEncoder().encode(JSON.stringify(design)).byteLength > 131072) {
       context.addIssue({
         code: 'custom',
         message: 'Keep this page under 128 KiB.',

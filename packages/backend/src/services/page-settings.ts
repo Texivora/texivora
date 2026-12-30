@@ -47,9 +47,18 @@ export function withSettings(
  * Those of a plugin that is not there can only stay as they are.
  */
 export const checkedSettings = Effect.fnUntraced(function* (
-  { settings = {}, ...document }: PageDocument,
+  { settings: given = {}, ...document }: PageDocument,
   previous?: PageDocument,
 ) {
+  const settings = {
+    // Who saves the page may not know that it has these.
+    ...Object.fromEntries(
+      Object.entries(previous?.settings ?? {}).filter(
+        ([name]) => !settable.has(name),
+      ),
+    ),
+    ...given,
+  };
   const kept = yield* Effect.forEach(
     Object.entries(settings),
     Effect.fnUntraced(function* ([name, values]) {
