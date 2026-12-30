@@ -5,6 +5,7 @@ import {
   createContext,
   type MouseEvent,
   type ReactNode,
+  type SyntheticEvent,
   useCallback,
   useContext,
   useEffect,
@@ -767,8 +768,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  /** Loads what such a link leads to while someone points at it. */
-  function preloadLink({ target }: MouseEvent) {
+  /** Loads what such a link leads to before someone follows it. */
+  function preloadLink({ target }: SyntheticEvent) {
     clearTimeout(preloading.current);
 
     if (target instanceof Element && target.closest('a[data-preload]')) {
@@ -848,6 +849,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         }}
         onAuxClick={openLink}
         onMouseOver={preloadLink}
+        onFocus={preloadLink}
+        onTouchStart={preloadLink}
       >
         {children}
       </div>

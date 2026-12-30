@@ -17,6 +17,7 @@ import { ThemeImportButton } from '../../-components/theme/import/button';
 import {
   ThemeLayout,
   ThemePreviews,
+  ThemeSections,
   ThemeTokens,
 } from '../../-components/theme/layout';
 import { PluginSections } from '../../-components/theme/plugin-sections';
@@ -105,18 +106,21 @@ function ThemeFields() {
         void form.handleSubmit();
       }}
     >
-      <ThemeTokens
-        // Nothing changes while a save is on its way, so it keeps every edit.
-        disabled={!canEdit || saving}
-      >
-        {canEdit && <ThemeProposalNotices projectId={projectId} />}
-        <SiteScheme form={form} />
-        <ColorTokens form={form} />
-        <NumberTokens form={form} kind='spacing' />
-        <NumberTokens form={form} kind='radii' />
-        <TextStyleTokens form={form} />
+      <ThemeSections>
+        <ThemeTokens
+          // Nothing changes while a save is on its way, so it keeps every edit.
+          disabled={!canEdit || saving}
+        >
+          {canEdit && <ThemeProposalNotices projectId={projectId} />}
+          <SiteScheme form={form} />
+          <ColorTokens form={form} />
+          <NumberTokens form={form} kind='spacing' />
+          <NumberTokens form={form} kind='radii' />
+          <TextStyleTokens form={form} />
+        </ThemeTokens>
+        {/* A plugin asks itself what someone can do there. */}
         <PluginSections projectId={projectId} />
-      </ThemeTokens>
+      </ThemeSections>
       <form.Subscribe selector={(state) => state.values}>
         {(theme) => (
           <ThemePreviews aria-label='Theme preview'>

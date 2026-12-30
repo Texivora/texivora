@@ -1,4 +1,4 @@
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -30,6 +30,7 @@ export function PageRow({
 }) {
   const { pageId } = useParams({ strict: false });
   const { component } = useSearch({ strict: false });
+  const router = useRouter();
   const href = `/projects/${projectId}/apps/${partId}/pages/${page.id}`;
 
   return (
@@ -39,7 +40,14 @@ export function PageRow({
           <SidebarItem
             label={page.name}
             icon='file'
-            href={href}
+            // With the canvas view that is chosen now.
+            href={
+              router.buildLocation({
+                to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                params: { projectId, partId, pageId: page.id },
+                search: {},
+              }).href
+            }
             isActive={page.id === pageId}
           />
           <PageMarks pageId={page.id} />

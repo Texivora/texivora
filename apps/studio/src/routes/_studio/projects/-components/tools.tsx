@@ -90,11 +90,13 @@ export function ProjectTools({
                     location={pathname}
                     search={query.trim()}
                   />
-                  <AppResources
-                    project={project}
-                    app={part}
-                    preview={preview}
-                  />
+                  {canEditPages && (
+                    <AppResources
+                      project={project}
+                      app={part}
+                      preview={preview}
+                    />
+                  )}
                 </>
               )}
             </PartTree>

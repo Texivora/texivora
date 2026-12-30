@@ -3,6 +3,7 @@ import {
   getRouteApi,
   useNavigate,
   useParams,
+  useRouter,
   useSearch,
 } from '@tanstack/react-router';
 import {
@@ -29,6 +30,7 @@ export function ComponentNavigation({ appId }: { appId: string }) {
   const query = useExplorerSearch();
   const save = useSaveComponents();
   const navigate = useNavigate();
+  const router = useRouter();
   const partId = appId;
   const search = useSearch({ strict: false });
   const { document, loaded } = useComponents();
@@ -103,7 +105,11 @@ export function ComponentNavigation({ appId }: { appId: string }) {
                 icon='component'
                 {...(page
                   ? {
-                      href: `/projects/${projectId}/apps/${appId}/pages/${page}?component=${component.id}`,
+                      href: router.buildLocation({
+                        to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                        params: { projectId, partId: appId, pageId: page },
+                        search: { component: component.id },
+                      }).href,
                     }
                   : { isDisabled: true })}
                 isActive={search.component === component.id}

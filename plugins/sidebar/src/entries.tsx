@@ -33,13 +33,32 @@ function Draggable({
   isFixed: boolean;
   children: ReactNode;
 }) {
-  const { setNodeRef, listeners, transform, transition, isDragging } =
-    useSortable({ id, disabled: isFixed });
+  const {
+    setNodeRef,
+    listeners,
+    attributes,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled: isFixed });
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the link inside is what someone uses.
     <div
       ref={setNodeRef}
       {...listeners}
+      // What someone moves is a link that another plugin draws, so a screen
+      // reader hears there how to do it.
+      onFocus={({ target }) => {
+        if (isFixed) {
+          target.removeAttribute('aria-describedby');
+        } else {
+          target.setAttribute(
+            'aria-describedby',
+            attributes['aria-describedby'],
+          );
+        }
+      }}
       // A browser drags the address of a link otherwise.
       onDragStart={(event) => event.preventDefault()}
       style={{
@@ -97,8 +116,7 @@ export function Entries<Listed extends Entry>({
   }
 
   const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      `Moving ${nameOf(active.id)}. Use the arrow keys, and the space bar to put it down.`,
+    onDragStart: ({ active }) => `Moving ${nameOf(active.id)}.`,
     onDragOver: ({ active, over }) =>
       over
         ? `${nameOf(active.id)} is at place ${ids.indexOf(String(over.id)) + 1} of ${ids.length}.`
@@ -119,7 +137,13 @@ export function Entries<Listed extends Entry>({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[onlyUpAndDown]}
-      accessibility={{ announcements }}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: {
+          draggable:
+            'Press the space bar to move it. Then use the arrow keys, and the space bar to put it down or Escape to leave it where it was.',
+        },
+      }}
       onDragEnd={({ active, over }) => {
         if (over && over.id !== active.id) {
           arrange(

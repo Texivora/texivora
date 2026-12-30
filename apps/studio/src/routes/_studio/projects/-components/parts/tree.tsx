@@ -42,6 +42,7 @@ export function PartTree({
   open: boolean;
   /** Whether parts can be renamed and archived from here. */
   manage: boolean;
+  /** What is in an app. */
   children?: (part: Project['parts'][number]) => ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
@@ -108,7 +109,7 @@ export function PartTree({
                   )
                 }
               >
-                {open && isAppPart(part.kind) && children?.(part)}
+                {isAppPart(part.kind) && children?.(part)}
                 {part.kind === 'backend' && (
                   <BackendNavigation partId={part.id} />
                 )}

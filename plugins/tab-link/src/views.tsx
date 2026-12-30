@@ -45,12 +45,19 @@ function Link({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem
-          className='cursor-pointer'
-          onSelect={() => void action('open', { projectId, screen: opens })}
-        >
-          <SquareArrowOutUpRight />
-          Open in new tab
+        <ContextMenuItem asChild className='cursor-pointer'>
+          {/* A link, so that the menu of a browser can copy it. */}
+          <a
+            href={href}
+            onClick={(event) => {
+              // The menu stays open when the click itself is prevented.
+              event.nativeEvent.preventDefault();
+              void action('open', { projectId, screen: opens });
+            }}
+          >
+            <SquareArrowOutUpRight />
+            Open in new tab
+          </a>
         </ContextMenuItem>
         {more.map(({ id, plugin, value }) => (
           <PluginView

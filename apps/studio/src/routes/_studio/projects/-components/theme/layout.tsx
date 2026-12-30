@@ -15,16 +15,21 @@ export function ThemeLayout({ className, ...props }: ComponentProps<'form'>) {
   );
 }
 
-export function ThemeTokens({
-  className,
-  ...props
-}: ComponentProps<'fieldset'>) {
+/** The tokens, and what plugins put below them. */
+export function ThemeSections({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <fieldset
+    <div
       className={cn('min-w-0 space-y-6 p-4 @3xl/pane:overflow-auto', className)}
       {...props}
     />
   );
+}
+
+export function ThemeTokens({
+  className,
+  ...props
+}: ComponentProps<'fieldset'>) {
+  return <fieldset className={cn('min-w-0 space-y-6', className)} {...props} />;
 }
 
 export function ThemePreviews({

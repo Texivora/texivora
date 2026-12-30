@@ -62,7 +62,13 @@ export const projectScreens = definePlugin({
         item: sidebarItem.with({ label: 'Plugins', icon: 'puzzle' }),
       }),
     }),
-    sidebar.app.add({ key: 'releases', label: 'Releases', view: own.releases }),
+    sidebar.app.add({
+      key: 'releases',
+      label: 'Releases',
+      // They are beside it, and it is called that for who can't publish.
+      keywords: ['Domains', 'Redirects'],
+      view: own.releases,
+    }),
     tabLink.menu.add({
       key: 'themeSplit',
       screens: ['theme'],

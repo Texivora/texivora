@@ -37,7 +37,12 @@ export const sidebar = definePlugin({
     },
     app: {
       label: 'In each app',
-      accepts: z.strictObject({ label, view: view(appProps) }),
+      accepts: z.strictObject({
+        label,
+        /** Other words that a search finds it by. */
+        keywords: z.array(label).optional(),
+        view: view(appProps),
+      }),
     },
   },
 });
