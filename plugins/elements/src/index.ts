@@ -1,12 +1,11 @@
+import { definePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
 import { Badge, Callout } from '@texivora/page-ui-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 
 /** What Texivora has for pages, besides what people draw themselves. */
 export const elements = definePlugin({
   type: 'feature',
   name: 'Elements',
-  author: 'Texivora',
   uses: { editor, badge: Badge, callout: Callout },
   contributes: ({ editor, badge, callout }) => [
     editor.elements.add({

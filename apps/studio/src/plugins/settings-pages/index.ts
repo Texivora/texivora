@@ -1,12 +1,11 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { studio } from '@texivora/studio-plugin';
 
 /** The pages of the settings that Studio still draws. */
 export const settingsPages = definePlugin({
   type: 'feature',
   name: 'Settings pages',
-  author: 'Texivora',
   uses: { studio, ...actionRowUi },
   components: {
     agents: {},

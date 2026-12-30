@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { backendProps, sidebar } from '@texivora/sidebar-plugin';
 import {
   SidebarGroup,
@@ -20,7 +20,6 @@ const place = { projectId: z.string() };
 export const dataScreen = definePlugin({
   type: 'feature',
   name: 'Data',
-  author: 'Texivora',
   uses: {
     sidebar,
     tabs,

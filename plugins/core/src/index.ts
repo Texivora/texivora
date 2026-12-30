@@ -1,4 +1,5 @@
-import { answeredBy, definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { answeredBy, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Such as `workspace.publishSite`, or `notes.create` for one of a plugin. */
@@ -138,7 +139,6 @@ export const refreshInput = z.strictObject({
 export const core = definePlugin({
   type: 'feature',
   name: 'Core',
-  author: 'Texivora',
   components: {
     /** The page that someone is on, for a layout to put somewhere. */
     page: {},

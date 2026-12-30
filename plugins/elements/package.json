@@ -12,9 +12,9 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@texivora/define-plugin": "workspace:*",
     "@texivora/editor-plugin": "workspace:*",
-    "@texivora/page-ui-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.23.0"
+    "@texivora/page-ui-plugin": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

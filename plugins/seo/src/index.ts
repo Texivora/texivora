@@ -1,7 +1,7 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, describedSite, siteHead } from '@texivora/core-plugin';
+import { definePlugin } from '@texivora/define-plugin';
 import { editor, pageSettingsProps } from '@texivora/editor-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { siteScreenProps, workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
@@ -47,7 +47,6 @@ const site = z.strictObject({
 export const seo = definePlugin({
   type: 'feature',
   name: 'SEO',
-  author: 'Texivora',
   about: {
     description:
       'Gives a site and its pages their own title and share image, and decides if search engines can list them.',

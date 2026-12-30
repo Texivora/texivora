@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -19,7 +19,6 @@ const site = {
 export const projectScreens = definePlugin({
   type: 'feature',
   name: 'Project screens',
-  author: 'Texivora',
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs, workspace },
   components: {
     releases: { props: site },

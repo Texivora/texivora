@@ -7,8 +7,8 @@ import {
   projectAccess,
   roleId,
 } from '@texivora/core-plugin';
+import { definePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 import { workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
 
@@ -64,7 +64,6 @@ const roleProps = { ...workspaceProps, role: roleId };
 export const permissions = definePlugin({
   type: 'feature',
   name: 'Permissions',
-  author: 'Texivora',
   about: {
     description:
       'Gives people roles, and lets the owner of a workspace make more of them, lock elements and hide pages and elements.',

@@ -1,6 +1,6 @@
 import { Card } from '@texivora/card-ui-plugin';
+import { definePlugin } from '@texivora/define-plugin';
 import { home } from '@texivora/home-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 import { search } from '@texivora/search-plugin';
 import { studio } from '@texivora/studio-plugin';
 
@@ -8,7 +8,6 @@ import { studio } from '@texivora/studio-plugin';
 export const workspaces = definePlugin({
   type: 'feature',
   name: 'Workspaces',
-  author: 'Texivora',
   uses: { home, studio, search, card: Card },
   contributes: ({ home, studio, search, card }) => [
     home.cards.add({

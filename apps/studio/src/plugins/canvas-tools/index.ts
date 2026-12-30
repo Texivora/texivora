@@ -1,5 +1,5 @@
+import { definePlugin } from '@texivora/define-plugin';
 import { canvasToolProps, editor } from '@texivora/editor-plugin';
-import { definePlugin } from '@texivora/plugin-sdk';
 
 const tool = { props: canvasToolProps };
 
@@ -10,7 +10,6 @@ const tool = { props: canvasToolProps };
 export const canvasTools = definePlugin({
   type: 'feature',
   name: 'Canvas tools',
-  author: 'Texivora',
   uses: { editor },
   components: {
     select: tool,

@@ -1,5 +1,6 @@
 import { pageValues } from '@texivora/core-plugin';
-import { definePlugin, settingChangeSchema, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { settingChangeSchema, view } from '@texivora/plugin-sdk';
 import { projectImages } from '@texivora/workspace-plugin';
 import { z } from 'zod';
 
@@ -91,7 +92,6 @@ export type ElementPlace = z.infer<typeof pageElement>;
 export const editor = definePlugin({
   type: 'feature',
   name: 'Editor',
-  author: 'Texivora',
   actions: {
     editPages: { label: 'Change pages' },
     // Components are opened from a page, which shows them in use.

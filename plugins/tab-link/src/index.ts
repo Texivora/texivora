@@ -1,4 +1,5 @@
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import { openInput, tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
 
@@ -18,7 +19,6 @@ const linkProps = {
 export const tabLink = definePlugin({
   type: 'feature',
   name: 'Tab link',
-  author: 'Texivora',
   uses: { tabs },
   components: { link: { props: linkProps } },
   placeholders: {

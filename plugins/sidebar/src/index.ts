@@ -1,4 +1,5 @@
-import { definePlugin, view } from '@texivora/plugin-sdk';
+import { definePlugin } from '@texivora/define-plugin';
+import { view } from '@texivora/plugin-sdk';
 import * as sidebarUi from '@texivora/sidebar-ui-plugin';
 import { z } from 'zod';
 
@@ -37,7 +38,6 @@ const label = z.string().trim().min(1).max(30);
 export const sidebar = definePlugin({
   type: 'feature',
   name: 'Sidebar',
-  author: 'Texivora',
   uses: { ...sidebarUi },
   components: {
     /** A button for the header, with a menu of everything besides the groups. */
