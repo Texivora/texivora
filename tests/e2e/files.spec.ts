@@ -45,12 +45,10 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
 
   // The address has which version is open.
   await page.getByRole('button', { name: 'Versions' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('listitem')
-    .last()
-    .getByRole('button')
-    .click();
+  const versions = page.getByRole('dialog').getByRole('listitem');
+  // The second one is there once it is saved.
+  await expect(versions).toHaveCount(2);
+  await versions.last().getByRole('button').click();
   await expect(text).toHaveValue('First');
   await page.reload();
   await expect(text).toHaveValue('First');
