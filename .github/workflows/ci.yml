@@ -208,7 +208,8 @@ jobs:
     needs: [passed, release]
     if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.release.outputs.deploy != '' && needs.release.outputs.deploy != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Making the image of the LaTeX Worker takes most of it.
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:

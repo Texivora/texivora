@@ -48,6 +48,7 @@ const workspace = [
     name: '@texivora/sites',
     dependencies: ['@texivora/database'],
   },
+  { directory: 'apps/latex', name: '@texivora/latex', dependencies: [] },
   {
     directory: 'packages/database',
     name: '@texivora/database',
@@ -101,11 +102,18 @@ const cases = [
     ['studio'],
     ['sites'],
   ],
+  [
+    'LaTeX worker, which has no browser tests',
+    ['apps/latex/image/Dockerfile'],
+    ['@texivora/latex'],
+    [],
+    ['latex'],
+  ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
   ['workflow', ['.github/workflows/ci.yml'], all, ['studio', 'website'], []],
   ['unrelated workflow', ['.github/workflows/pullfrog.yml'], [], [], []],
   [
-    'lockfile',
+    'lockfile, which the LaTeX worker does not use',
     ['pnpm-lock.yaml'],
     all,
     ['studio', 'website'],
@@ -116,7 +124,7 @@ const cases = [
     undefined,
     all,
     ['studio', 'website'],
-    ['studio', 'sites', 'website'],
+    ['latex', 'studio', 'sites', 'website'],
   ],
 ];
 
@@ -459,7 +467,7 @@ test('checks are chosen and deploys announced without installed packages', () =>
 });
 
 test('Worker configs are read as TypeScript reads them', () => {
-  for (const app of ['studio', 'sites', 'website']) {
+  for (const app of ['studio', 'latex', 'sites', 'website']) {
     const text = readFileSync(
       new URL(`../apps/${app}/wrangler.jsonc`, import.meta.url),
       'utf8',

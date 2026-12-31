@@ -94,10 +94,10 @@ test('nothing is released on top of a commit that was not tested', () =>
     );
   }));
 
-test('Studio is deployed first, and an app that fails is not recorded', async () => {
+test('what Studio needs is deployed first, and an app that fails is not recorded', async () => {
   const calls = [];
   const isDeployed = await deployApps(
-    ['studio', 'sites', 'website'],
+    ['studio', 'latex', 'sites', 'website'],
     async (_, args) => {
       calls.push(args.join(' '));
 
@@ -106,7 +106,8 @@ test('Studio is deployed first, and an app that fails is not recorded', async ()
   );
 
   assert.equal(isDeployed, false);
-  assert.deepEqual(calls.slice(0, 4), [
+  assert.deepEqual(calls.slice(3, 8), [
+    'push --force origin refs/tags/deployed/latex',
     'scripts/deploy.mjs studio',
     'scripts/smoke.mjs studio',
     'tag --force deployed/studio',

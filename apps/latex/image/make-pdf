@@ -1,0 +1,54 @@
+#!/bin/sh
+# Reads LaTeX and writes the PDF of it, or what LaTeX said when it can't.
+#   make-pdf <pdflatex|xelatex|lualatex> < document.tex > document.pdf
+# It ends with 1 when the document has a mistake, and with 124 when it takes too
+# long.
+case "$1" in
+  pdflatex) engine=-pdf ;;
+  xelatex) engine=-pdfxe ;;
+  lualatex) engine=-pdflua ;;
+  *) exit 2 ;;
+esac
+
+# Nobody has checked the document. It runs no programs, and only reads and
+# writes files in its own directory. TeX reads these settings.
+export HOME=/home/latex shell_escape=f openin_any=p openout_any=p
+
+# LuaTeX finds its fonts with a list that is elsewhere. Lua can read all that
+# this user can, so there has to be nothing to find.
+if [ "$1" = lualatex ]; then
+  unset openin_any
+fi
+
+# Keeps each message on one line of the log.
+export max_print_line=1000
+# In blocks of 512 bytes, so 50 MB.
+ulimit -f 102400
+umask 077
+
+directory=$(mktemp -d) || exit 3
+trap 'rm -rf "$directory"' EXIT
+cd "$directory" || exit 3
+cat > document.tex
+
+timeout --kill-after=5 90 latexmk -norc "$engine" -no-shell-escape \
+  -interaction=nonstopmode -halt-on-error -file-line-error document.tex \
+  > latexmk.txt 2>&1 < /dev/null
+status=$?
+
+if [ "$status" -eq 0 ] && [ -s document.pdf ]; then
+  cat document.pdf
+  exit 0
+fi
+
+# Without a log, it was latexmk that failed.
+if [ -s document.log ]; then
+  tail -c 20000 document.log >&2
+else
+  tail -c 20000 latexmk.txt >&2
+fi
+
+case "$status" in
+  124 | 137) exit 124 ;;
+  *) exit 1 ;;
+esac

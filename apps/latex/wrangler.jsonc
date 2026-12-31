@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "texivora-latex",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  // Only Studio reaches it, through a service binding. It has no address.
+  "workers_dev": false,
+  "preview_urls": false,
+  "containers": [
+    {
+      "name": "texivora-latex",
+      "class_name": "LatexContainer",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./image/Dockerfile" } }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "CONTAINER", "class_name": "LatexContainer" }]
+  },
+  "exports": {
+    "LatexContainer": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false
+    },
+    "traces": { "enabled": false }
+  }
+}
