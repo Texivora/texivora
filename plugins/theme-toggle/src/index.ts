@@ -1,12 +1,11 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
 import { theme } from '@texivora/theme-plugin';
 
 const light = { value: 'light', icon: './light.svg' } as const;
 const dark = { value: 'dark', icon: './dark.svg' } as const;
 
-export const themeToggle = definePlugin({
-  type: 'feature',
+export const themeToggle = defineFeaturePlugin({
   name: 'Theme toggle',
   about: {
     description:

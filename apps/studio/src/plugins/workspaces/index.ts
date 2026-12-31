@@ -1,13 +1,15 @@
 import { Card } from '@texivora/card-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { home } from '@texivora/home-plugin';
 import { search } from '@texivora/search-plugin';
 import { studio } from '@texivora/studio-plugin';
 
 /** Leads to workspaces, and to a new one. Studio still draws their screens. */
-export const workspaces = definePlugin({
-  type: 'feature',
+export const workspaces = defineFeaturePlugin({
   name: 'Workspaces',
+  about: {
+    description: 'The list of workspaces.',
+  },
   uses: { home, studio, search, card: Card },
   contributes: ({ home, studio, search, card }) => [
     home.cards.add({

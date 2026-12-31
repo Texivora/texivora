@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { view } from '@texivora/plugin-sdk';
 import * as sidebarUi from '@texivora/sidebar-ui-plugin';
 import { z } from 'zod';
@@ -35,9 +35,11 @@ const label = z.string().trim().min(1).max(30);
  * The sidebar of a project. It has the groups, a menu for the rest, and the
  * order in them, and knows nothing of what an entry does.
  */
-export const sidebar = definePlugin({
-  type: 'feature',
+export const sidebar = defineFeaturePlugin({
   name: 'Sidebar',
+  about: {
+    description: 'The menu with the parts of a project.',
+  },
   uses: { ...sidebarUi },
   components: {
     /** A button for the header, with a menu of everything besides the groups. */

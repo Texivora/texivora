@@ -1,5 +1,5 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor, inspectorSectionProps } from '@texivora/editor-plugin';
 
 const section = { props: inspectorSectionProps };
@@ -8,9 +8,11 @@ const section = { props: inspectorSectionProps };
  * What the inspector shows of an element and of a page. The sections still use
  * code of Studio, and get the element from it.
  */
-export const inspectorSections = definePlugin({
-  type: 'feature',
+export const inspectorSections = defineFeaturePlugin({
   name: 'Inspector sections',
+  about: {
+    description: 'The panels beside the canvas that change what is selected.',
+  },
   uses: { editor, ...actionRowUi },
   components: {
     alignment: section,

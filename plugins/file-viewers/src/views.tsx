@@ -1,16 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { OpenFileProps } from '@texivora/files-plugin';
 import { isPluginError } from '@texivora/plugin-sdk';
-import { defineViews } from '@texivora/plugin-sdk-react';
+import { defineViews, lazyView } from '@texivora/plugin-sdk-react';
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Textarea } from '@texivora/ui/components/textarea';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { fileViewers } from './index';
 
 // It is large and only works in a browser, so it loads once a PDF is there.
-const PdfPages = lazy(() => import('./pdf-pages'));
+const PdfPages = lazyView(() => import('./pdf-pages'));
 
 function Unreadable() {
   return (

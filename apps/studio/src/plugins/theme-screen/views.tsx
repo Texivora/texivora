@@ -1,9 +1,9 @@
-import { defineViews } from '@texivora/plugin-sdk-react';
+import { defineViews, lazyView } from '@texivora/plugin-sdk-react';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import { Download, Save, Shuffle, Upload } from 'lucide-react';
-import { type ComponentProps, lazy, use } from 'react';
+import { type ComponentProps, use } from 'react';
 import { useThemeProposals } from '../../routes/_studio/-utils/agent-drafts';
 import { ExplorerProjectContext } from '../../routes/_studio/projects/-components/explorer';
 import { SplitItem } from '../../routes/_studio/projects/-components/split/split-item';
@@ -62,7 +62,7 @@ function LoadingActions() {
 }
 
 export const views = defineViews(themeScreen, {
-  screen: lazy(() => import('./screen')),
+  screen: lazyView(() => import('./screen')),
   loading: ThemeSkeleton,
   loadingActions: LoadingActions,
   item: ThemeItem,

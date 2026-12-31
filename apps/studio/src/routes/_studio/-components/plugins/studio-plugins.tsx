@@ -39,6 +39,7 @@ import {
   runProjectPlugin,
   runWorkspacePlugin,
 } from '../../../../server/functions';
+import { handlePluginFailure } from '../../../-components/plugin-problem';
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { pluginFiles } from '../../-utils/plugin-files';
 import { draftKeys } from '../../-utils/studio-session';
@@ -151,6 +152,7 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
     <PluginHost
       plugins={usePluginsOn(studioPlugins)}
       run={run}
+      onFailure={handlePluginFailure}
       observer={pluginInspector?.observer}
     >
       {children}
@@ -212,6 +214,7 @@ function ServerPlugins({
     <PluginHost
       plugins={usePluginsOn(studioPlugins)}
       run={run}
+      onFailure={handlePluginFailure}
       files={files}
       allows={allows}
       observer={pluginInspector?.observer}

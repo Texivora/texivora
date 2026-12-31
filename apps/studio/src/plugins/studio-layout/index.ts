@@ -1,10 +1,12 @@
 import { core } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 
 /** What Studio looks like around its pages. */
-export const studioLayout = definePlugin({
-  type: 'feature',
+export const studioLayout = defineFeaturePlugin({
   name: 'Studio layout',
+  about: {
+    description: 'The menus, tabs and header around every page.',
+  },
   uses: { core },
   components: { layout: {} },
   contributes: ({ core }, own) => [

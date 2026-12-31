@@ -1,10 +1,9 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
 import { Badge, Callout } from '@texivora/page-ui-plugin';
 
 /** What Texivora has for pages, besides what people draw themselves. */
-export const elements = definePlugin({
-  type: 'feature',
+export const elements = defineFeaturePlugin({
   name: 'Elements',
   uses: { editor, badge: Badge, callout: Callout },
   contributes: ({ editor, badge, callout }) => [

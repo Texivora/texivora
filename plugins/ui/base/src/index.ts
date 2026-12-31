@@ -1,10 +1,9 @@
-import { definePlugin } from '@texivora/define-plugin/react';
+import { defineUiPlugin } from '@texivora/define-plugin/react';
 import { doneBy, match, when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Things below or beside each other. */
-export const Stack = definePlugin({
-  type: 'ui',
+export const Stack = defineUiPlugin({
   name: 'Stack',
   props: {
     /** Below each other, unless it says otherwise. */
@@ -32,8 +31,7 @@ export const Stack = definePlugin({
 });
 
 /** An area to put things on. */
-export const Surface = definePlugin({
-  type: 'ui',
+export const Surface = defineUiPlugin({
   name: 'Surface',
   props: { look: z.enum(['plain', 'outlined']).optional() },
   children: true,
@@ -56,8 +54,7 @@ const headingCss =
   'min-width: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600;';
 
 /** What a section is called. */
-export const Heading = definePlugin({
-  type: 'ui',
+export const Heading = defineUiPlugin({
   name: 'Heading',
   props: { content: z.string(), level: z.enum(['2', '3']) },
   render: ({ html, props }) =>
@@ -68,8 +65,7 @@ export const Heading = definePlugin({
 });
 
 /** A line or more of text. */
-export const Text = definePlugin({
-  type: 'ui',
+export const Text = defineUiPlugin({
   name: 'Text',
   props: {
     content: z.string(),
@@ -127,8 +123,7 @@ export type IconName = z.infer<typeof iconName>;
  * An icon beside a text that says the same, so it is not read out. It is as
  * large as the text of a screen, unless its CSS says otherwise.
  */
-export const Icon = definePlugin({
-  type: 'ui',
+export const Icon = defineUiPlugin({
   name: 'Icon',
   props: { name: iconName },
   parts: ['root'],
@@ -159,8 +154,7 @@ const rowCss = `
  * A line that leads somewhere, or does something. What goes inside it comes
  * after the label.
  */
-export const Row = definePlugin({
-  type: 'ui',
+export const Row = defineUiPlugin({
   name: 'Row',
   uses: { icon: Icon },
   props: {

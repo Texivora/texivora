@@ -1,6 +1,6 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, font } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { theme } from '@texivora/theme-plugin';
 import { z } from 'zod';
@@ -68,8 +68,7 @@ export const uploadedFile = z.strictObject({
 export type UploadedFile = z.infer<typeof uploadedFile>;
 
 /** Fonts for the text of a project, from an open catalog or its own files. */
-export const fonts = definePlugin({
-  type: 'feature',
+export const fonts = defineFeaturePlugin({
   name: 'Fonts',
   about: {
     description:

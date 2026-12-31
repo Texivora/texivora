@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { answeredBy, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -136,8 +136,7 @@ export const refreshInput = z.strictObject({
 });
 
 /** What every app has, for the plugins that decide how it works. */
-export const core = definePlugin({
-  type: 'feature',
+export const core = defineFeaturePlugin({
   name: 'Core',
   components: {
     /** The page that someone is on, for a layout to put somewhere. */

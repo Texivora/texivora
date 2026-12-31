@@ -8,13 +8,13 @@ import {
   isSamePlugin,
   resolveCapability,
 } from '@texivora/plugin-sdk';
-import type {
-  AskedCapability,
-  DefinedViews,
-  HostedPlugin,
+import {
+  type AskedCapability,
+  type DefinedViews,
+  type HostedPlugin,
+  lazyView,
 } from '@texivora/plugin-sdk-react';
 import { views as sidebarViews } from '@texivora/sidebar-ui-plugin/views';
-import { type ComponentProps, createElement, use } from 'react';
 
 const features = featuresIn(
   import.meta.glob<Record<string, unknown>>(
@@ -29,30 +29,13 @@ const views = import.meta.glob<DefinedViews>(
 
 /** Draws a plugin at once if its views were loaded before, unlike `lazy`. */
 export function drawnWith(load: () => Promise<DefinedViews>) {
-  let loading: Promise<DefinedViews> | undefined;
-  let loaded: DefinedViews | undefined;
-
-  function loadOnce() {
-    loading ??= load().then((views) => {
-      loaded = views;
-
-      return views;
-    });
-
-    return loading;
-  }
-
-  function PluginViews(props: ComponentProps<DefinedViews['View']>) {
-    return createElement((loaded ?? use(loadOnce())).View, props);
-  }
-
-  return { View: PluginViews, loadOnce };
+  return lazyView(async () => ({ default: (await load()).View }));
 }
 
 const drawnFeatures = features.map(({ plugin, path }) => {
   const load = views[path.replace(/index\.ts$/, 'views.tsx')];
 
-  return { plugin, ...(load && drawnWith(load)) };
+  return { plugin, ...(load && { View: drawnWith(load) }) };
 });
 
 /**
@@ -61,10 +44,9 @@ const drawnFeatures = features.map(({ plugin, path }) => {
  * one changes nothing here. The views load when one is first drawn, or before
  * that with `loadViews`.
  */
-export const includedFeatures = drawnFeatures.map(({ plugin, View }) => ({
-  plugin,
-  ...(View && { View }),
-})) satisfies readonly HostedPlugin[];
+export const includedFeatures: readonly (HostedPlugin & {
+  plugin: FeaturePlugin;
+})[] = drawnFeatures;
 
 /** All that Studio can draw: those features, and the UI plugins with code. */
 export const hostedPlugins: readonly HostedPlugin[] = [
@@ -80,7 +62,7 @@ export const hostedPlugins: readonly HostedPlugin[] = [
 export async function loadViews(plugin: FeaturePlugin) {
   await drawnFeatures
     .find((feature) => isSamePlugin(feature.plugin, plugin))
-    ?.loadOnce?.()
+    ?.View?.preload()
     .catch(() => undefined);
 }
 

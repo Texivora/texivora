@@ -1,5 +1,5 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -34,8 +34,7 @@ export function screenAddress({
  * The tabs of Studio, and the screens of a project that they can show. A
  * screen needs nothing in the sidebar for that.
  */
-export const tabs = definePlugin({
-  type: 'feature',
+export const tabs = defineFeaturePlugin({
   name: 'Tabs',
   actions: {
     /** In a tab of its own, or in the one that already shows it. */

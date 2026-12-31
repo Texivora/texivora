@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@texivora/define-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.25.0",
-    "@texivora/plugin-sdk-react": "0.13.0",
+    "@texivora/plugin-sdk": "0.26.0",
+    "@texivora/plugin-sdk-react": "0.14.0",
     "lucide-react": "^1.84.0",
     "zod": "^4.6.7"
   },

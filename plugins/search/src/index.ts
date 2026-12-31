@@ -1,11 +1,13 @@
 import { Row } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { home } from '@texivora/home-plugin';
 
 /** Finds projects, workspaces and what someone can do. */
-export const search = definePlugin({
-  type: 'feature',
+export const search = defineFeaturePlugin({
   name: 'Search',
+  about: {
+    description: 'The search on the home screen.',
+  },
   uses: { home, row: Row },
   actions: { open: { label: 'Search Studio', browser: true } },
   contributes: ({ home, row }, own) => [

@@ -5,6 +5,7 @@ import {
   useLocation,
   useRouter,
 } from '@tanstack/react-router';
+import { isPluginError } from '@texivora/plugin-sdk';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -15,6 +16,10 @@ import {
 } from '@texivora/ui/components/empty';
 import type { ReactNode } from 'react';
 import { NotFound } from '../../../-components/not-found';
+import {
+  problemOf,
+  TechnicalDetails,
+} from '../../../-components/plugin-problem';
 
 function PageError({ error, reset }: { error: unknown; reset: () => void }) {
   const router = useRouter();
@@ -28,10 +33,12 @@ function PageError({ error, reset }: { error: unknown; reset: () => void }) {
       <EmptyHeader>
         <EmptyTitle>This page could not be shown</EmptyTitle>
         <EmptyDescription>
-          Try again. If that does not help, a plugin can be the cause, which you
-          can turn off.
+          {isPluginError(error)
+            ? `A part of ${error.plugin} failed on it.`
+            : 'Try again. If that does not help, a plugin can be the cause.'}
         </EmptyDescription>
       </EmptyHeader>
+      {isPluginError(error) && <TechnicalDetails message={problemOf(error)} />}
       <EmptyContent className='flex-row justify-center'>
         <Button
           onClick={() => {
@@ -43,7 +50,7 @@ function PageError({ error, reset }: { error: unknown; reset: () => void }) {
           Try again
         </Button>
         <Button asChild variant='outline'>
-          <Link to='/recovery'>Choose plugins</Link>
+          <Link to='/recovery'>Find the cause</Link>
         </Button>
       </EmptyContent>
     </Empty>

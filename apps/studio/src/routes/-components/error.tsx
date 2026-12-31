@@ -24,7 +24,7 @@ export function RootError() {
             <a href='/'>Return to Studio</a>
           </Button>
           <Button asChild variant='outline'>
-            <a href='/recovery'>Choose plugins</a>
+            <a href='/recovery'>Find the cause</a>
           </Button>
         </CardContent>
       </Card>

@@ -1,5 +1,5 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { view } from '@texivora/plugin-sdk';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
@@ -52,8 +52,7 @@ export type SiteScreenProps = z.infer<z.ZodObject<typeof siteScreenProps>>;
  * that a person can or can't do. The core runs them itself until the screens
  * for them are plugins too.
  */
-export const workspace = definePlugin({
-  type: 'feature',
+export const workspace = defineFeaturePlugin({
   name: 'Workspace',
   queries: {
     viewProject: {

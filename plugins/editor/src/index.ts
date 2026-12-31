@@ -1,5 +1,5 @@
 import { pageValues } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { settingChangeSchema, view } from '@texivora/plugin-sdk';
 import { projectImages } from '@texivora/workspace-plugin';
 import { z } from 'zod';
@@ -89,8 +89,7 @@ const pageElement = z.strictObject({
 export type ElementPlace = z.infer<typeof pageElement>;
 
 /** Where people build pages, for other plugins to add to. */
-export const editor = definePlugin({
-  type: 'feature',
+export const editor = defineFeaturePlugin({
   name: 'Editor',
   actions: {
     editPages: { label: 'Change pages' },

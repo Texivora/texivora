@@ -118,6 +118,14 @@ export const coverage = {
     'packages/backend/src/screenshots/**',
     'packages/backend/src/services/screenshots.ts',
   ],
+  'recovery.spec.ts': [
+    'apps/studio/src/lib/plugins-off.ts',
+    'apps/studio/src/plugins/branding/**',
+    'apps/studio/src/routes/recovery.tsx',
+    'apps/studio/src/routes/-components/plugin-problem.tsx',
+    'apps/studio/src/routes/-components/recovery.tsx',
+    'apps/studio/src/routes/_studio/-components/shell/plain-layout.tsx',
+  ],
   'sidebar.spec.ts': [
     'plugins/sidebar/src/entries.tsx',
     'plugins/sidebar/src/kept.ts',

@@ -1,5 +1,5 @@
 import { Stack, Text } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin/react';
+import { defineUiPlugin } from '@texivora/define-plugin/react';
 import { when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -19,8 +19,7 @@ const beforeAction = '&:has(+ [data-row-action])';
  * each other have a line between them. A small one is for a narrow panel with
  * many of them.
  */
-export const ActionRow = definePlugin({
-  type: 'ui',
+export const ActionRow = defineUiPlugin({
   name: 'Action row',
   props: {
     isSmall: z.boolean().optional(),
@@ -110,8 +109,7 @@ const titleCss = `
 const mutedCss = 'color: var(--muted-foreground); font-weight: 400;';
 
 /** What it is called. */
-export const ActionRowTitle = definePlugin({
-  type: 'ui',
+export const ActionRowTitle = defineUiPlugin({
   name: 'Action row title',
   props: {
     /** The ID of what changes it, for one that the title belongs to. */
@@ -139,8 +137,7 @@ export const ActionRowTitle = definePlugin({
 });
 
 /** What it is for, in a sentence or so. */
-export const ActionRowDescription = definePlugin({
-  type: 'ui',
+export const ActionRowDescription = defineUiPlugin({
   name: 'Action row description',
   children: true,
   render: ({ html, children }) =>
@@ -165,8 +162,7 @@ export const ActionRowDescription = definePlugin({
  * What changes it. All of them end at the same edge, and a field is as wide as
  * there is room for.
  */
-export const ActionRowAction = definePlugin({
-  type: 'ui',
+export const ActionRowAction = defineUiPlugin({
   name: 'Action row action',
   uses: { stack: Stack, text: Text },
   props: {

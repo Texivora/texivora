@@ -1,5 +1,5 @@
 import { Heading, Stack, Surface, Text } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin/react';
+import { defineUiPlugin } from '@texivora/define-plugin/react';
 import { when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -7,8 +7,7 @@ import { z } from 'zod';
  * Settings with a preview beside them. In a narrow pane, the preview is below
  * them, and all of it scrolls together.
  */
-export const SettingsScreen = definePlugin({
-  type: 'ui',
+export const SettingsScreen = defineUiPlugin({
   name: 'Settings screen',
   uses: { surface: Surface },
   children: true,
@@ -41,8 +40,7 @@ export const SettingsScreen = definePlugin({
 });
 
 /** The side with the settings, and the bar that saves them. */
-export const SettingsMain = definePlugin({
-  type: 'ui',
+export const SettingsMain = defineUiPlugin({
   name: 'Settings side',
   uses: { stack: Stack },
   children: true,
@@ -57,8 +55,7 @@ export const SettingsMain = definePlugin({
 });
 
 /** The sections, which scroll while the bar and the preview stay. */
-export const SettingsSections = definePlugin({
-  type: 'ui',
+export const SettingsSections = defineUiPlugin({
   name: 'Settings sections',
   uses: { stack: Stack },
   children: true,
@@ -77,8 +74,7 @@ export const SettingsSections = definePlugin({
 });
 
 /** What the settings do, beside them. */
-export const SettingsPreview = definePlugin({
-  type: 'ui',
+export const SettingsPreview = defineUiPlugin({
   name: 'Settings preview',
   props: { label: z.string() },
   children: true,
@@ -96,8 +92,7 @@ export const SettingsPreview = definePlugin({
     }),
 });
 
-export const SettingsSection = definePlugin({
-  type: 'ui',
+export const SettingsSection = defineUiPlugin({
   name: 'Settings section',
   props: { title: z.string() },
   children: true,
@@ -111,8 +106,7 @@ export const SettingsSection = definePlugin({
 });
 
 /** The title of a section, with room for a button beside it. */
-export const SettingsHeader = definePlugin({
-  type: 'ui',
+export const SettingsHeader = defineUiPlugin({
   name: 'Settings header',
   uses: { heading: Heading, stack: Stack },
   props: { title: z.string() },
@@ -131,8 +125,7 @@ export const SettingsHeader = definePlugin({
 });
 
 /** Settings that belong together. */
-export const SettingsGroup = definePlugin({
-  type: 'ui',
+export const SettingsGroup = defineUiPlugin({
   name: 'Settings group',
   uses: { surface: Surface },
   children: true,
@@ -145,8 +138,7 @@ export const SettingsGroup = definePlugin({
 });
 
 /** A list of things that a section has, such as fonts. */
-export const SettingsList = definePlugin({
-  type: 'ui',
+export const SettingsList = defineUiPlugin({
   name: 'Settings list',
   uses: { surface: Surface },
   children: true,
@@ -154,8 +146,7 @@ export const SettingsList = definePlugin({
     surface({ look: 'outlined', children: html.ul({ children }) }),
 });
 
-export const SettingsItem = definePlugin({
-  type: 'ui',
+export const SettingsItem = defineUiPlugin({
   name: 'Settings item',
   children: true,
   render: ({ html, children }) =>
@@ -167,8 +158,7 @@ export const SettingsItem = definePlugin({
 });
 
 /** Saves the settings, and says what came of it. It stays in view. */
-export const SettingsBar = definePlugin({
-  type: 'ui',
+export const SettingsBar = defineUiPlugin({
   name: 'Settings bar',
   uses: { stack: Stack, text: Text },
   props: { message: z.string().optional() },
