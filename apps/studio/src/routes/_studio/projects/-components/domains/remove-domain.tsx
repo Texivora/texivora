@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,11 +13,8 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { removeDomain } from '../../../../../server/functions';
 import { notify } from '../../../-utils/notify';
+import { useSiteApp } from '../../-hooks/site-app';
 import { domainsKey, type SiteDomain } from '../../-utils/domains';
-
-const domainsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/domains',
-);
 
 /** Takes a domain off its site, after asking. */
 export function RemoveDomain({
@@ -26,7 +22,7 @@ export function RemoveDomain({
 }: {
   domain: Pick<SiteDomain, 'id' | 'domain'>;
 }) {
-  const { projectId, partId } = domainsRoute.useParams();
+  const { projectId, partId } = useSiteApp();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () =>

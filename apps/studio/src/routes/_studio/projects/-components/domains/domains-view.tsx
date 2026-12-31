@@ -1,24 +1,20 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { useSiteApp } from '../../-hooks/site-app';
 import { domainsQueryOptions } from '../../-utils/domains';
 import { SiteSection, SiteSectionList } from '../site-section';
 import { AddDomain } from './add-domain';
 import { DomainRow } from './domain-row';
 import { DomainsIntro } from './domains-intro';
 
-const domainsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/domains',
-);
-
-/** The owner's own domains for a site. */
-export function DomainsView() {
-  const { projectId, partId } = domainsRoute.useParams();
+/** The owner's own domains for a site, also in what Publish opens. */
+export function Domains() {
+  const { projectId, partId } = useSiteApp();
   const { domains, isLive } = useSuspenseQuery(
     domainsQueryOptions(projectId, partId),
   ).data;
 
   return (
-    <SiteSection aria-label='Domains'>
+    <>
       <DomainsIntro published={isLive} />
       <AddDomain />
       {domains.length > 0 && (
@@ -30,6 +26,14 @@ export function DomainsView() {
           ))}
         </SiteSectionList>
       )}
+    </>
+  );
+}
+
+export function DomainsView() {
+  return (
+    <SiteSection aria-label='Domains'>
+      <Domains />
     </SiteSection>
   );
 }

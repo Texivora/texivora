@@ -1,15 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import type { SiteRedirect } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { ArrowRight, X } from 'lucide-react';
 import { removeRedirect } from '../../../../../server/functions';
 import { notify } from '../../../-utils/notify';
+import { useSiteApp } from '../../-hooks/site-app';
 import { redirectsKey } from '../../-utils/redirects';
-
-const redirectsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/redirects',
-);
 
 /** One redirect. A page at its old address comes before it. */
 export function RedirectRow({
@@ -20,7 +16,7 @@ export function RedirectRow({
   /** The page at the old address, if there is one. */
   page: string | undefined;
 }) {
-  const { projectId, partId } = redirectsRoute.useParams();
+  const { projectId, partId } = useSiteApp();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => removeRedirect({ data: { projectId, partId, source } }),

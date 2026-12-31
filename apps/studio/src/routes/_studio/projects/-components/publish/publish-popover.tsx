@@ -62,7 +62,7 @@ export function PublishPopover({
           {auto && <AutoPublishIndicator />}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='end' sideOffset={8}>
+      <PopoverContent align='end' sideOffset={8} className='w-96'>
         <PopoverTitle className='sr-only'>Publish</PopoverTitle>
         <PublishPanel projectName={projectName} partId={partId} />
       </PopoverContent>

@@ -39,10 +39,10 @@ import {
   splitLayouts,
   zoneName,
 } from '../../-utils/split';
-import { PaneBoundary } from '../../$projectId/-layout';
 import { useCanvasTheme } from '../editor/canvas/theme';
 import { CanvasViewport } from '../editor/canvas/viewport';
 import { CompanionBoard } from '../editor/companion';
+import { PaneBoundary } from '../pane-boundary';
 import { ReleasesViewSkeleton } from '../releases-skeleton';
 import { ReleasesView } from '../releases-view';
 import { ThemePreview } from '../theme/preview';

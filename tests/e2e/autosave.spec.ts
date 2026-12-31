@@ -77,7 +77,7 @@ test('edits save on their own and go live only when published', async ({
     dialog.getByText('Saved changes are not published yet.'),
   ).toBeVisible();
   await expect(
-    dialog.getByRole('link', { name: 'Releases 1', exact: true }),
+    dialog.getByRole('button', { name: 'Releases 1', exact: true }),
   ).toBeVisible();
   await site.reload();
   await expect(site.getByText('Published words')).toBeVisible();

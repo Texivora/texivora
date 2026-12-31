@@ -1,6 +1,6 @@
 import { HostContent } from '@texivora/plugin-sdk-react';
 import type { ReactNode } from 'react';
-import { PaneBoundary } from '../$projectId/-layout';
+import { PaneBoundary } from './pane-boundary';
 import { PluginScreenLoading } from './plugin-screen';
 
 /**

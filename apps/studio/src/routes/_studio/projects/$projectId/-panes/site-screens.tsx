@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import {
   SiteScreen,
   SiteScreenSkeleton,
@@ -10,12 +11,18 @@ import {
   paneState,
 } from '../-layout';
 
+const screenRoute = getRouteApi(
+  '/_studio/projects/$projectId/apps/$partId/site/$screen',
+);
+
 const siteScreenState = paneState.createRenderState({
   state: 'default',
   render: function SiteScreenPage(props, { composables }) {
+    const { screen } = screenRoute.useParams();
+
     return (
       <composables.Ref {...props}>
-        <SiteScreen />
+        <SiteScreen screen={screen} />
       </composables.Ref>
     );
   },

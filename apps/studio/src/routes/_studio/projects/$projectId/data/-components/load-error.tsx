@@ -6,7 +6,7 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { TriangleAlert } from 'lucide-react';
-import { PaneRetry } from '../../-layout';
+import { PaneRetry } from '../../../-components/pane-boundary';
 
 /** Why the collections could not load, in the middle of their place. */
 export function DataLoadError() {

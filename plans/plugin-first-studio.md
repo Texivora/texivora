@@ -574,7 +574,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - Two columns: text on the left and the product on the right. It opens with the hero text and image.
    - As someone scrolls, the text changes and the image with it, to show the next part of the product. What now shows editing in a section of its own becomes part of that image.
    - On a small screen, and for people who asked for less motion, each part shows below the other.
-10. **The Publish popover** (asked for on 2026-12-30): Domains, Redirects, SEO and Releases open inside it, one at a time, instead of leaving for another screen. The arrow of each turns with it, and each has a way to open it in a new tab.
+10. **The Publish popover** (asked for on 2026-12-30): Domains, Redirects, SEO and Releases open inside it, one at a time, instead of leaving for another screen. The arrow of each turns with it, and each has a way to open it in a new tab. **Built.**
 11. **Files of every type** (asked for on 2026-12-30). Its design is shown before it is built:
     - A basic Files plugin has what every file needs, such as uploading, replacing, downloading and older versions, at an address that stays the same. Its actions are for people and agents alike.
     - Plugins for one kind of file, such as PDF and LaTeX, build on it and add only what is special about that kind.

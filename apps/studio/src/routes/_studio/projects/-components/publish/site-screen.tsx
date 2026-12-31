@@ -1,20 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import type { FeaturePlugin } from '@texivora/plugin-sdk';
 import { PluginView } from '@texivora/plugin-sdk-react';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
 import { builtInId } from '../../../../../lib/plugins';
 import { useOpenProject } from '../../-hooks/project-access';
 import { useSiteAddress } from '../../-hooks/site-address';
+import { useSiteApp } from '../../-hooks/site-app';
 import { useSiteScreens } from '../../-hooks/site-screens';
 import { pageQueryOptions, pagesQueryOptions } from '../../-utils/pages';
 import { useProjectImages } from '../assets/project-images';
 import { ProjectPaneSkeleton } from '../pane-skeleton';
 import { PluginIsOff } from '../plugin-screen';
-
-const screenRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/site/$screen',
-);
 
 /** The whole screen is up to its plugin, so nothing of it shows before that. */
 function ContentSkeleton() {
@@ -48,9 +44,9 @@ function useHome(
     : undefined;
 }
 
-/** The screen of a site that a plugin draws. */
-export function SiteScreen() {
-  const { projectId, partId, screen } = screenRoute.useParams();
+/** The screen of a site that a plugin draws, also in what Publish opens. */
+export function SiteScreen({ screen }: { screen: string }) {
+  const { projectId, partId } = useSiteApp();
   const project = useOpenProject();
   const shown = useSiteScreens(projectId).find(({ key }) => key === screen);
   const address = useSiteAddress(projectId, partId);
