@@ -15,11 +15,12 @@ import {
   filledValues,
   linkAction,
   maximumElementText,
+  outsideAddress,
   type PageAction,
   type PageNode,
   pageAction,
 } from './pages';
-import type { PluginNode } from './plugin-elements';
+import { elementPageAddress, type PluginNode } from './plugin-elements';
 import { formatValue, type LinkedValue } from './value-format';
 
 /** A linked value as its data holds it, with its column's type. */
@@ -290,7 +291,9 @@ function elementData(link: ValueLink, read: ReadLink) {
   if (type === 'link') {
     const action = linkedAction(value);
 
-    return action?.type === 'openUrl' ? action.url : undefined;
+    return action?.type === 'navigate'
+      ? elementPageAddress(action.pageId, action.item)
+      : action && outsideAddress(action);
   }
 
   if (typeof value !== 'string' && !link.display) {

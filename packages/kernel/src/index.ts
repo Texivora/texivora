@@ -349,6 +349,7 @@ export {
   nodeOverride,
   nodeText,
   nodeVariables,
+  outsideAddress,
   type PageSettings,
   pageAction,
   pageAssetIds,
@@ -412,10 +413,13 @@ export {
   type ElementDrawing,
   elementDrawing,
   elementImageAddress,
+  elementPage,
+  elementPageAddress,
   type PluginNode,
   pluginElementKey,
   pluginNodes,
   withElementImages,
+  withElementPages,
 } from './plugin-elements';
 export type {
   PageLength,

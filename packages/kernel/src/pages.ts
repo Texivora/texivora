@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { iconRef } from './icons';
-import { nodeId, type PageAction, pageAction, webUrl } from './page-actions';
+import {
+  nodeId,
+  outsideAddress,
+  type PageAction,
+  pageAction,
+  webUrl,
+} from './page-actions';
 import { pageAppearance } from './page-appearance';
 import {
   isValueLink,
@@ -23,7 +29,7 @@ import { stateCondition } from './state-condition';
 import { tokenRef } from './tokens';
 import { variableId } from './variables';
 
-export { type PageAction, pageAction };
+export { outsideAddress, type PageAction, pageAction };
 
 const sizeLimit = z.number().finite().min(0).max(100000);
 const sizeLimits = { min: sizeLimit.optional(), max: sizeLimit.optional() };

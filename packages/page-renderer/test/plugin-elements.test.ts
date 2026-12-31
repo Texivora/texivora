@@ -1,6 +1,7 @@
 import {
   createPageDocument,
   elementImageAddress,
+  elementPageAddress,
   type PageDocument,
   type PluginNode,
   pluginElementKey,
@@ -75,5 +76,33 @@ it('shows the images of an element from where the page has them', () => {
 
   expect(html).toContain(
     '<img alt="" src="/images/a.png?x&amp;y" loading="lazy"><b>New</b>',
+  );
+});
+
+it('opens the pages of an element where the site has them', () => {
+  const [kept, gone] = [crypto.randomUUID(), crypto.randomUUID()];
+  const address = elementPageAddress(kept, 'a b');
+  const node = badge('one');
+  const { html } = renderPage(
+    {
+      ...createPageDocument(),
+      nodes: [...createPageDocument().nodes, node],
+    },
+    {
+      elements: new Map([
+        [
+          pluginElementKey(node),
+          {
+            html: `<a class="x" href="${address}">${address}</a><a href="${elementPageAddress(gone)}">Gone</a>`,
+            styles: [],
+          },
+        ],
+      ]),
+      pageHref: (id, item) => (id === kept ? `/posts/${item}?x&y` : undefined),
+    },
+  );
+
+  expect(html).toContain(
+    '<a class="x" href="/posts/a b?x&amp;y">/posts/a b?x&amp;y</a><a>Gone</a>',
   );
 });

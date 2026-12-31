@@ -264,7 +264,10 @@ function ElementSettings({
     }
   }
 
-  /** Its own value goes, so an empty one in the data doesn't show it. */
+  /**
+   * Its own value stays, for rows without one. Only the words that a new
+   * element starts with go, as nobody chose those.
+   */
   function changeLink(
     { name, isOptional }: ElementField,
     link: NonNullable<PluginNode['data']>[string] | undefined,
@@ -277,7 +280,7 @@ function ElementSettings({
     onChange({
       ...rest,
       props:
-        link && isOptional
+        link && isOptional && own === element.starts.props[name]
           ? props
           : { ...props, ...(own !== undefined && { [name]: own }) },
       ...(Object.keys(next).length > 0 && { data: next }),

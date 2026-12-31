@@ -662,6 +662,7 @@ function CanvasShape({
           isLive={
             following && !shown.action && props.around?.linked === undefined
           }
+          onFollow={props.onFollow}
         />
       )}
       {indicator && <LoadingIndicator icon={indicator} />}

@@ -10,6 +10,7 @@ import {
   nodeActions,
   nodeArticle,
   nodeText,
+  outsideAddress,
   type PageAction,
   type PageDocument,
   type PageNode,
@@ -28,6 +29,7 @@ import {
   treeOrder,
   widens,
   withElementImages,
+  withElementPages,
 } from '@texivora/kernel';
 import { articleCss, articleHtml, headingAnchors } from './article';
 import { declarations, type Style } from './css';
@@ -266,12 +268,6 @@ export function actionHref(
   switch (action.type) {
     case 'navigate':
       return pageHref?.(action.pageId, action.item);
-    case 'openUrl':
-      return action.url;
-    case 'email':
-      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
-    case 'call':
-      return `tel:${action.phone}`;
 
     case 'scrollTo': {
       const anchor = anchors.get(action.nodeId);
@@ -279,8 +275,8 @@ export function actionHref(
       return anchor ? `#${anchor}` : undefined;
     }
 
-    case 'plugin':
-      return undefined;
+    default:
+      return outsideAddress(action);
   }
 }
 
@@ -496,7 +492,10 @@ export function renderPage(
     return (
       drawing && {
         ...drawing,
-        html: withElementImages(drawing.html, (id) => options.imageSrc?.(id)),
+        html: withElementPages(
+          withElementImages(drawing.html, (id) => options.imageSrc?.(id)),
+          (pageId, item) => options.pageHref?.(pageId, item),
+        ),
       }
     );
   }
