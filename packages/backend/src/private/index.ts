@@ -2,7 +2,6 @@ import { PlatformError } from '@texivora/kernel';
 
 export type { PackCopy } from '../services/open-packs';
 export { tendSiteDomains } from './domain-upkeep';
-export { clearDrafts } from './draft-upkeep';
 export { copyOpenPack } from './pack-copies';
 export {
   dispatchSampleJobs,
@@ -12,6 +11,7 @@ export {
   runSampleJobBatch,
   runSampleJobItem,
 } from './sample-jobs';
+export { clearDrafts, clearUploads } from './storage-upkeep';
 
 import { Cause, Effect, Exit } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';

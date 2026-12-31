@@ -7,7 +7,13 @@ import {
 } from '@tanstack/react-query';
 import { useFiles, usePlugin } from '@texivora/plugin-sdk-react';
 import { useCallback } from 'react';
-import { type FileVersion, files, versionsAtOnce } from './index';
+import {
+  type FileVersion,
+  files,
+  type RemovedFile,
+  removedAtOnce,
+  versionsAtOnce,
+} from './index';
 import { nameOf, problemOf } from './utils';
 
 function filesKey(projectId: string) {
@@ -26,9 +32,20 @@ export function useProjectFiles(projectId: string) {
 export function useRemovedFiles(projectId: string, isShown: boolean) {
   const { query } = usePlugin(files);
 
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: [...filesKey(projectId), 'removed'],
-    queryFn: () => query('removed'),
+    queryFn: ({ pageParam }) =>
+      query('removed', { ...(pageParam && { after: pageParam }) }),
+    initialPageParam: undefined as
+      | Pick<RemovedFile, 'id' | 'removedAt'>
+      | undefined,
+    getNextPageParam: (page) => {
+      const last = page.at(-1);
+
+      return last && page.length === removedAtOnce
+        ? { id: last.id, removedAt: last.removedAt }
+        : undefined;
+    },
     enabled: isShown,
   });
 }
@@ -75,6 +92,13 @@ function withoutType(content: Blob) {
   return new Blob([content], { type: 'application/octet-stream' });
 }
 
+/**
+ * How long what was read opens again without asking. It is long enough for a
+ * file that got ready to open at once. After it, the browser still has the
+ * file, and the server only says whether this person can read it.
+ */
+const staysReady = 60_000;
+
 /** What is in a file, which never changes for the same `content`. */
 function contentQuery(
   projectId: string,
@@ -84,7 +108,7 @@ function contentQuery(
   return queryOptions({
     queryKey: ['file-content', projectId, content],
     queryFn: async () => withoutType(await read(content)),
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: staysReady,
   });
 }
 

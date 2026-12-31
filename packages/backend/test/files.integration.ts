@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import { applicationGrants, user } from '@texivora/database/schema';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import {
   createManagement,
   createPluginServers,
@@ -82,6 +82,7 @@ async function project() {
 
         return (await plugins.uploadFile(id, 'files', { action, bytes })).id;
       },
+      clear: () => plugins.clearUploads(),
       read: async (file: string) =>
         (await plugins.readFile(id, 'files', file))?.text(),
     };
@@ -149,6 +150,29 @@ it('counts only the uploads that are used', async () => {
   // It is still there for another try.
   await owner.act('upload', { name: 'other.txt', content });
   expect(await owner.read(content)).toBe('refused');
+
+  await expect(
+    owner.act('replace', { id: 'gone', content: await owner.upload('more') }),
+  ).rejects.toThrow('not there any more');
+  expect(
+    (await bucket.list({ prefix: `projects/${id}/plugins/files/` })).objects,
+  ).toHaveLength(2);
+
+  // After a day it is gone, whether or not anybody uploads something else.
+  const late = await owner.upload('late');
+  const tomorrow = Date.now() + 25 * 60 * 60 * 1000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(tomorrow);
+
+  try {
+    await expect(
+      owner.act('upload', { name: 'late.txt', content: late }),
+    ).rejects.toThrow('was not uploaded');
+    await owner.clear();
+  } finally {
+    clock.mockRestore();
+  }
+
+  expect((await bucket.list({ prefix: 'uploads/' })).objects).toEqual([]);
 });
 
 it('takes a removed file off the site, and recovers it once its name is free', async () => {

@@ -116,7 +116,8 @@ function PageText() {
 
 /**
  * One page. When its width changes, what was drawn stays and is stretched
- * until it is there in the new width.
+ * until it is there in the new width. That is unseen until then, as an empty
+ * page is white.
  */
 function PdfPage({
   number,
@@ -142,8 +143,9 @@ function PdfPage({
       style={{
         width: each,
         transform: `scale(${width / each})`,
+        opacity: each === drawn ? undefined : 0,
       }}
-      inert={each !== drawAt}
+      inert={each !== drawn}
     >
       <Page
         pageNumber={number}

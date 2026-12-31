@@ -283,6 +283,7 @@ function RecoverButton({
 function RemovedFiles({ projectId }: { projectId: string }) {
   const [isShown, setIsShown] = useState(false);
   const removed = useRemovedFiles(projectId, isShown);
+  const found = removed.data?.pages.flat();
 
   return (
     <section aria-label='Removed files' className='space-y-2'>
@@ -301,19 +302,29 @@ function RemovedFiles({ projectId }: { projectId: string }) {
           <AlertDescription>{reasonOf(removed.error)}</AlertDescription>
         </Alert>
       )}
-      {isShown && removed.data?.length === 0 && (
+      {isShown && found?.length === 0 && (
         <p className='px-3 text-sm text-muted-foreground'>
           Nothing was removed.
         </p>
       )}
-      {isShown && removed.data && removed.data.length > 0 && (
+      {isShown && found && found.length > 0 && (
         <SettingsList>
-          {removed.data.map((file) => (
+          {found.map((file) => (
             <FileRow key={file.id} file={file}>
               <RecoverButton projectId={projectId} file={file} />
             </FileRow>
           ))}
         </SettingsList>
+      )}
+      {isShown && removed.hasNextPage && (
+        <Button
+          size='sm'
+          variant='ghost'
+          disabled={removed.isFetchingNextPage}
+          onClick={() => void removed.fetchNextPage()}
+        >
+          Show older ones
+        </Button>
       )}
     </section>
   );

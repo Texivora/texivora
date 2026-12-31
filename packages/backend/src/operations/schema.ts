@@ -84,6 +84,7 @@ export const operations = [
   ...registerOperations('project_fonts', 'list'),
   ...registerOperations('project_font', 'read'),
   ...registerOperations('plugin_file', 'read', 'upload'),
+  ...registerOperations('plugin_uploads', 'clear'),
   ...registerOperations('project_plugin', 'install', 'add', 'remove'),
   ...registerOperations(
     'workspace_plugin',

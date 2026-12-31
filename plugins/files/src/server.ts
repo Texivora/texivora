@@ -7,7 +7,7 @@ import {
 } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
 import mime from 'mime';
-import { files, maximumText, versionsAtOnce } from './index';
+import { files, maximumText, removedAtOnce, versionsAtOnce } from './index';
 import { projectFiles, projectFileVersions } from './tables';
 
 const tables = {
@@ -151,14 +151,19 @@ const filesServer = defineServer(files, {
   tables,
   queries: {
     list: async ({ tables }) => (await findAll(tables.files)).map(shown),
-    removed: async ({ tables }) => {
+    removed: async ({ tables }, { after }) => {
       // Those that are there have no such time, so they come last.
       const found = await tables.files.find({
         orderBy: { column: 'removedAt', descending: true },
-        limit: 1000,
+        limit: removedAtOnce,
+        ...(after && { after }),
       });
 
-      return found.filter(({ removedAt }) => removedAt !== null).map(shown);
+      return found.flatMap((file) =>
+        file.removedAt === null
+          ? []
+          : [{ ...shown(file), removedAt: file.removedAt }],
+      );
     },
     read: async ({ tables, files: kept }, { id }) => {
       const file = await findFile(tables.files, id);
@@ -214,13 +219,15 @@ const filesServer = defineServer(files, {
       );
     },
     replace: async (context, { id, content }) => {
-      const [file, opened] = await Promise.all([
-        findFile(context.tables.files, id),
-        context.files.open(content),
-      ]);
+      if (!(await findFile(context.tables.files, id))) {
+        throw new files.errors.replace(gone);
+      }
 
-      if (!file || !opened) {
-        throw new files.errors.replace(file ? missingUpload : gone);
+      // Not before that, as it keeps the upload.
+      const opened = await context.files.open(content);
+
+      if (!opened) {
+        throw new files.errors.replace(missingUpload);
       }
 
       await saveVersion(context, id, { content, size: opened.size });

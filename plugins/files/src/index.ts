@@ -24,6 +24,8 @@ const fileId = z.string().min(1).meta({ title: 'File' });
 
 /** How many versions of a file come at once. */
 export const versionsAtOnce = 100;
+/** How many removed files come at once. */
+export const removedAtOnce = 100;
 
 /** The most that agents write or read at once. */
 export const maximumText = 90_000;
@@ -42,6 +44,9 @@ export const projectFile = z.strictObject({
   changedAt: z.number().int(),
 });
 export type ProjectFile = z.infer<typeof projectFile>;
+
+export const removedFile = projectFile.extend({ removedAt: z.number().int() });
+export type RemovedFile = z.infer<typeof removedFile>;
 
 export const fileVersion = projectFile
   .pick({ size: true, content: true })
@@ -123,7 +128,14 @@ export const files = defineFeaturePlugin({
     },
     removed: {
       label: 'See removed files',
-      output: z.array(projectFile),
+      input: z.strictObject({
+        after: removedFile.pick({ id: true, removedAt: true }).optional().meta({
+          title: 'After',
+          description: 'The last one of the page before, for older ones.',
+        }),
+      }),
+      /** Those removed last first, up to `removedAtOnce` of them. */
+      output: z.array(removedFile),
     },
   },
   actions: {

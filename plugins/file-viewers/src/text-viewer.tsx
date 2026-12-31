@@ -68,7 +68,12 @@ function TextEditor({
   read: ReadText;
   save: OpenFileProps['save'];
 }) {
-  const [draft, setDraft] = useState({ saved: text, value: text });
+  const [draft, setDraft] = useState<{
+    saved: string;
+    value: string;
+    /** What is being saved, while someone can go on typing. */
+    sent?: string;
+  }>({ saved: text, value: text });
   const saving = useMutation({
     // Its type is known from its name.
     mutationFn: async (value: string) =>
@@ -77,10 +82,11 @@ function TextEditor({
 
   // Something new was saved, here or elsewhere. What someone typed since stays.
   if (draft.saved !== text) {
-    setDraft({
-      saved: text,
-      value: draft.value === draft.saved ? text : draft.value,
-    });
+    const isUntouched =
+      draft.value === draft.saved &&
+      // They went back to what was there after they saved this.
+      draft.sent !== text;
+    setDraft({ saved: text, value: isUntouched ? text : draft.value });
   }
 
   const { value } = draft;
@@ -110,7 +116,10 @@ function TextEditor({
             size='small'
             label={saving.isPending ? 'Saving…' : 'Save'}
             isDisabled={!isEdited || value === '' || saving.isPending}
-            onPress={() => saving.mutate(value)}
+            onPress={() => {
+              setDraft({ ...draft, sent: value });
+              saving.mutate(value);
+            }}
           />
         )}
       </ViewerBar>

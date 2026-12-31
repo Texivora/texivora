@@ -118,5 +118,8 @@ export default {
     context.waitUntil(
       backend.then(({ clearDrafts }) => clearDrafts(environment)),
     );
+    context.waitUntil(
+      backend.then(({ clearUploads }) => clearUploads(environment)),
+    );
   },
 };

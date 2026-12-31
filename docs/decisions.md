@@ -7,7 +7,7 @@
 - **The browser keeps what is in a file, and still asks each time.** The answer to that is short, and someone who lost access gets nothing.
 - **Nothing that shows goes away while something new is made.** A page of a PDF stays, stretched, until it is there in the new size, and text can be edited while it is saved.
 - **The text of a PDF is put together outside the page.** PDF.js adds and measures it piece by piece, and the browser laid out all of Studio again for each one.
-- **An uploaded file takes room only once it is used.** It waits for up to a day apart from the others, so uploads that were refused can't fill a project.
+- **An uploaded file takes room only once it is used.** It waits for up to a day apart from the others, so uploads that were refused can't fill a project. The schedule of Studio's Worker removes what is left after that.
 
 ## 2026-12-30 — Notifications are plugins
 
