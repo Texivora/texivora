@@ -16,10 +16,8 @@ export function usePublishSite(partId: string) {
   return useMutation({
     mutationFn: (input: PublishInput) =>
       publishSite({ data: { projectId, partId, ...input } }),
-    onSuccess: async ({ release }) => {
-      notify.success('Site published', `Release #${release.number} is live.`);
-      await refreshSites(queryClient, projectId);
-    },
+    // What Publish shows then says it. A notice would cover the site's address.
+    onSuccess: () => refreshSites(queryClient, projectId),
     onError: (cause) => notify.error('Publish failed', cause.message),
   });
 }

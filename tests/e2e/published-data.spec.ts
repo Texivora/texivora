@@ -196,7 +196,9 @@ test('a published site shows published items, never samples, and follows them', 
   const publish = page.getByRole('dialog', { name: 'Publish' });
   await publish.getByLabel('Site address').fill(slug);
   await publish.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
   const site = await context.newPage();
   await site.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
   await expect(site.locator('.page')).toBeVisible();

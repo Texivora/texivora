@@ -21,7 +21,7 @@ export function PublishChanges({
 
   return (
     <>
-      <p className='text-xs text-muted-foreground'>
+      <p role='status' className='text-xs text-muted-foreground'>
         {changed
           ? 'Saved changes are not published yet.'
           : 'The live site matches your saved pages.'}
