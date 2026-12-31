@@ -20,14 +20,27 @@ RUN apt-get update \
     texlive-science \
     texlive-xetex \
   && rm -rf /var/lib/apt/lists/* \
-  && useradd --create-home --uid 1000 latex
+  && for number in 1 2 3 4; do \
+    useradd --no-create-home --home-dir /nonexistent "latex$number"; \
+  done
 
 COPY fonts.conf /etc/fonts/conf.d/09-texlive.conf
 COPY --chmod=755 make-pdf /usr/local/bin/
 
-USER latex
-# Finding all fonts takes longer than most documents, so it is done once.
-RUN luaotfload-tool --update --quiet && fc-cache
+# Finding all fonts takes longer than most documents, so it is done once. So is
+# reading the usual ones, which LuaTeX does for a first document. The setting
+# keeps it from writing to a folder of the system that only root can use.
+COPY warm.tex /tmp/
+RUN export HOME=/opt/latex-home TEXMFCACHE=/opt/latex-home/.texlive2025/texmf-var \
+  && mkdir "$HOME" \
+  && luaotfload-tool --update --quiet \
+  && lualatex -output-directory=/tmp /tmp/warm.tex > /dev/null \
+  && chmod -R a+rX "$HOME" \
+  && rm /tmp/warm.* \
+  && fc-cache --system-only
+
+# The Worker names another one for each document that is made at the same time.
+USER nobody
 
 # It only waits. The Worker runs make-pdf in it for each document.
 CMD ["sleep", "infinity"]

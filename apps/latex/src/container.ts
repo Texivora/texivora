@@ -7,8 +7,9 @@ export type Engine = 'pdflatex' | 'xelatex' | 'lualatex';
 export type Result = { pdf: ArrayBuffer } | { problem: string };
 
 const idleMilliseconds = 2 * 60 * 1000;
-const maximumAtOnce = 4;
-const maximumBytes = 20 * 1024 * 1024;
+/** The users in the image. One document can't read what is of another user. */
+const users = ['latex1', 'latex2', 'latex3', 'latex4'];
+const tooLarge = 4;
 const tookTooLong = 124;
 
 /**
@@ -16,7 +17,7 @@ const tookTooLong = 124;
  * It starts with the first document, and stops when none came for a while.
  */
 export class LatexContainer extends DurableObject<object> {
-  #running = 0;
+  #free = [...users];
 
   constructor(state: DurableObjectState, env: object) {
     super(state, env);
@@ -58,21 +59,26 @@ export class LatexContainer extends DurableObject<object> {
   }
 
   async makePdf(source: string, engine: Engine): Promise<Result> {
-    if (this.#running >= maximumAtOnce) {
+    const user = this.#free.shift();
+
+    if (!user) {
       return { problem: 'Other PDFs are being made. Try again in a minute.' };
     }
-
-    this.#running += 1;
 
     try {
       const container = await this.#start();
       const process = await container.exec(['make-pdf', engine], {
+        user,
         stdin: new Blob([source]).stream(),
       });
       const { exitCode, stdout, stderr } = await process.output();
 
       if (exitCode === tookTooLong) {
         return { problem: 'It took LaTeX too long to make a PDF of it.' };
+      }
+
+      if (exitCode === tooLarge) {
+        return { problem: 'The PDF is larger than 20 MB.' };
       }
 
       if (exitCode === 1) {
@@ -83,11 +89,9 @@ export class LatexContainer extends DurableObject<object> {
         throw new Error(`make-pdf ended with ${exitCode}`);
       }
 
-      return stdout.byteLength > maximumBytes
-        ? { problem: 'The PDF is larger than 20 MB.' }
-        : { pdf: stdout };
+      return { pdf: stdout };
     } finally {
-      this.#running -= 1;
+      this.#free.push(user);
     }
   }
 }

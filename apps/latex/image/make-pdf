@@ -1,8 +1,11 @@
 #!/bin/sh
 # Reads LaTeX and writes the PDF of it, or what LaTeX said when it can't.
 #   make-pdf <pdflatex|xelatex|lualatex> < document.tex > document.pdf
-# It ends with 1 when the document has a mistake, and with 124 when it takes too
-# long.
+# It ends with 1 when the document has a mistake, with 4 when the PDF is larger
+# than 20 MB, and with 124 when it takes too long.
+#
+# Each document that is made at the same time needs another user (latex1 to
+# latex4), as that is what keeps them from reading each other.
 case "$1" in
   pdflatex) engine=-pdf ;;
   xelatex) engine=-pdfxe ;;
@@ -10,26 +13,35 @@ case "$1" in
   *) exit 2 ;;
 esac
 
-# Nobody has checked the document. It runs no programs, and only reads and
-# writes files in its own directory. TeX reads these settings.
-export HOME=/home/latex shell_escape=f openin_any=p openout_any=p
-
-# LuaTeX finds its fonts with a list that is elsewhere. Lua can read all that
-# this user can, so there has to be nothing to find.
-if [ "$1" = lualatex ]; then
-  unset openin_any
-fi
-
 # Keeps each message on one line of the log.
 export max_print_line=1000
 # In blocks of 512 bytes, so 50 MB.
 ulimit -f 102400
 umask 077
 
+# What is left of an earlier document, so that this one can't find it. One can
+# still run when the Worker restarted, as that forgets who is busy. This stops
+# all of this user but the script itself.
+kill -KILL -1 2> /dev/null
+find /tmp /var/tmp /dev/shm -xdev -mindepth 1 -user "$(id -u)" -delete 2> /dev/null
+
 directory=$(mktemp -d) || exit 3
 trap 'rm -rf "$directory"' EXIT
 cd "$directory" || exit 3
+mkdir home
 cat > document.tex
+
+# Nobody has checked the document. It runs no programs, and only reads and
+# writes files in its own directory. TeX reads these settings.
+export HOME="$directory/home" VARTEXFONTS="$directory/home/fonts"
+export shell_escape=f openin_any=p openout_any=p
+
+# LuaTeX finds its fonts with a list, which it wants to write to. Lua can read
+# all that this user can, so there has to be nothing to find.
+if [ "$1" = lualatex ]; then
+  unset openin_any
+  cp -r /opt/latex-home/. home/ || exit 3
+fi
 
 timeout --kill-after=5 90 latexmk -norc "$engine" -no-shell-escape \
   -interaction=nonstopmode -halt-on-error -file-line-error document.tex \
@@ -37,6 +49,11 @@ timeout --kill-after=5 90 latexmk -norc "$engine" -no-shell-escape \
 status=$?
 
 if [ "$status" -eq 0 ] && [ -s document.pdf ]; then
+  # Before the Worker reads it, as that has little memory.
+  if [ "$(stat -c %s document.pdf)" -gt 20971520 ]; then
+    exit 4
+  fi
+
   cat document.pdf
   exit 0
 fi
