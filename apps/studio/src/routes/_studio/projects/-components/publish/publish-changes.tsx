@@ -21,11 +21,6 @@ export function PublishChanges({
 
   return (
     <>
-      <p role='status' className='text-xs text-muted-foreground'>
-        {changed
-          ? 'Saved changes are not published yet.'
-          : 'The live site matches your saved pages.'}
-      </p>
       <Button
         size='sm'
         variant={changed ? 'default' : 'outline'}
