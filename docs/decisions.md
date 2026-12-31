@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — The landing page shows one working product beside its text
+
+- **The picture is the product.** A screenshot goes out of date, and the demo was a section of its own below it. Now one small model of Studio opens the page, stays in view and plays what the text says.
+- **It is made of the UI plugins.** `PluginHost` of the plugin SDK draws them without Studio, so the sidebar and the cards of the features are the real ones and change with them.
+- **Without the space or the motion, nothing is lost.** On small screens and with reduced motion, each part has its own model with the result below its text.
+
 ## 2026-12-30 — A site keeps the addresses it had
 
 - **An address that a site left stays its own, and sends visitors on.** Otherwise somebody else could take it, and with it every link that people have shared.

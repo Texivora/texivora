@@ -1,7 +1,7 @@
 /*
- * The landing page's scroll demo. Scrolling sets --design, --theme, --content
- * and --publish on the stage, each from 0 to 1, and everything here follows
- * them, so scrubbing never renders React.
+ * The product on the landing page. Scrolling sets --design, --theme, --content,
+ * --lift and --publish on the stage, each from 0 to 1, and everything here
+ * follows them, so scrubbing never renders React.
  */
 .demo-page {
   --mix: calc(var(--theme) * 100%);
@@ -20,23 +20,39 @@
    * The content step needs its cards in view, so the page moves up until its
    * end meets the canvas's, and returns to its top to be published.
    */
-  --scrolled: calc(min(var(--content) * 4, 1) * (1 - var(--publish)));
+  --scrolled: calc(min(var(--lift) * 4, 1) * (1 - var(--publish)));
   top: calc(var(--scrolled) * 100%);
   transform: translateY(calc(var(--scrolled) * -100%));
   background: var(--page);
   color: var(--ink);
+  /*
+   * A smaller copy of a wide design, so that more of it is in view. The full
+   * width of the canvas always has to be a desktop's, at 32rem of the page.
+   */
+  zoom: 0.75;
 }
 
-/* On a small screen the page is a smaller copy of the same wide design. */
 @media (width < 40rem) {
   .demo-page {
     zoom: 0.56;
   }
 }
 
-@media (width < 23rem) {
+@media (width < 26rem) {
   .demo-page {
     zoom: 0.46;
+  }
+}
+
+@media (width < 22rem) {
+  .demo-page {
+    zoom: 0.38;
+  }
+}
+
+@media (64rem <= width < 75rem) {
+  .demo-page {
+    zoom: 0.6;
   }
 }
 

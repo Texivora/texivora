@@ -55,6 +55,18 @@ test('the website is separate from Studio and links to its sign-in', async ({
   await expect(page).toHaveURL(`${website}/`);
 });
 
+test('a keyboard goes through what the product does', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await page.goto(website);
+  await page.getByRole('link', { name: 'See how it works' }).press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Pages' })).toBeFocused();
+  await page.getByRole('button', { name: 'Theme' }).press('Enter');
+  await page.getByRole('radio', { name: 'Midnight' }).press('Space');
+  await expect(page.getByRole('radio', { name: 'Midnight' })).toBeChecked();
+});
+
 test('the website has no Studio routes or sessions', async ({ request }) => {
   for (const path of ['/login', '/applications', '/api/auth/get-session']) {
     expect((await request.get(`${website}${path}`)).status()).toBe(404);

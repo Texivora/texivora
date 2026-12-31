@@ -1,3 +1,10 @@
 @import "@texivora/ui/styles/globals.css";
-@import "./build-demo.css";
+@import "./showcase.css";
 @source "../";
+
+/* Where the product stays in view beside the text and follows the scroll. */
+@custom-variant follows {
+  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
