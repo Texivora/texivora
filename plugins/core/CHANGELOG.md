@@ -1,5 +1,11 @@
 # @texivora/core-plugin
 
+## 0.15.0
+
+### Minor Changes
+
+- 63b35e2: Let the tools of a project add and change the items of its collections
+
 ## 0.14.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @texivora/fonts-plugin
 
+## 0.2.23
+
+### Patch Changes
+
+- Updated dependencies [63b35e2]
+  - @texivora/core-plugin@0.15.0
+
 ## 0.2.22
 
 ### Patch Changes

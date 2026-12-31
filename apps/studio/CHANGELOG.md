@@ -1,5 +1,19 @@
 # @texivora/studio
 
+## 0.151.0
+
+### Minor Changes
+
+- 63b35e2: Let the tools of a project add and change the items of its collections
+
+### Patch Changes
+
+- Updated dependencies [63b35e2]
+  - @texivora/backend@0.108.0
+  - @texivora/core-plugin@0.15.0
+  - @texivora/editor-plugin@0.10.1
+  - @texivora/notifications-plugin@0.1.5
+
 ## 0.150.0
 
 ### Minor Changes
