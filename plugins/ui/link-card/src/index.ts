@@ -10,10 +10,10 @@ const look = z.enum(['image', 'compact', 'text']);
 export const LinkCard = defineUiPlugin({
   name: 'Link card',
   props: {
-    url: z.string().max(2000).meta({ title: 'Link' }),
-    title: z.string().max(300).optional().meta({ title: 'Title' }),
-    description: z.string().max(1000).optional().meta({ title: 'Description' }),
-    site: z.string().max(200).optional().meta({ title: 'Site' }),
+    url: z.string().max(2000).optional().meta({ title: 'Link' }),
+    title: z.string().max(2000).optional().meta({ title: 'Title' }),
+    description: z.string().max(2000).optional().meta({ title: 'Description' }),
+    site: z.string().max(2000).optional().meta({ title: 'Site' }),
     icon: pageImage().optional().meta({ title: 'Icon' }),
     image: pageImage().optional().meta({ title: 'Image' }),
     look: look.meta({ title: 'Look' }),

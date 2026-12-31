@@ -303,6 +303,20 @@ function CanvasShape({
   // So does a formatted value, whose settings are in the action bar.
   const article = named ? undefined : nodeArticle(shown);
   const base = pictured ?? stated;
+  // What the example hides makes the design no taller.
+  const sized =
+    isRoot && design
+      ? {
+          ...model,
+          nodes: model.nodes.map((item) =>
+            exampleNode(item, {
+              document: model,
+              props: design.props,
+              example: design.example,
+            }),
+          ),
+        }
+      : model;
   const hoverId = useId();
   const hoverable = following && hasHover(base);
   const { trigger, inside: hoverInside } = hoverScope(
@@ -315,7 +329,7 @@ function CanvasShape({
     props.around,
   );
   const style: CSSProperties = {
-    ...nodeStyle(model, hovering ? hoveredNode(base) : base, {
+    ...nodeStyle(sized, hovering ? hoveredNode(base) : base, {
       box,
       theme,
       window: previewed ? `${previewed.height}px` : null,
@@ -644,7 +658,7 @@ function CanvasShape({
       {node.type === 'icon' && <CanvasIcon node={node} />}
       {node.type === 'plugin' && (
         <CanvasPluginElement
-          node={node}
+          node={shown.type === 'plugin' ? shown : node}
           isLive={
             following && !shown.action && props.around?.linked === undefined
           }

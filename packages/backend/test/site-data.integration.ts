@@ -545,6 +545,74 @@ describe('published pages with live data', () => {
     ]);
   });
 
+  it('draw what an item gives an element of a plugin, and follow it', async () => {
+    const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
+    const [own, photo] = [await site.upload('Own'), await site.upload('Photo')];
+    await site.publishPost(await site.add('A photo', 'live', photo));
+    const card = (id: string): PageNode => ({
+      id,
+      parentId: 'list',
+      type: 'plugin',
+      plugin: { name: 'Link card', author: 'Texivora' },
+      props: { look: 'image', image: { type: 'asset', assetId: own } },
+      data: {
+        title: { variable: site.variable.id, column: titleField },
+        image: { variable: site.variable.id, column: photoField },
+      },
+      ...hug,
+    });
+    const list: PageNode = {
+      id: 'list',
+      parentId: 'root',
+      type: 'rectangle',
+      text: '',
+      layout: { ...emptyLayout, direction: 'vertical' },
+      list: { variable: site.variable.id },
+      ...hug,
+    };
+    await site.savePage(2, list, card('card'));
+    const release = await site.publish();
+
+    const cards = async () => {
+      const page = await bucket.get(
+        releaseKey(site.project.id, release.id, 'index.html'),
+      );
+
+      return [
+        ...(await page!.text()).matchAll(
+          /<img[^>]* src="[^"]*\/([^/"]+)\.png"[^>]*>.*?<strong[^>]*>([^<]*)</g,
+        ),
+      ].map(([, image, title]) => [title, image]);
+    };
+
+    // One without a photo shows the element's own.
+    expect(await cards()).toEqual([
+      ['A photo', photo],
+      ['Hello world', own],
+    ]);
+
+    await site.publishPost(await site.add('Later <b>'));
+    expect(await site.follow()).toEqual({ updated: true });
+    expect((await cards()).at(-1)).toEqual(['Later &lt;b&gt;', own]);
+  });
+
+  it('refuse elements of plugins whose data only a visit knows', async () => {
+    const site = await fixture('SELECT title FROM posts WHERE title = :title');
+    await site.savePage(2, {
+      id: 'badge',
+      parentId: 'root',
+      type: 'plugin',
+      plugin: { name: 'Badge', author: 'Texivora' },
+      props: { look: 'soft' },
+      data: { text: { variable: site.variable.id, column: titleField } },
+      ...hug,
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'plugin_element_visit',
+    });
+  });
+
   it('take the images of withdrawn items off the site', async () => {
     const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
     const [own, withdrawn] = [

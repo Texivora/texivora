@@ -3,6 +3,7 @@ import {
   assignSlugs,
   baseSizeClass,
   drawnFonts,
+  elementLinks,
   expandCopies,
   homePageId,
   IconMissingError,
@@ -13,10 +14,9 @@ import {
   type PageDocument,
   PluginActionMissingError,
   PluginElementMissingError,
+  PluginElementVisitError,
   pageIcons,
   pageRoleOf,
-  pluginElementKey,
-  pluginNodes,
   ThemeTokenMissingError,
   usedPluginActions,
 } from '@texivora/kernel';
@@ -26,11 +26,12 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Fonts } from './fonts';
 import { Icons } from './icons';
-import { drawnElements } from './page-elements';
+import { canDrawElements, withDrawings } from './page-elements';
 import { PluginActions } from './plugin-actions';
 import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
 import { SiteHeads } from './site-heads';
+import { visitedPages } from './site-pages';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
@@ -211,11 +212,8 @@ const makeDrawnSites = Effect.gen(function* () {
       );
     }
 
-    const elements = drawnElements(documents);
-    const undrawn = pages.filter((_, index) =>
-      pluginNodes(documents[index]!).some(
-        (node) => !elements.has(pluginElementKey(node)),
-      ),
+    const undrawn = pages.filter(
+      (_, index) => !canDrawElements(documents[index]!),
     );
 
     if (undrawn.length > 0) {
@@ -238,6 +236,27 @@ const makeDrawnSites = Effect.gen(function* () {
       dataPages,
       drafted,
     );
+    const visited = new Set(
+      visitedPages(
+        dataPages.map((page, index) => ({
+          ...page,
+          slug: pages[index]!.assigned,
+        })),
+        siteVariables,
+      ).map(({ id }) => id),
+    );
+    const unknown = dataPages.filter(
+      ({ id, document }) =>
+        visited.has(id) &&
+        document.nodes.some((node) => elementLinks(node).length > 0),
+    );
+
+    if (unknown.length > 0) {
+      return yield* Effect.fail(
+        new PluginElementVisitError({ pages: unknown.map(({ name }) => name) }),
+      );
+    }
+
     const content = yield* siteData.readData(
       project.id,
       siteVariables,
@@ -277,11 +296,10 @@ const makeDrawnSites = Effect.gen(function* () {
       ...(actions.size > 0 && {
         pluginActions: Object.fromEntries(actions),
       }),
-      ...(elements.size > 0 && { elements: Object.fromEntries(elements) }),
     };
 
     return {
-      site,
+      site: withDrawings(site, drawn),
       drawn,
       headAnswer: answer,
       fontAnswer,

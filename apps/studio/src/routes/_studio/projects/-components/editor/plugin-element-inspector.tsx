@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import {
   ActionRow,
   ActionRowAction,
@@ -20,15 +19,13 @@ import {
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
-import { X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { usePageElement } from '../../-hooks/page-elements';
-import { assetUrl } from '../../-utils/asset-files';
 import { AssetPicker } from '../assets/picker';
+import { AssetThumbnail } from '../assets/thumbnail';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
-
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+import { ElementValue } from './links/element-value';
 
 type Value = NonNullable<PluginNode['props']>[string];
 
@@ -57,17 +54,20 @@ function ImageControl({
   isDisabled: boolean;
   onChange: (value: Value | undefined) => void;
 }) {
-  const { projectId } = projectRoute.useParams();
   const [isPicking, setIsPicking] = useState(false);
   const chosen = typeof value === 'object' ? value : undefined;
 
   return (
     <div className='flex items-center justify-end gap-1.5'>
       {chosen && (
-        <img
-          src={assetUrl(projectId, chosen.assetId)}
-          alt=''
-          className='size-8 shrink-0 rounded border object-cover'
+        <AssetThumbnail
+          assetId={chosen.assetId}
+          label={field.label}
+          onRemove={
+            field.isOptional && !isDisabled
+              ? () => onChange(undefined)
+              : undefined
+          }
         />
       )}
       <AssetPicker
@@ -88,18 +88,6 @@ function ImageControl({
           {chosen ? 'Replace' : 'Choose'}
         </Button>
       </AssetPicker>
-      {chosen && field.isOptional && (
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label={`Remove ${field.label}`}
-          disabled={isDisabled}
-          onClick={() => onChange(undefined)}
-        >
-          <X />
-        </Button>
-      )}
     </div>
   );
 }
@@ -276,6 +264,26 @@ function ElementSettings({
     }
   }
 
+  /** Its own value goes, so an empty one in the data doesn't show it. */
+  function changeLink(
+    { name, isOptional }: ElementField,
+    link: NonNullable<PluginNode['data']>[string] | undefined,
+  ) {
+    const { data = {}, ...rest } = node;
+    const { [name]: _, ...links } = data;
+    const { [name]: own, ...props } = node.props ?? {};
+    const next = link ? { ...links, [name]: link } : links;
+    setProblem(undefined);
+    onChange({
+      ...rest,
+      props:
+        link && isOptional
+          ? props
+          : { ...props, ...(own !== undefined && { [name]: own }) },
+      ...(Object.keys(next).length > 0 && { data: next }),
+    });
+  }
+
   return (
     <>
       <ElementSection title={element.label}>
@@ -283,12 +291,19 @@ function ElementSettings({
           <ActionRow isSmall key={field.name}>
             <ActionRowTitle>{field.label}</ActionRowTitle>
             <ActionRowAction>
-              <FieldControl
+              <ElementValue
                 field={field}
-                value={node.props?.[field.name]}
+                link={node.data?.[field.name]}
                 isDisabled={isDisabled}
-                onChange={(value) => changeProp(field, value)}
-              />
+                onChange={(link) => changeLink(field, link)}
+              >
+                <FieldControl
+                  field={field}
+                  value={node.props?.[field.name]}
+                  isDisabled={isDisabled}
+                  onChange={(value) => changeProp(field, value)}
+                />
+              </ElementValue>
             </ActionRowAction>
           </ActionRow>
         ))}

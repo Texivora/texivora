@@ -28,6 +28,7 @@ import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { convertedItems } from './field-conversions';
+import { withDrawings } from './page-elements';
 import {
   type DataPage,
   type DrawnPage,
@@ -415,12 +416,14 @@ const makeSiteData = Effect.gen(function* () {
         return current;
       }
 
+      const drawn = yield* drawPages(pages, siteVariables, content);
+
       yield* keepImages(projectId, releaseId, content.images);
       yield* writePages(
         projectId,
         releaseId,
-        source,
-        yield* drawPages(pages, siteVariables, content),
+        withDrawings(source, drawn),
+        drawn,
         visitedPages(pages, siteVariables),
       );
       written = current;

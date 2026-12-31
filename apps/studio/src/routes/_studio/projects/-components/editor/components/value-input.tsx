@@ -1,17 +1,20 @@
+import { findElement } from '@texivora/editor-plugin/elements';
 import type {
   Component,
   ComponentProp,
   LinkValue,
   PropValue,
 } from '@texivora/kernel';
-import { linkValue } from '@texivora/kernel';
+import { elementProps, linkValue } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { Switch } from '@texivora/ui/components/switch';
 import { useEffect, useId, useState } from 'react';
+import { usePageElements } from '../../../-hooks/page-elements';
 import { propBindingSlots } from '../../../-utils/component-props';
 import { AssetPicker } from '../../assets/picker';
+import { AssetThumbnail } from '../../assets/thumbnail';
 
 /** One prop's value for a copy, as its kind takes it. */
 export function PropInput({
@@ -26,7 +29,22 @@ export function PropInput({
   onChange: (value: PropValue | null) => void;
 }) {
   const id = useId();
+  const elements = usePageElements();
   const placements = propBindingSlots(component.design, prop);
+
+  /** Whether something that a plugin draws shows it as an image. */
+  function isElementImage({ id: propId }: ComponentProp) {
+    return component.design.nodes.some((node) =>
+      elementProps(node).some(
+        ([name, link]) =>
+          link.prop === propId &&
+          node.type === 'plugin' &&
+          findElement(elements, node)?.fields.some(
+            (field) => field.name === name && field.type === 'image',
+          ),
+      ),
+    );
+  }
 
   if (
     typeof value === 'boolean' ||
@@ -70,7 +88,7 @@ export function PropInput({
     <LinkInput
       id={id}
       label={prop.name}
-      image={imageBound(component, prop)}
+      image={imageBound(component, prop) || isElementImage(prop)}
       value={typeof value === 'object' ? value : null}
       onChange={onChange}
     />
@@ -110,7 +128,14 @@ function LinkInput({
   if (image) {
     return (
       <div className='flex items-center justify-between gap-2'>
-        <span className='text-xs font-medium'>{label}</span>
+        <span className='mr-auto text-xs font-medium'>{label}</span>
+        {value?.type === 'asset' && (
+          <AssetThumbnail
+            assetId={value.assetId}
+            label={label}
+            onRemove={() => onChange(null)}
+          />
+        )}
         <AssetPicker
           open={picking}
           onOpenChange={setPicking}
@@ -120,7 +145,7 @@ function LinkInput({
           }}
         >
           <Button type='button' size='sm' variant='outline' className='h-7'>
-            Choose image
+            {value?.type === 'asset' ? 'Replace' : 'Choose image'}
           </Button>
         </AssetPicker>
       </div>

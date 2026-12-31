@@ -12,12 +12,12 @@ import {
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
-import { ImageIcon, X } from 'lucide-react';
+import { ImageIcon } from 'lucide-react';
 import { useState } from 'react';
 import { applicationQueryOptions } from '../../../../-utils/queries';
 import { AssetPicker } from '../../../-components/assets/picker';
+import { AssetThumbnail } from '../../../-components/assets/thumbnail';
 import { useProjectPermission } from '../../../-hooks/project-access';
-import { assetUrl } from '../../../-utils/asset-files';
 import { pageTargetsQueryOptions } from '../../../-utils/pages';
 import { DateInput } from './date-input';
 import { FormattedInput } from './formatted-input';
@@ -201,16 +201,16 @@ function ImageInput({
   disabled: boolean;
   onChange: (value: string | undefined) => void;
 }) {
-  const { projectId } = projectRoute.useParams();
   const [picking, setPicking] = useState(false);
 
   return (
     <div className='flex items-center gap-2'>
       {value ? (
-        <img
-          src={assetUrl(projectId, value)}
-          alt=''
-          className='size-12 rounded-md border object-cover'
+        <AssetThumbnail
+          assetId={value}
+          label='image'
+          className='size-12 rounded-md'
+          onRemove={disabled ? undefined : () => onChange(undefined)}
         />
       ) : (
         <span className='flex size-12 items-center justify-center rounded-md border text-muted-foreground'>
@@ -236,18 +236,6 @@ function ImageInput({
             {value ? 'Replace image' : 'Choose image'}
           </Button>
         </AssetPicker>
-      )}
-      {value && !disabled && (
-        <Button
-          type='button'
-          size='icon'
-          variant='ghost'
-          aria-label='Remove image'
-          className='cursor-pointer'
-          onClick={() => onChange(undefined)}
-        >
-          <X />
-        </Button>
       )}
     </div>
   );

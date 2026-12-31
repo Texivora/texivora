@@ -17,8 +17,6 @@ import {
   pageAssetIds,
   pageFrames,
   pageIcons,
-  pluginElementKey,
-  pluginNodes,
   type ResolvedStates,
   ScreenshotError,
   type SizeClass,
@@ -43,7 +41,7 @@ import { Fonts } from './fonts';
 import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
 import { isInProject } from './ownership';
-import { drawnElements } from './page-elements';
+import { canDrawElements, drawnElements } from './page-elements';
 import { PluginActions } from './plugin-actions';
 import { PublishedQueries } from './published-queries';
 import { SiteData } from './site-data';
@@ -273,13 +271,7 @@ const makeScreenshots = Effect.gen(function* () {
       );
     }
 
-    const elements = drawnElements([document]);
-
-    if (
-      pluginNodes(document).some(
-        (node) => !elements.has(pluginElementKey(node)),
-      )
-    ) {
+    if (!canDrawElements(document)) {
       return yield* Effect.fail(
         new PluginElementMissingError({ pages: [name] }),
       );
@@ -307,7 +299,7 @@ const makeScreenshots = Effect.gen(function* () {
       item,
       icons: drawings.icons,
       pluginActions: actions,
-      elements,
+      elements: drawnElements([drawn.document]),
       document: drawn.document,
       states: drawn.states satisfies ResolvedStates | undefined,
     };

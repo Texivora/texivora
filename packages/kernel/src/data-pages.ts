@@ -14,6 +14,7 @@ import {
   type StateData,
 } from './page-states';
 import {
+  elementLinks,
   filledValues,
   nodeVariables,
   type PageAction,
@@ -81,6 +82,7 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
     filled?.visible,
+    ...elementLinks(node).map(([, link]) => link),
   ];
 
   return [

@@ -21,6 +21,8 @@ type Values = Readonly<Record<string, Value>>;
 export type PlacedElement = {
   plugin: { name: string; author: string };
   props?: Values | undefined;
+  /** What gives some of them another value, by their name. */
+  data?: Readonly<Record<string, object>> | undefined;
   /** CSS of its own for each part. */
   css?: Readonly<Record<string, string>> | undefined;
 };
@@ -218,20 +220,64 @@ function drawView(
   return { html: nodes.map(toHtml).join(''), styles: [...new Set(all)] };
 }
 
+/** A value that a field takes, for one that only data has. */
+function standIn(field: ElementField): Value {
+  switch (field.type) {
+    case 'image':
+      return { type: 'asset', assetId: '' };
+    case 'choice':
+      return field.options[0] ?? '';
+    case 'number':
+      return 0;
+    case 'switch':
+      return false;
+    default:
+      return '';
+  }
+}
+
+/** An element's values, with one for each it needs that data doesn't have yet. */
+function valuesOf(
+  { fields }: Pick<PageElement, 'fields'>,
+  { props, data = {} }: Pick<PlacedElement, 'props' | 'data'>,
+): Values {
+  return {
+    ...Object.fromEntries(
+      fields
+        .filter(({ name, isOptional }) => !isOptional && name in data)
+        .map((field) => [field.name, standIn(field)]),
+    ),
+    ...props,
+  };
+}
+
 /**
  * What an element puts on a page: HTML with every text escaped, and CSS that
  * only reaches its own parts. It throws for values that the plugin refuses.
  */
 export function drawElement(
-  { ui }: Pick<PageElement, 'ui'>,
-  { props = {}, css }: Pick<PlacedElement, 'props' | 'css'>,
+  { ui, fields }: Pick<PageElement, 'ui' | 'fields'>,
+  { css, ...placed }: Pick<PlacedElement, 'props' | 'data' | 'css'>,
   /** Where an image of the library is shown from. */
   addressOf: (assetId: string) => string,
 ) {
+  const texts = new Set(
+    fields.filter(({ type }) => type === 'text').map(({ name }) => name),
+  );
+
+  function given(name: string, value: Value) {
+    if (typeof value === 'object') {
+      return addressOf(value.assetId);
+    }
+
+    // Data can have a number where the element shows words.
+    return texts.has(name) ? String(value) : value;
+  }
+
   const values = Object.fromEntries(
-    Object.entries(props).map(([name, value]) => [
+    Object.entries(valuesOf({ fields }, placed)).map(([name, value]) => [
       name,
-      typeof value === 'object' ? addressOf(value.assetId) : value,
+      given(name, value),
     ]),
   );
 
@@ -240,7 +286,8 @@ export function drawElement(
 
 /** What is wrong with an element, for whoever changed it. */
 export function elementProblem(element: PageElement, placed: PlacedElement) {
-  const unknown = Object.keys(placed.props ?? {}).find(
+  const props = valuesOf(element, placed);
+  const unknown = Object.keys({ ...props, ...placed.data }).find(
     (name) => !element.fields.some((field) => field.name === name),
   );
 
@@ -250,7 +297,7 @@ export function elementProblem(element: PageElement, placed: PlacedElement) {
 
   // An address would have visitors load it from another site.
   const mistaken = element.fields.find(({ name, type }) => {
-    const value = placed.props?.[name];
+    const value = props[name];
 
     return (
       value !== undefined && (type === 'image') !== (typeof value === 'object')

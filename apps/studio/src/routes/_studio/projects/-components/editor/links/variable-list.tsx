@@ -1,4 +1,4 @@
-import type { PropLink, ValueLink } from '@texivora/kernel';
+import type { ComponentProp, PropLink, ValueLink } from '@texivora/kernel';
 import type { ColumnType } from '@texivora/queries';
 import {
   Command,
@@ -21,6 +21,7 @@ import { NewVariableLink } from './new-variable';
 export function VariableList<Props extends boolean = false>({
   types,
   props: offersProps,
+  propKinds = ['text'],
   variables: offersVariables = true,
   value,
   onPick,
@@ -29,8 +30,10 @@ export function VariableList<Props extends boolean = false>({
   types?: ColumnType[] | undefined;
   /** Offers the props of the component being edited too. */
   props?: Props;
+  /** The kinds of those that fit. */
+  propKinds?: readonly ComponentProp['kind'][];
   variables?: boolean;
-  value?: ValueLink | undefined;
+  value?: ValueLink | PropLink | undefined;
   onPick: (
     link: ValueLink | (Props extends true ? PropLink : never) | undefined,
   ) => void;
@@ -40,8 +43,10 @@ export function VariableList<Props extends boolean = false>({
   const canEditData = useProjectPermission('editor.editData');
   const variables = offersVariables ? linkable : [];
   const { props } = useComponentProps();
-  const texts = offersProps
-    ? props.filter((prop) => prop.kind === undefined || prop.kind === 'text')
+  const fitting = offersProps
+    ? props.filter(
+        (prop) => prop.kind === undefined || propKinds.includes(prop.kind),
+      )
     : [];
 
   return (
@@ -50,9 +55,9 @@ export function VariableList<Props extends boolean = false>({
         <CommandInput placeholder='Find a value…' aria-label='Find a value' />
         <CommandList>
           <CommandEmpty>No values match.</CommandEmpty>
-          {texts.length > 0 && (
+          {fitting.length > 0 && (
             <CommandGroup heading='Props'>
-              {texts.map((prop) => (
+              {fitting.map((prop) => (
                 <CommandItem
                   key={prop.id}
                   value={`Props ${prop.name} ${prop.id}`}

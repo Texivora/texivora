@@ -2,6 +2,7 @@ import {
   type ComponentProp,
   type CopyNode,
   filledDesign,
+  isPropLink,
   type PageDocument,
   type PageNode,
   type PropBindings,
@@ -86,9 +87,20 @@ export function withoutProps(
   isGone: (id: string) => boolean,
 ): PageDocument {
   const nodes = design.nodes.flatMap((stored): PageNode[] => {
-    const node = textProps(stored)
+    let node = textProps(stored)
       .filter((part) => isGone(part.prop))
       .reduce((next, part) => withoutProp(next, part.prop), stored);
+
+    if (node.type === 'plugin' && node.data) {
+      const { data, ...rest } = node;
+      const kept = Object.entries(data).filter(
+        ([, link]) => !isPropLink(link) || !isGone(link.prop),
+      );
+      node = {
+        ...rest,
+        ...(kept.length > 0 && { data: Object.fromEntries(kept) }),
+      };
+    }
 
     if (!node.bind) {
       return [node];

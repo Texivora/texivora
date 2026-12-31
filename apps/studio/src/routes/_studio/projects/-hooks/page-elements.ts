@@ -40,14 +40,15 @@ export function useElementDrawing(node: PluginNode) {
   const { projectId } = projectRoute.useParams();
   const element = usePageElement(node);
   const key = pluginElementKey(node);
+  const unread = Object.keys(node.data ?? {}).join();
 
-  // The key says all that the drawing is made of.
+  // These say all that the drawing is made of.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
   return useMemo(
     () =>
       element && !elementProblem(element, node)
         ? drawElement(element, node, (assetId) => assetUrl(projectId, assetId))
         : undefined,
-    [element, key, projectId],
+    [element, key, unread, projectId],
   );
 }

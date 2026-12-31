@@ -310,6 +310,9 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
             ([name, value]) =>
               `${name} = ${typeof value === 'number' ? value : propText(value)}`,
           ),
+          ...Object.entries(node.data ?? {}).map(
+            ([name, link]) => `${name} = ${valueText(link)}`,
+          ),
           ...Object.keys(node.css ?? {}).map((part) => `own css for ${part}`),
         ];
       default:

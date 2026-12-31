@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-31 — What plugins draw can show data
+
+- **Each value can come from a field or from a prop of the component it is in,** as texts and images do. One element then shows every item of a list.
+- **Where the data is empty, the element's own value shows,** or nothing if it has none.
+- **It is drawn once the data is in place.** Studio does so while someone edits, and its server when it publishes and when items change. Sites run no code of plugins, so a page whose data depends on the visit can't have such an element, and publishing says so.
+
 ## 2026-12-31 — What plugins draw can show images of the library
 
 - **The page keeps which image it is,** as it does for its own image elements. So publishing copies it, and the library knows that it is used, with nothing new for either.
