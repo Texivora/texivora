@@ -1,5 +1,7 @@
 name: CI
 
+# A PR runs the tests that its changes affect. A push to main runs all of them
+# once, before anything is released or deployed. See scripts/affected.mjs.
 on:
   push:
     branches: [main]
@@ -25,14 +27,10 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # Reads whether a merged PR head already passed its checks.
-      actions: read
-      checks: read
       # Reads a PR's current base, which can change after the run was triggered.
       pull-requests: read
     outputs:
       base_ref: ${{ steps.base.outputs.ref }}
-      stacked: ${{ steps.affected.outputs.stacked }}
       packages: ${{ steps.affected.outputs.packages }}
       since: ${{ steps.affected.outputs.since }}
       configs: ${{ steps.affected.outputs.configs }}
@@ -54,9 +52,6 @@ jobs:
           # Main and dispatch runs compare validation with validated/main.
           # Deployments retain their separate deployed/<app> retry baselines.
           BASE_SHA: ${{ steps.base.outputs.sha }}
-          # Says whether the PR is on top of another one.
-          PR_BASE_REF: ${{ steps.base.outputs.ref }}
-          GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -118,7 +113,6 @@ jobs:
           CHANGED_SINCE: ${{ fromJSON(needs.affected.outputs.since) }}
 
   e2e:
-    # affected.mjs reads the tested apps and the part from this name.
     name: Browser tests (${{ join(matrix.apps, ', ') }}) ${{ matrix.part }}
     needs: affected
     if: needs.affected.outputs.shards != '[]'
@@ -157,9 +151,7 @@ jobs:
   # One stable result to require before merging; skipped jobs count as passing.
   # It also reports CI failures, so that needs no job of its own.
   passed:
-    # A PR on top of another one was only compared with that one. So it has
-    # another name, which main doesn't take for its own checks.
-    name: ${{ needs.affected.outputs.stacked == 'true' && 'CI passed for the stack' || 'CI passed' }}
+    name: CI passed
     needs: [affected, checks, integration, e2e]
     if: always()
     runs-on: ubuntu-latest

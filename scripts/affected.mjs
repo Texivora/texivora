@@ -9,10 +9,8 @@
 //             with a dry run instead of the checks above
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
-//   stacked   whether the PR is on top of another one, and compared with that
-// Browser tests run once per change: a merge to main reuses its PR's browser run
-// when the merged tree is exactly the tested PR head, even after a failed main
-// run. The PR must have run whole suites, because main never runs less.
+// A PR runs only what its changes affect. Whatever is about to be deployed runs
+// everything once, on main, before the release.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 // `affected.mjs deploy` prints the apps to deploy from the current commit.
@@ -21,7 +19,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { coverage } from '../tests/e2e/coverage.mjs';
+import { basics, coverage } from '../tests/e2e/coverage.mjs';
 import { durations } from '../tests/e2e/durations.mjs';
 import { projectFolders } from './tag-releases.mjs';
 import { productionConfigApps } from './worker-config.mjs';
@@ -112,8 +110,15 @@ export function resolveAffected(files, workspace) {
       apps.forEach((app) => e2e.add(app));
     } else if (/^scripts\/(setup-local|test-integration)\.mjs$/.test(file)) {
       addWithDependents(checked, '@texivora/backend');
-    } else if (/^(scripts|\.github)\//.test(file)) {
-      everything.forEach((name) => checked.add(name));
+    } else if (
+      /^scripts\/(browser[^/]*|check-browser)\.mjs$|^\.github\/workflows\/ci\.yml$/.test(
+        file,
+      )
+    ) {
+      // They start the browser tests, so some have to run.
+      apps.forEach((app) => e2e.add(app));
+    } else if (/^(scripts|\.github|\.githooks)\//.test(file)) {
+      // They have tests of their own, which always run.
     } else {
       // Root files such as the lockfile can change any build. The LaTeX Worker
       // uses no packages, and its image takes minutes to make.
@@ -149,10 +154,10 @@ const inertFile =
   /^\.changeset\/|\.md$|^docs\/|^\.github\/workflows\/(?!ci\.yml$)|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^\.env\.example$|^\.gitignore$/;
 
 /**
- * Whether unit and integration tests can be chosen from their imports: every
- * changed file that matters is a script module inside a package, which a
- * test's import graph can reach. Migrations, styles, manifests and root files
- * are read in other ways, so any of them runs every test.
+ * Whether unit and integration tests can be chosen from their imports. Tests
+ * read migrations, their own configs and root files in other ways, so any of
+ * those runs every test. A manifest or style changes nothing by itself: what
+ * uses it is a module, which changes too.
  */
 export function runsRelatedTests(files, workspace) {
   return (
@@ -160,8 +165,8 @@ export function runsRelatedTests(files, workspace) {
     files.every(
       (file) =>
         inertFile.test(file) ||
-        /^tests\/e2e\//.test(file) ||
-        (/\.[cm]?[jt]sx?$/.test(file) &&
+        /^(tests\/e2e|scripts|\.github|\.githooks)\//.test(file) ||
+        (/\.([cm]?[jt]sx?|css)$|\/(package|tsconfig[^/]*)\.json$/.test(file) &&
           !/(^|\/)(vite|vitest)\.[^/]*config\.ts$/.test(file) &&
           workspace.some(({ directory }) => file.startsWith(`${directory}/`))),
     )
@@ -183,22 +188,20 @@ export function readSuites() {
 /**
  * The browser specs a change needs, file by file. A spec file runs when it
  * changes, and a source file runs every spec that claims it in coverage.mjs.
- * Unit tests never run browser specs. The scope says when a source file also
- * runs the whole suite of each app it affects:
- *   chosen  when no spec of that app claims it, for a PR
- *   whole   always, on main, so a wrong claim is found before a deploy
+ * One that no spec of an affected app claims runs that app's basics instead.
+ * Unit tests never run browser specs.
  */
 export function selectSpecs(
   files,
   workspace,
   suites,
-  { claims = coverage, scope = 'chosen' } = {},
+  { claims = coverage, always = basics } = {},
 ) {
   const selected = new Set();
   const appOf = (spec) =>
     Object.keys(suites).find((app) => suites[app].includes(spec));
 
-  for (const file of files ?? ['unknown']) {
+  for (const file of files) {
     const spec = /^tests\/e2e\/([^/]+\.spec\.ts)$/.exec(file)?.[1];
 
     if (spec) {
@@ -206,6 +209,11 @@ export function selectSpecs(
         selected.add(spec);
       }
 
+      continue;
+    }
+
+    // They only say which specs run, and where.
+    if (/^tests\/e2e\/(coverage|durations)\.mjs$/.test(file)) {
       continue;
     }
 
@@ -230,11 +238,8 @@ export function selectSpecs(
     }
 
     for (const app of apps) {
-      if (
-        scope === 'whole' ||
-        !claimed.some((candidate) => appOf(candidate) === app)
-      ) {
-        for (const candidate of suites[app]) {
+      if (!claimed.some((candidate) => appOf(candidate) === app)) {
+        for (const candidate of always[app]) {
           selected.add(candidate);
         }
       }
@@ -271,9 +276,6 @@ export function shardSpecs(specs, suites, seconds = durations) {
     maxShards,
     Math.max(1, Math.ceil(total / shardSeconds)),
   );
-  const whole = specApps(specs, suites).every((app) =>
-    suites[app].every((spec) => specs.includes(spec)),
-  );
   const shards = Array.from({ length: count }, () => ({
     specs: [],
     seconds: 0,
@@ -291,8 +293,7 @@ export function shardSpecs(specs, suites, seconds = durations) {
 
   return shards.map((shard, index) => ({
     apps: specApps(shard.specs, suites),
-    // Part of the check's name. testedApps reads only the parts of whole suites.
-    part: `${index + 1} of ${count}${whole ? '' : ', selected'}`,
+    part: `${index + 1} of ${count}`,
     specs: shard.specs,
   }));
 }
@@ -304,51 +305,22 @@ export function withoutConfigs(files, configs) {
   );
 }
 
-/** Whether a PR is on top of another one, and compared with that. */
-export function isStackedLayer(baseRef) {
-  return Boolean(baseRef) && baseRef !== 'main';
-}
-
 /**
- * The apps whose whole browser suites passed, which each check names. A machine
- * runs only part of the specs, so its check counts once every other part of the
- * same workflow run (GitHub's check suite) passed.
+ * Whether the lockfile gives a package other dependencies than before. The rest
+ * of it repeats the manifests, which say themselves whom they affect.
  */
-export function testedApps(checks) {
-  const runs = new Map();
+export function changesDependencies(before, after) {
+  const [old, now] = [before, after].map((text) => {
+    const lines = text.replaceAll('\r\n', '\n');
+    const start = lines.indexOf('\nimporters:');
+    const end = lines.indexOf('\npackages:');
 
-  for (const { name, conclusion, suite } of checks) {
-    const [, apps, part, count] =
-      /^Browser tests \((.+)\) (\d+) of (\d+)$/.exec(name) ?? [];
+    return start < 0 || end < start
+      ? undefined
+      : lines.slice(0, start) + lines.slice(end).trimEnd();
+  });
 
-    if (apps && conclusion === 'success') {
-      const run = runs.get(suite) ?? { count, parts: new Map() };
-      run.parts.set(part, apps.split(', '));
-      runs.set(suite, run);
-    }
-  }
-
-  const complete = [...runs.values()].filter(
-    ({ count, parts }) => parts.size === Number(count),
-  );
-
-  return [
-    ...new Set(complete.flatMap(({ parts }) => [...parts.values()].flat())),
-  ];
-}
-
-/**
- * A merge to main needs no second browser run when the merge changed nothing
- * beyond the PR head, and that head passed browser tests for every app main
- * still needs tested. Main itself may have failed before: its tree was never
- * better tested than this one.
- */
-export function reusesTestedMerge({ parents, isSame, needed, tested }) {
-  return (
-    parents.length === 2 &&
-    isSame &&
-    needed.every((app) => tested.includes(app))
-  );
+  return old === undefined || old !== now;
 }
 
 // Apps that a pending version PR redeploys are announced after it merges.
@@ -434,105 +406,6 @@ function readGit(...args) {
   }
 }
 
-/**
- * Whether CI already passed for exactly these files, given the CI runs of the
- * merged PR head. That of a PR on top of another one has another name. A run that was started by hand compared the head with what
- * `main` had validated, so it left nothing out. The run of a PR only compared it
- * with `main`, so that has to have been validated itself.
- */
-export function passedWhole({ checks, runs, isBaseValidated }) {
-  const passed = new Set(
-    checks
-      .filter(
-        ({ name, conclusion }) =>
-          name === 'CI passed' && conclusion === 'success',
-      )
-      .map(({ suite }) => suite),
-  );
-
-  return runs.some(
-    ({ event, suite }) =>
-      passed.has(suite) &&
-      (event === 'workflow_dispatch' ||
-        (event === 'pull_request' && isBaseValidated)),
-  );
-}
-
-function readApi(path, filter) {
-  return JSON.parse(
-    execFileSync(
-      'gh',
-      ['api', `repos/${process.env.GITHUB_REPOSITORY}/${path}`, '--jq', filter],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ),
-  );
-}
-
-function readChecks(commit) {
-  return readApi(
-    `commits/${commit}/check-runs?per_page=100`,
-    '[.check_runs[] | {name, conclusion, suite: .check_suite.id}]',
-  );
-}
-
-// Fails closed, as below. Browser tests have a rule of their own there, because
-// a PR can have run only some of them.
-/**
- * Whether merging a PR head gave the files that its checks ran with. `main` can
- * have the versions of an earlier release besides, which nothing tests.
- */
-function mergesAsTested(head) {
-  return head !== '' && addsOnlyMetadata(head, 'HEAD');
-}
-
-function mergeAlreadyPassed() {
-  const [base, head = '', ...others] = readGit('rev-parse', 'HEAD^@').split(
-    '\n',
-  );
-
-  if (others.length > 0 || !mergesAsTested(head)) {
-    return false;
-  }
-
-  try {
-    return passedWhole({
-      checks: readChecks(head),
-      runs: readApi(
-        `actions/workflows/ci.yml/runs?head_sha=${head}&per_page=100`,
-        '[.workflow_runs[] | {event, suite: .check_suite_id}]',
-      ),
-      isBaseValidated:
-        base === readGit('rev-parse', `${validatedRef}^{commit}`),
-    });
-  } catch {
-    return false;
-  }
-}
-
-// Fails closed: anything unreadable means the merge is tested again.
-function mergeAlreadyTested(needed) {
-  const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
-  const merge = {
-    parents,
-    isSame: mergesAsTested(parents[1] ?? ''),
-    needed,
-    tested: needed,
-  };
-
-  // Ask GitHub only once the commits themselves qualify.
-  if (!reusesTestedMerge(merge)) {
-    return false;
-  }
-
-  try {
-    merge.tested = testedApps(readChecks(parents[1]));
-  } catch {
-    return false;
-  }
-
-  return reusesTestedMerge(merge);
-}
-
 // Where a branch left its base; empty when it cannot be read, so every test runs.
 function readMergeBase(base) {
   try {
@@ -594,6 +467,18 @@ export function addsOnlyMetadata(from, to) {
   );
 }
 
+/** Fails closed: a lockfile that can't be read has other dependencies. */
+function readsOtherDependencies(base) {
+  try {
+    return changesDependencies(
+      readGitFile(base, 'pnpm-lock.yaml'),
+      readFileSync('pnpm-lock.yaml', 'utf8'),
+    );
+  } catch {
+    return true;
+  }
+}
+
 function main() {
   if (process.argv[2] === 'deploy') {
     console.log(`deploy=${JSON.stringify(readDeploys(readWorkspace()))}`);
@@ -620,61 +505,48 @@ function main() {
         (file) => readFileSync(file, 'utf8'),
       )
     : [];
-  const checked = withoutConfigs(files, configs);
-  const result = { ...resolveAffected(checked, workspace), configs };
-  const suites = readSuites();
-  result.specs = selectSpecs(checked, workspace, suites, {
-    scope: process.env.BASE_SHA ? 'chosen' : 'whole',
-  });
-  result.e2e = specApps(result.specs, suites);
-  result.since = runsRelatedTests(checked, workspace)
-    ? readMergeBase(base)
-    : '';
-  const releaseOnly = isReleaseMetadataOnly(
-    validatedFiles,
-    workspace,
-    (file) => readGitFile(validatedRef, file),
-    (file) => readFileSync(file, 'utf8'),
+  const checked = withoutConfigs(files, configs)?.filter(
+    (file) => file !== 'pnpm-lock.yaml' || readsOtherDependencies(compared),
   );
-
+  const suites = readSuites();
   // The current tree must match a successful main validation except for metadata.
   // This does not trust a release branch name or an unvalidated parent commit.
-  if (
-    releaseOnly &&
+  const isValidated =
+    isReleaseMetadataOnly(
+      validatedFiles,
+      workspace,
+      (file) => readGitFile(validatedRef, file),
+      (file) => readFileSync(file, 'utf8'),
+    ) &&
     isReleaseMetadataOnly(
       files,
       workspace,
       (file) => readGitFile(base, file),
       (file) => readFileSync(file, 'utf8'),
-    )
-  ) {
+    );
+  const affected = resolveAffected(checked, workspace);
+  // Nobody can tell what changed, or it is about to be deployed.
+  const isWhole =
+    checked === undefined ||
+    (!process.env.BASE_SHA && affected.deploy.length > 0);
+  const result = {
+    ...(isWhole ? resolveAffected(undefined, workspace) : affected),
+    configs,
+    specs: isWhole
+      ? Object.values(suites).flat()
+      : selectSpecs(checked, workspace, suites),
+    since:
+      !isWhole && runsRelatedTests(checked, workspace)
+        ? readMergeBase(base)
+        : '',
+  };
+
+  if (isValidated) {
     result.packages = [];
-    result.e2e = [];
     result.specs = [];
   }
 
-  result.stacked = isStackedLayer(process.env.PR_BASE_REF);
-
-  if (
-    process.env.GITHUB_EVENT_NAME === 'push' &&
-    result.e2e.length > 0 &&
-    mergeAlreadyTested(result.e2e)
-  ) {
-    console.error('The merged PR head already passed browser tests.');
-    result.e2e = [];
-    result.specs = [];
-  }
-
-  if (
-    process.env.GITHUB_EVENT_NAME === 'push' &&
-    result.packages.length + result.configs.length > 0 &&
-    mergeAlreadyPassed()
-  ) {
-    console.error('The merged PR head already passed the checks.');
-    result.packages = [];
-    result.configs = [];
-  }
-
+  result.e2e = specApps(result.specs, suites);
   result.shards = shardSpecs(result.specs, suites);
   result.deploy = readDeploys(workspace);
 
