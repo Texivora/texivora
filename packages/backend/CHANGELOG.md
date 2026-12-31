@@ -1,5 +1,11 @@
 # @texivora/backend
 
+## 0.108.1
+
+### Patch Changes
+
+- be03bc6: Let agents ask plugins for what takes no input, also with an empty one
+
 ## 0.108.0
 
 ### Minor Changes
