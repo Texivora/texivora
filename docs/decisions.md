@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-31 — What plugins draw can show images of the library
+
+- **The page keeps which image it is,** as it does for its own image elements. So publishing copies it, and the library knows that it is used, with nothing new for either.
+- **A plugin says which of its values is an image** and gets an address to draw. It can't be given one of another website, which would then see who visits the page.
+- **An image that is gone is left out,** and the rest of the element stays.
+
 ## 2026-12-31 — A component is edited as it looks in use
 
 - **It shows what a copy has,** the first one on the page it was opened from. An empty picture and a default title say little about how a design looks, and give it other proportions.

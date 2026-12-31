@@ -3,6 +3,7 @@ import {
   type DrawnNode,
   drawUi,
   type FeaturePlugin,
+  isVoidTag,
   type ResolvedView,
   resolveComponent,
   resolveView,
@@ -11,7 +12,10 @@ import {
 import { z } from 'zod';
 import { type ElementPlace, editor } from './index';
 
-type Values = Readonly<Record<string, string | number | boolean>>;
+/** An image of the project's library. */
+type LibraryImage = { type: 'asset'; assetId: string };
+type Value = string | number | boolean | LibraryImage;
+type Values = Readonly<Record<string, Value>>;
 
 /** What a page keeps of an element that a plugin draws. */
 export type PlacedElement = {
@@ -27,7 +31,7 @@ export type ElementField = {
   label: string;
   isOptional: boolean;
 } & (
-  | { type: 'text' | 'number' | 'switch' }
+  | { type: 'text' | 'number' | 'switch' | 'image' }
   | { type: 'choice'; options: readonly string[] }
 );
 
@@ -46,7 +50,9 @@ function typeOf(schema: object) {
   }
 
   if (schema instanceof z.ZodString) {
-    return { type: 'text' as const };
+    return {
+      type: schema.meta()?.['isPageImage'] ? ('image' as const) : 'text',
+    } as const;
   }
 
   if (schema instanceof z.ZodNumber) {
@@ -206,7 +212,7 @@ function drawView(
     const { tag, attributes, className } = node;
     const start = `<${tag}${attributesHtml({ ...attributes, ...(className && { class: className }) })}>`;
 
-    return tag === 'hr' ? start : `${start}${children}</${tag}>`;
+    return isVoidTag(tag) ? start : `${start}${children}</${tag}>`;
   }
 
   return { html: nodes.map(toHtml).join(''), styles: [...new Set(all)] };
@@ -218,9 +224,18 @@ function drawView(
  */
 export function drawElement(
   { ui }: Pick<PageElement, 'ui'>,
-  { props, css }: Pick<PlacedElement, 'props' | 'css'>,
+  { props = {}, css }: Pick<PlacedElement, 'props' | 'css'>,
+  /** Where an image of the library is shown from. */
+  addressOf: (assetId: string) => string,
 ) {
-  return drawView(resolveComponent(ui, uiPart, { ...props, css }));
+  const values = Object.fromEntries(
+    Object.entries(props).map(([name, value]) => [
+      name,
+      typeof value === 'object' ? addressOf(value.assetId) : value,
+    ]),
+  );
+
+  return drawView(resolveComponent(ui, uiPart, { ...values, css }));
 }
 
 /** What is wrong with an element, for whoever changed it. */
@@ -233,8 +248,23 @@ export function elementProblem(element: PageElement, placed: PlacedElement) {
     return `${element.label} has no value called ${unknown}.`;
   }
 
+  // An address would have visitors load it from another site.
+  const mistaken = element.fields.find(({ name, type }) => {
+    const value = placed.props?.[name];
+
+    return (
+      value !== undefined && (type === 'image') !== (typeof value === 'object')
+    );
+  });
+
+  if (mistaken) {
+    return mistaken.type === 'image'
+      ? `${mistaken.label} takes an image of the library.`
+      : `${mistaken.label} takes no image.`;
+  }
+
   try {
-    drawElement(element, placed);
+    drawElement(element, placed, (assetId) => `/${assetId}`);
 
     return undefined;
   } catch (error) {

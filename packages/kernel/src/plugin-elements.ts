@@ -32,6 +32,33 @@ export function pluginElementKey({
   ]);
 }
 
+/**
+ * Where a drawing says that an image of the library goes. Whoever shows it puts
+ * its own address there, as a site, a screenshot and Studio have others.
+ */
+export function elementImageAddress(assetId: string) {
+  return `/~image/${assetId}`;
+}
+
+/** A drawing's HTML with its images, or without those that are not there. */
+export function withElementImages(
+  html: string,
+  addressOf: (assetId: string) => string | undefined,
+) {
+  return html.replace(
+    /<img\b[^>]*? src="\/~image\/([\da-f-]{36})"[^>]*>/g,
+    (tag, assetId: string) => {
+      const address = addressOf(assetId);
+
+      return address
+        ? tag.replace(elementImageAddress(assetId), () =>
+            address.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
+          )
+        : '';
+    },
+  );
+}
+
 /** The elements of a page that plugins draw. */
 export function pluginNodes({ nodes }: { nodes: readonly PageNode[] }) {
   return nodes.filter((node) => node.type === 'plugin');

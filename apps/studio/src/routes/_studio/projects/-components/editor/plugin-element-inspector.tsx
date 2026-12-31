@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import {
   ActionRow,
   ActionRowAction,
@@ -9,6 +10,7 @@ import {
   type PageElement,
 } from '@texivora/editor-plugin/elements';
 import type { PluginNode } from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -18,10 +20,15 @@ import {
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
+import { X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { usePageElement } from '../../-hooks/page-elements';
+import { assetUrl } from '../../-utils/asset-files';
+import { AssetPicker } from '../assets/picker';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 type Value = NonNullable<PluginNode['props']>[string];
 
@@ -38,6 +45,65 @@ function valueOf(field: ElementField, text: string): Value | undefined {
   return text.trim() === '' || Number.isNaN(number) ? undefined : number;
 }
 
+/** An image of the library, chosen there. */
+function ImageControl({
+  field,
+  value,
+  isDisabled,
+  onChange,
+}: {
+  field: ElementField;
+  value: Value | undefined;
+  isDisabled: boolean;
+  onChange: (value: Value | undefined) => void;
+}) {
+  const { projectId } = projectRoute.useParams();
+  const [isPicking, setIsPicking] = useState(false);
+  const chosen = typeof value === 'object' ? value : undefined;
+
+  return (
+    <div className='flex items-center justify-end gap-1.5'>
+      {chosen && (
+        <img
+          src={assetUrl(projectId, chosen.assetId)}
+          alt=''
+          className='size-8 shrink-0 rounded border object-cover'
+        />
+      )}
+      <AssetPicker
+        open={isPicking}
+        onOpenChange={setIsPicking}
+        onPick={({ assetId }) => {
+          setIsPicking(false);
+          onChange({ type: 'asset', assetId });
+        }}
+      >
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          aria-label={`${chosen ? 'Replace' : 'Choose'} ${field.label}`}
+          disabled={isDisabled}
+        >
+          {chosen ? 'Replace' : 'Choose'}
+        </Button>
+      </AssetPicker>
+      {chosen && field.isOptional && (
+        <Button
+          type='button'
+          size='icon-sm'
+          variant='ghost'
+          aria-label={`Remove ${field.label}`}
+          disabled={isDisabled}
+          onClick={() => onChange(undefined)}
+        >
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** One value of an element. The plugin says which there are. */
 function FieldControl({
   field,
@@ -51,6 +117,15 @@ function FieldControl({
   onChange: (value: Value | undefined) => void;
 }) {
   switch (field.type) {
+    case 'image':
+      return (
+        <ImageControl
+          field={field}
+          value={value}
+          isDisabled={isDisabled}
+          onChange={onChange}
+        />
+      );
     case 'switch':
       return (
         <Switch

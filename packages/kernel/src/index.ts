@@ -408,9 +408,11 @@ export {
 export {
   type ElementDrawing,
   elementDrawing,
+  elementImageAddress,
   type PluginNode,
   pluginElementKey,
   pluginNodes,
+  withElementImages,
 } from './plugin-elements';
 export type {
   PageLength,

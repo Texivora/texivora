@@ -227,13 +227,19 @@ export const elementLoader = z.discriminatedUnion('type', [
 /** A component prop's ID, which bindings and copies name it by. */
 export { propId };
 
+/** An image in the project's library. */
+const libraryImage = z.strictObject({
+  type: z.literal('asset'),
+  assetId: z.uuid(),
+});
+
 /**
  * A link prop's value: an address, or an image in the project's library.
  * An image draws a library image, and an action opens an address.
  */
 export const linkValue = z.discriminatedUnion('type', [
   z.object({ type: z.literal('url'), url: webUrl }).strict(),
-  z.object({ type: z.literal('asset'), assetId: z.uuid() }).strict(),
+  libraryImage,
 ]);
 
 /** A value a copy gives one of its component's props. */
@@ -329,6 +335,10 @@ const settingName = z.string().min(1).max(60);
 /** What people can set of something that a plugin brings. */
 const plainValue = z.union([z.string().max(2000), z.number(), z.boolean()]);
 
+/** A value of an element that a plugin draws. */
+export const elementValue = z.union([plainValue, libraryImage]);
+export type ElementValue = z.infer<typeof elementValue>;
+
 export const pageNode = z.discriminatedUnion('type', [
   z
     .object({
@@ -420,7 +430,7 @@ export const pageNode = z.discriminatedUnion('type', [
        */
       type: z.literal('plugin'),
       plugin: z.strictObject({ name: settingName, author: settingName }),
-      props: z.record(settingName, plainValue).optional(),
+      props: z.record(settingName, elementValue).optional(),
       /** CSS of its own for its parts, by their name. */
       css: z.record(settingName, z.string().max(5000)).optional(),
     })
@@ -439,10 +449,10 @@ export const pageSettings = z
 export type PageSettings = z.infer<typeof pageSettings>;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 27;
+export const pageDocumentVersion = 28;
 
 /**
- * A version 27 page document, as Studio saves it. Version 5 added theme
+ * A version 28 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -457,9 +467,9 @@ export const pageDocumentVersion = 27;
  * copies share lines, how many show and hiding what overflows. Version 21
  * adds elements that stay in view, version 22 icons, version 23 links on
  * words of a text, version 24 hover designs, version 25 what plugins keep
- * about the page, version 26 fonts that plugins add and version 27 elements
- * that plugins draw. Version 4 to 26 pages read unchanged apart from version
- * 13's lists and those bindings.
+ * about the page, version 26 fonts that plugins add, version 27 elements that
+ * plugins draw and version 28 images in those. Version 4 to 27 pages read
+ * unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -843,8 +853,8 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
           return node.assetId ? [node.assetId] : [];
         }
 
-        // A copy's image props name library images too.
-        return node.type === 'component'
+        // So do the values of copies and of what plugins draw.
+        return node.type === 'component' || node.type === 'plugin'
           ? Object.values(node.props ?? {}).flatMap((value) =>
               typeof value === 'object' && value.type === 'asset'
                 ? [value.assetId]
@@ -1250,6 +1260,7 @@ const earlierPageDocument = z
       z.literal(24),
       z.literal(25),
       z.literal(26),
+      z.literal(27),
     ]),
     nodes: z.array(z.unknown()),
   })

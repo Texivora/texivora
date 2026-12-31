@@ -6,6 +6,7 @@ import {
 } from '@texivora/editor-plugin/elements';
 import {
   type ElementDrawing,
+  elementImageAddress,
   type PageDocument,
   PageEditError,
   type PluginNode,
@@ -34,7 +35,7 @@ export function drawnElements(pages: readonly Page[]) {
     const element = findElement(includedElements, node);
 
     if (element && !drawn.has(key) && !elementProblem(element, node)) {
-      drawn.set(key, drawElement(element, node));
+      drawn.set(key, drawElement(element, node, elementImageAddress));
     }
   }
 

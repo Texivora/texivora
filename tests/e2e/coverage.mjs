@@ -103,6 +103,8 @@ export const coverage = {
   'components.spec.ts': componentPropEditor,
   'plugin-elements.spec.ts': [
     'plugins/elements/**',
+    'plugins/link-preview/**',
+    'plugins/ui/link-card/**',
     'plugins/ui/page/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/plugin-element.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/plugin-element-inspector.tsx',

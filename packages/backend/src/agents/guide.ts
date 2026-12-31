@@ -157,7 +157,7 @@ What each type has of its own:
 
 ### Elements of plugins
 
-A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and \`props\` with the values that it takes. \`css\` changes the look of its parts, by their name, as in \`{"root": "border-radius: 0;"}\`. Its CSS can use the theme with \`var(--background)\`, \`var(--foreground)\`, \`var(--accent)\`, \`var(--primary)\`, \`var(--primary-foreground)\`, \`var(--muted-foreground)\`, \`var(--border)\` and \`var(--radius)\`, and can load no files. \`appearance\` does nothing for these. The elements there are:
+A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and \`props\` with the values that it takes. An image is \`{"type": "asset", "assetId": "…"}\`. \`css\` changes the look of its parts, by their name, as in \`{"root": "border-radius: 0;"}\`. Its CSS can use the theme with \`var(--background)\`, \`var(--foreground)\`, \`var(--accent)\`, \`var(--primary)\`, \`var(--primary-foreground)\`, \`var(--muted-foreground)\`, \`var(--border)\` and \`var(--radius)\`, and can load no files. \`appearance\` does nothing for these. The elements there are:
 
 ${elementsText}
 

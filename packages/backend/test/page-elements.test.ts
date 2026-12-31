@@ -1,4 +1,8 @@
-import { createPageDocument, type PageNode } from '@texivora/kernel';
+import {
+  createPageDocument,
+  elementImageAddress,
+  type PageNode,
+} from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import {
   drawnElements,
@@ -44,7 +48,32 @@ it('draws an element without letting its values add HTML', () => {
   expect(drawing!.styles.join()).toContain('color:red');
 });
 
+const assetId = crypto.randomUUID();
+const linkCard = {
+  plugin: { name: 'Link card', author: 'Texivora' },
+  props: {
+    url: 'https://example.com',
+    look: 'image',
+    image: { type: 'asset', assetId },
+  },
+} as const;
+
+it('draws an image of the library, and leaves out what was not set', () => {
+  const [drawing] = drawnElements([pageWith(linkCard)]).values();
+
+  expect(drawing!.html.match(/<img/g)).toHaveLength(1);
+  expect(drawing!.html).toContain(`src="${elementImageAddress(assetId)}"`);
+});
+
 it.each([
+  [
+    'an image from elsewhere',
+    { ...linkCard, props: { ...linkCard.props, image: '/logo.png' } },
+  ],
+  [
+    'an image in place of words',
+    { props: { ...badge.props, text: linkCard.props.image } },
+  ],
   ['a plugin that is not there', { plugin: { name: 'X', author: 'Y' } }],
   [
     'a value that it does not have',

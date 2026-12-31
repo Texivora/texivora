@@ -199,11 +199,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/popover-ui-plugin':
         specifier: workspace:*
         version: link:../../plugins/ui/popover
@@ -329,8 +329,8 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/ui/action-row
       '@texivora/plugin-sdk-devtools':
-        specifier: 0.2.10
-        version: 0.2.10
+        specifier: 0.2.11
+        version: 0.2.11
       '@texivora/plugin-sdk-devtools-react':
         specifier: 0.2.0
         version: 0.2.0(react@19.3.1)
@@ -371,8 +371,8 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/ui/base
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/sidebar-ui-plugin':
         specifier: workspace:*
         version: link:../../plugins/ui/sidebar
@@ -471,11 +471,11 @@ importers:
         specifier: workspace:*
         version: link:../page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/queries':
         specifier: workspace:*
         version: link:../queries
@@ -526,8 +526,8 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/permissions
       '@texivora/plugin-sdk-release':
-        specifier: 0.2.7
-        version: 0.2.7(typescript@6.0.3)
+        specifier: 0.2.8
+        version: 0.2.8(typescript@6.0.3)
       '@texivora/seo-plugin':
         specifier: workspace:*
         version: link:../../plugins/seo
@@ -757,8 +757,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -773,8 +773,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -786,11 +786,11 @@ importers:
   plugins/define-plugin:
     dependencies:
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -811,8 +811,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/workspace-plugin':
         specifier: workspace:*
         version: link:../workspace
@@ -861,11 +861,11 @@ importers:
         specifier: workspace:*
         version: link:../files
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -913,14 +913,14 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/settings-ui-plugin':
         specifier: workspace:*
         version: link:../ui/settings
@@ -983,14 +983,14 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/settings-ui-plugin':
         specifier: workspace:*
         version: link:../ui/settings
@@ -1029,11 +1029,11 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1057,8 +1057,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/kernel
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       domhandler:
         specifier: ^6.0.1
         version: 6.0.1
@@ -1103,11 +1103,11 @@ importers:
         specifier: workspace:*
         version: link:../files
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1118,6 +1118,22 @@ importers:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  plugins/link-preview:
+    dependencies:
+      '@texivora/define-plugin':
+        specifier: workspace:*
+        version: link:../define-plugin
+      '@texivora/editor-plugin':
+        specifier: workspace:*
+        version: link:../editor
+      '@texivora/link-card-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/link-card
+    devDependencies:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1143,14 +1159,14 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/settings-ui-plugin':
         specifier: workspace:*
         version: link:../ui/settings
@@ -1195,11 +1211,11 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       drizzle-orm:
         specifier: ^0.45.1
         version: 0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0)
@@ -1223,11 +1239,11 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1266,14 +1282,14 @@ importers:
         specifier: workspace:*
         version: link:../editor
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1337,14 +1353,14 @@ importers:
         specifier: workspace:*
         version: link:../editor
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-drizzle':
-        specifier: 0.2.10
-        version: 0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
+        specifier: 0.2.11
+        version: 0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/settings-ui-plugin':
         specifier: workspace:*
         version: link:../ui/settings
@@ -1386,11 +1402,11 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/sidebar-ui-plugin':
         specifier: workspace:*
         version: link:../ui/sidebar
@@ -1426,8 +1442,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1458,11 +1474,11 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/tabs-plugin':
         specifier: workspace:*
         version: link:../tabs
@@ -1495,8 +1511,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1511,8 +1527,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1546,8 +1562,8 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1568,11 +1584,11 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       lucide-react:
         specifier: ^1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
@@ -1599,11 +1615,11 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1627,8 +1643,8 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1643,14 +1659,33 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  plugins/ui/link-card:
+    dependencies:
+      '@texivora/define-plugin':
+        specifier: workspace:*
+        version: link:../../define-plugin
+      '@texivora/editor-plugin':
+        specifier: workspace:*
+        version: link:../../editor
+      '@texivora/plugin-sdk':
+        specifier: 0.28.0
+        version: 0.28.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   plugins/ui/page:
     dependencies:
       '@texivora/define-plugin':
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1665,11 +1700,11 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
@@ -1696,8 +1731,8 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1721,11 +1756,11 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
@@ -1755,11 +1790,11 @@ importers:
         specifier: workspace:*
         version: link:../../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
@@ -1789,8 +1824,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk-react':
-        specifier: 0.14.3
-        version: 0.14.3(react@19.3.1)
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1817,8 +1852,8 @@ importers:
         specifier: workspace:*
         version: link:../define-plugin
       '@texivora/plugin-sdk':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5117,24 +5152,24 @@ packages:
     peerDependencies:
       react: ^19.0.0
 
-  '@texivora/plugin-sdk-devtools@0.2.10':
-    resolution: {integrity: sha512-BrCFbWw/clGZ4x3VRrQMIwl6pvM6LuffQ+45DBX1mhAAg81AGiGL5zUS9cEt5AGOTIy29/kAphmlstfgkPbQOw==}
+  '@texivora/plugin-sdk-devtools@0.2.11':
+    resolution: {integrity: sha512-qv/ZMfdCeojrvE4wBoTyqcbZLbbkMnR6blAUKIC8VIApbq/P1Y1vAhBd2xRlCmid9v1/lG9bErDD9c9C9jVgLQ==}
 
-  '@texivora/plugin-sdk-drizzle@0.2.10':
-    resolution: {integrity: sha512-etRkqKK780U9sNuU2X5/dMiJ6N3a6sISpvkD1IgBwbZJHWslQkpF+f+9mOuwjEd56xFSKQeWhs9Uz+kp+oWG+g==}
+  '@texivora/plugin-sdk-drizzle@0.2.11':
+    resolution: {integrity: sha512-ip2CAWkygwMe2jrxvi0M+r7a23HgPMbNQnlnRjqabaH5q/RSMcgenZbA48WkeF4Xj8GrzEuB4AgycYJYcmGufg==}
     peerDependencies:
       drizzle-orm: ^0.45.1
 
-  '@texivora/plugin-sdk-react@0.14.3':
-    resolution: {integrity: sha512-spKadWCxyt1FpOZmaXu8Do147tmidJlOGMQCMV7cVhBSIGIKRYXWq2WQQvfPeSG2LEds1wJWRvP8G+KMSYUzmQ==}
+  '@texivora/plugin-sdk-react@0.14.4':
+    resolution: {integrity: sha512-4lr0535ZGXmnMseGbyVM5mvJHEZzQYgcJ0XCEYQNXId3Tg/40q1l54LcAuv4pOiOScA9qwSDIKoLEy0cv+a5ng==}
     peerDependencies:
       react: ^19.0.0
 
-  '@texivora/plugin-sdk-release@0.2.7':
-    resolution: {integrity: sha512-IayQgVDiDdLcc8fWDTGQ3ZKK+9P3ItRsHOAf517pupyTGbydSrrzfHqEuU3Yo55Mgr0BCc/0poCb/iTynikjSw==}
+  '@texivora/plugin-sdk-release@0.2.8':
+    resolution: {integrity: sha512-kcCbRHL+RAAw8tmMj1BRLp+9e28GGuDKJn/w+ygyDtKGvBpDtMCxeWfJ5GssZmgsYC/XUDb+jdKPC/uomI9wxQ==}
 
-  '@texivora/plugin-sdk@0.27.0':
-    resolution: {integrity: sha512-GbgQ9E2GcfDt4fkODaHZi+AykiGrxylIvSsw1eguSWhZH/ZeNldkycRdNJuzIUYsLPDjhAEgnnTG9/B8XgIAyQ==}
+  '@texivora/plugin-sdk@0.28.0':
+    resolution: {integrity: sha512-klS7gdSugKgos/q1gaCNhZiXgpYu364yIvx26LZmg7AqEQeZ40CespA3q0cqNc8UWVlRFnfubOOZRImPv+qurA==}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -10806,28 +10841,28 @@ snapshots:
 
   '@texivora/plugin-sdk-devtools-react@0.2.0(react@19.3.1)':
     dependencies:
-      '@texivora/plugin-sdk-devtools': 0.2.10
+      '@texivora/plugin-sdk-devtools': 0.2.11
       react: 19.3.1
 
-  '@texivora/plugin-sdk-devtools@0.2.10':
+  '@texivora/plugin-sdk-devtools@0.2.11':
     dependencies:
-      '@texivora/plugin-sdk': 0.27.0
+      '@texivora/plugin-sdk': 0.28.0
 
-  '@texivora/plugin-sdk-drizzle@0.2.10(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))':
+  '@texivora/plugin-sdk-drizzle@0.2.11(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0))':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@texivora/plugin-sdk': 0.27.0
+      '@texivora/plugin-sdk': 0.28.0
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261201.1)(@opentelemetry/api@1.9.1)(kysely@0.29.9)(pg@8.23.1)(postgres@4.2.0)
 
-  '@texivora/plugin-sdk-react@0.14.3(react@19.3.1)':
+  '@texivora/plugin-sdk-react@0.14.4(react@19.3.1)':
     dependencies:
-      '@texivora/plugin-sdk': 0.27.0
+      '@texivora/plugin-sdk': 0.28.0
       react: 19.3.1
 
-  '@texivora/plugin-sdk-release@0.2.7(typescript@6.0.3)':
+  '@texivora/plugin-sdk-release@0.2.8(typescript@6.0.3)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@texivora/plugin-sdk': 0.27.0
+      '@texivora/plugin-sdk': 0.28.0
       fast-deep-equal: 3.1.3
       json-schema-compatibility-checker: 1.1.16(typescript@6.0.3)
       semver: 7.8.6
@@ -10835,7 +10870,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@texivora/plugin-sdk@0.27.0':
+  '@texivora/plugin-sdk@0.28.0':
     dependencies:
       '@emotion/hash': 0.9.2
       '@jfdevelops/create-error': 0.3.1

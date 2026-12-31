@@ -1,5 +1,6 @@
 import {
   createPageDocument,
+  elementImageAddress,
   type PageDocument,
   type PluginNode,
   pluginElementKey,
@@ -48,4 +49,31 @@ it('draws what plugins put on a page, in the colors of its theme', () => {
   expect(css).toMatch(/--primary:var\(--/);
   // A page without them has none of this.
   expect(renderPage(createPageDocument()).css).not.toContain('.plugin');
+});
+
+it('shows the images of an element from where the page has them', () => {
+  const [kept, gone] = [crypto.randomUUID(), crypto.randomUUID()];
+  const node = badge('one');
+  const { html } = renderPage(
+    {
+      ...createPageDocument(),
+      nodes: [...createPageDocument().nodes, node],
+    },
+    {
+      elements: new Map([
+        [
+          pluginElementKey(node),
+          {
+            html: `<img alt="" src="${elementImageAddress(kept)}" loading="lazy"><img src="${elementImageAddress(gone)}"><b>New</b>`,
+            styles: [],
+          },
+        ],
+      ]),
+      imageSrc: (id) => (id === kept ? '/images/a.png?x&y' : undefined),
+    },
+  );
+
+  expect(html).toContain(
+    '<img alt="" src="/images/a.png?x&amp;y" loading="lazy"><b>New</b>',
+  );
 });
