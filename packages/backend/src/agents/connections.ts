@@ -21,6 +21,21 @@ export function isRecorded(db: Database) {
   );
 }
 
+/** The connection that a person has to an agent. */
+export function findConnection(db: Database, userId: string, agentId: string) {
+  return db
+    .select({ id: oauthConsent.referenceId })
+    .from(oauthConsent)
+    .where(
+      and(
+        eq(oauthConsent.userId, userId),
+        eq(oauthConsent.clientId, agentId),
+        isRecorded(db),
+      ),
+    )
+    .get();
+}
+
 /** The person a connection is for, and its agent, until it is disconnected. */
 export function findConnected(
   db: Database,

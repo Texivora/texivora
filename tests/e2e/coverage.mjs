@@ -24,6 +24,7 @@ const notices = [
   'apps/studio/src/routes/_studio/-components/shell/notices.tsx',
   'apps/studio/src/routes/_studio/-utils/notices.ts',
   'plugins/notifications/**',
+  'apps/studio/src/routes/_studio/-components/plugins/plugin-failure.tsx',
 ];
 
 export const coverage = {
@@ -65,6 +66,7 @@ export const coverage = {
     'packages/backend/src/services/app-drafts.ts',
     'packages/backend/src/services/draft-actions.ts',
     'packages/backend/src/services/plugin-input.ts',
+    'packages/backend/src/services/plugin-offers.ts',
     'packages/backend/src/services/draft-records.ts',
     'packages/backend/src/services/activity*.ts',
     'apps/studio/src/routes/mcp.ts',
@@ -139,8 +141,12 @@ export const coverage = {
     'apps/studio/src/routes/recovery.tsx',
     'apps/studio/src/routes/-components/plugin-problem.tsx',
     'apps/studio/src/routes/-components/recovery.tsx',
-    'apps/studio/src/routes/_studio/-components/plugins/plugin-failure.tsx',
     'apps/studio/src/routes/_studio/-components/shell/plain-layout.tsx',
+  ],
+  'mcp-server.spec.ts': [
+    'plugins/mcp-server/**',
+    'packages/backend/src/private/operations/agent-tools.ts',
+    'packages/backend/src/services/agent-tools.ts',
   ],
   'sidebar.spec.ts': [
     'plugins/sidebar/src/entries.tsx',

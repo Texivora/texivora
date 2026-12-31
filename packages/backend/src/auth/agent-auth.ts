@@ -12,16 +12,14 @@ import {
 import { jwt } from 'better-auth/plugins';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import {
-  agentAddress,
-  findApprovedAgent,
-  readAgentDocument,
-} from '../agents/approved';
+import { findApprovedAgent, readAgentDocument } from '../agents/approved';
 import { findConnected, isRecorded } from '../agents/connections';
 import {
   type AgentPermission,
+  type AgentServer,
   agentPermission,
   agentPermissions,
+  agentServers,
 } from '../agents/permissions';
 import type { Actor } from '../services/actor';
 import { isClosedPath } from './closed-paths';
@@ -67,6 +65,10 @@ const pages = { login: '/login', consent: '/connect-agent' };
 /** Studio's page for someone whose agent is not an approved one. */
 const unknownAgentPage = '/unknown-agent';
 
+/** Where agents look for how to sign in to a server, before its path. */
+const resourceMetadata = '/.well-known/oauth-protected-resource';
+const agentServerNames = ['texivora', 'projects'] as const;
+
 /** An answer that has the browser go somewhere, as Better Auth's client reads it. */
 const redirectAnswer = z.looseObject({
   redirect: z.literal(true),
@@ -96,7 +98,10 @@ export function createAgentAuth(
     ) => Promise<{ allowed: boolean; retryAfter: number | null }>;
   },
 ) {
-  const resource = agentAddress(origin);
+  function resourceOf(server: AgentServer) {
+    return `${origin}${agentServers[server].path}`;
+  }
+
   // The agent and the connection that this request's answer is about.
   let answered: { agentId: string; connection?: Connection } | undefined;
 
@@ -232,7 +237,13 @@ export function createAgentAuth(
 
           return { connection: referenceId };
         },
-        resource,
+        resource: resourceOf('texivora'),
+        resources: Object.values(agentServers).map(({ path, offered }) => ({
+          identifier: `${origin}${path}`,
+          allowedScopes: ['offline_access', ...offered],
+        })),
+        // Only approved agents get here, and they can use each server.
+        enforcePerClientResources: false,
         scopes: ['offline_access', ...agentPermission.options],
         grantTypes: ['authorization_code', 'refresh_token'],
         // No approved agent has a secret or a key. Claude would come as an
@@ -272,18 +283,63 @@ export function createAgentAuth(
     return { id, user: person, permissions: agentPermissions(scope) };
   }
 
+  /**
+   * Says how to sign in to a server. Better Auth only does that for one, so
+   * this takes its answer and says which server it is about.
+   */
+  async function describeServer(request: Request) {
+    const { pathname } = new URL(request.url);
+    const [, path] = pathname.split(resourceMetadata);
+    const server = agentServerNames.find(
+      (name) =>
+        path === agentServers[name].path ||
+        path?.startsWith(`${agentServers[name].path}/`),
+    );
+
+    if (!server || request.method !== 'GET') {
+      return undefined;
+    }
+
+    const response = await auth.handler(
+      new Request(
+        new URL(`${resourceMetadata}${agentServers.texivora.path}`, origin),
+        request,
+      ),
+    );
+
+    if (!response.ok) {
+      return response;
+    }
+
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+
+    return Response.json(
+      {
+        ...z.record(z.string(), z.unknown()).parse(await response.json()),
+        resource: resourceOf(server),
+        scopes_supported: agentServers[server].offered,
+      },
+      { status: response.status, headers },
+    );
+  }
+
   /** Has `answer` respond to an agent's request, once it is allowed to. */
   function handleAgent(
     request: Request,
+    server: AgentServer,
     answer: (request: Request, agent: ConnectedAgent) => Promise<Response>,
   ) {
+    const { required, offered } = agentServers[server];
+    const resource = resourceOf(server);
+
     return requireMcpAuth(
       auth,
       async (verified, claims) => {
         const agent = await findConnection(claims);
 
         if (!agent) {
-          return refuseToken(resource, verified);
+          return refuseToken(resource, verified, offered);
         }
 
         const { allowed, retryAfter } = await consume(
@@ -302,15 +358,16 @@ export function createAgentAuth(
       },
       {
         resource,
-        requiredScopes: ['projects:read'],
+        requiredScopes: required,
         // Agents ask for what the challenge names, so it names everything.
-        challengeScopes: agentPermission.options,
+        challengeScopes: offered,
       },
     )(request);
   }
 
   return {
     handle: async (request: Request) =>
+      (await describeServer(request)) ??
       wrapRedirect(await auth.handler(request)),
     handleAgent,
   };
@@ -364,7 +421,11 @@ async function wrapRedirect(response: Response) {
 }
 
 /** Tells an agent that its access ended, and where to ask for it again. */
-function refuseToken(resource: string, request: Request) {
+function refuseToken(
+  resource: string,
+  request: Request,
+  challengeScopes: AgentPermission[],
+) {
   const challenge = createResourceServerChallenge(
     new APIError('UNAUTHORIZED', {
       message: 'This agent is no longer connected.',
@@ -372,7 +433,7 @@ function refuseToken(resource: string, request: Request) {
       error_description: 'This agent is no longer connected.',
     }),
     resource,
-    { request, challengeScopes: agentPermission.options },
+    { request, challengeScopes },
   );
 
   return new Response(null, {

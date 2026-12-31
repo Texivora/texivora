@@ -4,6 +4,7 @@ import {
   core,
   news,
   refreshInput,
+  toolChoicesInput,
   type versions,
 } from '@texivora/core-plugin';
 import { views as notificationViews } from '@texivora/notifications-plugin/views';
@@ -20,7 +21,7 @@ import { views as sidebarViews } from '@texivora/sidebar-plugin/views';
 import { views as tabLinkViews } from '@texivora/tab-link-plugin/views';
 import { openInput, screenAddress, tabs } from '@texivora/tabs-plugin';
 import { type ReactNode, useCallback, useMemo } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { pluginInspector } from '../../../../lib/plugin-inspector';
 import {
   builtInId,
@@ -44,6 +45,7 @@ import { views as layoutViews } from '../../../../plugins/studio-layout/views';
 import { views as themeScreenViews } from '../../../../plugins/theme-screen/views';
 import { workspaces } from '../../../../plugins/workspaces';
 import {
+  getToolParts,
   runProjectPlugin,
   runWorkspacePlugin,
 } from '../../../../server/functions';
@@ -182,6 +184,13 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
   );
 }
 
+/** What only makes sense in a project, for the plugins that are drawn there. */
+const projectQueries = ['toolParts', 'toolChoices'];
+
+function isAboutProject(name: string) {
+  return projectQueries.includes(name);
+}
+
 type ServerCall = {
   pluginId: string;
   request: Pick<PluginCall, 'kind' | 'name' | 'input'>;
@@ -190,11 +199,14 @@ type ServerCall = {
 /** The same, where the plugins that everyone has also use their servers. */
 function ServerPlugins({
   runOnServer,
+  askProject,
   files,
   allows,
   children,
 }: {
   runOnServer: (call: ServerCall) => Promise<unknown>;
+  /** Answers what plugins ask the core about the project they are in. */
+  askProject?: (name: string, input: unknown) => Promise<unknown>;
   files?: HostFiles;
   allows?: (capability: AskedCapability) => boolean;
   children: ReactNode;
@@ -204,6 +216,10 @@ function ServerPlugins({
     async (call: PluginCall) => {
       const { plugin, kind, name, input } = call;
       const pluginId = builtInId(plugin);
+
+      if (askProject && isSamePlugin(plugin, core) && isAboutProject(name)) {
+        return askProject(name, input);
+      }
 
       if (
         plugin[kind === 'query' ? 'queries' : 'actions']?.[name]?.browser ||
@@ -229,7 +245,7 @@ function ServerPlugins({
           : cause;
       }
     },
-    [runStudio, runOnServer],
+    [runStudio, runOnServer, askProject],
   );
 
   return (
@@ -291,11 +307,37 @@ export function ProjectPlugins({
     },
     [projectId, queryClient],
   );
+  const askProject = useCallback(
+    async (name: string, input: unknown) => {
+      if (name === 'toolParts') {
+        return getToolParts({ data: { projectId } });
+      }
+
+      const { pluginId, from } = toolChoicesInput.parse(input);
+      const { answer } = await runProjectPlugin({
+        data: {
+          projectId,
+          pluginId,
+          request: { kind: 'query', name: from.query },
+        },
+      });
+
+      return z
+        .array(z.record(z.string(), z.unknown()))
+        .parse(answer)
+        .map((item) => ({
+          value: String(item[from.value]),
+          label: String(item[from.label]),
+        }));
+    },
+    [projectId],
+  );
   const files = useMemo(() => pluginFiles(projectId), [projectId]);
 
   return (
     <ServerPlugins
       runOnServer={runOnServer}
+      askProject={askProject}
       files={files}
       allows={useAllowsIn(projectId)}
     >

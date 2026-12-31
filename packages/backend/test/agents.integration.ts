@@ -4376,3 +4376,202 @@ it('uses an image of a draft as the icon of a site', async () => {
     [first.icon, second.icon].sort(),
   );
 });
+
+/** A message to the MCP server that a project has. */
+async function projectMessage(
+  tokens: Tokens | undefined,
+  projectId: string,
+  method: string,
+  params: object = {},
+) {
+  return backend.handleAgent(
+    deliver(`/tools/${projectId}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-06-18',
+        ...(tokens && bearer(tokens)),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }),
+    projectId,
+  );
+}
+
+async function connectToTools(cookie: string) {
+  const resource = `${origin}/tools`;
+  const { url, code_verifier } = await allowTools(cookie, resource);
+  const response = await token({
+    grant_type: 'authorization_code',
+    client_id: claudeCode,
+    redirect_uri: callback,
+    code: url.searchParams.get('code') ?? '',
+    code_verifier,
+    resource,
+  });
+  expect(response.status).toBe(200);
+
+  return (await response.json()) as Tokens;
+}
+
+async function allowTools(cookie: string, resource: string) {
+  const code_verifier = randomBytes(32).toString('base64url');
+  const { url } = await authorize({
+    cookie,
+    verifier: code_verifier,
+    resource,
+    scope: 'tools:use offline_access',
+  });
+  const answer = await post(
+    'oauth2/consent',
+    { accept: true, oauth_query: requestIn(url) },
+    cookie,
+  );
+  const finished: { url: string } = await answer.json();
+
+  return { url: new URL(finished.url), code_verifier };
+}
+
+it('gives agents the tools of a project, which save everything or nothing', async () => {
+  const person = await signUp();
+  const [{ id: projectId }, { id: otherId }] = [
+    await project(person.id, 'Menu'),
+    await project(person.id, 'Other'),
+  ];
+  const { plugins } = backend.operations({
+    executionId: crypto.randomUUID(),
+    headers: new Headers({ cookie: person.cookie }),
+  });
+
+  async function run(
+    pluginId: string,
+    kind: 'query' | 'action',
+    name: string,
+    input?: unknown,
+  ) {
+    const { answer } = await plugins.run({
+      projectId,
+      pluginId,
+      request: { kind, name, input },
+    });
+
+    return answer as { id: string; name: string; content: string }[];
+  }
+
+  await run('files', 'action', 'write', { name: 'menu.tex', text: 'old' });
+  await run('files', 'action', 'write', { name: 'menu.txt', text: 'old' });
+  const files = await run('files', 'query', 'list');
+  const [source, copy] = files.map(({ id }, index) => ({
+    id: String(index),
+    pluginId: 'files',
+    kind: 'action' as const,
+    name: 'replace',
+    values: {
+      id: { from: 'fixed' as const, value: id },
+      content: { from: 'agent' as const, name: index ? 'copy' : 'source' },
+    },
+  }));
+  await run('mcp-server', 'action', 'save', {
+    title: 'Update the menu',
+    description: 'Replaces both files of the menu.',
+    steps: [source, copy],
+  });
+
+  // It says where to sign in, and Texivora's own access is not enough.
+  const refused = await projectMessage(undefined, projectId, 'tools/list');
+  const described = `${origin}/.well-known/oauth-protected-resource/tools`;
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get('www-authenticate')).toContain(described);
+  expect(
+    await (await backend.handleAuth(deliver(described))).json(),
+  ).toMatchObject({
+    resource: `${origin}/tools`,
+    scopes_supported: ['tools:use'],
+  });
+  const wrong = await connect(person.cookie);
+  expect((await projectMessage(wrong, projectId, 'tools/list')).status).toBe(
+    401,
+  );
+
+  const tokens = await connectToTools(person.cookie);
+  expect((await message(bearer(tokens), 'tools/list', {})).status).toBe(401);
+
+  async function namesIn(id: string) {
+    const { result } = await readMessage(
+      await projectMessage(tokens, id, 'tools/list'),
+    );
+
+    return result.tools.map(({ name }: { name: string }) => name);
+  }
+
+  async function use(name: string, input: object) {
+    const { result } = await readMessage(
+      await projectMessage(tokens, projectId, 'tools/call', {
+        name,
+        arguments: input,
+      }),
+    );
+
+    return { isError: result.isError, text: result.content[0].text as string };
+  }
+
+  async function upload(value: string, text: string) {
+    const { address, pass } = JSON.parse(
+      (await use('prepare_upload', { tool: 'update_the_menu', value })).text,
+    );
+    const response = await backend.handlePluginFileUpload(
+      new Request(address, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${pass}` },
+        body: text,
+      }),
+      projectId,
+      'files',
+    );
+    expect(response.status).toBe(201);
+
+    return ((await response.json()) as { id: string }).id;
+  }
+
+  expect(await namesIn(projectId)).toEqual([
+    'update_the_menu',
+    'prepare_upload',
+  ]);
+  expect(await namesIn(otherId)).toEqual([]);
+
+  // The second file was never uploaded, so the first one stays too.
+  const fresh = await upload('source', 'new');
+  const failed = await use('update_the_menu', {
+    source: fresh,
+    copy: 'f'.repeat(64),
+  });
+  expect(failed.isError).toBe(true);
+  expect(failed.text).toContain('Nothing was changed');
+  expect(await run('files', 'query', 'list')).toEqual(files);
+
+  const done = await use('update_the_menu', {
+    source: fresh,
+    copy: await upload('copy', 'new copy'),
+  });
+  expect(done.isError).toBeFalsy();
+  const now = await run('files', 'query', 'list');
+  expect(now.map(({ content }) => content)).not.toContain(files[0]!.content);
+  expect(now[0]!.content).toBe(fresh);
+  const audit = await db
+    .select({ agentId: auditEvents.agentId })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.applicationId, projectId),
+        eq(auditEvents.operation, 'files.replace'),
+      ),
+    );
+  expect(audit).toEqual([{ agentId: claudeCode }, { agentId: claudeCode }]);
+
+  // Someone who is not in the project gets nothing of it.
+  const stranger = await signUp();
+  const strange = await connectToTools(stranger.cookie);
+  const nothing = await projectMessage(strange, projectId, 'tools/list');
+  expect(await nothing.text()).not.toContain('update_the_menu');
+});

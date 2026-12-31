@@ -21,6 +21,7 @@ export const streamSampleProgress = createServerFn({ method: 'GET' }).handler(
 import {
   getActivityInput,
   getAgentInput,
+  getAgentToolInput,
   getAppDraftInput,
   getAppearanceInput,
   getApplicationAccessInput,
@@ -242,6 +243,14 @@ export const runProjectPlugin = createServerFn({ method: 'POST' })
 
     // An action can give nothing back.
     return { answer: z.json().parse(answer ?? null), autoPublish };
+  });
+export const getToolParts = createServerFn({ method: 'GET' })
+  .validator(getAgentToolInput('parts'))
+  .handler(async ({ data }) => {
+    const { address, plugins } = await getOperations().agentTools.parts(data);
+
+    // Their schemas are plain JSON, which has no type for the way to Studio.
+    return { address, plugins: z.json().parse(plugins) };
   });
 export const runWorkspacePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('runForWorkspace'))

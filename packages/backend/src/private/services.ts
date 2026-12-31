@@ -8,6 +8,7 @@ import { Activity } from '../services/activity';
 import { ActivityEntries } from '../services/activity-entries';
 import { ActivityRecovery } from '../services/activity-recovery';
 import { AgentSaves } from '../services/agent-saves';
+import { AgentTools } from '../services/agent-tools';
 import { Agents } from '../services/agents';
 import { AppDrafts } from '../services/app-drafts';
 import { AppEdits } from '../services/app-edits';
@@ -96,6 +97,7 @@ export function createServices(
     Sharing.layer,
     Feedback.layer,
     PluginServers.layer,
+    AgentTools.layer,
     Projects.layer,
     AppEdits.layer,
     Sites.layer,

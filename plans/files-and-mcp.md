@@ -59,3 +59,4 @@ An editor for PDFs comes later.
 
 - **Steps 1 and 2 are built.** The viewer for PDFs is in the plugin that shows images and text.
 - **Every type opens in one viewer, made of the UI plugin Viewer.** A file and what shows it load once someone is about to open it. Of older versions, all can be seen.
+- **Step 3 is built, apart from waiting until someone accepts.** A project has its tools at `/tools/<project>`, and what they change is saved at once.

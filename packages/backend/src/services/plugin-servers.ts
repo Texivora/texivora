@@ -18,6 +18,7 @@ import { Applications } from './applications';
 import { advanceRules, Checkpoint, decides } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import type { CommitSteps } from './held-commits';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { isInProject, ownsWorkspace } from './ownership';
 import { pluginStorage } from './plugin-storage';
@@ -77,6 +78,8 @@ type Call = {
   allows: (action: string) => Effect.Effect<boolean, unknown, Actor>;
   /** What is checked again with every write. */
   authorized: SQL;
+  /** Saves what it writes some other way, such as together with others. */
+  commitSteps?: CommitSteps | undefined;
 };
 
 const makePluginServers = Effect.gen(function* () {
@@ -141,6 +144,7 @@ const makePluginServers = Effect.gen(function* () {
     scope,
     allows,
     authorized,
+    commitSteps = database.commitSteps,
   }: Call) {
     const actor = yield* Actor;
     const { workspaceId, applicationId } = scope;
@@ -215,26 +219,29 @@ const makePluginServers = Effect.gen(function* () {
               : undefined;
           },
           storage: (_tables, { name }) =>
-            pluginStorage(database, {
-              tables: plugin.tables,
-              scope,
-              authorized,
-              after: () => [
-                db.insert(auditEvents).values({
-                  id: crypto.randomUUID(),
-                  actorId: actor.id,
-                  workspaceId,
-                  applicationId,
-                  operation: `${plugin.name}.${name}`,
-                  executionId: execution.id,
-                  agentId: execution.agent?.id,
-                }),
-                // It may have changed what people can do.
-                ...(decides(plugin)
-                  ? [advanceRules(database, workspaceId)]
-                  : []),
-              ],
-            }),
+            pluginStorage(
+              { ...database, commitSteps },
+              {
+                tables: plugin.tables,
+                scope,
+                authorized,
+                after: () => [
+                  db.insert(auditEvents).values({
+                    id: crypto.randomUUID(),
+                    actorId: actor.id,
+                    workspaceId,
+                    applicationId,
+                    operation: `${plugin.name}.${name}`,
+                    executionId: execution.id,
+                    agentId: execution.agent?.id,
+                  }),
+                  // It may have changed what people can do.
+                  ...(decides(plugin)
+                    ? [advanceRules(database, workspaceId)]
+                    : []),
+                ],
+              },
+            ),
         }),
       catch: (cause) => refused ?? failureOf(cause),
     });
@@ -279,6 +286,7 @@ const makePluginServers = Effect.gen(function* () {
     projectId: string,
     pluginId: string,
     request: unknown,
+    commitSteps?: CommitSteps,
   ) {
     const actor = yield* Actor;
     const { workspaceId, plugin, installationId } = yield* requirePlugin(
@@ -298,6 +306,7 @@ const makePluginServers = Effect.gen(function* () {
       // Whoever changes what people can do could give themselves everything, and
       // whoever reads it would hear of what they can't see.
       authorized: sql`${decides(plugin) ? ownsWorkspace(actor.id, workspaceId) : isInProject(actor.id, projectId)} AND ${isThere}`,
+      commitSteps,
     });
   });
 

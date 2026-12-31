@@ -5,8 +5,9 @@ import typescriptEslint from 'typescript-eslint';
 const studioServerFiles = [
   'apps/studio/src/server/**',
   'apps/studio/src/routes/api/**',
-  // Agents look for these two at fixed addresses. The folder is `[.]well-known`.
+  // Agents look for these at fixed addresses. The folder is `[.]well-known`.
   'apps/studio/src/routes/mcp.ts',
+  'apps/studio/src/routes/tools/**',
   'apps/studio/src/routes/*well-known/**',
 ];
 

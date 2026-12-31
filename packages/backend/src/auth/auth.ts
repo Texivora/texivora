@@ -3,6 +3,7 @@ import { AuthenticationRequiredError } from '@texivora/kernel';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { Context, Effect, Layer } from 'effect';
+import type { AgentServer } from '../agents/permissions';
 import { Config } from '../config/config';
 import { createMailer } from '../email/transport';
 import { AuthProviderError } from '../errors';
@@ -130,13 +131,14 @@ const makeAuth = Effect.gen(function* () {
   // Null as for `handle`.
   const handleAgent = Effect.fnUntraced(function* (
     request: Request,
+    server: AgentServer,
     answer: (request: Request, agent: ConnectedAgent) => Promise<Response>,
   ) {
     const prepared = prepareAuthRequest(request, config);
 
     return prepared
       ? yield* attempt(async () =>
-          (await loadAgentAuth()).handleAgent(prepared, answer),
+          (await loadAgentAuth()).handleAgent(prepared, server, answer),
         )
       : null;
   });
