@@ -1,5 +1,14 @@
 # @texivora/seo-plugin
 
+## 0.5.8
+
+### Patch Changes
+
+- @texivora/action-row-ui-plugin@0.1.7
+  - @texivora/settings-ui-plugin@0.2.7
+  - @texivora/workspace-plugin@0.6.6
+  - @texivora/editor-plugin@0.9.8
+
 ## 0.5.7
 
 ### Patch Changes

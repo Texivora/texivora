@@ -1,5 +1,12 @@
 # @texivora/card-ui-plugin
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [ac04d65]
+  - @texivora/base-ui-plugin@0.8.0
+
 ## 0.1.7
 
 ### Patch Changes

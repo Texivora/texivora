@@ -1,5 +1,12 @@
 # @texivora/backend
 
+## 0.103.3
+
+### Patch Changes
+
+- ac04d65: Files of every type open much faster and in the same viewer, where images can be zoomed too, and text can be edited while it is saved
+- @texivora/editor-plugin@0.9.8
+
 ## 0.103.2
 
 ### Patch Changes
