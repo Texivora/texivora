@@ -1,5 +1,15 @@
 # @texivora/theme-toggle-plugin
 
+## 0.3.21
+
+### Patch Changes
+
+- ce14f66: A plugin that fails is tried again three times and then turned off, with a notice that says what failed and can reinstall it
+- Updated dependencies [ce14f66]
+  - @texivora/define-plugin@0.0.3
+  - @texivora/editor-plugin@0.9.6
+  - @texivora/theme-plugin@0.4.3
+
 ## 0.3.20
 
 ### Patch Changes

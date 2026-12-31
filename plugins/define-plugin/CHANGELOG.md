@@ -1,5 +1,11 @@
 # @texivora/define-plugin
 
+## 0.0.3
+
+### Patch Changes
+
+- ce14f66: A plugin that fails is tried again three times and then turned off, with a notice that says what failed and can reinstall it
+
 ## 0.0.2
 
 ### Patch Changes

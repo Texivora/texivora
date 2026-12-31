@@ -1,5 +1,14 @@
 # @texivora/tab-link-plugin
 
+## 0.1.13
+
+### Patch Changes
+
+- ce14f66: A plugin that fails is tried again three times and then turned off, with a notice that says what failed and can reinstall it
+- Updated dependencies [ce14f66]
+  - @texivora/define-plugin@0.0.3
+  - @texivora/tabs-plugin@0.3.1
+
 ## 0.1.12
 
 ### Patch Changes
