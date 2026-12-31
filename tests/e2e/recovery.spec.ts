@@ -36,9 +36,10 @@ test('a plugin that keeps failing is turned off, says why, and can be reinstalle
   ).toBeVisible();
 
   // Once it works again, it is back.
-  await page.unrouteAll();
+  await page.evaluate(() => sessionStorage.removeItem('brandingFails'));
   await page.getByRole('link', { name: 'Open Studio' }).click();
   await expect(name).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('Studio without its layout still shows the page and brings the layout back', async ({

@@ -94,6 +94,7 @@ export {
   createComponentsDocument,
   expandCopies,
   expandCopy,
+  filledDesign,
   freeComponentName,
   freeName,
   keepComponentScopes,

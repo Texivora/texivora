@@ -112,6 +112,22 @@ describe('page renderer', () => {
     expect(first).toMatchSnapshot();
   });
 
+  it('lets what is in a hugging design make it taller, such as text', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+
+    if (root.type === 'rectangle') {
+      root.layout = { ...root.layout, direction: 'vertical', clip: true };
+      root.height = { mode: 'hug', min: 40 };
+    }
+
+    const { css } = renderPage(document);
+    const own = /\.e0\{([^}]*)\}/.exec(css)![1]!.split(';');
+
+    expect(own).toContain('min-height:40px');
+    expect(own.some((rule) => /^height:\d/.test(rule))).toBe(false);
+  });
+
   it('lets the deepest action take clicks inside a linked card', () => {
     const { html } = renderPage(landingPage(), { pageHref: () => '/about' });
     const card = html.indexOf('aria-label="Pricing card"');

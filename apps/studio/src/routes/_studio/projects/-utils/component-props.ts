@@ -1,5 +1,7 @@
 import {
   type ComponentProp,
+  type CopyNode,
+  filledDesign,
   type PageDocument,
   type PageNode,
   type PropBindings,
@@ -131,4 +133,42 @@ export function syncProps(
     design: withoutProps(design, (id) => !kept.has(id)),
     props: [...props],
   };
+}
+
+/**
+ * An element of a main design with a value for each prop: its sample, what
+ * the example has, or its default.
+ */
+export function exampleNode(
+  node: PageNode,
+  {
+    document,
+    props,
+    example,
+  }: {
+    document: PageDocument;
+    props: ComponentProp[];
+    example: CopyNode | undefined;
+  },
+) {
+  const values = new Map(
+    props.map(({ id, sample, default: usual }) => [
+      id,
+      sample ?? example?.props?.[id] ?? usual,
+    ]),
+  );
+  const fill = example?.fill && {
+    ...example.fill,
+    props: Object.fromEntries(
+      Object.entries(example.fill.props).filter(([id]) =>
+        props.some((prop) => prop.id === id && prop.sample === undefined),
+      ),
+    ),
+  };
+
+  return filledDesign(
+    { design: { ...document, nodes: [node] }, props },
+    values,
+    fill,
+  ).nodes[0]!;
 }

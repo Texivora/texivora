@@ -359,11 +359,12 @@ export async function chooseDataEnvironment(
   ).toBeVisible();
 }
 
-/** Makes the plugin that draws Studio's name on the home screen fail. */
+/**
+ * Makes the plugin that draws Studio's name on the home screen fail, until
+ * `brandingFails` is gone from the session. The browser may keep the script.
+ */
 export async function breakBranding(page: Page) {
-  await page.addInitScript(() => {
-    Object.assign(window, { brandingFails: true });
-  });
+  await page.evaluate(() => sessionStorage.setItem('brandingFails', 'yes'));
   await page.route('**/assets/studio-plugins-*.js', async (route) => {
     const response = await route.fetch();
     const code = await response.text();
@@ -372,7 +373,7 @@ export async function breakBranding(page: Page) {
       response,
       body: code.replace(
         /(["`'])Texivora Studio\1/,
-        '(()=>{if(window.brandingFails)throw new Error("The name is missing");return "Texivora Studio"})()',
+        '(()=>{if(globalThis.sessionStorage?.getItem("brandingFails"))throw new Error("The name is missing");return "Texivora Studio"})()',
       ),
     });
   });

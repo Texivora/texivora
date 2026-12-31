@@ -38,6 +38,7 @@ import {
   variableInputs,
   variableSql,
 } from '../../../-utils/variables';
+import { useComponentDesign } from '../components/design';
 import { PreviewWindowContext } from './window';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -139,9 +140,15 @@ export function CanvasDataProvider({
   const backend = useBackendPart();
   const collections = useCollections();
   const drafts = useProjectSession(projectId, 'variables');
+  const example = useComponentDesign()?.example?.fill?.variable;
   const linked = useMemo(
-    () => [...new Set(document.nodes.flatMap(canvasVariables))],
-    [document],
+    () => [
+      ...new Set([
+        ...document.nodes.flatMap(canvasVariables),
+        ...(example ? [example] : []),
+      ]),
+    ],
+    [document, example],
   );
   const requests = useMemo(
     () =>

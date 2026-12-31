@@ -1,11 +1,13 @@
 import {
   type ComponentProp,
+  type CopyNode,
   createPageDocument,
   currentPageDocument,
   type PageNode,
 } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import {
+  exampleNode,
   syncProps,
   withSample,
 } from '../src/routes/_studio/projects/-utils/component-props';
@@ -71,4 +73,33 @@ it('a cleared sample leaves the prop as it was saved', () => {
   expect(Object.keys(withSample({ ...prop, sample: 'Ada' }, ''))).toEqual(
     Object.keys(prop),
   );
+});
+
+it('shows a sample first, then what a copy has, then the default', () => {
+  const document = createPageDocument();
+  const root = document.nodes[0]!;
+  const props: ComponentProp[] = [
+    { id: 'a', name: 'A', kind: 'text', default: 'usual', sample: 'sample' },
+    { id: 'b', name: 'B', kind: 'text', default: 'usual' },
+    { id: 'c', name: 'C', kind: 'text', default: 'usual' },
+  ];
+  const node = {
+    ...root,
+    links: {
+      text: [{ prop: 'a' }, ' ', { prop: 'b' }, ' ', { prop: 'c' }],
+    },
+  } as PageNode;
+  const example: CopyNode = {
+    id: 'copy',
+    parentId: root.id,
+    width: { mode: 'hug' },
+    height: { mode: 'hug' },
+    type: 'component',
+    component: crypto.randomUUID(),
+    props: { a: 'copy', b: 'copy' },
+  };
+
+  expect(exampleNode(node, { document, props, example })).toMatchObject({
+    text: 'sample copy usual',
+  });
 });
