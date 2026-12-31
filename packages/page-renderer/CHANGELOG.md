@@ -1,5 +1,13 @@
 # @texivora/page-renderer
 
+## 0.24.6
+
+### Patch Changes
+
+- efe50e5: Show all of a component while you edit it, with the pictures and words of a copy on the page
+- Updated dependencies [efe50e5]
+  - @texivora/kernel@0.72.1
+
 ## 0.24.5
 
 ### Patch Changes
