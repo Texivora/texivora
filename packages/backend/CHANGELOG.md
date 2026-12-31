@@ -1,5 +1,16 @@
 # @texivora/backend
 
+## 0.108.2
+
+### Patch Changes
+
+- Updated dependencies [efe50e5]
+  - @texivora/kernel@0.72.1
+  - @texivora/page-renderer@0.24.6
+  - @texivora/queries@0.10.38
+  - @texivora/theme-import@0.6.11
+  - @texivora/icons-plugin@0.10.24
+
 ## 0.108.1
 
 ### Patch Changes

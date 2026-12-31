@@ -1,5 +1,11 @@
 # @texivora/kernel
 
+## 0.72.1
+
+### Patch Changes
+
+- efe50e5: Show all of a component while you edit it, with the pictures and words of a copy on the page
+
 ## 0.72.0
 
 ### Minor Changes
