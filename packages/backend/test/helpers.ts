@@ -42,6 +42,7 @@ import {
 } from '../src/services/included-servers';
 import { type LatexBinding, LatexPdfs } from '../src/services/latex-pdfs';
 import { Members } from '../src/services/members';
+import { PageContents } from '../src/services/page-contents';
 import { Pages } from '../src/services/pages';
 import { PluginActions } from '../src/services/plugin-actions';
 import { PluginServers } from '../src/services/plugin-servers';
@@ -116,6 +117,7 @@ function servicesFor(
     PluginServers.layer,
     Projects.layer,
     AppEdits.layer,
+    PageContents.layer,
     Sites.layer,
     Domains.layer,
     Redirects.layer,
@@ -359,6 +361,10 @@ function forAgent<Service extends object>(
     undefined,
     agentId ? { id: agentId, user: actor, permissions: [] } : undefined,
   );
+}
+
+export function createPageContents(db: DatabaseClient, actorId: string) {
+  return forAgent(PageContents.use(Effect.succeed), db, actorId);
 }
 
 export function createAppDrafts(

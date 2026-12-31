@@ -46,12 +46,12 @@ The active SQLite schema lives in packages/database/src/schema.ts and its migrat
 
 A project grant has a role, and the owner of the workspace can always do everything. What a role allows is up to plugins that decide it at the core's [checkpoint](decisions.md#2026-12-29--plugins-decide-what-people-can-do-at-one-checkpoint). Permissions (`plugins/permissions`) is the one that comes with Texivora, and every workspace has it. If no plugin decides, one can't answer, or one doesn't know the role, only the owner gets in.
 
-| Role     | Allows                                                                                |
-| -------- | ------------------------------------------------------------------------------------- |
-| Designer | Everything that others can be allowed, but choosing the site's address                |
-| Editor   | Looking around in the project, and changing items                                     |
-| Viewer   | Looking around in the project                                                         |
-| Your own | What the workspace's owner chose, in the settings of the workspace (migration `0061`) |
+| Role     | Allows                                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| Designer | Everything that others can be allowed, but choosing the site's address                                               |
+| Editor   | Looking around in the project, changing items and what pages say and show, and adding images or removing unused ones |
+| Viewer   | Looking around in the project                                                                                        |
+| Your own | What the workspace's owner chose, in the settings of the workspace (migration `0061`)                                |
 
 Every operation names the action it is, such as `workspace.publishSite`, and so does every query and action of a plugin, such as `notes.create`. The list comes from the plugins, so a role can also allow or refuse what a plugin offers. `workspace.manageProject` and `workspace.shareProject` are only for the owner: `ownerActions` in the kernel leaves them out of the list, and the checkpoint refuses them whatever a plugin answers. Only the owner makes, changes and deletes roles, in the backend too, so nobody can give themselves more. Someone whose role was deleted can't open the project until they get another one.
 

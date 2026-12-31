@@ -465,6 +465,23 @@ const memberCalls = {
       }),
   },
   pages: {
+    contents: () =>
+      operations.pages.contents({ projectId: id, partId: id, pageId: id }),
+    previewContents: () =>
+      operations.pages.previewContents({
+        projectId: id,
+        partId: id,
+        pageId: id,
+        changes: [],
+      }),
+    saveContents: () =>
+      operations.pages.saveContents({
+        projectId: id,
+        partId: id,
+        pageId: id,
+        expectedRevision: 1,
+        changes: [{ kind: 'text', id: 'text', words: ['Hello'] }],
+      }),
     delete: () =>
       operations.pages.delete({
         projectId: id,

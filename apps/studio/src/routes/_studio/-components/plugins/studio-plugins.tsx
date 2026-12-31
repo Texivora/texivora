@@ -36,6 +36,7 @@ import { views as activityScreenViews } from '../../../../plugins/activity-scree
 import { views as assetsScreenViews } from '../../../../plugins/assets-screen/views';
 import { views as brandingViews } from '../../../../plugins/branding/views';
 import { views as canvasToolViews } from '../../../../plugins/canvas-tools/views';
+import { views as contentScreenViews } from '../../../../plugins/content-screen/views';
 import { views as dataScreenViews } from '../../../../plugins/data-screen/views';
 import { views as inspectorSectionViews } from '../../../../plugins/inspector-sections/views';
 import { views as notificationListViews } from '../../../../plugins/notification-list/views';
@@ -78,6 +79,7 @@ const ownPlugins: readonly HostedPlugin[] = [
   brandingViews,
   canvasToolViews,
   coreViews,
+  contentScreenViews,
   dataScreenViews,
   activityScreenViews,
   inspectorSectionViews,

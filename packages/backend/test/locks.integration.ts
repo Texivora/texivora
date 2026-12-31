@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
+  projectAssets,
   projectPages,
   projectParts,
   user,
@@ -23,6 +24,7 @@ import {
   createComponents,
   createDraftRemovals,
   createManagement,
+  createPageContents,
   createPages,
   createPluginServers,
   createProjects,
@@ -221,6 +223,164 @@ async function fixture() {
 }
 
 const locked = { code: 'element_limited' };
+
+/** Lets someone else do only what this role does, or nothing without one. */
+async function person(projectId?: string, role?: 'editor' | 'viewer') {
+  const id = crypto.randomUUID();
+  await db
+    .insert(user)
+    .values({ id, email: `${id}@example.test`, name: 'Client' });
+
+  if (projectId && role) {
+    await db
+      .insert(applicationGrants)
+      .values({ applicationId: projectId, userId: id, role });
+  }
+
+  return id;
+}
+
+describe('someone who changes only what pages say', () => {
+  const hi = [{ kind: 'text' as const, id: 'hero', words: ['Hi'] }];
+
+  it('saves that, sees it before, and can’t change anything else', async () => {
+    const { owner, projectId, partId, pageId, document, locks } =
+      await fixture();
+    await locks.setLock(projectId, {
+      resourceId: pageId,
+      elementId: 'footer',
+      parts: everything,
+    });
+    const editor = await person(projectId, 'editor');
+    const contents = createPageContents(db, editor);
+    const place = [projectId, partId, pageId] as const;
+    const read = await contents.readContents(...place);
+    // The footer is locked, and the badge says nothing of its own.
+    expect(read.contents.map(({ id }) => id)).toEqual(['hero']);
+
+    const { file, files } = await contents.previewContents(...place, hi);
+    expect(files.find(({ path }) => path === file)?.body).toContain('>Hi<');
+    await expect(
+      contents.saveContents(...place, read.revision, [
+        { kind: 'text', id: 'footer', words: ['Mine'] },
+      ]),
+    ).rejects.toMatchObject(locked);
+    const saved = await contents.saveContents(...place, read.revision, hi);
+    expect(
+      (await createPages(db, owner).getPage(...place)).document,
+    ).toMatchObject(withWords(document, 'hero', 'Hi'));
+
+    // What they saw is not what is there now.
+    await expect(
+      contents.saveContents(...place, read.revision, hi),
+    ).rejects.toMatchObject({ code: 'revision_conflict' });
+
+    const pages = createPages(db, editor);
+    await expect(
+      pages.savePage(...place, saved.revision, { name: 'Home', document }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(pages.getPage(...place)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+  });
+
+  it('changes what is around something locked', async () => {
+    const { owner, projectId, partId, pageId, locks } = await fixture();
+    const place = [projectId, partId, pageId] as const;
+    const pages = createPages(db, owner);
+    const { document, revision } = await pages.getPage(...place);
+    const root = document.nodes[0]!.id;
+    const assetId = crypto.randomUUID();
+    await db.insert(projectAssets).values({
+      id: assetId,
+      applicationId: projectId,
+      key: assetId,
+      name: 'bread.png',
+      contentType: 'image/png',
+      size: 1,
+      width: 1,
+      height: 1,
+      actorId: owner,
+    });
+    await pages.savePage(...place, revision, {
+      name: 'Home',
+      document: withNodes(document, [
+        {
+          ...text('linked', root, 'See our menu'),
+          links: {
+            text: [
+              'See ',
+              {
+                words: 'our menu',
+                action: { type: 'openUrl', url: 'https://example.com' },
+              },
+            ],
+          },
+        } as PageNode,
+        {
+          id: 'photo',
+          parentId: root,
+          name: 'photo',
+          type: 'image',
+          assetId,
+          alt: 'Bread',
+          fit: 'fill',
+          ...box,
+        } as PageNode,
+      ]),
+    });
+
+    for (const [elementId, part] of [
+      ['linked', 'links'],
+      ['photo', 'text'],
+    ] as const) {
+      await locks.setLock(projectId, {
+        resourceId: pageId,
+        elementId,
+        parts: [part],
+      });
+    }
+
+    const editor = await person(projectId, 'editor');
+    const { contents } = await createPageContents(db, editor).readContents(
+      ...place,
+    );
+    expect(contents.slice(-2)).toEqual([
+      expect.objectContaining({
+        id: 'linked',
+        pieces: [
+          { kind: 'words', words: 'See ' },
+          { kind: 'link', words: 'our menu', isLocked: true },
+        ],
+      }),
+      { id: 'photo', kind: 'image', label: 'photo', assetId },
+    ]);
+  });
+
+  it('is not someone who only looks, or has another project', async () => {
+    const { projectId, partId, pageId } = await fixture();
+    const other = await fixture();
+
+    for (const id of [
+      await person(projectId, 'viewer'),
+      await person(other.projectId, 'editor'),
+      other.owner,
+    ]) {
+      const contents = createPageContents(db, id);
+      const place = [projectId, partId, pageId] as const;
+
+      for (const attempt of [
+        () => contents.readContents(...place),
+        () => contents.previewContents(...place, hi),
+        () => contents.saveContents(...place, 2, hi),
+      ]) {
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'access_denied',
+        });
+      }
+    }
+  });
+});
 
 describe('locks', () => {
   it('are kept by every save of a page, except those of the owner', async () => {

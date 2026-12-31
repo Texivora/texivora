@@ -86,6 +86,7 @@ import {
   selectedApp,
   selectedWebApp,
 } from '../-utils/parts';
+import { onlyEditsContent } from '../-utils/project-href';
 import { sizeClassLabels } from '../-utils/size-preview';
 import { decodePane, noSplit, splitKeys, splitSearch } from '../-utils/split';
 
@@ -151,9 +152,20 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
     );
     const app = project && selectedApp(project.parts);
 
+    const isOverview =
+      location.pathname.replace(/\/$/, '') === `/projects/${params.projectId}`;
+
+    if (isOverview && project && onlyEditsContent(project)) {
+      throw redirect({
+        to: '/projects/$projectId/content',
+        params: { projectId: project.id },
+        search: true,
+        replace: true,
+      });
+    }
+
     if (
-      location.pathname.replace(/\/$/, '') ===
-        `/projects/${params.projectId}` &&
+      isOverview &&
       project &&
       app &&
       allowsActions(project.actions, 'editor.editPages')

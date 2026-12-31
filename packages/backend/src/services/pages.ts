@@ -232,8 +232,9 @@ const makePages = Effect.gen(function* () {
   const listLinkable = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
+    actions?: RequiredActions,
   ) {
-    const { authorized } = yield* scope(projectId, partId);
+    const { authorized } = yield* scope(projectId, partId, actions);
 
     return yield* database.query(() =>
       db
@@ -302,8 +303,9 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
     pageId: string,
+    actions?: RequiredActions,
   ) {
-    const { actor, authorized } = yield* scope(projectId, partId);
+    const { actor, authorized } = yield* scope(projectId, partId, actions);
     const hidden = yield* hiddenFor(projectId);
     const [record] = yield* database.query(() =>
       db
@@ -360,8 +362,9 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
     pageId: string,
+    actions?: RequiredActions,
   ) {
-    const page = yield* readWhole(projectId, partId, pageId);
+    const page = yield* readWhole(projectId, partId, pageId, actions);
     const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
     const document = withoutHidden(page.document, hidden);
 
@@ -568,9 +571,15 @@ const makePages = Effect.gen(function* () {
       /** Saved by Studio on its own, so it may replace the autosave before. */
       autosave?: boolean | undefined;
     },
+    /** What the person needs to be able to do, for a save of only some of it. */
+    actions?: RequiredActions,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId, partId);
-    const current = yield* readWhole(projectId, partId, pageId);
+    const { project, actor, authorized } = yield* scope(
+      projectId,
+      partId,
+      actions,
+    );
+    const current = yield* readWhole(projectId, partId, pageId, actions);
     const hidden = (yield* hiddenFor(projectId)).elementsOf(pageId);
 
     // Without what is shown again since, saving would delete it.
@@ -623,7 +632,7 @@ const makePages = Effect.gen(function* () {
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
     // Links stay inside the app. Other projects' pages read as missing, so
     // the error reveals nothing about them.
-    const linksValid = listLinkable(projectId, partId).pipe(
+    const linksValid = listLinkable(projectId, partId, actions).pipe(
       Effect.map((pages) =>
         targets.every((id) => pages.some((page) => page.id === id)),
       ),

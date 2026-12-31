@@ -30,6 +30,7 @@ type Change = {
 /** What changes elements, which a limit can be about. */
 const editing: readonly string[] = [
   'editor.editPages',
+  'editor.editContent',
   'editor.editComponents',
 ] satisfies ProjectAction[];
 
@@ -37,6 +38,17 @@ const makeElementLimits = Effect.gen(function* () {
   const database = yield* Database;
   const checkpoint = yield* Checkpoint;
   const { db, query } = database;
+
+  /** What the person has to leave as it is, on one page. */
+  const limitsOf = (projectId: string, id: string) =>
+    checkpoint.limits(projectId).pipe(
+      Effect.map((limits) =>
+        elementLimits(
+          limits.filter(({ action }) => editing.includes(action)),
+          id,
+        ),
+      ),
+    );
 
   const projectComponents = (projectId: string) =>
     savedComponents(projectId).pipe(
@@ -102,7 +114,7 @@ const makeElementLimits = Effect.gen(function* () {
       return;
     }
 
-    function limitsOf(id: string) {
+    function limitsHere(id: string) {
       return elementLimits(limits, id);
     }
 
@@ -114,20 +126,20 @@ const makeElementLimits = Effect.gen(function* () {
     const broken = [
       ...changes.map(({ id, document, previous }) => ({
         id,
-        node: previous && brokenLimit(previous, document, limitsOf(id)),
+        node: previous && brokenLimit(previous, document, limitsHere(id)),
       })),
       ...pages
         .filter(({ id }) => removed.includes(id))
         .map(({ id, document }) => ({
           id,
-          node: brokenLimit(document, undefined, limitsOf(id)),
+          node: brokenLimit(document, undefined, limitsHere(id)),
         })),
       ...before.map((component) => ({
         id: component.id,
         node: brokenDesign(
           component,
           after.find(({ id }) => id === component.id),
-          limitsOf(component.id),
+          limitsHere(component.id),
         ),
       })),
       ...(changed
@@ -136,7 +148,7 @@ const makeElementLimits = Effect.gen(function* () {
             ...before.map(({ id, design }) => ({ id, document: design })),
           ].map(({ id, document }) => ({
             id,
-            node: brokenCopy(document, limitsOf(id), before, after),
+            node: brokenCopy(document, limitsHere(id), before, after),
           }))
         : []),
     ].find(({ node }) => node !== undefined);
@@ -160,7 +172,7 @@ const makeElementLimits = Effect.gen(function* () {
     }
   });
 
-  return { requireKept };
+  return { limitsOf, requireKept };
 });
 
 /** Keeps what people can't change of a page or a component, whoever says so. */

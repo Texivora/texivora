@@ -575,14 +575,14 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
    - As someone scrolls, the text changes and the image with it, to show the next part of the product. What now shows editing in a section of its own becomes part of that image.
    - On a small screen, and for people who asked for less motion, each part shows below the other.
 10. **The Publish popover** (asked for on 2026-12-30): Domains, Redirects, SEO and Releases open inside it, one at a time, instead of leaving for another screen. The arrow of each turns with it, and each has a way to open it in a new tab. **Built.**
-11. **Files of every type** (asked for on 2026-12-30), in the plan for [files and MCP servers](files-and-mcp.md). **Files and PDFs are built,** and LaTeX is left:
+11. **Files of every type** (asked for on 2026-12-30), in the plan for [files and MCP servers](files-and-mcp.md). **Built,** apart from an editor for PDFs, which comes later:
     - A basic Files plugin has what every file needs, such as uploading, replacing, downloading and older versions, at an address that stays the same. Its actions are for people and agents alike.
     - Plugins for one kind of file, such as PDF and LaTeX, build on it and add only what is special about that kind.
     - An uploaded file never runs as a page on Studio's own address.
 12. **MCP servers that people make in Studio** (asked for on 2026-12-30), in the same plan. **Built:**
     - A project can have a server of its own, with the tools that its owner chooses.
     - What a tool does comes from the actions of plugins, never from Studio. Its owner sets which ones, on what, and whether the result goes live at once, together or after someone accepts it.
-13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools.
+13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools. It has a [plan of its own](content-for-clients.md). **The words and images of pages are built.**
 14. **The Plugins page as a small store** (asked for on 2026-12-30). It is discussed before anything is built: a card for each category that opens a page of its own, and filters such as by author and by what is built in.
 
 Steps 1 to 4 give the client example. Step 7 is the largest and has a [plan of its own](published-apps.md).

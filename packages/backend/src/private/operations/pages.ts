@@ -1,4 +1,5 @@
 import {
+  contentChange,
   pageAddress,
   pageDocument,
   pageName,
@@ -9,6 +10,7 @@ import {
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
+import { PageContents } from '../../services/page-contents';
 import { Pages } from '../../services/pages';
 import { Screenshots } from '../../services/screenshots';
 import { Sites } from '../../services/sites';
@@ -47,7 +49,58 @@ export const photographOptions = z.strictObject({
 });
 const photographInput = pageInput.extend(photographOptions.shape);
 
+const contentChanges = z
+  .array(contentChange)
+  .max(500)
+  .refine(
+    (changes) => new Set(changes.map(({ id }) => id)).size === changes.length,
+  );
+
 export const pages = {
+  // For people who change what a page says and shows, and not its design.
+  contents: define
+    .member('page.read_contents')
+    .input(pageInput)
+    .run(({ projectId, partId, pageId }) =>
+      PageContents.use((service) =>
+        service.readContents(projectId, partId, pageId),
+      ),
+    ),
+  previewContents: define
+    .member('page.preview_contents')
+    .input(pageInput.extend({ changes: contentChanges }))
+    .run(({ projectId, partId, pageId, changes }) =>
+      PageContents.use((service) =>
+        service.previewContents(projectId, partId, pageId, changes),
+      ),
+    ),
+  saveContents: define
+    .member('page.save_contents')
+    .input(
+      pageInput.extend({
+        expectedRevision: saveInput.shape.expectedRevision,
+        changes: contentChanges.min(1),
+      }),
+    )
+    .run(({ projectId, partId, pageId, expectedRevision, changes }) =>
+      Effect.gen(function* () {
+        const page = yield* PageContents.use((service) =>
+          service.saveContents(
+            projectId,
+            partId,
+            pageId,
+            expectedRevision,
+            changes,
+          ),
+        );
+        // After the save commits, so a failed publish never loses the save.
+        const autoPublish = yield* Sites.use((service) =>
+          service.publishAfterSave(projectId, partId),
+        );
+
+        return { ...page, autoPublish };
+      }),
+    ),
   delete: define
     .member('page.delete')
     .input(pageInput.extend({ expectedRevision: z.number().int().positive() }))

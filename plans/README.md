@@ -29,6 +29,7 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 | [Data binding](data-binding.md)                             | Steps 1 to 3 done. Steps 4 to 6 were replaced by the page data plan.                                                                                          |
 | [Plugin-first Studio](plugin-first-studio.md)               | **Active.** Steps 1 to 6 and 8 to 10 are built, apart from installing what a plugin uses. Studio, roles and permissions as plugins that work together.        |
 | [Files and MCP servers](files-and-mcp.md)                   | **Built.** Files of every type, PDFs, MCP servers and LaTeX. An editor for PDFs comes later.                                                                  |
+| [Content for clients](content-for-clients.md)               | **Active.** Step 1, the words and images of pages, is built. Step 13 of the plugin-first plan.                                                                |
 | [Published apps](published-apps.md)                         | Proposed. People sign in to a site, and some pages and elements are only for them. Step 7 of the plugin-first plan.                                           |
 | [Notes runtime](notes-runtime.md)                           | The backend proof is done. Its Studio screens were superseded; Notes returns through plugin contributions after icon packs, step 6 of static site essentials. |
 

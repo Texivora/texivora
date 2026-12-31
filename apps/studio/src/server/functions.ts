@@ -85,6 +85,16 @@ export const listPageTargets = createServerFn({ method: 'GET' })
 export const getPage = createServerFn({ method: 'GET' })
   .validator(getPageInput('get'))
   .handler(({ data }) => getOperations().pages.get(data));
+export const getPageContents = createServerFn({ method: 'GET' })
+  .validator(getPageInput('contents'))
+  .handler(({ data }) => getOperations().pages.contents(data));
+// Reads only, but what someone wrote can be too long for an address.
+export const previewPageContents = createServerFn({ method: 'POST' })
+  .validator(getPageInput('previewContents'))
+  .handler(({ data }) => getOperations().pages.previewContents(data));
+export const savePageContents = createServerFn({ method: 'POST' })
+  .validator(getPageInput('saveContents'))
+  .handler(({ data }) => getOperations().pages.saveContents(data));
 export const createPage = createServerFn({ method: 'POST' })
   .validator(getPageInput('create'))
   .handler(({ data }) => getOperations().pages.create(data));
