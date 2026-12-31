@@ -1,5 +1,13 @@
 # @texivora/sidebar-plugin
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [20658d9]
+  - @texivora/ui@0.13.0
+  - @texivora/sidebar-ui-plugin@0.1.9
+
 ## 0.4.3
 
 ### Patch Changes

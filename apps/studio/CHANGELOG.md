@@ -1,5 +1,20 @@
 # @texivora/studio
 
+## 0.140.0
+
+### Minor Changes
+
+- 20658d9: Domains, Redirects, SEO and Releases open inside Publish, and each can open in a new tab
+
+### Patch Changes
+
+- Updated dependencies [20658d9]
+  - @texivora/ui@0.13.0
+  - @texivora/sidebar-plugin@0.4.4
+  - @texivora/tab-link-plugin@0.1.10
+  - @texivora/sidebar-ui-plugin@0.1.9
+  - @texivora/backend@0.102.1
+
 ## 0.139.1
 
 ### Patch Changes

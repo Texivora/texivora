@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.13.0
+
+### Minor Changes
+
+- 20658d9: Domains, Redirects, SEO and Releases open inside Publish, and each can open in a new tab
+
 ## 0.12.4
 
 ### Patch Changes

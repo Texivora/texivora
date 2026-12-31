@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.140.0",
+    "changes": [
+      "Domains, Redirects, SEO, and Releases now open inside the Publish panel.",
+      "Each of these can be opened in a new tab."
+    ]
+  },
+  {
     "version": "0.139.0",
     "changes": [
       "You can now change the address of a site when publishing it.",

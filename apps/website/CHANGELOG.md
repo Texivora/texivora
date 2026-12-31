@@ -1,5 +1,19 @@
 # @texivora/website
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [20658d9]
+  - @texivora/ui@0.13.0
+  - @texivora/sidebar-ui-plugin@0.1.9
+
+## 0.3.0
+
+### Minor Changes
+
+- 2550ec4: The landing page shows a working model of Texivora beside its text, which plays what you read as you scroll
+
 ## 0.2.7
 
 ### Patch Changes
