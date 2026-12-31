@@ -2,7 +2,6 @@ import { PlatformError } from '@texivora/kernel';
 
 export type { PackCopy } from '../services/open-packs';
 export { tendSiteDomains } from './domain-upkeep';
-export { clearDrafts } from './draft-upkeep';
 export { copyOpenPack } from './pack-copies';
 export {
   dispatchSampleJobs,
@@ -12,6 +11,7 @@ export {
   runSampleJobBatch,
   runSampleJobItem,
 } from './sample-jobs';
+export { clearDrafts, clearUploads } from './storage-upkeep';
 
 import { Cause, Effect, Exit } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';
@@ -352,12 +352,12 @@ export function createPrivateBackend(
     // Only GET: anything else gets 405.
     handlePluginFileRead: (
       request: Request,
-      file: Parameters<typeof handlePluginFileRead>[0],
+      file: Parameters<typeof handlePluginFileRead>[1],
     ) =>
       respondByMethod(
         { GET: 'plugin_file.read' },
         request,
-        handlePluginFileRead(file),
+        handlePluginFileRead(request, file),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

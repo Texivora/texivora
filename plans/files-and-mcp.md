@@ -14,6 +14,7 @@ A project keeps files of any type, and people open them in Studio. The owner of 
 - **A file keeps its address when it is replaced.** What links to it keeps working.
 - **A file is private until someone puts it on the site.** It is then at `/files/<name>` on each site of the project, at once and without a release.
 - **What shows or edits a file comes from other plugins.** They fill the placeholder `openers` with a view and the types that it is for. Several can be for one type, and people choose between them.
+- **Every type opens in the same viewer, and fast.** A UI plugin has the parts that all types share. A plugin can get ready before someone opens a file.
 - **A plugin adds a button beside an open file** through the placeholder `tools`.
 - **An editor saves through Files.** It gets the file and a way to save it, so everything it saves is a version. An editor for PDFs would be a plugin like any other, with nothing to change in Files.
 - **An uploaded file never runs on Studio's address.** Studio only hands it out as data, to the plugin that keeps it. A site shows images, PDFs and plain text, and downloads everything else.
@@ -57,3 +58,4 @@ An editor for PDFs comes later.
 ## Status
 
 - **Steps 1 and 2 are built.** The viewer for PDFs is in the plugin that shows images and text.
+- **Every type opens in one viewer, made of the UI plugin Viewer.** A file and what shows it load once someone is about to open it. Of older versions, all can be seen.

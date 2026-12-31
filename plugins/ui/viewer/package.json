@@ -1,0 +1,31 @@
+{
+  "name": "@texivora/viewer-ui-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./views": "./src/views.tsx"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/base-ui-plugin": "workspace:*",
+    "@texivora/button-ui-plugin": "workspace:*",
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.26.1",
+    "@texivora/plugin-sdk-react": "0.14.2",
+    "@texivora/ui": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3"
+  }
+}

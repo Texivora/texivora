@@ -3,6 +3,7 @@ import {
   useAllowed,
   useContributions,
 } from '@texivora/plugin-sdk-react';
+import type { ScreenProps } from '@texivora/tabs-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { CopyButton } from '@texivora/ui/components/copy-button';
@@ -24,6 +25,7 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { Switch } from '@texivora/ui/components/switch';
 import { ArrowLeft, Clock, Download, Replace } from 'lucide-react';
 import { type ReactNode, useId, useRef, useState } from 'react';
+import { useOpeners } from './get-ready';
 import { type FileVersion, files, type ProjectFile } from './index';
 import {
   useContent,
@@ -31,12 +33,14 @@ import {
   useReplace,
   useRestore,
   useSetPublic,
+  useVersion,
   useVersions,
 } from './use-project-files';
 import {
-  addressOf,
   download,
+  endingOf,
   kindOf,
+  publicAddressOf,
   reasonOf,
   sizeOf,
   takesType,
@@ -51,24 +55,22 @@ const time = new Intl.DateTimeFormat('en', {
 function FileArea({
   title,
   actions,
-  onClose,
+  list,
   children,
 }: {
   title: ReactNode;
   actions?: ReactNode;
-  onClose: () => void;
+  /** Where all files are. */
+  list: string;
   children: ReactNode;
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
       <div className='flex flex-wrap items-center gap-2 border-b px-2 py-1.5'>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-label='All files'
-          onClick={onClose}
-        >
-          <ArrowLeft />
+        <Button variant='ghost' size='icon-sm' asChild>
+          <a href={list} aria-label='All files'>
+            <ArrowLeft />
+          </a>
         </Button>
         <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
         {actions}
@@ -91,17 +93,22 @@ function OnSite({
   const id = useId();
   const setPublic = useSetPublic(projectId, file.id);
   const canChange = useAllowed(files, 'setPublic');
-  const address = addressOf(file, site);
+  const address = publicAddressOf(file, site);
 
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-2'>
-      {file.isPublic && (
+      {address && (
         <>
           <code className='max-w-64 truncate text-xs text-muted-foreground'>
             {address}
           </code>
           <CopyButton value={address} aria-label='Copy address' />
         </>
+      )}
+      {file.isPublic && !address && (
+        <span className='text-muted-foreground'>
+          {canChange ? 'There once the site is published' : 'On the site'}
+        </span>
       )}
       {canChange && (
         <>
@@ -155,7 +162,7 @@ function ReplaceButton({
         hidden
         aria-label={`Choose a new ${file.name}`}
         // Its type can't change, as its name says what it is.
-        accept={`.${kindOf(file).toLowerCase()}`}
+        accept={endingOf(file.name)}
         onChange={({ target }) => {
           const [chosen] = target.files ?? [];
 
@@ -221,7 +228,10 @@ function Versions({
           <Clock /> Versions
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='end' className='gap-2 p-2'>
+      <PopoverContent
+        align='end'
+        className='max-h-(--radix-popover-content-available-height) gap-2 overflow-y-auto p-2'
+      >
         <PopoverTitle className='px-2 pt-1'>Versions</PopoverTitle>
         {versions.isPending && (
           <div className='space-y-2 px-2 pb-2'>
@@ -235,7 +245,7 @@ function Versions({
           </p>
         )}
         <ul>
-          {versions.data?.map((version, index) => (
+          {versions.data?.pages.flat().map((version, index) => (
             <VersionRow
               key={version.id}
               version={version}
@@ -248,6 +258,16 @@ function Versions({
             />
           ))}
         </ul>
+        {versions.hasNextPage && (
+          <Button
+            size='sm'
+            variant='ghost'
+            disabled={versions.isFetchingNextPage}
+            onClick={() => void versions.fetchNextPage()}
+          >
+            Show older ones
+          </Button>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -302,7 +322,7 @@ function Opened({
   file,
   version,
   versions,
-  onClose,
+  list,
   onLeaveVersion,
 }: {
   projectId: string;
@@ -311,19 +331,17 @@ function Opened({
   /** The one that is shown, when that is not the newest. */
   version: FileVersion | undefined;
   versions: ReactNode;
-  onClose: () => void;
+  list: string;
   onLeaveVersion: () => void;
 }) {
   const { id, name, contentType } = file;
   const { content, size } = version ?? file;
-  const load = useContent(content);
+  const load = useContent(projectId, content);
   const replace = useReplace(projectId, id);
   const canReplace = useAllowed(files, 'replace');
   const [chosen, setChosen] = useState<string>();
   const [problem, setProblem] = useState<string>();
-  const openers = useContributions(files, 'openers').filter(({ value }) =>
-    takesType(value.contentTypes, contentType),
-  );
+  const openers = useOpeners(contentType);
   const tools = useContributions(files, 'tools').filter(({ value }) =>
     takesType(value.contentTypes, contentType),
   );
@@ -343,7 +361,7 @@ function Opened({
   return (
     <FileArea
       title={name}
-      onClose={onClose}
+      list={list}
       actions={
         <>
           <OnSite projectId={projectId} site={site} file={file} />
@@ -404,9 +422,9 @@ function Opened({
       )}
       {opener ? (
         <PluginView
-          // What was saved elsewhere is opened again, and what someone typed
-          // is not part of an older version, which can have the same content.
-          key={`${opener.id}/${version?.id ?? 'newest'}/${content}`}
+          // What someone typed is not part of an older version, which can have
+          // the same content. What was saved shows without starting over.
+          key={`${opener.id}/${version?.id ?? 'newest'}`}
           plugin={opener.plugin}
           view={opener.value.view}
           props={props}
@@ -434,37 +452,31 @@ export function FileView({
   id,
   version,
   onOpen,
-}: {
-  projectId: string;
-  site: string | undefined;
+  addressOf,
+}: Pick<ScreenProps, 'projectId' | 'site' | 'onOpen' | 'addressOf'> & {
   id: string;
   /** Without one, the newest shows. */
   version: string | undefined;
-  onOpen: (opened?: string) => void;
 }) {
   const found = useProjectFiles(projectId);
   const canSeeVersions = useAllowed(files, 'versions');
-  const versions = useVersions(projectId, id, version !== undefined);
+  const older = useVersion(projectId, id, version);
   const file = found.data?.find((item) => item.id === id);
-  const older = versions.data?.find((item) => item.id === version);
 
-  if (found.isPending || (version && versions.isPending)) {
+  if (found.isPending || (version && older.isPending)) {
     return (
-      <FileArea
-        title={<Skeleton className='h-4 w-40' />}
-        onClose={() => onOpen()}
-      >
+      <FileArea title={<Skeleton className='h-4 w-40' />} list={addressOf()}>
         <Skeleton className='m-4 flex-1' />
       </FileArea>
     );
   }
 
-  if (!file || (version && !older)) {
+  if (!file || (version && !older.data)) {
     return (
-      <FileArea title='Files' onClose={() => onOpen()}>
+      <FileArea title='Files' list={addressOf()}>
         <p role='alert' className='p-4'>
-          {found.isError || versions.isError
-            ? reasonOf(found.error ?? versions.error)
+          {found.isError || older.isError
+            ? reasonOf(found.error ?? older.error)
             : 'This file is not there any more.'}
         </p>
       </FileArea>
@@ -476,7 +488,7 @@ export function FileView({
       projectId={projectId}
       site={site}
       file={file}
-      version={older}
+      version={older.data ?? undefined}
       versions={
         canSeeVersions && (
           <Versions
@@ -487,7 +499,7 @@ export function FileView({
           />
         )
       }
-      onClose={() => onOpen()}
+      list={addressOf()}
       onLeaveVersion={() => onOpen(id)}
     />
   );

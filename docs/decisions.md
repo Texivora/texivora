@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-31 — Every file opens fast, in the same viewer
+
+- **One viewer is for every type.** The Viewer plugin has the area, the bar, the zoom, and what shows while a file loads or can't be shown. A plugin for another type uses the same parts and brings only what draws that type.
+- **A file loads when someone is about to open it.** Files gets its content once the pointer or the keyboard is on it, up to 5 MB, and the plugin that will show it loads its code.
+- **The browser keeps what is in a file, and still asks each time.** The answer to that is short, and someone who lost access gets nothing.
+- **Nothing that shows goes away while something new is made.** A page of a PDF stays, stretched, until it is there in the new size, and text can be edited while it is saved.
+- **The text of a PDF is put together outside the page.** PDF.js adds and measures it piece by piece, and the browser laid out all of Studio again for each one.
+- **An uploaded file takes room only once it is used.** It waits for up to a day apart from the others, so uploads that were refused can't fill a project. The schedule of Studio's Worker removes what is left after that.
+
 ## 2026-12-30 — Notifications are plugins
 
 - **Something that happened is told to the core, and a plugin shows it.** Any plugin can tell it with `notify`. How it looks, and where, is up to the plugin that fills the place for it.

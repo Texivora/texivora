@@ -1,5 +1,15 @@
+import { Button } from '@texivora/button-ui-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { files, openFile } from '@texivora/files-plugin';
+import {
+  Viewer,
+  ViewerArea,
+  ViewerBar,
+  ViewerLoading,
+  ViewerProblem,
+  ViewerStatus,
+  ViewerZoom,
+} from '@texivora/viewer-ui-plugin';
 
 /**
  * Shows the most common files inside Studio. Files knows none of these, so
@@ -10,11 +20,23 @@ export const fileViewers = defineFeaturePlugin({
   about: {
     description: 'Shows images and PDFs, and shows and edits text files.',
   },
-  uses: { files },
+  uses: {
+    files,
+    button: Button,
+    viewer: Viewer,
+    area: ViewerArea,
+    bar: ViewerBar,
+    loading: ViewerLoading,
+    problem: ViewerProblem,
+    status: ViewerStatus,
+    zoom: ViewerZoom,
+  },
   components: {
     image: { props: openFile },
     pdf: { props: openFile },
     text: { props: openFile },
+    /** Loads what the others need, before someone opens a file. */
+    ready: { props: openFile },
   },
   contributes: ({ files }, own) => [
     files.openers.add({
@@ -30,6 +52,7 @@ export const fileViewers = defineFeaturePlugin({
         'image/avif',
       ],
       view: own.image,
+      ready: own.ready,
     }),
     files.openers.add({
       key: 'pdf',
@@ -37,6 +60,7 @@ export const fileViewers = defineFeaturePlugin({
       icon: 'file',
       contentTypes: ['application/pdf'],
       view: own.pdf,
+      ready: own.ready,
     }),
     files.openers.add({
       key: 'text',
@@ -52,6 +76,7 @@ export const fileViewers = defineFeaturePlugin({
         'image/svg+xml',
       ],
       view: own.text,
+      ready: own.ready,
     }),
   ],
 });

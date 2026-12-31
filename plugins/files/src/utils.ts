@@ -13,9 +13,14 @@ export function sizeOf(bytes: number) {
     : `${size < 10 ? size.toFixed(1) : Math.round(size)} ${unit}`;
 }
 
+/** `.pdf`, or nothing for one such as README. */
+export function endingOf(name: string) {
+  return name.includes('.') ? `.${name.split('.').at(-1)}` : '';
+}
+
 /** `PDF`, from the end of its name. */
 export function kindOf({ name }: Pick<ProjectFile, 'name'>) {
-  return (name.split('.').at(-1) ?? '').toUpperCase();
+  return endingOf(name).slice(1).toUpperCase() || 'Text';
 }
 
 /** Whether something that takes these types is for this one. */
@@ -27,9 +32,14 @@ export function takesType(accepted: readonly string[], contentType: string) {
   );
 }
 
-/** Where a public file is on every site of its project. */
-export function addressOf({ name }: Pick<ProjectFile, 'name'>, site = '') {
-  return `${site}/files/${encodeURIComponent(name)}`;
+/** Where everybody can open a file, once its site is published. */
+export function publicAddressOf(
+  { name, isPublic }: Pick<ProjectFile, 'name' | 'isPublic'>,
+  site: string | undefined,
+) {
+  return isPublic && site
+    ? `${site}/files/${encodeURIComponent(name)}`
+    : undefined;
 }
 
 /** The name of a chosen file, with only what names can have. */

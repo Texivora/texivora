@@ -35,6 +35,7 @@ export const coverage = {
   'files.spec.ts': [
     'plugins/files/**',
     'plugins/file-viewers/**',
+    'plugins/ui/viewer/**',
     'apps/studio/src/routes/_studio/-utils/plugin-files.ts',
     'apps/studio/src/routes/api/projects/$projectId/plugin-files/**',
   ],

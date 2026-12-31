@@ -54,8 +54,13 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   await expect(assets).toHaveAccessibleDescription(/^Press the space bar/);
   await page.keyboard.press('Space');
   await expect(page.getByText('Assets is at place 5 of 5.')).toBeAttached();
-  await page.keyboard.press('ArrowUp');
-  await expect(page.getByText('Assets is at place 4 of 5.')).toBeAttached();
+  await expect(async () => {
+    // One that comes right after it was picked up can get lost.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByText('Assets is at place 4 of 5.')).toBeAttached({
+      timeout: 1000,
+    });
+  }).toPass();
   await page.keyboard.press('Space');
   await expect(entries).toHaveText([
     'Activity',

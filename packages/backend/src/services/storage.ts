@@ -29,6 +29,24 @@ function makeStorage(bucket: R2Bucket) {
     /** How many files have a key that starts with `prefix`, up to 1,000. */
     count: (prefix: string) =>
       attempt(async () => (await bucket.list({ prefix })).objects.length),
+    /** Removes the files below `prefix` that were stored before this time. */
+    removeOlder: (prefix: string, time: number) =>
+      attempt(async () => {
+        let cursor: string | undefined;
+
+        do {
+          const page = await bucket.list({ prefix, ...(cursor && { cursor }) });
+          const older = page.objects
+            .filter(({ uploaded }) => uploaded.getTime() < time)
+            .map(({ key }) => key);
+
+          if (older.length > 0) {
+            await bucket.delete(older);
+          }
+
+          cursor = page.truncated ? page.cursor : undefined;
+        } while (cursor);
+      }),
     remove: (key: string | string[]) => attempt(() => bucket.delete(key)),
   };
 }

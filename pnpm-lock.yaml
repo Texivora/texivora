@@ -219,6 +219,9 @@ importers:
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@texivora/viewer-ui-plugin':
+        specifier: workspace:*
+        version: link:../../plugins/ui/viewer
       '@texivora/workspace-plugin':
         specifier: workspace:*
         version: link:../../plugins/workspace
@@ -799,12 +802,18 @@ importers:
 
   plugins/file-viewers:
     dependencies:
+      '@tanstack/react-pacer':
+        specifier: ^0.24.1
+        version: 0.24.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-virtual':
         specifier: ^3.15.6
         version: 3.15.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@texivora/button-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/button
       '@texivora/define-plugin':
         specifier: workspace:*
         version: link:../define-plugin
@@ -820,6 +829,9 @@ importers:
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@texivora/viewer-ui-plugin':
+        specifier: workspace:*
+        version: link:../ui/viewer
       lucide-react:
         specifier: ^1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
@@ -1558,6 +1570,40 @@ importers:
       '@texivora/base-ui-plugin':
         specifier: workspace:*
         version: link:../base
+      '@texivora/define-plugin':
+        specifier: workspace:*
+        version: link:../../define-plugin
+      '@texivora/plugin-sdk':
+        specifier: 0.26.1
+        version: 0.26.1
+      '@texivora/plugin-sdk-react':
+        specifier: 0.14.2
+        version: 0.14.2(react@19.3.1)
+      '@texivora/ui':
+        specifier: workspace:*
+        version: link:../../../packages/ui
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  plugins/ui/viewer:
+    dependencies:
+      '@texivora/base-ui-plugin':
+        specifier: workspace:*
+        version: link:../base
+      '@texivora/button-ui-plugin':
+        specifier: workspace:*
+        version: link:../button
       '@texivora/define-plugin':
         specifier: workspace:*
         version: link:../../define-plugin

@@ -28,10 +28,24 @@ import { Workspaces } from './workspaces';
 export const maximumPluginFileBytes = 25 * 1024 * 1024;
 /** How many files a plugin can keep in one project, with older versions. */
 const maximumPluginFiles = 1000;
+/** How many can wait in a project until an action uses them, and how long. */
+const maximumUploads = 200;
+const uploadsStayFor = 24 * 60 * 60 * 1000;
 /** Someone gives a file for an action before that runs, so its type is open. */
 const uploadedType = 'application/octet-stream';
 
 const refusal = z.object({ code: z.string(), reason: z.string().optional() });
+
+/** Apart from all files that are kept, so that these can be cleared together. */
+const allUploads = 'uploads/';
+
+/**
+ * Where a file waits for the action that it was uploaded for. One that is
+ * refused leaves it there, where it takes no room of the project.
+ */
+function uploadKey(projectId: string, plugin: string, id: string) {
+  return `${allUploads}${projectId}/${plugin}/${id}`;
+}
 
 /** What a plugin's server refused or failed with, as an error of the backend. */
 function failureOf(cause: unknown) {
@@ -75,6 +89,52 @@ const makePluginServers = Effect.gen(function* () {
   const workspaces = yield* Workspaces;
   const { db } = database;
 
+  const requireRoom = Effect.fnUntraced(function* (
+    projectId: string,
+    plugin: string,
+  ) {
+    const kept = yield* files.count(pluginFileKey(projectId, plugin, ''));
+
+    if (kept >= maximumPluginFiles) {
+      return yield* Effect.fail(
+        new PluginRefusedError({
+          reason: 'This project has no room for more files.',
+        }),
+      );
+    }
+  });
+
+  /** A file of a plugin. One that was just uploaded is kept from now on. */
+  const openFile = Effect.fnUntraced(function* (
+    projectId: string,
+    plugin: string,
+    id: string,
+  ) {
+    const key = pluginFileKey(projectId, plugin, id);
+    const kept = yield* files.get(key);
+
+    if (kept) {
+      return kept;
+    }
+
+    const upload = uploadKey(projectId, plugin, id);
+    const uploaded = yield* files.get(upload);
+
+    if (
+      !uploaded ||
+      uploaded.uploaded.getTime() < Date.now() - uploadsStayFor
+    ) {
+      return null;
+    }
+
+    yield* requireRoom(projectId, plugin);
+    const bytes = yield* Effect.promise(() => uploaded.arrayBuffer());
+    yield* files.put(key, new Uint8Array(bytes), uploadedType);
+    yield* files.remove(upload);
+
+    return yield* files.get(key);
+  });
+
   const execute = Effect.fnUntraced(function* ({
     plugin,
     request,
@@ -84,6 +144,21 @@ const makePluginServers = Effect.gen(function* () {
   }: Call) {
     const actor = yield* Actor;
     const { workspaceId, applicationId } = scope;
+    // The plugin only hears that it did not work, and people should hear why.
+    let refused: PluginRefusedError | undefined;
+
+    /** Does something with files for the plugin. */
+    function withFiles<A, E>(work: Effect.Effect<A, E>) {
+      return Effect.runPromise(
+        work.pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              refused = error instanceof PluginRefusedError ? error : undefined;
+            }),
+          ),
+        ),
+      );
+    }
 
     return yield* Effect.tryPromise({
       try: () =>
@@ -115,20 +190,21 @@ const makePluginServers = Effect.gen(function* () {
               throw new Error('Only smaller files of a project can be kept.');
             }
 
-            await Effect.runPromise(
-              files.put(
-                pluginFileKey(applicationId, plugin.name, id),
-                bytes,
-                contentType,
-              ),
+            const key = pluginFileKey(applicationId, plugin.name, id);
+            await withFiles(
+              Effect.gen(function* () {
+                if (!(yield* files.exists(key))) {
+                  yield* requireRoom(applicationId, plugin.name);
+                }
+
+                yield* files.put(key, bytes, contentType);
+              }),
             );
           },
           openFile: async (id) => {
             const object =
               applicationId &&
-              (await Effect.runPromise(
-                files.get(pluginFileKey(applicationId, plugin.name, id)),
-              ));
+              (await withFiles(openFile(applicationId, plugin.name, id)));
 
             return object
               ? {
@@ -160,7 +236,7 @@ const makePluginServers = Effect.gen(function* () {
               ],
             }),
         }),
-      catch: failureOf,
+      catch: (cause) => refused ?? failureOf(cause),
     });
   });
 
@@ -244,7 +320,8 @@ const makePluginServers = Effect.gen(function* () {
 
   /**
    * Keeps a file that someone gives to an action, who has to be able to use
-   * that. The action gets the ID, and decides what to do with the file.
+   * that. The action gets the ID, and decides what to do with the file, which
+   * is only kept once the action opens it.
    */
   const uploadFile = Effect.fnUntraced(function* (
     projectId: string,
@@ -268,19 +345,22 @@ const makePluginServers = Effect.gen(function* () {
 
     // One that is there already is the same file.
     if (!(yield* files.exists(key))) {
-      const kept = yield* files.count(
-        pluginFileKey(projectId, plugin.name, ''),
-      );
+      yield* requireRoom(projectId, plugin.name);
+      const waiting = yield* files.count(uploadKey(projectId, plugin.name, ''));
 
-      if (kept >= maximumPluginFiles) {
+      if (waiting >= maximumUploads) {
         return yield* Effect.fail(
           new PluginRefusedError({
-            reason: 'This project has no room for more files.',
+            reason: 'Too many files were uploaded at once. Try again tomorrow.',
           }),
         );
       }
 
-      yield* files.put(key, bytes, uploadedType);
+      yield* files.put(
+        uploadKey(projectId, plugin.name, id),
+        bytes,
+        uploadedType,
+      );
     }
 
     return { id };
@@ -342,7 +422,11 @@ const makePluginServers = Effect.gen(function* () {
     });
   });
 
-  return { readFile, run, runForWorkspace, uploadFile };
+  /** Removes what was uploaded in every project, and what nothing used. */
+  const clearUploads = () =>
+    files.removeOlder(allUploads, Date.now() - uploadsStayFor);
+
+  return { clearUploads, readFile, run, runForWorkspace, uploadFile };
 });
 
 /** Runs what plugins bring for the server, without knowing any of them. */

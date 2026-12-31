@@ -7,7 +7,7 @@ import {
 } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
 import mime from 'mime';
-import { files, maximumText } from './index';
+import { files, maximumText, removedAtOnce, versionsAtOnce } from './index';
 import { projectFiles, projectFileVersions } from './tables';
 
 const tables = {
@@ -18,8 +18,6 @@ type Context = ActionContext<typeof tables>;
 type Stored = Row<typeof tables.files>;
 
 const maximumFiles = 300;
-/** How many older versions of a file are listed. */
-const listedVersions = 100;
 
 /**
  * Programs, which a site of ours should not hand out. Everything else that a
@@ -39,7 +37,10 @@ const textTypes = new Set([
 ]);
 
 function typeOf(name: string) {
-  return mime.getType(name) ?? 'application/octet-stream';
+  // Those without an ending are text, such as README and Makefile.
+  return name.includes('.')
+    ? (mime.getType(name) ?? 'application/octet-stream')
+    : 'text/plain';
 }
 
 function isText(contentType: string) {
@@ -54,9 +55,13 @@ function shown({
   return file;
 }
 
-/** Those that are there, or those that were removed. */
+/** Those that are there. The ones that were removed can be many more. */
 async function findAll(table: TableReader<typeof tables.files>) {
-  return table.find({ orderBy: 'name', limit: 1000 });
+  return table.find({
+    where: { removedAt: null },
+    orderBy: 'name',
+    limit: 1000,
+  });
 }
 
 /** One of the project's files that was not removed. */
@@ -75,10 +80,7 @@ async function findFile(
 /** Whether a name is taken by another file that is there. */
 function isTaken(all: readonly Stored[], name: string, id?: string) {
   return all.some(
-    (file) =>
-      file.id !== id &&
-      file.removedAt === null &&
-      file.name.toLowerCase() === name.toLowerCase(),
+    (file) => file.id !== id && file.name.toLowerCase() === name.toLowerCase(),
   );
 }
 
@@ -127,34 +129,42 @@ const gone = 'This file is not there any more.';
 const missingUpload = 'The file was not uploaded. Try again.';
 const noRoom = `A project can have up to ${maximumFiles} files. Remove one first.`;
 
-function isFull(all: readonly Stored[]) {
-  return (
-    all.filter(({ removedAt }) => removedAt === null).length >= maximumFiles
-  );
-}
-
 async function textOf(opened: OpenedFile | undefined) {
   // Characters take up to four bytes, and one that is cut off would be wrong.
   if (!opened || opened.size > maximumText * 4) {
     return undefined;
   }
 
-  const text = new TextDecoder().decode(await opened.bytes());
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(
+      await opened.bytes(),
+    );
 
-  return text.length > maximumText ? undefined : text;
+    return text.length > maximumText ? undefined : text;
+  } catch {
+    // It is something else than text that anybody could write back.
+    return undefined;
+  }
 }
 
 const filesServer = defineServer(files, {
   tables,
   queries: {
-    list: async ({ tables }) =>
-      (await findAll(tables.files))
-        .filter(({ removedAt }) => removedAt === null)
-        .map(shown),
-    removed: async ({ tables }) =>
-      (await findAll(tables.files))
-        .filter(({ removedAt }) => removedAt !== null)
-        .map(shown),
+    list: async ({ tables }) => (await findAll(tables.files)).map(shown),
+    removed: async ({ tables }, { after }) => {
+      // Those that are there have no such time, so they come last.
+      const found = await tables.files.find({
+        orderBy: { column: 'removedAt', descending: true },
+        limit: removedAtOnce,
+        ...(after && { after }),
+      });
+
+      return found.flatMap((file) =>
+        file.removedAt === null
+          ? []
+          : [{ ...shown(file), removedAt: file.removedAt }],
+      );
+    },
     read: async ({ tables, files: kept }, { id }) => {
       const file = await findFile(tables.files, id);
 
@@ -168,11 +178,12 @@ const filesServer = defineServer(files, {
 
       return { ...shown(file), ...(text !== undefined && { text }) };
     },
-    versions: async ({ tables }, { id }) => {
+    versions: async ({ tables }, { id, version, after }) => {
       const found = await tables.versions.find({
-        where: { fileId: id },
+        where: { fileId: id, ...(version && { id: version }) },
         orderBy: { column: 'savedAt', descending: true },
-        limit: listedVersions,
+        limit: versionsAtOnce,
+        ...(after && { after }),
       });
 
       return found.map(({ id, content, size, savedAt }) => ({
@@ -185,12 +196,6 @@ const filesServer = defineServer(files, {
   },
   actions: {
     upload: async (context, { name, content }) => {
-      const opened = await context.files.open(content);
-
-      if (!opened) {
-        throw new files.errors.upload(missingUpload);
-      }
-
       const all = await findAll(context.tables.files);
 
       if (isTaken(all, name)) {
@@ -199,8 +204,14 @@ const filesServer = defineServer(files, {
         );
       }
 
-      if (isFull(all)) {
+      if (all.length >= maximumFiles) {
         throw new files.errors.upload(noRoom);
+      }
+
+      const opened = await context.files.open(content);
+
+      if (!opened) {
+        throw new files.errors.upload(missingUpload);
       }
 
       return shown(
@@ -208,13 +219,15 @@ const filesServer = defineServer(files, {
       );
     },
     replace: async (context, { id, content }) => {
-      const [file, opened] = await Promise.all([
-        findFile(context.tables.files, id),
-        context.files.open(content),
-      ]);
+      if (!(await findFile(context.tables.files, id))) {
+        throw new files.errors.replace(gone);
+      }
 
-      if (!file || !opened) {
-        throw new files.errors.replace(file ? missingUpload : gone);
+      // Not before that, as it keeps the upload.
+      const opened = await context.files.open(content);
+
+      if (!opened) {
+        throw new files.errors.replace(missingUpload);
       }
 
       await saveVersion(context, id, { content, size: opened.size });
@@ -230,12 +243,10 @@ const filesServer = defineServer(files, {
 
       const all = await findAll(context.tables.files);
       const before = all.find(
-        (file) =>
-          file.removedAt === null &&
-          file.name.toLowerCase() === name.toLowerCase(),
+        (file) => file.name.toLowerCase() === name.toLowerCase(),
       );
 
-      if (!before && isFull(all)) {
+      if (!before && all.length >= maximumFiles) {
         throw new files.errors.write(noRoom);
       }
 
@@ -319,8 +330,10 @@ const filesServer = defineServer(files, {
       ]);
     },
     recover: async ({ tables, commit }, { id }) => {
-      const all = await findAll(tables.files);
-      const file = all.find((item) => item.id === id);
+      const [all, [file]] = await Promise.all([
+        findAll(tables.files),
+        tables.files.find({ where: { id }, limit: 1 }),
+      ]);
 
       if (!file) {
         throw new files.errors.recover(gone);
@@ -332,7 +345,7 @@ const filesServer = defineServer(files, {
         );
       }
 
-      if (isFull(all)) {
+      if (all.length >= maximumFiles) {
         throw new files.errors.recover(noRoom);
       }
 
