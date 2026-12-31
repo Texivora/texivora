@@ -223,8 +223,8 @@ test('only release metadata can reuse an already validated runtime', () => {
 test('a merge reuses the checks of its PR head only if they left nothing out', () => {
   const checks = [
     { name: 'CI passed', conclusion: 'success', suite: 1 },
-    // A stacked PR's run succeeds without running anything.
-    { name: 'Choose checks', conclusion: 'success', suite: 2 },
+    // The run of a PR on top of another one has another name.
+    { name: 'CI passed for the stack', conclusion: 'success', suite: 2 },
     { name: 'CI passed', conclusion: 'failure', suite: 3 },
   ];
   const isPassed = (event, suite, isBaseValidated = true) =>
@@ -572,10 +572,10 @@ test('deploys are announced now unless the pending version PR redeploys them', (
   }
 });
 
-test('browser tests run once a stacked PR targets main', () => {
+test('a PR for another branch than main is on top of a PR', () => {
   assert.equal(isStackedLayer('feat/site-publishing'), true);
   assert.equal(isStackedLayer('main'), false);
-  // Pushes and manual runs have no base branch and keep their browser tests.
+  // Pushes and manual runs have no base branch.
   assert.equal(isStackedLayer(''), false);
   assert.equal(isStackedLayer(undefined), false);
 });

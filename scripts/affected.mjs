@@ -9,8 +9,7 @@
 //             with a dry run instead of the checks above
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
-//   stacked   whether the PR is on top of another one, which runs nothing until
-//             it targets main
+//   stacked   whether the PR is on top of another one, and compared with that
 // Browser tests run once per change: a merge to main reuses its PR's browser run
 // when the merged tree is exactly the tested PR head, even after a failed main
 // run. The PR must have run whole suites, because main never runs less.
@@ -186,7 +185,7 @@ export function readSuites() {
  * changes, and a source file runs every spec that claims it in coverage.mjs.
  * Unit tests never run browser specs. The scope says when a source file also
  * runs the whole suite of each app it affects:
- *   chosen  when no spec of that app claims it, for a PR and before a push
+ *   chosen  when no spec of that app claims it, for a PR
  *   whole   always, on main, so a wrong claim is found before a deploy
  */
 export function selectSpecs(
@@ -305,7 +304,7 @@ export function withoutConfigs(files, configs) {
   );
 }
 
-/** A PR stacked on another PR runs checks once it targets main. */
+/** Whether a PR is on top of another one, and compared with that. */
 export function isStackedLayer(baseRef) {
   return Boolean(baseRef) && baseRef !== 'main';
 }
@@ -437,7 +436,7 @@ function readGit(...args) {
 
 /**
  * Whether CI already passed for exactly these files, given the CI runs of the
- * merged PR head. A run that was started by hand compared the head with what
+ * merged PR head. That of a PR on top of another one has another name. A run that was started by hand compared the head with what
  * `main` had validated, so it left nothing out. The run of a PR only compared it
  * with `main`, so that has to have been validated itself.
  */
@@ -656,13 +655,7 @@ function main() {
 
   result.stacked = isStackedLayer(process.env.PR_BASE_REF);
 
-  if (result.stacked) {
-    console.error('Stacked PR: checks run once it targets main.');
-    result.packages = [];
-    result.configs = [];
-    result.e2e = [];
-    result.specs = [];
-  } else if (
+  if (
     process.env.GITHUB_EVENT_NAME === 'push' &&
     result.e2e.length > 0 &&
     mergeAlreadyTested(result.e2e)

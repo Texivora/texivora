@@ -1,6 +1,7 @@
 #!/bin/sh
-# Everything but formatting, lint and types is checked here rather than per
-# commit. Text alone, such as plans and docs, needs only its changeset.
+# What a computer checks quickly. CI runs that again, with the builds, the
+# integration tests and the browser tests. Text alone, such as plans and docs,
+# needs only its changeset.
 set -e
 
 # Git lists what it pushes. Deleting a branch adds nothing to check.

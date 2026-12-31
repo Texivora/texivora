@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
-  addPassed,
   affectsTypes,
   browserCommand,
   checkCommands,
@@ -12,8 +11,6 @@ import {
   isDocumentation,
   policyCommands,
   pushCommands,
-  pushEnvironment,
-  remaining,
   runCommands,
   runTogether,
 } from './ci.mjs';
@@ -43,35 +40,29 @@ function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
   });
 }
 
-test('a stacked PR starts no machine and is not reported as passed', () => {
-  for (const [event, base, runs] of [
-    ['pull_request', 'feat/below', false],
-    ['pull_request', 'main', true],
-    ['push', undefined, true],
-    ['workflow_dispatch', undefined, true],
-  ]) {
-    const github = {
-      event_name: event,
-      event: base ? { pull_request: { base: { ref: base } } } : {},
-    };
-    assert.equal(jobRuns('affected', { github }), runs, `${event}: ${base}`);
+function readJob(job) {
+  return workflow.split(`\n  ${job}:\n`)[1].split(/\n  [\w-]+:\n/)[0];
+}
+
+test('a PR on top of another one is checked, but not reported as passed', () => {
+  // `branches` would leave out PRs for another branch than main.
+  assert.match(workflow, /\n  pull_request:\n  workflow_dispatch:\n/);
+
+  for (const job of ['affected', 'checks']) {
+    assert.doesNotMatch(readJob(job), /^    if: /m, job);
   }
 
-  const needs = { affected: { result: 'skipped', outputs: { stacked: '' } } };
-  assert.equal(jobRuns('passed', { needs }), false);
-});
+  const name = readJob('passed').match(/^    name: \$\{\{ (.+) \}\}$/m)?.[1];
+  assert.ok(name);
 
-test('a PR moved onto another one is neither checked nor reported as passed', () => {
-  for (const job of ['checks', 'passed']) {
-    for (const [stacked, runs] of [
-      ['true', false],
-      ['false', true],
-      // Without an answer, a failed choice of checks is reported.
-      ['', true],
-    ]) {
-      const needs = { affected: { outputs: { stacked } } };
-      assert.equal(jobRuns(job, { needs }), runs, `${job}: ${stacked}`);
-    }
+  for (const [stacked, shown] of [
+    ['true', 'CI passed for the stack'],
+    ['false', 'CI passed'],
+    // Without an answer, a failed choice of checks is reported as usual.
+    ['', 'CI passed'],
+  ]) {
+    const needs = { affected: { outputs: { stacked } } };
+    assert.equal(runInNewContext(name, { needs }), shown);
   }
 });
 
@@ -345,7 +336,7 @@ test('of commands that run together, a failure stops what has not started', asyn
   assert.equal(await runTogether([[], []], async () => 0), 0);
 });
 
-test('a commit checks types, and a push runs what CI does for what it adds', () => {
+test('a commit checks types, and a push what a computer does quickly', () => {
   const names = projects.map(({ name }) => name);
 
   assert.deepEqual(
@@ -353,86 +344,28 @@ test('a commit checks types, and a push runs what CI does for what it adds', () 
     checkCommands(names, projects, undefined, ['typecheck']),
   );
   assert.deepEqual(commitCommands(projects, { packages: [] }), []);
-
-  const everything = pushCommands(projects, {
-    packages: names,
-    e2e: ['studio', 'website'],
-    configs: ['sites'],
-  });
-
-  assert.deepEqual(everything.after, [
-    browserCommand(['studio', 'website']),
-    ...configCommands(['sites']),
-  ]);
   assert.deepEqual(
-    everything.together[0].slice(0, policyCommands.length),
+    pushCommands(projects, { packages: names, since: 'abc123' }),
+    [
+      policyCommands,
+      checkCommands(names, projects, 'abc123', ['typecheck', 'test']),
+    ],
+  );
+  assert.deepEqual(pushCommands(projects, { packages: [] }), [
     policyCommands,
-  );
-  // Nothing that CI runs is missing.
-  assert.deepEqual(
-    everything.together.flat().slice(policyCommands.length).map(String).sort(),
-    checkCommands(names, projects).map(String).sort(),
-  );
+    [],
+  ]);
   assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));
   assert.ok(affectsTypes(['a/b.sql', 'apps/studio/src/router.tsx']));
   assert.ok(!affectsTypes(['scripts/ci.mjs', '.github/workflows/ci.yml']));
   assert.ok(!isDocumentation(['README.md', 'package.json']));
   assert.ok(!isDocumentation(['apps/studio/CHANGELOG.md']));
   assert.ok(!isDocumentation(['.changeset/config.json']));
-  // A browser run reuses only builds this push's checks made.
-  assert.equal(
-    pushEnvironment(
-      {
-        packages: ['@texivora/studio', '@texivora/website'],
-        e2e: ['studio'],
-      },
-      20000,
-    ).BROWSER_REUSE_BUILD,
-    'true',
-  );
-  assert.equal(
-    pushEnvironment({ packages: [], e2e: ['website'] }, 20000)
-      .BROWSER_REUSE_BUILD,
-    'false',
-  );
-  // The other app's build on disk would point at an earlier run's servers.
-  assert.equal(
-    pushEnvironment(
-      { packages: ['@texivora/website'], e2e: ['website'] },
-      20000,
-    ).BROWSER_REUSE_BUILD,
-    'false',
-  );
-  // The builds point at the servers the browser tests start.
-  const environment = pushEnvironment({ packages: names, e2e: [] }, 20000);
-  assert.equal(environment.BROWSER_PORT, '20000');
-  assert.equal(environment.VITE_STUDIO_URL, 'http://localhost:20000');
-  assert.equal(environment.VITE_WEBSITE_URL, 'http://localhost:20001');
-  // Only modules changed: tests run when they import one, and the browser
-  // runs the chosen specs by path.
-  const { together, after } = pushCommands(projects, {
-    packages: names,
-    e2e: ['studio'],
-    specs: ['editor.spec.ts'],
-    configs: [],
-    since: 'abc123',
-  });
-  const related = together.flat();
-  assert.deepEqual(after, [browserCommand(['studio'], ['editor.spec.ts'])]);
-  assert.ok(
-    related.some(
-      (command) =>
-        command.includes('test') &&
-        command.at(-3) === '--changed' &&
-        command.at(-2) === 'abc123' &&
-        command.at(-1) === '--passWithNoTests',
-    ),
-  );
   assert.deepEqual(browserCommand(['studio'], ['editor.spec.ts']).slice(0, 2), [
     'test:e2e',
     'tests/e2e/editor.spec.ts',
   ]);
-  // A check added to the workflow itself would be missing from the hook.
+  // CI runs everything, so no check can be left to a computer.
   assert.deepEqual(
     [...workflow.matchAll(/run: (pnpm (?!release:|exec ).*)/g)].map(
       ([, command]) => command,
@@ -446,24 +379,6 @@ test('a commit checks types, and a push runs what CI does for what it adds', () 
       'pnpm ci:browser',
     ],
   );
-});
-
-test('a push runs only what the same files have not passed', () => {
-  const first = addPassed(undefined, 'a', ['checks', 'editor.spec.ts']);
-  const names = ['checks', 'editor.spec.ts', 'theme.spec.ts'];
-
-  assert.deepEqual(remaining(undefined, 'a', names), names);
-  assert.deepEqual(remaining(first, 'a', names), ['theme.spec.ts']);
-  assert.deepEqual(remaining(first, 'b', names), names);
-
-  const pushed = addPassed(first, 'a', ['theme.spec.ts']);
-
-  assert.deepEqual(remaining(pushed, 'a', names), []);
-  // Other files start over.
-  assert.deepEqual(addPassed(pushed, 'b', ['lists.spec.ts']), {
-    tree: 'b',
-    passed: ['lists.spec.ts'],
-  });
 });
 
 test('integration tests run whenever a package that has them is affected', () => {

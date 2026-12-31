@@ -3,15 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
-  # GitHub starts a run for every PR of a stack on main, whatever `branches`
-  # says. The jobs below skip those on top of another PR before a machine starts,
-  # so pushing to a stack costs nothing. The push hook ran the same
-  # checks, and main runs them again before it deploys, with every browser test
-  # of the affected apps.
-  # Moving such a PR onto main starts none either, only its next push does.
-  # Start one earlier with a manual run on its branch.
+  # Every PR, also one on top of another, which is compared with that one. Moving
+  # such a PR onto main starts no run. Its next push does, or a manual run on its
+  # branch.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +21,6 @@ jobs:
   # Installs nothing, so the jobs below start within seconds and run together.
   affected:
     name: Choose checks
-    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -60,7 +54,7 @@ jobs:
           # Main and dispatch runs compare validation with validated/main.
           # Deployments retain their separate deployed/<app> retry baselines.
           BASE_SHA: ${{ steps.base.outputs.sha }}
-          # A PR that turns out to be stacked runs nothing until it targets main.
+          # Says whether the PR is on top of another one.
           PR_BASE_REF: ${{ steps.base.outputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -68,7 +62,6 @@ jobs:
   checks:
     name: Checks
     needs: affected
-    if: needs.affected.outputs.stacked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -80,7 +73,7 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      # The push hook runs these commands too; see scripts/ci.mjs.
+      # The push hook runs the quick ones of these too; see scripts/ci.mjs.
       - run: pnpm ci:policy
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
@@ -164,10 +157,11 @@ jobs:
   # One stable result to require before merging; skipped jobs count as passing.
   # It also reports CI failures, so that needs no job of its own.
   passed:
-    name: CI passed
+    # A PR on top of another one was only compared with that one. So it has
+    # another name, which main doesn't take for its own checks.
+    name: ${{ needs.affected.outputs.stacked == 'true' && 'CI passed for the stack' || 'CI passed' }}
     needs: [affected, checks, integration, e2e]
-    # Says nothing about a stacked PR, which was not checked.
-    if: always() && needs.affected.result != 'skipped' && needs.affected.outputs.stacked != 'true'
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

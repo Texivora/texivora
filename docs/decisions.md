@@ -8,6 +8,14 @@
 - **What is used can't be deleted,** which now includes items, components, variables and drafts. Before, an item was left with a missing image. A live site has its own copies, so it only shows as a use.
 - **The filter and order are in the address of the Assets screen, but not of the image picker.** That one opens over a page or an item, whose address is theirs.
 
+## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
+
+A push ran everything that CI runs, because CI cost money. The repository is public now, so its machines are free. The same checks take about four minutes there, beside each other, and a quarter of an hour or more on one computer, where each checkout also waits for the others.
+
+- **A push checks formatting, lint, types and unit tests.** Builds, integration tests and browser tests run in CI. The catch is that a fault in those shows a few minutes after the push instead of before it.
+- **Stacked pull requests are checked in CI again,** because nothing else runs their slow checks now. Each is compared with the one below it, so `main` doesn't take that for its own checks.
+- **Heavy checks on one computer still take turns.** There are far fewer of them.
+
 ## 2026-12-31: Heavy checks take turns
 
 Several agents can work on the project at once, each in a checkout of its own. Two sets of checks together need more memory than most computers have, and browser tests then fail only because they run out of time.
