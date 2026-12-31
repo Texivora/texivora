@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-31: Heavy checks take turns
+
+Several agents can work on the project at once, each in a checkout of its own. Two sets of checks together need more memory than most computers have, and browser tests then fail only because they run out of time.
+
+- **One checkout runs heavy checks at a time.** The others wait and start by themselves. This covers type checks in the commit hook, the push hook and browser tests.
+- **The scripts decide, not the agents.** An agent can forget to ask, and two can ask at the same moment.
+- **The turn is a port, not a file.** The system frees it however a check ends, so a crash never blocks the others.
+
 ## 2026-12-31 — Plugins can give values, and conditions are one of them
 
 - **What shows when something is empty is not fixed.** Whoever designs it makes rules, and the first true one decides. An option of the link card would only have served the link card.

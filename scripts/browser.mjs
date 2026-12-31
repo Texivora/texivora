@@ -19,6 +19,7 @@ import {
   sitesWorkerConfig,
 } from './browser-config.mjs';
 import { findBrowserPort } from './browser-ports.mjs';
+import { takeTurn } from './turn.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pnpm = process.env.npm_execpath;
@@ -26,6 +27,8 @@ const pnpm = process.env.npm_execpath;
 if (!pnpm) {
   throw new Error('Run browser tests with pnpm test:e2e.');
 }
+
+await takeTurn('browser tests');
 
 // Reused builds already contain the addresses they were built for.
 if (process.env.BROWSER_REUSE_BUILD !== 'true') {

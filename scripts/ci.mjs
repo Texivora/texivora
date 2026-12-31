@@ -14,6 +14,7 @@ import {
 import { browserOrigins, browserWorkers } from './browser-config.mjs';
 import { findBrowserPort } from './browser-ports.mjs';
 import { readProjects } from './tag-releases.mjs';
+import { takeTurn } from './turn.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
 /** Checks of the repository itself, before any package's. */
@@ -244,6 +245,8 @@ async function runPushChecks(pnpm) {
   if (!found) {
     return 0;
   }
+
+  await takeTurn('the checks of a push');
 
   const tree = readTree();
   const names = remaining(readPassed(), tree, [checksName, ...found.specs]);
@@ -517,7 +520,13 @@ async function main() {
     throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}|push>`);
   }
 
-  process.exitCode = runCommands(modes[mode](), (command) =>
+  const commands = modes[mode]();
+
+  if (mode === 'commit' && commands.length) {
+    await takeTurn('the checks of a commit');
+  }
+
+  process.exitCode = runCommands(commands, (command) =>
     run(pnpm, command, process.env),
   );
 }
