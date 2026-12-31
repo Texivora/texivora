@@ -1,4 +1,4 @@
-import type { ComponentProp } from '@texivora/kernel';
+import type { ComponentProp, CopyNode } from '@texivora/kernel';
 import { createContext, use } from 'react';
 
 /**
@@ -8,6 +8,11 @@ import { createContext, use } from 'react';
 type ComponentDesign = {
   props: ComponentProp[];
   setProps: (props: ComponentProp[]) => void;
+  /**
+   * A copy whose values stand in for props without a sample, so the design
+   * looks as it does in use.
+   */
+  example?: CopyNode | undefined;
 };
 
 export const ComponentDesignContext = createContext<ComponentDesign | null>(

@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-31 — A component is edited as it looks in use
+
+- **It shows what a copy has,** the first one on the page it was opened from. An empty picture and a default title say little about how a design looks, and give it other proportions.
+- **A sample value still comes first,** as someone chose it for this. Without a copy, the defaults show as before.
+- **Its contents decide how tall it is,** also while it is edited. Only the browser knows how tall text is.
+
 ## 2026-12-31 — Tools of a project can add and change items
 
 - **The core gives plugins the items of a project,** and the Collections plugin offers them to tools. So any plugin on the server can use them, with the access of whoever asks.

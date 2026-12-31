@@ -527,6 +527,20 @@ function linkProps(design: PageDocument, fill: ComponentFill): PageDocument {
   };
 }
 
+/**
+ * A main design as a copy with these values draws it, with what `fill` maps
+ * left to its columns.
+ */
+export function filledDesign(
+  item: Pick<Component, 'design'> & Partial<Pick<Component, 'props'>>,
+  values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
+): PageDocument {
+  const design = applyProps(item, values, fill);
+
+  return fill ? linkProps(design, fill) : design;
+}
+
 function withFilled(node: PageNode, added: FilledValues): PageNode {
   const filled = { ...filledValues(node), ...added };
 
@@ -612,8 +626,7 @@ export function expandCopy(
   copy: CopyNode,
   item: Component,
 ): { box: PageNode; nodes: PageNode[] } {
-  const own = applyProps(item, copyValues(item, copy), copy.fill);
-  const design = copy.fill ? linkProps(own, copy.fill) : own;
+  const design = filledDesign(item, copyValues(item, copy), copy.fill);
   const list = copy.fill?.list;
   const root = design.nodes.find((node) => node.parentId === null)!;
   const prefix = `${copy.id}-`;

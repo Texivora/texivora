@@ -190,12 +190,18 @@ export function nodeStyle(
     node.height.mode !== 'fixed';
   const frame = limited ? scrollingHeight(document, parent) : undefined;
   const limit = `calc(${frame === undefined ? window : `min(${window}, ${frame}px)`} - ${top}px)`;
+  // Its contents make a page or a component's design taller, as only the
+  // browser knows how tall text is. Those placed freely in it can't.
+  const hugsFlow =
+    isRoot &&
+    node.type === 'rectangle' &&
+    node.height.mode === 'hug' &&
+    node.layout.direction !== 'free';
   const hugsPlaced =
     node.type === 'rectangle' &&
     node.height.mode === 'hug' &&
-    (isRoot ||
-      (node.layout.direction === 'free' &&
-        document.nodes.some((child) => child.parentId === node.id)));
+    node.layout.direction === 'free' &&
+    (isRoot || document.nodes.some((child) => child.parentId === node.id));
 
   return {
     position: placed
@@ -238,7 +244,11 @@ export function nodeStyle(
           : height.value,
     minWidth: width.min,
     maxWidth: width.max,
-    minHeight: hugsPlaced ? undefined : height.min,
+    minHeight: hugsFlow
+      ? `${contentHeight(document, node.id, theme)}px`
+      : hugsPlaced
+        ? undefined
+        : height.min,
     maxHeight: limited
       ? height.max === undefined
         ? limit
@@ -265,6 +275,11 @@ export function nodeStyle(
     lineHeight: type.lineHeight,
     letterSpacing: type.letterSpacing,
     textAlign: node.appearance?.textAlign,
+    // Makes the box of its contents as tall as itself.
+    ...(hugsFlow && {
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+    }),
     ...(node.type === 'text' &&
       node.appearance?.verticalAlign && {
         display: 'flex',
@@ -297,6 +312,7 @@ export function fillWindowStyle(
     // The children's box grows to the page's height, so elements pinned to
     // the bottom or center follow the window.
     display: 'flex',
+    gridTemplateColumns: undefined,
     flexDirection: 'column' as const,
   };
 }

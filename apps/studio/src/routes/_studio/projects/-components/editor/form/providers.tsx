@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { TokenViewContext } from '../canvas/token-view';
 import { CopyDesignContext } from '../components/copy-design';
 import { ComponentDesignContext } from '../components/design';
+import { useExampleCopy } from '../components/example-copy';
 import { HoverDesignContext } from '../hover-design';
 import { InspectorSizeClassProvider } from '../override-marker';
 import { useEditor } from './editor';
@@ -17,8 +18,11 @@ export function EditorProviders({ children }: { children: ReactNode }) {
   const tokenViews = useChosenTokenViews();
   const hover = useHovered(selection.selected.id, selection.ids.length);
   const props = useSelector(state.design, (design) => design.props);
+  const example = useExampleCopy(
+    kind === 'component' ? editor.initialPage.id : undefined,
+  );
   const component =
-    kind === 'component' ? { props, setProps: edits.setProps } : null;
+    kind === 'component' ? { props, setProps: edits.setProps, example } : null;
 
   return (
     <InspectorSizeClassProvider value={inspectedSizeClass(editor)}>

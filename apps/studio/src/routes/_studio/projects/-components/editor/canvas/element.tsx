@@ -1,5 +1,4 @@
 import {
-  applyProps,
   type CopyNode,
   filledValues,
   isPropLink,
@@ -42,6 +41,7 @@ import {
   useMemo,
 } from 'react';
 import { useComponents } from '../../../-hooks/components';
+import { exampleNode } from '../../../-utils/component-props';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { Article } from '../../article';
@@ -193,15 +193,15 @@ function CanvasShape({
   const design = useComponentDesign();
   // The element as the state it is in draws it.
   const { node: stated, state } = useElementState(node);
-  const linked = useShownNode(stated);
-  const shown = design
-    ? applyProps(
-        { design: { ...model, nodes: [linked] }, props: design.props },
-        new Map(
-          design.props.map((prop) => [prop.id, prop.sample ?? prop.default]),
-        ),
-      ).nodes[0]!
-    : linked;
+  const shown = useShownNode(
+    design
+      ? exampleNode(stated, {
+          document: model,
+          props: design.props,
+          example: design.example,
+        })
+      : stated,
+  );
   // Undesigned loading draws the element and its contents as a skeleton,
   // or hides them behind the loading indicator it or a parent chose.
   const loading = state?.kind === 'loading' && !state.designed;
