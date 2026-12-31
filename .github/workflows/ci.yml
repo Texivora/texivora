@@ -69,9 +69,7 @@ jobs:
     name: Checks
     needs: affected
     if: needs.affected.outputs.stacked != 'true'
-    # Checks and tests use Blacksmith's free monthly minutes; the short jobs,
-    # deploys and reviews stay within GitHub's included ones.
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -110,7 +108,7 @@ jobs:
     needs: affected
     # The only package that has them.
     if: contains(fromJSON(needs.affected.outputs.packages), '@texivora/backend')
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -131,7 +129,7 @@ jobs:
     name: Browser tests (${{ join(matrix.apps, ', ') }}) ${{ matrix.part }}
     needs: affected
     if: needs.affected.outputs.shards != '[]'
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       # One run shows every failure, not only the first machine's.
@@ -164,7 +162,7 @@ jobs:
           retention-days: 7
 
   # One stable result to require before merging; skipped jobs count as passing.
-  # It also reports CI failures, so no separate job is billed for that.
+  # It also reports CI failures, so that needs no job of its own.
   passed:
     name: CI passed
     needs: [affected, checks, integration, e2e]

@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — The repository is public
+
+- **GitHub's own machines cost nothing for a public repository,** so every check runs on them. The included minutes were used up twice this month, and checks were split between GitHub and Blacksmith for it.
+- **Its whole history was searched for secrets first.** GitHub now refuses a push that has one.
+- **The checks of someone from outside start only once we allow it.** They never get a secret.
+
 ## 2026-12-30 — A project has files of any type
 
 - **Files knows no type.** Other plugins say which types they show or edit, and more than one can be for the same type. So a new kind of file, or a full editor for one, needs no change in Files or in Studio.

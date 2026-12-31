@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { sitesOrigin } from '../../scripts/browser-config.mjs';
 import {
@@ -72,4 +73,42 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await page.getByRole('button', { name: 'Show removed files' }).click();
   await page.getByRole('button', { name: 'Recover notes.txt' }).click();
   await expect(row).toBeVisible();
+});
+
+test('someone reads a PDF in Studio', async ({ page }) => {
+  test.setTimeout(60000);
+  await createAccount(
+    page,
+    `pdf-${crypto.randomUUID()}@example.test`,
+    'PDF owner',
+  );
+  const workspace = await createWorkspace(page, 'PDF workspace');
+  await createApplication(page, workspace, 'PDF app', 'website');
+  await (await projectResource(page, 'Files')).click();
+  await dropFiles(page.getByText('No files yet', { exact: true }), [
+    {
+      name: 'chapters.pdf',
+      mimeType: 'application/pdf',
+      buffer: await readFile(new URL('fixtures/chapters.pdf', import.meta.url)),
+    },
+  ]);
+  await page.getByRole('button', { name: 'chapters.pdf', exact: true }).click();
+
+  const pdf = page.getByRole('document', { name: 'chapters.pdf' });
+  await expect(pdf.getByText('Chapter one')).toBeVisible();
+  await expect(page.getByText('Page 1 of 12')).toBeVisible();
+
+  // Every page is there with the keyboard alone, at another size too.
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(page.getByText('75%')).toBeVisible();
+  await pdf.focus();
+  await page.keyboard.press('End');
+  await expect(pdf.getByText('Chapter twelve')).toBeVisible();
+  await expect(page.getByText('Page 12 of 12')).toBeVisible();
+
+  // A link inside it leads to a page that was not drawn yet.
+  await page.keyboard.press('Home');
+  await expect(pdf.getByText('Chapter one')).toBeVisible();
+  await pdf.getByRole('link').click();
+  await expect(page.getByText('Page 12 of 12')).toBeVisible();
 });
