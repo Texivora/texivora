@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-31 — What a page says is changed apart from its design
+
+- **It is an action of its own,** which the usual Editor role has, along with images. So a client can do all of what a site says and shows, and can't break how it looks.
+- **Studio never sends the page back,** only which words and images are new. The server puts them in the page it has, so nothing else can change, whoever asks.
+- **The designer marks nothing.** Every text and image of a page is in the form, under the names that elements have. Locked and hidden ones aren't.
+- **A link keeps where it leads.** Its words are a field of their own, and can't be empty.
+- **What two people write is not merged.** A save on an older version is refused, and Studio then puts what someone wrote on top of the newest one.
+
 ## 2026-12-31 — LaTeX is a plugin that uses Files
 
 - **Files knows nothing of LaTeX.** The plugin puts its button beside an open `.tex` file, and reads and saves files the way any other plugin can: with the access of whoever asks.

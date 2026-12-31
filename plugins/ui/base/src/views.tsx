@@ -31,6 +31,7 @@ import {
   Smartphone,
   Square,
   Table2,
+  Type,
   X,
 } from 'lucide-react';
 import { Icon, type IconName } from './index';
@@ -65,6 +66,7 @@ const drawings: Record<IconName, LucideIcon> = {
   server: Server,
   square: Square,
   table: Table2,
+  text: Type,
   window: AppWindow,
   x: X,
 };

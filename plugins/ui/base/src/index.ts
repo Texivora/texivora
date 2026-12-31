@@ -122,6 +122,7 @@ export const iconName = z.enum([
   'server',
   'square',
   'table',
+  'text',
   'window',
   'x',
 ]);

@@ -1,5 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { activityReaders, type RequiredActions } from '@texivora/kernel';
+import {
+  activityReaders,
+  contentEditors,
+  type RequiredActions,
+} from '@texivora/kernel';
 import { contributionsTo, type FeaturePlugin } from '@texivora/plugin-sdk';
 import { tabs } from '@texivora/tabs-plugin';
 import { theme } from '@texivora/theme-plugin';
@@ -12,6 +16,7 @@ import { loadCollections } from '../routes/_studio/projects/$projectId/data/-uti
 import { activityScreen } from './activity-screen';
 import { activityQueryOptions } from './activity-screen/entries';
 import { assetsScreen } from './assets-screen';
+import { contentScreen } from './content-screen';
 import { dataScreen } from './data-screen';
 import { themeScreen } from './theme-screen';
 
@@ -34,6 +39,11 @@ export const studioScreens: readonly {
         import('./assets-screen/screen'),
         queryClient.ensureQueryData(assetsQueryOptions(projectId)),
       ]),
+  },
+  {
+    plugin: contentScreen,
+    needs: contentEditors,
+    load: () => import('./content-screen/screen'),
   },
   {
     plugin: dataScreen,

@@ -44,6 +44,11 @@ export const coverage = {
   'autosave.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/publish/site-details.tsx',
   ],
+  'content.spec.ts': [
+    'apps/studio/src/plugins/content-screen/**',
+    'packages/backend/src/services/page-contents.ts',
+    'packages/kernel/src/page-contents.ts',
+  ],
   // Every save checks these rules, so what checks them is not claimed here.
   'locks.spec.ts': [
     'plugins/permissions/**',
