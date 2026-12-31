@@ -9,8 +9,9 @@ import {
 import { type RefObject, useRef, useState } from 'react';
 import { requestAccessLink } from '../../../lib/contact';
 import { Chapter, ChapterPicture, ChapterText } from './chapter';
+import { potteryClasses } from './classes';
 import { heroStep, playedUntil } from './progress';
-import { ProductStage } from './stage';
+import { ProductStage, type Sample } from './stage';
 import { steps } from './steps';
 
 /** How far a chapter came: from its top at the middle until it is centered. */
@@ -44,6 +45,10 @@ export function Showcase() {
   const publish = useRef<HTMLElement>(null);
   const chapters = [design, theme, content, publish];
   const [step, setStep] = useState(heroStep);
+  const [sample, setSample] = useState<Sample>({
+    look: 'kiln',
+    classes: potteryClasses,
+  });
   const { scrollYProgress: leaving } = useScroll({
     target: hero,
     offset: ['end end', 'end 0.6'],
@@ -114,6 +119,8 @@ export function Showcase() {
             <ProductStage
               step={heroStep}
               progress={playedUntil(heroStep)}
+              sample={sample}
+              onSampleChange={setSample}
               onStepChange={goTo}
             />
           </ChapterPicture>
@@ -142,6 +149,8 @@ export function Showcase() {
                 <ProductStage
                   step={index}
                   progress={playedUntil(index)}
+                  sample={sample}
+                  onSampleChange={setSample}
                   onStepChange={goTo}
                 />
               </ChapterPicture>
@@ -154,6 +163,8 @@ export function Showcase() {
           <ProductStage
             step={step}
             progress={progress}
+            sample={sample}
+            onSampleChange={setSample}
             onStepChange={goTo}
             className='h-full max-h-[46rem]'
           />

@@ -22,7 +22,7 @@ import {
 import { type MotionStyle, motion } from 'motion/react';
 import { useState } from 'react';
 import { ClassTable } from './class-table';
-import { potteryClasses } from './classes';
+import type { PotteryClass } from './classes';
 import { Dock, DockPanel } from './dock';
 import { LookPicker } from './looks';
 import { DemoPage } from './page';
@@ -39,20 +39,25 @@ const screens = [
   { name: 'Desktop', width: String(widest) },
 ];
 
+/** What a visitor chose for the site, which every picture of it shows. */
+export type Sample = { look: string; classes: PotteryClass[] };
+
 /** A small working model of Studio, made of the plugins that Studio is. */
 export function ProductStage({
   progress,
   step,
+  sample: { look, classes },
+  onSampleChange,
   onStepChange,
   className,
 }: {
   progress: StageProgress;
   step: number;
+  sample: Sample;
+  onSampleChange: (sample: Sample) => void;
   onStepChange: (step: number) => void;
   className?: string;
 }) {
-  const [look, setLook] = useState('kiln');
-  const [classes, setClasses] = useState(potteryClasses);
   const [width, setWidth] = useState<number | null>(null);
   // Before the first step, someone is at the page too.
   const open = Math.max(step, 0);
@@ -86,7 +91,8 @@ export function ProductStage({
         </span>
       </div>
       <div className='flex min-h-0 flex-1'>
-        <div className='hidden w-44 shrink-0 border-r p-3 @min-[40rem]:block'>
+        {/* Where the stage stays in view, this is how a keyboard gets to each step. */}
+        <div className='hidden w-36 shrink-0 border-r p-3 @min-[40rem]:block @min-[40rem]:w-44 follows:block'>
           <ProductHost>
             <Sidebar>
               <SidebarHeader css={{ root: 'margin-bottom: 0.25rem;' }}>
@@ -141,17 +147,23 @@ export function ProductStage({
               ))}
             </DockPanel>
             <DockPanel active={open === 1}>
-              <LookPicker value={look} onValueChange={setLook} />
+              <LookPicker
+                value={look}
+                onValueChange={(next) =>
+                  onSampleChange({ look: next, classes })
+                }
+              />
             </DockPanel>
             <DockPanel active={open === 2}>
               <ClassTable
                 classes={classes}
                 onRename={(id, title) =>
-                  setClasses((current) =>
-                    current.map((item) =>
+                  onSampleChange({
+                    look,
+                    classes: classes.map((item) =>
                       item.id === id ? { ...item, title } : item,
                     ),
-                  )
+                  })
                 }
               />
             </DockPanel>
