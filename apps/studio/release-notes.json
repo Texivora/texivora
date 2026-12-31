@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.139.0",
+    "changes": [
+      "You can now change the address of a site when publishing it.",
+      "The old address you originally set stays active and continues to send existing visitors to it.",
+      "Visitors who come after the change will be sent to the new address."
+    ]
+  },
+  {
     "version": "0.138.0",
     "changes": [
       "The new Activity screen shows what changed in a project, naming the author and the agent who performed the change."

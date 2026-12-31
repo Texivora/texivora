@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.46.0
+
+### Minor Changes
+
+- 8140b2c: Change the address of a site from Publish. The old address stays yours and sends visitors to the new one
+
 ## 0.45.2
 
 ### Patch Changes
