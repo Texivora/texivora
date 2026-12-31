@@ -7,6 +7,7 @@
 - **Whoever accepts it does it.** It runs with their access, and only people who can use the tool see what waits.
 - **They see all that it will do,** with every text in full and the files to download.
 - **Nobody accepts something else than the agent asked for.** If the tool changed since, it can only be discarded.
+- **What someone accepts is what they saw.** The steps that look something up are done when someone looks at it, and accepting uses what those gave. If they give something else by then, the person looks at it again.
 - **The bell tells the person whose agent it is.** What waits for others is on the screen of the tools.
 - **It waits for a week.** What an agent uploaded for it stays a day longer than that.
 

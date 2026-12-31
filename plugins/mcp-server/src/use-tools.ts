@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type chosenFrom, core } from '@texivora/core-plugin';
+import { type chosenFrom, core, type WaitingCall } from '@texivora/core-plugin';
 import { isPluginError } from '@texivora/plugin-sdk';
 import { usePlugin } from '@texivora/plugin-sdk-react';
 import type { z } from 'zod';
@@ -96,8 +96,11 @@ export function useDecideCall() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, isAccepted }: { id: string; isAccepted: boolean }) =>
-      action(isAccepted ? 'acceptCall' : 'discardCall', { id }),
+    /** With what someone saw, it is accepted. */
+    mutationFn: ({ id, seen }: Pick<WaitingCall, 'id' | 'seen'>) =>
+      seen === undefined
+        ? action('discardCall', { id })
+        : action('acceptCall', { id, seen }),
     // What it did can show anywhere in the project.
     onSettled: () => queryClient.invalidateQueries(),
   });

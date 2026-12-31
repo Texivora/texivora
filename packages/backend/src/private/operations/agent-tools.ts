@@ -89,9 +89,9 @@ export const agentTools = {
     ),
   accept: define
     .member('agent_tool.accept')
-    .input(callInput)
-    .run(({ projectId, id }) =>
-      AgentTools.use((service) => service.accept(projectId, id)).pipe(
+    .input(callInput.extend({ seen: z.string().max(100) }))
+    .run(({ projectId, ...call }) =>
+      AgentTools.use((service) => service.accept(projectId, call)).pipe(
         Effect.andThen(({ steps }) => publishAfter(projectId, steps)),
       ),
     ),

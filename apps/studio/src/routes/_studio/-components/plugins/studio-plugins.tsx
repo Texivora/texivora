@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  acceptCallInput,
   closeNoticeInput,
   core,
+  discardCallInput,
   news,
   refreshInput,
   toolChoicesInput,
   type versions,
-  waitingCall,
 } from '@texivora/core-plugin';
 import { views as notificationViews } from '@texivora/notifications-plugin/views';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
@@ -188,8 +189,6 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
   );
 }
 
-const callId = waitingCall.pick({ id: true });
-
 /** What someone can choose for a value, from a query of its plugin. */
 async function readChoices(
   projectId: string,
@@ -350,11 +349,11 @@ export function ProjectPlugins({
           return getWaitingCalls({ data: { projectId } });
         case 'acceptCall':
           return acceptWaitingCall({
-            data: { projectId, ...callId.parse(input) },
+            data: { projectId, ...acceptCallInput.parse(input) },
           });
         case 'discardCall':
           return discardWaitingCall({
-            data: { projectId, ...callId.parse(input) },
+            data: { projectId, ...discardCallInput.parse(input) },
           });
         default:
           return readChoices(projectId, toolChoicesInput.parse(input));

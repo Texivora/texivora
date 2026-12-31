@@ -16,12 +16,12 @@ const time = new Intl.DateTimeFormat(undefined, {
 });
 
 function CallRow({
-  call: { id, title, agent, person, askedAt, isOutdated, steps },
+  call: { id, title, agent, person, askedAt, problem, seen, steps },
 }: {
   call: WaitingCall;
 }) {
   const decide = useDecideCall();
-  const isAccepting = decide.isPending && decide.variables.isAccepted;
+  const isAccepting = decide.isPending && decide.variables.seen !== undefined;
 
   return (
     <SettingsItem>
@@ -41,14 +41,14 @@ function CallRow({
               size='sm'
               variant='ghost'
               disabled={decide.isPending}
-              onClick={() => decide.mutate({ id, isAccepted: false })}
+              onClick={() => decide.mutate({ id })}
             >
               Discard
             </Button>
             <Button
               size='sm'
-              disabled={decide.isPending || isOutdated}
-              onClick={() => decide.mutate({ id, isAccepted: true })}
+              disabled={decide.isPending || seen === undefined}
+              onClick={() => decide.mutate({ id, seen })}
             >
               {isAccepting && <Spinner />} Accept
             </Button>
@@ -87,12 +87,9 @@ function CallRow({
             </li>
           ))}
         </ol>
-        {isOutdated && (
+        {problem && (
           <Alert variant='warning'>
-            <AlertDescription>
-              This tool was changed since. Discard this, and ask the agent
-              again.
-            </AlertDescription>
+            <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
         {decide.isError && (

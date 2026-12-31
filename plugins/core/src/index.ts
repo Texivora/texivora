@@ -265,8 +265,10 @@ export const waitingCall = z.strictObject({
   /** Whose agent it is. */
   person: z.string(),
   askedAt: z.number().int(),
-  /** Whether the tool does something else by now, so nobody can accept it. */
-  isOutdated: z.boolean(),
+  /** Why nobody can accept it, such as a tool that does something else now. */
+  problem: z.string().optional(),
+  /** What says what someone looked at. Without a problem, it is there. */
+  seen: z.string().optional(),
   steps: z.array(
     z.strictObject({
       label: z.string(),
@@ -283,7 +285,8 @@ export const waitingCall = z.strictObject({
 });
 export type WaitingCall = z.infer<typeof waitingCall>;
 
-const waitingCallId = waitingCall.pick({ id: true });
+export const discardCallInput = waitingCall.pick({ id: true });
+export const acceptCallInput = discardCallInput.extend({ seen: z.string() });
 
 /**
  * A field whose value someone chooses from what a query of its plugin gives,
@@ -435,9 +438,9 @@ export const core = defineFeaturePlugin({
       input: news,
       browser: true,
     },
-    /** Does what an agent asked for, as whoever accepts it. */
-    acceptCall: { label: 'Accept what waits', input: waitingCallId },
-    discardCall: { label: 'Discard what waits', input: waitingCallId },
+    /** Does what an agent asked for, as whoever accepts what they saw. */
+    acceptCall: { label: 'Accept what waits', input: acceptCallInput },
+    discardCall: { label: 'Discard what waits', input: discardCallInput },
     closeNotice: {
       label: 'Close what says what happened',
       input: closeNoticeInput,

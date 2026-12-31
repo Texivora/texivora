@@ -1,6 +1,7 @@
 import { Effect } from 'effect';
 import { createOperationLogger } from '../logging/logger';
 import type { Operation } from '../operations/schema';
+import { AgentTools } from '../services/agent-tools';
 import { DraftImages } from '../services/draft-images';
 import { PluginServers } from '../services/plugin-servers';
 import {
@@ -38,6 +39,15 @@ export function clearDrafts(environment: BackendEnvironment) {
     environment,
     'app_drafts.clear',
     DraftImages.use((service) => service.clearDrafts()),
+  );
+}
+
+/** Deletes what agents asked for, and nobody decided about in time. */
+export function clearWaitingCalls(environment: BackendEnvironment) {
+  return tend(
+    environment,
+    'agent_tools.clear',
+    AgentTools.use((service) => service.clearWaiting()),
   );
 }
 

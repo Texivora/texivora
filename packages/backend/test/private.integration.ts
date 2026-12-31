@@ -65,7 +65,8 @@ const memberCalls = {
         value: 'file',
       }),
     waiting: () => operations.agentTools.waiting({ projectId: id }),
-    accept: () => operations.agentTools.accept({ projectId: id, id }),
+    accept: () =>
+      operations.agentTools.accept({ projectId: id, id, seen: 'x' }),
     discard: () => operations.agentTools.discard({ projectId: id, id }),
   },
   appearance: {

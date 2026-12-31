@@ -4605,7 +4605,6 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   const [waiting] = await agentTools.waiting({ projectId });
   expect(waiting).toMatchObject({
     title: 'Update the menu',
-    isOutdated: false,
     steps: [
       {
         values: [
@@ -4623,7 +4622,7 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   expect(await jobs.list()).toMatchObject([
     { kind: 'call', id: waiting!.id, projectId },
   ]);
-  const call = { projectId, id: waiting!.id };
+  const call = { projectId, id: waiting!.id, seen: waiting!.seen! };
 
   const stranger = await signUp();
   const theirs = operationsOf(stranger.cookie);
@@ -4640,10 +4639,66 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   await run('mcp-server', 'action', 'save', { ...asking, steps: [source] });
   const [outdated] = await agentTools.waiting({ projectId });
   const old = { projectId, id: outdated!.id };
-  expect(outdated!.isOutdated).toBe(true);
-  await expect(agentTools.accept(old)).rejects.toThrow('changed since');
+  expect(outdated!.problem).toContain('changed or turned off');
+  await expect(agentTools.accept({ ...old, seen: call.seen })).rejects.toThrow(
+    'changed or turned off',
+  );
   await agentTools.discard(old);
+
+  // What a step looks up is shown, and is what gets written.
+  await run('files', 'action', 'write', { name: 'menu.tex', text: 'seen' });
+  const { id: menu } = files.find(({ name }) => name === 'menu.tex')!;
+  const copying = {
+    ...asking,
+    steps: [
+      {
+        id: 'read',
+        pluginId: 'files',
+        kind: 'query' as const,
+        name: 'read',
+        values: { id: { from: 'fixed' as const, value: menu } },
+      },
+      {
+        id: 'write',
+        pluginId: 'files',
+        kind: 'action' as const,
+        name: 'write',
+        values: {
+          name: { from: 'fixed' as const, value: 'copy.txt' },
+          text: { from: 'step' as const, step: 'read', field: 'text' },
+        },
+      },
+    ],
+  };
+  await run('mcp-server', 'action', 'save', copying);
+  await use('update_the_menu', {});
+  const [before] = await agentTools.waiting({ projectId });
+  expect(before!.steps[1]!.values).toContainEqual({
+    label: 'Text',
+    value: 'seen',
+  });
+  await run('files', 'action', 'write', { name: 'menu.tex', text: 'unseen' });
+  const copied = { projectId, id: before!.id };
+  await expect(
+    agentTools.accept({ ...copied, seen: before!.seen! }),
+  ).rejects.toThrow('changed since you looked');
+  const [after] = await agentTools.waiting({ projectId });
+  await agentTools.accept({ ...copied, seen: after!.seen! });
+  const written = (await run('files', 'query', 'list')).find(
+    ({ name }) => name === 'copy.txt',
+  )!;
+  expect(await run('files', 'query', 'read', { id: written.id })).toMatchObject(
+    { text: 'unseen' },
+  );
+
+  // Its person can discard what waits for a tool that is off.
+  await use('update_the_menu', {});
+  await run('mcp-server', 'action', 'setOn', { id: asking.id, isOn: false });
+  const [stranded] = await agentTools.waiting({ projectId });
+  expect(stranded).toMatchObject({ title: 'Update the menu', steps: [] });
+  await agentTools.discard({ projectId, id: stranded!.id });
   expect(await agentTools.waiting({ projectId })).toEqual([]);
+  await run('mcp-server', 'action', 'setOn', { id: asking.id, isOn: true });
 
   // Someone who is not in the project gets nothing of it.
   const strange = await connectToTools(stranger.cookie);

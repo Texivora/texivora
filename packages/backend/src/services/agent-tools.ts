@@ -23,7 +23,7 @@ import { contributionsTo, file } from '@texivora/plugin-sdk';
 import { signJWT, verifyJWT } from 'better-auth/crypto';
 import { and, asc, desc, eq, gt, lte, type SQL, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { Cause, Context, Effect, Exit, Layer } from 'effect';
+import { Cause, Context, Effect, Exit, Layer, Result } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { findConnected, findConnection } from '../agents/connections';
@@ -58,6 +58,8 @@ const waitsFor = 7 * 24 * 60 * 60 * 1000;
 const maximumWaiting = 50;
 /** The longest that an agent can give a tool which waits, as JSON. */
 const maximumInput = 100_000;
+const outdated =
+  'This tool was changed or turned off since. Discard this, and ask the agent again.';
 
 /** What an upload pass is for: one connection's files for one action. */
 const passClaims = z.object({
@@ -225,7 +227,7 @@ function describeTool(
     waits: waits && !isReadOnly,
     screen,
     steps: described,
-    digest: createHash('sha256').update(JSON.stringify(steps)).digest('hex'),
+    digest: digestOf(steps),
   };
 }
 
@@ -251,18 +253,61 @@ function givenFor(input: Record<string, unknown>, name: string) {
   return Object.hasOwn(input, name) ? input[name] : undefined;
 }
 
-/** What a step gets, as far as that is known before any step is done. */
-function knownValues({ values }: ToolStep, input: Record<string, unknown>) {
-  return Object.entries(values).flatMap(([field, value]) => {
-    if (value.from === 'step') {
-      return [];
-    }
+/** What steps gave, by their IDs. */
+type Outputs = ReadonlyMap<string, unknown>;
 
-    const known =
-      value.from === 'fixed' ? value.value : givenFor(input, value.name);
+/** What a step gets for one of its values, which can be nothing. */
+function valueOf(
+  value: ToolValue,
+  input: Record<string, unknown>,
+  outputs: Outputs,
+) {
+  switch (value.from) {
+    case 'fixed':
+      return value.value;
+    case 'agent':
+      return givenFor(input, value.name);
+
+    case 'step': {
+      const output = outputs.get(value.step);
+
+      return value.field === undefined
+        ? output
+        : givenSchema.safeParse(output).data?.[value.field];
+    }
+  }
+}
+
+/** What a step gets, as far as that is known. */
+function knownValues(
+  { values }: Pick<ToolStep, 'values'>,
+  input: Record<string, unknown>,
+  outputs: Outputs = new Map(),
+) {
+  return Object.entries(values).flatMap(([field, value]) => {
+    const known = valueOf(value, input, outputs);
 
     return known === undefined ? [] : [[field, known] as const];
   });
+}
+
+/** What a step asks its plugin for. */
+function requestOf(
+  step: DescribedStep,
+  input: Record<string, unknown>,
+  outputs: Outputs,
+) {
+  return {
+    kind: step.kind,
+    name: step.name,
+    input: step.takesInput
+      ? Object.fromEntries(knownValues(step, input, outputs))
+      : undefined,
+  };
+}
+
+function digestOf(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
 /** Why a step was not done, for the agent and whoever it works for. */
@@ -391,6 +436,45 @@ const makeAgentTools = Effect.gen(function* () {
   });
 
   /**
+   * What the steps that look something up give now. They come before all that
+   * change something.
+   */
+  const lookUp = Effect.fnUntraced(function* (
+    projectId: string,
+    { steps }: Pick<DescribedTool, 'steps'>,
+    input: Record<string, unknown>,
+  ) {
+    const outputs = new Map<string, unknown>();
+
+    for (const step of steps.filter(({ kind }) => kind === 'query')) {
+      outputs.set(
+        step.id,
+        yield* pluginServers
+          .run(projectId, step.pluginId, requestOf(step, input, outputs))
+          .pipe(
+            Effect.catch((error) =>
+              refuse(`“${step.label}” fails now: ${reasonOf(error)}`),
+            ),
+          ),
+      );
+    }
+
+    return {
+      outputs,
+      /** Tells whether the other steps would still get the same. */
+      seen: digestOf(
+        steps.map(({ values }) =>
+          Object.values(values).map((value) =>
+            value.from === 'step' && outputs.has(value.step)
+              ? (valueOf(value, input, outputs) ?? null)
+              : null,
+          ),
+        ),
+      ),
+    };
+  });
+
+  /**
    * Does each step of a tool, one after the other. What they change is saved
    * together at the end, so a step that fails leaves everything as it was.
    */
@@ -398,8 +482,12 @@ const makeAgentTools = Effect.gen(function* () {
     projectId: string,
     { steps }: Pick<DescribedTool, 'steps'>,
     input: Record<string, unknown>,
-    /** What else is saved with it, if that is still true. */
-    also?: { authorized: SQL; after: readonly BatchItem<'sqlite'>[] },
+    accepted?: {
+      /** What was looked up for whoever accepted it. It is not looked up again. */
+      outputs: Outputs;
+      /** What else is saved with it, if that is still true. */
+      also: { authorized: SQL; after: readonly BatchItem<'sqlite'>[] };
+    },
   ) {
     const actor = yield* Actor;
     const holding = holdCommits(database);
@@ -408,25 +496,7 @@ const makeAgentTools = Effect.gen(function* () {
       running: Promise<Exit.Exit<unknown, unknown>>;
       exit?: Exit.Exit<unknown, unknown>;
     }[] = [];
-
-    /** What a step gets for one of its values. */
-    function valueOf(value: ToolValue) {
-      switch (value.from) {
-        case 'fixed':
-          return value.value;
-        case 'agent':
-          return givenFor(input, value.name);
-
-        case 'step': {
-          const exit = started.find(({ step }) => step.id === value.step)?.exit;
-          const output = exit && Exit.isSuccess(exit) ? exit.value : undefined;
-
-          return value.field === undefined
-            ? output
-            : givenSchema.safeParse(output).data?.[value.field];
-        }
-      }
-    }
+    const outputs = new Map(accepted?.outputs);
 
     const stop = Effect.fnUntraced(function* (
       { label }: DescribedStep,
@@ -440,11 +510,9 @@ const makeAgentTools = Effect.gen(function* () {
       return yield* refuse(`“${label}” failed: ${why} Nothing was changed.`);
     });
 
-    for (const step of steps) {
+    for (const step of steps.filter(({ id }) => !outputs.has(id))) {
       const early = Object.values(step.values).some(
-        (value) =>
-          value.from === 'step' &&
-          !started.find((other) => other.step.id === value.step)?.exit,
+        (value) => value.from === 'step' && !outputs.has(value.step),
       );
 
       if (early) {
@@ -454,20 +522,13 @@ const makeAgentTools = Effect.gen(function* () {
         );
       }
 
-      const values = Object.entries(step.values)
-        .map(([field, value]) => [field, valueOf(value)] as const)
-        .filter(([, value]) => value !== undefined);
       const isHeld = holding.nextHeld();
       const running = Effect.runPromiseExit(
         pluginServers
           .run(
             projectId,
             step.pluginId,
-            {
-              kind: step.kind,
-              name: step.name,
-              input: step.takesInput ? Object.fromEntries(values) : undefined,
-            },
+            requestOf(step, input, outputs),
             holding,
           )
           .pipe(Effect.provideService(Actor, actor)),
@@ -478,6 +539,10 @@ const makeAgentTools = Effect.gen(function* () {
         Promise.race([
           running.then((exit) => {
             current.exit = exit;
+
+            if (Exit.isSuccess(exit)) {
+              outputs.set(step.id, exit.value);
+            }
           }),
           isHeld,
         ]),
@@ -488,7 +553,7 @@ const makeAgentTools = Effect.gen(function* () {
       }
     }
 
-    const saved = yield* Effect.exit(holding.save(also));
+    const saved = yield* Effect.exit(holding.save(accepted?.also));
     const exits = yield* Effect.promise(() =>
       Promise.all(started.map(({ running }) => running)),
     );
@@ -507,7 +572,7 @@ const makeAgentTools = Effect.gen(function* () {
 
     if (failed >= 0) {
       return yield* refuse(
-        `“${steps[failed]!.label}” was not finished after it was saved. Look at what is there before you try again.`,
+        `“${started[failed]!.step.label}” was not finished after it was saved. Look at what is there before you try again.`,
       );
     }
 
@@ -599,7 +664,6 @@ const makeAgentTools = Effect.gen(function* () {
       return yield* refuse('This is too long to wait for someone.');
     }
 
-    const now = new Date();
     const waiting = yield* database.query(() =>
       db.$count(
         waitingToolCalls,
@@ -614,11 +678,6 @@ const makeAgentTools = Effect.gen(function* () {
     }
 
     yield* database.commit(isInProject(actor.id, projectId), [
-      db
-        .delete(waitingToolCalls)
-        .where(
-          lte(waitingToolCalls.createdAt, new Date(now.getTime() - waitsFor)),
-        ),
       db.insert(waitingToolCalls).values({
         id: crypto.randomUUID(),
         applicationId: projectId,
@@ -629,7 +688,7 @@ const makeAgentTools = Effect.gen(function* () {
         steps: tool.digest,
         input: given,
         screen: tool.screen,
-        createdAt: now,
+        createdAt: new Date(),
       }),
       yield* audit(projectId, 'agent_tool.asked'),
     ]);
@@ -653,17 +712,16 @@ const makeAgentTools = Effect.gen(function* () {
       : run(projectId, tool, input);
   });
 
-  /** What waits in a project, with the tool if this person can use that. */
+  /**
+   * What waits in a project, with its tool, for those who can use that. Without
+   * the tool it is only for the person whose agent asked, to discard it.
+   */
   const readWaiting = Effect.fnUntraced(function* (
     projectId: string,
     id?: string,
   ) {
+    const actor = yield* Actor;
     const tools = yield* list(projectId);
-
-    if (tools.length === 0) {
-      return [];
-    }
-
     const rows = yield* database.query(() =>
       db
         .select({ call: waitingToolCalls, person: user.name })
@@ -682,14 +740,14 @@ const makeAgentTools = Effect.gen(function* () {
     return rows.flatMap(({ call: { input, ...row }, person }) => {
       const tool = tools.find((item) => item.id === row.toolId);
 
-      return tool
+      return tool || row.ownerId === actor.id
         ? [
             {
               ...row,
               person,
-              tool,
+              // One that does something else now is not what the agent used.
+              tool: tool?.digest === row.steps ? tool : undefined,
               input: givenSchema.parse(JSON.parse(input)),
-              isOutdated: row.steps !== tool.digest,
             },
           ]
         : [];
@@ -733,22 +791,46 @@ const makeAgentTools = Effect.gen(function* () {
 
   /** What waits in a project, in words for the person who decides. */
   const listWaiting = Effect.fnUntraced(function* (projectId: string) {
-    const waiting = yield* readWaiting(projectId);
+    const waiting = yield* Effect.forEach(
+      yield* readWaiting(projectId),
+      ({ tool, input, ...row }) =>
+        Effect.gen(function* () {
+          const found = tool
+            ? yield* Effect.result(lookUp(projectId, tool, input))
+            : Result.fail(new PluginRefusedError({ reason: outdated }));
+
+          return { ...row, input, steps: tool?.steps ?? [], found };
+        }),
+    );
     const names = yield* readNames(
       projectId,
-      waiting.flatMap(({ tool }) => tool.steps),
+      waiting.flatMap(({ steps }) => steps),
     );
 
     return waiting.map(
-      ({ id, title, agentId, person, createdAt, tool, input, isOutdated }) => ({
+      ({
+        id,
+        title,
+        agentId,
+        person,
+        createdAt,
+        steps,
+        input,
+        found,
+      }): WaitingCall => ({
         id,
         title,
         agent: findApprovedAgent(agentId)?.name ?? agentId,
         person,
         askedAt: createdAt.getTime(),
-        isOutdated,
-        steps: tool.steps.map(({ label, pluginId, schema, ...step }) => {
-          const known = knownValues({ ...step, pluginId }, input);
+        ...(Result.isSuccess(found)
+          ? { seen: found.success.seen }
+          : { problem: found.failure.message }),
+        steps: steps.map(({ label, pluginId, schema, values }) => {
+          const outputs = Result.isSuccess(found)
+            ? found.success.outputs
+            : new Map<string, unknown>();
+          const known = knownValues({ values }, input, outputs);
           // The file it replaces says what kind of file the new one is.
           const fileName = known
             .map(([, value]) => names.get(String(value)))
@@ -775,21 +857,25 @@ const makeAgentTools = Effect.gen(function* () {
                       Number.POSITIVE_INFINITY,
                     ),
               ),
-              ...Object.entries(step.values).flatMap(([field, value]) => {
-                const from =
-                  value.from === 'step'
-                    ? tool.steps.findIndex(({ id }) => id === value.step) + 1
-                    : 0;
-
-                return from > 0
-                  ? [{ label: wordsOf(field), value: `From step ${from}` }]
-                  : [];
-              }),
+              // What a step makes of all this is only there once it is done.
+              ...Object.entries(values).flatMap(([field, value]) =>
+                value.from === 'step' &&
+                valueOf(value, input, outputs) === undefined
+                  ? [
+                      {
+                        label: wordsOf(field),
+                        value: outputs.has(value.step)
+                          ? 'None'
+                          : `From step ${steps.findIndex(({ id }) => id === value.step) + 1}`,
+                      },
+                    ]
+                  : [],
+              ),
             ],
           };
         }),
       }),
-    ) satisfies WaitingCall[];
+    );
   });
 
   /** What waits, for a person who decides about it. An agent never does. */
@@ -819,22 +905,32 @@ const makeAgentTools = Effect.gen(function* () {
     };
   }
 
-  /** Does what an agent asked for, as the person who accepts it. */
-  const accept = Effect.fnUntraced(function* (projectId: string, id: string) {
-    const { tool, input, isOutdated } = yield* requireWaiting(projectId, id);
+  /**
+   * Does what an agent asked for, as the person who accepts it, with exactly
+   * what they saw. If something else is looked up by now, they look again.
+   */
+  const accept = Effect.fnUntraced(function* (
+    projectId: string,
+    { id, seen }: { id: string; seen: string },
+  ) {
+    const { tool, input } = yield* requireWaiting(projectId, id);
 
-    if (isOutdated) {
+    if (!tool) {
+      return yield* refuse(outdated);
+    }
+
+    const found = yield* lookUp(projectId, tool, input);
+
+    if (found.seen !== seen) {
       return yield* refuse(
-        'This tool was changed since. Discard this, and ask the agent again.',
+        'What this would do changed since you looked. Look at it again.',
       );
     }
 
-    return yield* run(
-      projectId,
-      tool,
-      input,
-      decided(id, yield* audit(projectId, 'agent_tool.accepted')),
-    );
+    return yield* run(projectId, tool, input, {
+      outputs: found.outputs,
+      also: decided(id, yield* audit(projectId, 'agent_tool.accepted')),
+    });
   });
 
   const discard = Effect.fnUntraced(function* (projectId: string, id: string) {
@@ -964,9 +1060,20 @@ const makeAgentTools = Effect.gen(function* () {
     } satisfies ConnectedAgent;
   });
 
+  /** Deletes what waited for too long, which nobody sees any more. */
+  const clearWaiting = () =>
+    database.query(() =>
+      db
+        .delete(waitingToolCalls)
+        .where(
+          lte(waitingToolCalls.createdAt, new Date(Date.now() - waitsFor)),
+        ),
+    );
+
   return {
     accept,
     call,
+    clearWaiting,
     discard,
     list,
     listOwnWaiting,

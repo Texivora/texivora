@@ -144,7 +144,7 @@ export const operations = [
   ...registerOperations('agents', 'list'),
   ...registerOperations('agent', 'request', 'read', 'disconnect', 'access'),
   ...registerOperations('agent_save', 'clear'),
-  ...registerOperations('agent_tools', 'parts', 'list', 'waiting'),
+  ...registerOperations('agent_tools', 'parts', 'list', 'waiting', 'clear'),
   ...registerOperations(
     'agent_tool',
     'request',
