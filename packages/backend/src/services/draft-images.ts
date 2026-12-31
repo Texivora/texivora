@@ -340,6 +340,7 @@ const makeDraftImages = Effect.gen(function* () {
               width: sql<number>`${field('width')}`.as('width'),
               height: sql<number>`${field('height')}`.as('height'),
               actorId: sql<string>`${actorId}`.as('actor_id'),
+              digest: sql<null>`NULL`.as('digest'),
               deletedAt: sql<null>`NULL`.as('deleted_at'),
               // The library shows the newest first.
               createdAt:
