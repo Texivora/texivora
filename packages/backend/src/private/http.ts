@@ -1,5 +1,9 @@
-import { DraftImageError, PayloadTooLargeError } from '@texivora/kernel';
-import { Effect } from 'effect';
+import {
+  DraftImageError,
+  PayloadTooLargeError,
+  PlatformError,
+} from '@texivora/kernel';
+import { Cause, Effect, Exit } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';
 import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
@@ -91,6 +95,7 @@ export const handleAgent = Effect.fnUntraced(function* (
   }
 
   const auth = yield* Auth;
+  const applications = yield* Applications;
   const response = yield* auth.handleAgent(
     request,
     projectId === undefined ? 'texivora' : 'projects',
@@ -98,6 +103,25 @@ export const handleAgent = Effect.fnUntraced(function* (
       const operations = operationsFor(agent, id);
 
       if (projectId !== undefined) {
+        const found = await Effect.runPromiseExit(
+          applications
+            .requireApplication(projectId, 'workspace.viewProject')
+            .pipe(Effect.provideService(Actor, agent.user)),
+        );
+
+        if (Exit.isFailure(found)) {
+          const error = Cause.squash(found.cause);
+
+          if (!(error instanceof PlatformError)) {
+            throw error;
+          }
+
+          return Response.json(
+            { message: error.message },
+            { status: error.status },
+          );
+        }
+
         const { answerProjectAgent } = await import('../agents/project-tools');
 
         return answerProjectAgent(verified, operations, projectId);

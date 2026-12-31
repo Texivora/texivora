@@ -2,7 +2,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 import type { Database } from './database';
 
-export type CommitSteps = Database['Service']['commitSteps'];
+type CommitSteps = Database['Service']['commitSteps'];
 type Held = {
   authorized: SQL;
   steps: Parameters<CommitSteps>[1];
@@ -18,6 +18,7 @@ type Held = {
  */
 export function holdCommits(database: Database['Service']) {
   const held: Held[] = [];
+  const files: Effect.Effect<void, unknown>[] = [];
   let isHolding = true;
   let dropped: { error: unknown } | undefined;
 
@@ -53,37 +54,55 @@ export function holdCommits(database: Database['Service']) {
     }
   }
 
+  /** Keeps a file only once everything else is about to be saved as well. */
+  const keepFile = (keep: Effect.Effect<void, unknown>) =>
+    Effect.suspend(() => {
+      if (dropped) {
+        return Effect.fail(dropped.error);
+      }
+
+      if (!isHolding) {
+        return keep;
+      }
+
+      files.push(keep);
+
+      return Effect.void;
+    });
+
   const save = Effect.suspend(() => {
     isHolding = false;
 
     if (held.length === 0) {
-      return Effect.void;
+      return Effect.all(files, { discard: true });
     }
 
-    return database
-      .commitSteps(
-        sql.join(
-          held.map(({ authorized }) => sql`(${authorized})`),
-          sql` AND `,
+    return Effect.all(files, { discard: true }).pipe(
+      Effect.andThen(
+        database.commitSteps(
+          sql.join(
+            held.map(({ authorized }) => sql`(${authorized})`),
+            sql` AND `,
+          ),
+          held.flatMap(({ steps }) => steps),
+          held.flatMap(({ after }) => after),
         ),
-        held.flatMap(({ steps }) => steps),
-        held.flatMap(({ after }) => after),
-      )
-      .pipe(
-        Effect.map((rows) => {
-          let start = 0;
+      ),
+      Effect.map((rows) => {
+        let start = 0;
 
-          for (const { steps, resolve } of held) {
-            resolve(rows.slice(start, start + steps.length));
-            start += steps.length;
-          }
-        }),
-        Effect.tapError((error) => Effect.sync(() => drop(error))),
-      );
+        for (const { steps, resolve } of held) {
+          resolve(rows.slice(start, start + steps.length));
+          start += steps.length;
+        }
+      }),
+      Effect.tapError((error) => Effect.sync(() => drop(error))),
+    );
   });
 
   return {
     commitSteps,
+    keepFile,
     /** Until the next action waits to be saved. */
     nextHeld: () =>
       new Promise<void>((resolve) => {
@@ -93,3 +112,8 @@ export function holdCommits(database: Database['Service']) {
     drop,
   };
 }
+
+export type Holding = Pick<
+  ReturnType<typeof holdCommits>,
+  'commitSteps' | 'keepFile'
+>;

@@ -4129,11 +4129,14 @@ it('does what plugins offer in a draft, once the person accepts it', async () =>
     queries: [{ name: 'site' }],
     actions: [{ name: 'saveSite', input: { type: 'object' } }],
   });
-  // Who can do what is up to people.
-  expect(offered.map(({ pluginId }) => pluginId)).not.toContain('permissions');
+  // Who can do what is up to people, and so is which tools agents have.
+  const offeredBy = offered.map(({ pluginId }) => pluginId);
+  expect(offeredBy).not.toContain('permissions');
+  expect(offeredBy).not.toContain('mcp-server');
 
   for (const refused of [
     { pluginId: 'permissions', action: 'saveRole', input: {} },
+    { pluginId: 'mcp-server', action: 'remove', input: { id: 'any' } },
     { pluginId: 'seo', action: 'site', input: { appId: projectId } },
     { pluginId: 'seo', action: 'saveSite', input: { appId: projectId } },
   ]) {
@@ -4472,11 +4475,28 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
       content: { from: 'agent' as const, name: index ? 'copy' : 'source' },
     },
   }));
-  await run('mcp-server', 'action', 'save', {
+  const updating = {
     title: 'Update the menu',
     description: 'Replaces both files of the menu.',
     steps: [source, copy],
-  });
+  };
+  await run('mcp-server', 'action', 'save', updating);
+  const listing = {
+    id: 'list',
+    pluginId: 'files',
+    kind: 'query' as const,
+    name: 'list',
+    values: {},
+  };
+
+  for (const wrong of [
+    // Agents could not tell them apart.
+    { ...updating, title: 'Update-the menu!' },
+    // It would read what was there before the change.
+    { ...updating, title: 'Late', steps: [source, listing] },
+  ]) {
+    await expect(run('mcp-server', 'action', 'save', wrong)).rejects.toThrow();
+  }
 
   // It says where to sign in, and Texivora's own access is not enough.
   const refused = await projectMessage(undefined, projectId, 'tools/list');
@@ -4549,6 +4569,8 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   expect(failed.isError).toBe(true);
   expect(failed.text).toContain('Nothing was changed');
   expect(await run('files', 'query', 'list')).toEqual(files);
+  const kept = `projects/${projectId}/plugins/files/${fresh}`;
+  expect(await images.head(kept)).toBeNull();
 
   const done = await use('update_the_menu', {
     source: fresh,
@@ -4573,5 +4595,36 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   const stranger = await signUp();
   const strange = await connectToTools(stranger.cookie);
   const nothing = await projectMessage(strange, projectId, 'tools/list');
+  expect(nothing.status).toBe(403);
   expect(await nothing.text()).not.toContain('update_the_menu');
+
+  // A tool also runs for the owner's agent, so nobody else can change it.
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: stranger.id,
+    role: 'designer',
+  });
+  const shown = await readMessage(
+    await projectMessage(strange, projectId, 'tools/list'),
+  );
+  expect(shown.result.tools[0].name).toBe('update_the_menu');
+  const [tool] = await run('mcp-server', 'query', 'list');
+  const { plugins: theirs } = operationsOf(stranger.cookie);
+
+  for (const [name, input] of [
+    ['save', { ...updating, id: tool!.id }],
+    ['save', { ...updating, title: 'Mine' }],
+    ['setOn', { id: tool!.id, isOn: false }],
+    ['remove', { id: tool!.id }],
+  ]) {
+    await expect(
+      theirs.run({
+        projectId,
+        pluginId: 'mcp-server',
+        request: { kind: 'action', name, input },
+      }),
+    ).rejects.toThrow('do not have access');
+  }
+
+  expect(await run('mcp-server', 'query', 'list')).toEqual([tool]);
 });

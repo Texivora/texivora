@@ -36,7 +36,7 @@ export type PartField = z.infer<typeof fieldSchema> & {
 function wordsOf(name: string) {
   const words = name.replaceAll(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase();
 
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
 export function fieldsOf(schema: unknown): PartField[] {

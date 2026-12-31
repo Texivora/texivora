@@ -168,6 +168,51 @@ export const toolStep = z.strictObject({
 });
 export type ToolStep = z.infer<typeof toolStep>;
 
+/**
+ * What a tool does, in order. What it changes is saved together at the end, so
+ * it looks things up before that.
+ */
+const toolSteps = z
+  .array(toolStep)
+  .min(1, 'Add a step.')
+  .max(10)
+  .superRefine((steps, { addIssue }) => {
+    const firstChange = steps.findIndex(({ kind }) => kind === 'action');
+
+    for (const [index, { kind, values }] of steps.entries()) {
+      if (kind === 'query' && firstChange >= 0 && firstChange < index) {
+        addIssue({
+          code: 'custom',
+          message: `Step ${index + 1} looks something up after step ${firstChange + 1} changed something. Put it before that.`,
+        });
+      }
+
+      const isLost = Object.values(values).some(
+        (value) =>
+          value.from === 'step' &&
+          !steps.slice(0, index).some(({ id }) => id === value.step),
+      );
+
+      if (isLost) {
+        addIssue({
+          code: 'custom',
+          message: `Step ${index + 1} uses a step that is not there any more. Choose where its values come from.`,
+        });
+      }
+    }
+  });
+
+/** What agents call a tool with this name, which takes only plain letters. */
+export function toolNameOf(title: string) {
+  return title
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll(/\p{M}/gu, '')
+    .replaceAll(/[^a-z\d]+/g, '_')
+    .replaceAll(/^_+|_+$/g, '')
+    .slice(0, 50);
+}
+
 /** Something that agents can do in one project, one step after the other. */
 export const agentTool = z.strictObject({
   id: z.string().min(1).max(100),
@@ -178,7 +223,7 @@ export const agentTool = z.strictObject({
     .trim()
     .min(1, 'Say what it does, so that agents know when to use it.')
     .max(1000),
-  steps: z.array(toolStep).min(1, 'Add a step.').max(10),
+  steps: toolSteps,
 });
 export type AgentTool = z.infer<typeof agentTool>;
 

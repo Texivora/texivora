@@ -1,4 +1,4 @@
-import { decidesAccess } from '@texivora/core-plugin/features';
+import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
 import {
   auditEvents,
   draftChanges,
@@ -81,9 +81,12 @@ function reasonOf(error: unknown) {
     : 'The plugin could not do this. Try again.';
 }
 
-/** Whether agents can use a plugin. Who can do what is only for people. */
+/**
+ * Whether agents can use a plugin. Who can do what, and which tools agents
+ * have, is only for people.
+ */
 function isForAgents({ plugin }: IncludedServer) {
-  return !decidesAccess(plugin);
+  return !decidesAccess(plugin) && !givesTools(plugin);
 }
 
 /**

@@ -5,8 +5,9 @@ import {
   type ToolParts,
   type ToolStep,
   type ToolValue,
+  toolNameOf,
 } from '@texivora/core-plugin';
-import { decidesAccess } from '@texivora/core-plugin/features';
+import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
 import { AccessDeniedError, PluginRefusedError } from '@texivora/kernel';
 import { contributionsTo, file } from '@texivora/plugin-sdk';
 import { signJWT, verifyJWT } from 'better-auth/crypto';
@@ -63,16 +64,12 @@ type DescribedTool = {
   steps: readonly DescribedStep[];
 };
 
-function givesTools({ plugin }: IncludedServer) {
-  return contributionsTo(plugin, core, 'agentTools').length > 0;
-}
-
 /**
  * Whether tools can use a plugin. Agents never decide who can do what, or which
  * tools they have.
  */
-function isForTools(server: IncludedServer) {
-  return !decidesAccess(server.plugin) && !givesTools(server);
+function isForTools({ plugin }: IncludedServer) {
+  return !decidesAccess(plugin) && !givesTools(plugin);
 }
 
 /** What a step can fill in, or nothing if its schema has no fields to fill. */
@@ -180,16 +177,9 @@ function describeTool(
   };
 }
 
-/** What agents call a tool, which takes only plain letters. */
-function toolName(title: string, taken: ReadonlySet<string>) {
-  const plain =
-    title
-      .normalize('NFKD')
-      .toLowerCase()
-      .replaceAll(/\p{M}/gu, '')
-      .replaceAll(/[^a-z\d]+/g, '_')
-      .replaceAll(/^_+|_+$/g, '')
-      .slice(0, 50) || 'tool';
+/** What agents call a tool, which has no plain letters in some languages. */
+function toolName({ id, title }: AgentTool, taken: ReadonlySet<string>) {
+  const plain = toolNameOf(title) || `tool_${toolNameOf(id).slice(0, 8)}`;
 
   for (let count = 1; ; count += 1) {
     const name = count === 1 ? plain : `${plain}_${count}`;
@@ -228,7 +218,7 @@ const makeAgentTools = Effect.gen(function* () {
   const pluginServers = yield* PluginServers;
   const { BETTER_AUTH_SECRET, BETTER_AUTH_URL } = yield* Config;
   const all = yield* IncludedServers;
-  const giving = all.filter(givesTools);
+  const giving = all.filter(({ plugin }) => givesTools(plugin));
   const servers = all.filter(isForTools);
   // Not the secret itself, so that nothing else it signs passes for a pass.
   const passSecret = `agent-uploads:${BETTER_AUTH_SECRET}`;
@@ -306,7 +296,7 @@ const makeAgentTools = Effect.gen(function* () {
 
     return tools.flatMap((tool): DescribedTool[] => {
       // Named first, so that a name does not depend on who asks.
-      const name = toolName(tool.title, taken);
+      const name = toolName(tool, taken);
       taken.add(name);
       const described = describeTool(tool, parts);
 
@@ -401,7 +391,7 @@ const makeAgentTools = Effect.gen(function* () {
               name: step.name,
               input: step.takesInput ? Object.fromEntries(values) : undefined,
             },
-            holding.commitSteps,
+            holding,
           )
           .pipe(Effect.provideService(Actor, actor)),
       );
@@ -421,17 +411,18 @@ const makeAgentTools = Effect.gen(function* () {
       }
     }
 
-    const isSaved = yield* holding.save.pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
+    const saved = yield* Effect.exit(holding.save);
     const exits = yield* Effect.promise(() =>
       Promise.all(started.map(({ running }) => running)),
     );
 
-    if (!isSaved) {
+    if (Exit.isFailure(saved)) {
+      const error = Cause.squash(saved.cause);
+
       return yield* refuse(
-        'This could not be saved, as something it uses changed meanwhile. Nothing was changed.',
+        error instanceof PluginRefusedError
+          ? `${error.message} Nothing was changed.`
+          : 'This could not be saved, as something it uses changed meanwhile. Nothing was changed.',
       );
     }
 

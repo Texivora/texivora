@@ -5,7 +5,8 @@
 - **A tool is a list of steps, each a query or an action of a plugin.** So whatever a plugin can do, a tool can do, and neither has to know the other.
 - **It is a server apart from Texivora's own.** An agent that connects to one project sees its tools and nothing else, and has a permission that opens nothing else.
 - **An agent can do what its person can.** A tool gives nobody more than their role does. Someone who can't do one of its steps doesn't get the tool.
-- **All steps are saved together or not at all.** What each one writes is held until the last one is done. A step can't use what an earlier one gives only after saving, and says so.
+- **Only the owner makes and changes tools.** A tool runs with the access of whoever's agent uses it, so someone else could do through the owner's agent what they can't do themselves.
+- **All steps are saved together or not at all.** What each one writes is held until the last one is done. A step can't use what an earlier one gives only after saving, and says so. So a tool looks things up before it changes anything, and can't be saved the other way around.
 - **A tool saves at once.** The owner chose its steps, and the person who connects an agent is told. Waiting until someone accepts comes next.
 - **The bytes of a file don't go through the model.** The agent uploads them from its shell with a pass for that one action.
 

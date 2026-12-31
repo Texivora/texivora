@@ -1,3 +1,4 @@
+import { toolNameOf } from '@texivora/core-plugin';
 import { defineServer, type TableReader } from '@texivora/plugin-sdk';
 import { fromDrizzle } from '@texivora/plugin-sdk-drizzle/sqlite';
 import { mcpServer } from './index';
@@ -34,14 +35,18 @@ const mcpServerServer = defineServer(mcpServer, {
     save: async ({ tables, commit }, { id, ...tool }) => {
       const own = await findAll(tables.tools);
 
-      if (
-        own.some(
-          (other) =>
-            other.id !== id &&
-            other.title.toLowerCase() === tool.title.toLowerCase(),
-        )
-      ) {
-        throw new mcpServer.errors.save('Another tool already has this name.');
+      const name = toolNameOf(tool.title);
+      const same = own.find(
+        (other) =>
+          other.id !== id &&
+          (other.title === tool.title ||
+            (name !== '' && toolNameOf(other.title) === name)),
+      );
+
+      if (same) {
+        throw new mcpServer.errors.save(
+          `Agents can’t tell this name from “${same.title}”. Choose another one.`,
+        );
       }
 
       if (id) {
