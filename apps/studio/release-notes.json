@@ -1,11 +1,17 @@
 [
   {
     "version": "0.147.1",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "After publishing a site, its address stays visible on the page.",
+      "No notice appears at the top of the page."
+    ]
   },
   {
     "version": "0.147.0",
-    "changes": ["Fixes and improvements"]
+    "changes": [
+      "Agents can ask what they want to do with a tool first.",
+      "The requested action only takes effect once someone accepts it."
+    ]
   },
   {
     "version": "0.146.0",
