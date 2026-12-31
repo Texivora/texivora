@@ -99,6 +99,7 @@ export const coverage = {
     'plugins/ui/settings/**',
     'apps/studio/src/routes/_studio/projects/$projectId/-panes/site-screens.tsx',
     'apps/studio/src/routes/_studio/projects/$projectId/apps/$partId/site/**',
+    'apps/studio/src/routes/_studio/projects/-components/publish/change-address.tsx',
     'apps/studio/src/routes/_studio/projects/-components/publish/site-screen.tsx',
     'packages/backend/src/services/site-heads.ts',
   ],

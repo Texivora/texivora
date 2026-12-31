@@ -22,6 +22,7 @@ export const operations = [
     'publish_saved',
     'unpublish',
     'auto_publish',
+    'change_address',
     'canvas_view',
     'link_target',
     'agent_access',

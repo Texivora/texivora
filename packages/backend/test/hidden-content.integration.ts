@@ -957,6 +957,41 @@ describe('activity', () => {
       'about-us/index.html',
     ]);
 
+    // Two pages that swapped addresses each have their own again.
+    const team = await pages.createPage(projectId, partId, 'Team');
+    const swap = await createAppEdits(db, owner, agentId).startEdits(
+      projectId,
+      partId,
+    );
+
+    for (const [id, slug] of [
+      [about.id, 'between'],
+      [team.id, 'about-us'],
+      [about.id, 'team'],
+    ] as const) {
+      await agent.changePage(projectId, swap.draftId, id, { slug });
+    }
+
+    const { version: swapped } = await edits.reviewEdits(
+      projectId,
+      swap.draftId,
+    );
+    await edits.acceptEdits(projectId, swap.draftId, swapped, [
+      about.id,
+      team.id,
+    ]);
+    const { pages: apart } = await entries.draw(
+      projectId,
+      await newest(),
+      'before',
+    );
+    expect(apart).toEqual(
+      expect.arrayContaining([
+        { id: about.id, file: 'about-us/index.html' },
+        { id: team.id, file: 'team/index.html' },
+      ]),
+    );
+
     // A new site that was discarded has pages only in its draft.
     const { draftId, homePageId } = await agent.startDraft(projectId, 'Shop');
     await createAppDrafts(db, owner).discardDraft(projectId, draftId);

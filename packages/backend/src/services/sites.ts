@@ -1,5 +1,6 @@
 import {
   auditEvents,
+  formerSiteSlugs,
   partTargets,
   projectAssets,
   projectPages,
@@ -69,6 +70,9 @@ import { Variables } from './variables';
 /** How many releases are read to tell which use a field. */
 const maximumCheckedReleases = 100;
 
+/** How many addresses a site keeps from before. */
+const maximumFormerAddresses = 10;
+
 const makeSites = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
@@ -94,11 +98,14 @@ const makeSites = Effect.gen(function* () {
   const scope = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
+    needed:
+      | 'workspace.publishSite'
+      | 'workspace.setSiteAddress' = 'workspace.publishSite',
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'workspace.publishSite',
+      needed,
     );
     const [target] = yield* database.query(() =>
       db
@@ -142,17 +149,19 @@ const makeSites = Effect.gen(function* () {
     };
   });
 
+  /** Whether another site has an address, or had it before. */
+  const isTaken = (slug: string, targetId: string) =>
+    sql<number>`(EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${targetId}) OR EXISTS (SELECT 1 FROM former_site_slugs WHERE slug = ${slug} AND target_id <> ${targetId}))`;
+
   const slugTaken = (slug: string, targetId: string) =>
     database
       .query(() =>
         db
-          .select({ id: partTargets.id })
+          .select({ taken: isTaken(slug, targetId).mapWith(Boolean) })
           .from(partTargets)
-          .where(
-            and(eq(partTargets.siteSlug, slug), ne(partTargets.id, targetId)),
-          ),
+          .where(eq(partTargets.id, targetId)),
       )
-      .pipe(Effect.map((rows) => rows.length > 0));
+      .pipe(Effect.map(([row]) => row?.taken ?? false));
 
   /**
    * Checks a release that just went live against its data, which shows as
@@ -189,14 +198,8 @@ const makeSites = Effect.gen(function* () {
         ? target.siteSlug
         : yield* parseInput(siteSlug, input.siteSlug);
 
-    // A new address breaks the links to the old one, so moving a site
-    // is something else than publishing it at the address it has.
-    const canMove = yield* checkpoint.allows(
-      projectId,
-      'workspace.setSiteAddress',
-    );
-
-    if (target.siteSlug && slug !== target.siteSlug && !canMove) {
+    // Moving a site is something else than publishing it, see `changeAddress`.
+    if (target.siteSlug && slug !== target.siteSlug) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
@@ -395,7 +398,7 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${canMove ? 1 : 0} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
+        sql`${authorized} AND NOT ${isTaken(slug, target.id)} AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug}))${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins. A newer release may have what this lacks,
           // so then it is made again.
@@ -537,6 +540,88 @@ const makeSites = Effect.gen(function* () {
         while: (error) => error instanceof PublishConflictError,
       }),
     );
+
+  /**
+   * Gives a site another address. The one it had stays its own and sends
+   * visitors on, also those of its versions.
+   */
+  const changeAddress = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    input: unknown,
+  ) {
+    const { project, actor, target, authorized } = yield* scope(
+      projectId,
+      partId,
+      'workspace.setSiteAddress',
+    );
+    const { siteSlug: former } = target;
+
+    // The first publish chooses the first one.
+    if (!former) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    if (input === former) {
+      return { siteSlug: former };
+    }
+
+    const slug = yield* parseInput(siteSlug, input);
+
+    if (yield* slugTaken(slug, target.id)) {
+      return yield* Effect.fail(new SiteSlugTakenError(undefined));
+    }
+
+    const ownFormer = eq(formerSiteSlugs.targetId, target.id);
+
+    yield* database
+      .commit(
+        sql`${authorized} AND NOT ${isTaken(slug, target.id)} AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND site_slug = ${former})`,
+        [
+          // It can go back to one it had.
+          db
+            .delete(formerSiteSlugs)
+            .where(and(eq(formerSiteSlugs.slug, slug), ownFormer)),
+          db
+            .insert(formerSiteSlugs)
+            .values({ slug: former, targetId: target.id, leftAt: new Date() }),
+          // One site must not keep names from everybody else without end.
+          db
+            .delete(formerSiteSlugs)
+            .where(
+              and(
+                ownFormer,
+                sql`${formerSiteSlugs.slug} NOT IN (SELECT slug FROM former_site_slugs WHERE target_id = ${target.id} ORDER BY left_at DESC, rowid DESC LIMIT ${maximumFormerAddresses})`,
+              ),
+            ),
+          db
+            .update(partTargets)
+            .set({ siteSlug: slug })
+            .where(eq(partTargets.id, target.id)),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'project.address_changed',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            slugTaken(slug, target.id).pipe(
+              Effect.flatMap((taken) =>
+                Effect.fail(taken ? new SiteSlugTakenError(undefined) : error),
+              ),
+            ),
+        ),
+      );
+
+    return { siteSlug: slug };
+  });
 
   const unpublish = Effect.fnUntraced(function* (
     projectId: string,
@@ -1138,6 +1223,7 @@ const makeSites = Effect.gen(function* () {
 
   return {
     publish,
+    changeAddress,
     unpublish,
     setAutoPublish,
     publishAfterSave,

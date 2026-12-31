@@ -10,6 +10,7 @@ const publishInput = appInput.extend({
   // Omitted keeps the current setting.
   autoPublish: z.boolean().optional(),
 });
+const addressInput = appInput.extend({ siteSlug: z.string() });
 const autoPublishInput = appInput.extend({ autoPublish: z.boolean() });
 const releasesInput = appInput.extend({
   // The newest releases to list; the dialog shows a few, the releases page all.
@@ -23,6 +24,14 @@ export const sites = {
     .input(publishInput)
     .run(({ projectId, partId, ...input }) =>
       Sites.use((service) => service.publish(projectId, partId, input)),
+    ),
+  changeAddress: define
+    .member('project.change_address')
+    .input(addressInput)
+    .run(({ projectId, partId, siteSlug }) =>
+      Sites.use((service) =>
+        service.changeAddress(projectId, partId, siteSlug),
+      ),
     ),
   autoPublish: define
     .member('project.auto_publish')

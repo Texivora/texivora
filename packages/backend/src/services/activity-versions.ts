@@ -551,12 +551,28 @@ const pagesAt = Effect.fnUntraced(function* (
       )
       .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
   );
-  /** The address a page had then, unless another page has that one now. */
-  const addressOf = (id: string, now: string | null, then?: string | null) =>
-    then === undefined ||
-    (then !== null && rows.some((row) => row.id !== id && row.slug === then))
-      ? now
-      : then;
+
+  /** The address a page had then. Null is one that follows its name. */
+  const slugThen = ({ id, slug }: (typeof rows)[number]) => {
+    const then = pages.get(id)?.[version]?.slug;
+
+    return then === undefined ? slug : then;
+  };
+
+  const shown = rows.filter(
+    ({ id }) => !pages.has(id) || pages.get(id)?.[version],
+  );
+
+  /** That address, unless another page is shown with it. */
+  const addressOf = (page: (typeof rows)[number]) => {
+    const then = slugThen(page);
+    const isTaken =
+      then !== null &&
+      shown.some((other) => other.id !== page.id && slugThen(other) === then);
+
+    return isTaken ? page.slug : then;
+  };
+
   const saved = yield* Effect.forEach(rows, (row) => {
     const versions = pages.get(row.id);
 
@@ -565,7 +581,7 @@ const pagesAt = Effect.fnUntraced(function* (
           versions[version] && {
             ...row,
             ...versions[version],
-            slug: addressOf(row.id, row.slug, versions[version].slug),
+            slug: addressOf(row),
           },
         )
       : parseInput(pageDocument, JSON.parse(row.document)).pipe(

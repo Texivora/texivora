@@ -1,9 +1,11 @@
+import { useProjectPermission } from '../../-hooks/project-access';
 import { usePublishSite } from '../../-hooks/publish-site';
 import {
   hasUnpublishedChanges,
   type SiteReleases,
   siteUrl,
 } from '../../-utils/releases';
+import { ChangeAddress } from './change-address';
 import { PublishChanges } from './publish-changes';
 import { PublishForm } from './publish-form';
 import { SiteAddress } from './site-address';
@@ -25,6 +27,7 @@ export function SitePublishing({
   domain: string | undefined;
 }) {
   const publish = usePublishSite(partId);
+  const canMove = useProjectPermission('workspace.setSiteAddress');
   const { live, siteSlug: address, sitesUrl } = site;
 
   if (!sitesUrl) {
@@ -44,7 +47,15 @@ export function SitePublishing({
         <SiteAddress
           url={domain ? `https://${domain}` : siteUrl(sitesUrl, address)}
           live={!!site.liveReleaseId}
-        />
+        >
+          {canMove && (
+            <ChangeAddress
+              partId={partId}
+              address={address}
+              sitesUrl={sitesUrl}
+            />
+          )}
+        </SiteAddress>
       )}
       {site.liveReleaseId ? (
         <PublishChanges

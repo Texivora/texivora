@@ -581,6 +581,12 @@ const memberCalls = {
         siteSlug: 'member-site',
       }),
     unpublish: () => operations.sites.unpublish({ projectId: id, partId: id }),
+    changeAddress: () =>
+      operations.sites.changeAddress({
+        projectId: id,
+        partId: id,
+        siteSlug: 'member-site',
+      }),
     autoPublish: () =>
       operations.sites.autoPublish({
         projectId: id,

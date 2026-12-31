@@ -53,6 +53,7 @@ export const activityEvents = [
   'application.created',
   'application.updated',
   'project.unpublished',
+  'project.address_changed',
   'project.release_restored',
   'project.auto_publish_enabled',
   'project.auto_publish_disabled',

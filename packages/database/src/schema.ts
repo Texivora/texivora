@@ -437,6 +437,24 @@ export const retiredHostnames = sqliteTable('retired_hostnames', {
 });
 
 /**
+ * Subdomains that sites had before. Nobody else can take one, so that old links
+ * still lead to the site and never to somebody else's.
+ */
+export const formerSiteSlugs = sqliteTable(
+  'former_site_slugs',
+  {
+    slug: text().primaryKey(),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => partTargets.id),
+    leftAt: integer('left_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('former_site_slugs_target_idx').on(table.targetId, table.leftAt),
+  ],
+);
+
+/**
  * Where a site sends visits to addresses it has no page at. They apply to
  * its live release, and to every later one, as soon as they are saved.
  */
