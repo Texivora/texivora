@@ -1,16 +1,16 @@
-import { Link } from '@tanstack/react-router';
-import { Button } from '@texivora/ui/components/button';
-import { PopoverClose } from '@texivora/ui/components/popover';
-import { savedLink, savedTitle } from '../../-utils/agent-saves';
-import type { SavedNotification } from '../../-utils/notifications';
-import { AgentIcon } from '../agent-icon';
-import { SavedDetails } from '../agent-saves/details';
-import { ClearNotification } from './clear-notification';
-import { NotificationPlace } from './notification-place';
+import { useRouter } from '@tanstack/react-router';
+import { Button } from '@texivora/button-ui-plugin';
+import { AgentIcon } from '../../routes/_studio/-components/agent-icon';
+import { SavedDetails } from '../../routes/_studio/-components/agent-saves/details';
+import { savedLink, savedTitle } from '../../routes/_studio/-utils/agent-saves';
+import type { SavedNotification } from '../../routes/_studio/-utils/notifications';
+import { ClearNotification } from './clear';
+import { NotificationPlace } from './place';
 
 /** What an agent saved by itself, until the person clears it. */
 export function SavedNotificationCard({ item }: { item: SavedNotification }) {
   const title = savedTitle(item);
+  const { href } = useRouter().buildLocation(savedLink(item));
 
   return (
     <li
@@ -29,11 +29,7 @@ export function SavedNotificationCard({ item }: { item: SavedNotification }) {
       </NotificationPlace>
       <SavedDetails save={item} />
       <div className='flex justify-end'>
-        <PopoverClose asChild>
-          <Button size='sm' variant='outline' asChild>
-            <Link {...savedLink(item)}>Open</Link>
-          </Button>
-        </PopoverClose>
+        <Button size='small' look='outline' label='Open' href={href} />
       </div>
     </li>
   );

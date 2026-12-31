@@ -1,17 +1,20 @@
-import { Link } from '@tanstack/react-router';
-import { Button } from '@texivora/ui/components/button';
-import { PopoverClose } from '@texivora/ui/components/popover';
+import { useRouter } from '@tanstack/react-router';
+import { Button } from '@texivora/button-ui-plugin';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { draftLink, draftTitle } from '../../-utils/agent-drafts';
-import type { DraftNotification } from '../../-utils/notifications';
-import { DiscardDraft } from '../agent-drafts/discard';
-import { DraftSummary } from '../agent-drafts/summary';
-import { AgentIcon } from '../agent-icon';
-import { NotificationPlace } from './notification-place';
+import { DiscardDraft } from '../../routes/_studio/-components/agent-drafts/discard';
+import { DraftSummary } from '../../routes/_studio/-components/agent-drafts/summary';
+import { AgentIcon } from '../../routes/_studio/-components/agent-icon';
+import {
+  draftLink,
+  draftTitle,
+} from '../../routes/_studio/-utils/agent-drafts';
+import type { DraftNotification } from '../../routes/_studio/-utils/notifications';
+import { NotificationPlace } from './place';
 
 /** What an agent made, until the person accepts or discards it. */
 export function DraftNotificationCard({ item }: { item: DraftNotification }) {
   const title = draftTitle(item);
+  const { href } = useRouter().buildLocation(draftLink(item));
 
   return (
     <li
@@ -30,11 +33,7 @@ export function DraftNotificationCard({ item }: { item: DraftNotification }) {
       <DraftSummary draft={item} />
       <div className='flex justify-end gap-2'>
         <DiscardDraft draft={item} />
-        <PopoverClose asChild>
-          <Button size='sm' asChild>
-            <Link {...draftLink(item)}>Review</Link>
-          </Button>
-        </PopoverClose>
+        <Button size='small' label='Review' href={href} />
       </div>
     </li>
   );

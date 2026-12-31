@@ -4,6 +4,7 @@ import { branding } from './branding';
 import { canvasTools } from './canvas-tools';
 import { dataScreen } from './data-screen';
 import { inspectorSections } from './inspector-sections';
+import { notificationList } from './notification-list';
 import { projectScreens } from './project-screens';
 import { projects } from './projects';
 import { recent } from './recent';
@@ -22,6 +23,7 @@ export const studioFeatures = [
   dataScreen,
   activityScreen,
   inspectorSections,
+  notificationList,
   projectScreens,
   projects,
   recent,

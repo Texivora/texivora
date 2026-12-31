@@ -12,10 +12,10 @@ import {
   ProjectBarActions,
   ProjectSidebarToggle,
 } from '../../projects/-components/project-bar';
+import { StudioPlaceholder } from '../plugins/studio-placeholder';
 import { StudioTabs } from '../tabs/bar';
 import { useStudioTabs } from '../tabs/state';
 import { HeaderContext } from './header-context';
-import { Notifications } from './notifications';
 
 export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [heading, setHeading] = useState<HTMLElement | null>(null);
@@ -74,7 +74,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
                 <Shortcut hotkey={studioKeys.search} />
               </span>
             </Button>
-            <Notifications />
+            <StudioPlaceholder name='header' />
             {/* Outside a project, page actions such as New project. */}
             {!applicationId && (
               <div

@@ -21,6 +21,8 @@ export const studio = defineFeaturePlugin({
         href: z.string().regex(/^\/[a-z-]+$/),
       }),
     },
+    /** The end of the bar at the top, for icon buttons. */
+    header: { label: 'Bar at the top', accepts: drawn },
     /** Above the account, and as wide as an icon button. */
     rail: { label: 'Bar on the left', accepts: drawn },
     /**

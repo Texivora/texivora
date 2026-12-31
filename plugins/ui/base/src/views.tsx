@@ -1,6 +1,7 @@
 import { type DefinedViews, defineView } from '@texivora/plugin-sdk-react';
 import {
   AppWindow,
+  Bell,
   Bot,
   Boxes,
   ChevronRight,
@@ -10,24 +11,31 @@ import {
   Database,
   FileText,
   FolderOpen,
+  Funnel,
   Globe,
   History,
   ImageIcon,
   Keyboard,
   Layers,
   LayoutGrid,
+  ListX,
   type LucideIcon,
   Palette,
+  Pause,
+  Play,
   Plus,
   Puzzle,
   Search,
   Server,
   Smartphone,
+  Square,
   Table2,
+  X,
 } from 'lucide-react';
 import { Icon, type IconName } from './index';
 
 const drawings: Record<IconName, LucideIcon> = {
+  bell: Bell,
   bot: Bot,
   boxes: Boxes,
   'chevron-right': ChevronRight,
@@ -35,6 +43,7 @@ const drawings: Record<IconName, LucideIcon> = {
   component: Component,
   database: Database,
   file: FileText,
+  filter: Funnel,
   folder: FolderOpen,
   globe: Globe,
   grid: LayoutGrid,
@@ -42,15 +51,20 @@ const drawings: Record<IconName, LucideIcon> = {
   image: ImageIcon,
   keyboard: Keyboard,
   layers: Layers,
+  'list-x': ListX,
   palette: Palette,
+  pause: Pause,
   phone: Smartphone,
+  play: Play,
   plus: Plus,
   puzzle: Puzzle,
   redirect: CornerDownRight,
   search: Search,
   server: Server,
+  square: Square,
   table: Table2,
   window: AppWindow,
+  x: X,
 };
 
 function IconView({

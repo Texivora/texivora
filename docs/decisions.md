@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — Notifications are plugins
+
+- **Something that happened is told to the core, and a plugin shows it.** Any plugin can tell it with `notify`. How it looks, and where, is up to the plugin that fills the place for it.
+- **Without that plugin, Studio shows plain notices.** They are what says that a plugin failed, so they can't depend on one.
+- **The bell is a plugin of its own.** A mistake in its list then leaves the notices, and the other way around.
+- **It is made of the Button, Popover and Icon plugins.** Button and Popover are for all of Studio, and replace its own ones over time.
+- **A popover closes when someone follows a link in it.** What the link leads to is behind it.
+
 ## 2026-12-30 — A plugin that fails is turned off by itself, and says why
 
 - **It is tried three more times first,** by the plugin SDK, as what failed can be over by then. After that this browser goes on without it, so the rest of Studio keeps working.

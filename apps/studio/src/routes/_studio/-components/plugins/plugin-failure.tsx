@@ -5,10 +5,11 @@ import {
 } from '@texivora/plugin-sdk';
 import type { ViewFailure } from '@texivora/plugin-sdk-react';
 import { Button } from '@texivora/ui/components/button';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   canTurnOff,
   isPluginOff,
+  readPluginsOff,
   turnPluginsOff,
   usePluginsOff,
 } from '../../../../lib/plugins-off';
@@ -27,8 +28,8 @@ const openedAt = Date.now();
 const turnedOffNotice = 'plugins-turned-off';
 
 /** Those that Studio turned off since it was opened, except its layout. */
-function useTurnedOff() {
-  return usePluginsOff().flatMap(({ name, problem }) =>
+function turnedOff(off: ReturnType<typeof readPluginsOff>) {
+  return off.flatMap(({ name, problem }) =>
     // Without its layout, Studio says so on every page.
     problem && problem.at >= openedAt && name !== studioLayout.name
       ? [{ name, ...problem }]
@@ -36,31 +37,42 @@ function useTurnedOff() {
   );
 }
 
-function TurnedOffTitle() {
-  const plugins = useTurnedOff();
+/** One notice for all of them, however many fail at once. */
+function tellTurnedOff() {
+  const [first, ...others] = turnedOff(readPluginsOff());
 
-  return plugins.length === 1
-    ? `${plugins[0]?.name} was turned off`
-    : `${plugins.length} plugins were turned off`;
+  if (!first) {
+    return notify.dismiss(turnedOffNotice);
+  }
+
+  notify.problem(
+    turnedOffNotice,
+    others.length > 0
+      ? `${others.length + 1} plugins were turned off`
+      : `${first.name} was turned off`,
+    <TurnedOff />,
+  );
 }
 
-/** One notice for all of them, however many fail at once. */
 function TurnedOff() {
-  const plugins = useTurnedOff();
-  const isEmpty = plugins.length === 0;
+  const plugins = turnedOff(usePluginsOff());
+  const { length } = plugins;
+  const last = useRef(length);
 
   useEffect(() => {
-    if (isEmpty) {
-      notify.dismiss(turnedOffNotice);
+    // Its title says how many there are.
+    if (last.current !== length) {
+      last.current = length;
+      tellTurnedOff();
     }
-  }, [isEmpty]);
+  }, [length]);
 
   return (
     <div className='grid max-h-72 gap-3 overflow-y-auto'>
       {plugins.map(({ name, attempts, message }) => (
         <FailedPlugin
           key={name}
-          name={plugins.length > 1 ? name : undefined}
+          name={length > 1 ? name : undefined}
           note={attemptsText(attempts)}
           message={message}
           action={<ReinstallButton name={name} />}
@@ -171,6 +183,6 @@ export function handlePluginFailure({ error, attempts, ...view }: ViewFailure) {
   turnPluginsOff([name], { message, attempts });
 
   if (!isSamePlugin(plugin, studioLayout)) {
-    notify.problem(turnedOffNotice, <TurnedOffTitle />, <TurnedOff />);
+    tellTurnedOff();
   }
 }

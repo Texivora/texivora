@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router';
+import { Button } from '@texivora/button-ui-plugin';
 import { Progress } from '@texivora/ui/components/progress';
-import { Puzzle, X } from 'lucide-react';
-import type { PluginNotification } from '../../-hooks/plugin-installs';
-import { ClearNotification } from './clear-notification';
-import { NotificationAction } from './notification-action';
-import { NotificationPlace } from './notification-place';
-import { NotificationStatus } from './notification-status';
+import { Puzzle } from 'lucide-react';
+import type { PluginNotification } from '../../routes/_studio/-hooks/plugin-installs';
+import { ClearNotification } from './clear';
+import { NotificationPlace } from './place';
+import { NotificationStatus } from './status';
 
 /** A plugin being installed, or why it could not be. */
 export function PluginNotificationCard({ item }: { item: PluginNotification }) {
@@ -22,9 +22,14 @@ export function PluginNotificationCard({ item }: { item: PluginNotification }) {
           {title}
         </span>
         {running && cancel && (
-          <NotificationAction label='Cancel' onClick={cancel}>
-            <X />
-          </NotificationAction>
+          <Button
+            isIconOnly
+            look='ghost'
+            size='tiny'
+            icon='x'
+            label='Cancel'
+            onPress={cancel}
+          />
         )}
         {!running && <ClearNotification item={item} />}
       </div>
