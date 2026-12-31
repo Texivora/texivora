@@ -1,5 +1,13 @@
 # @texivora/latex-plugin
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [63b35e2]
+  - @texivora/core-plugin@0.15.0
+  - @texivora/files-plugin@0.4.1
+
 ## 0.1.3
 
 ### Patch Changes

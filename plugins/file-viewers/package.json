@@ -1,7 +1,7 @@
 {
   "name": "@texivora/file-viewers-plugin",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.4.4",
   "type": "module",
   "sideEffects": false,
   "exports": {
