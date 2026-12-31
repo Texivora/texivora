@@ -127,7 +127,15 @@ function ContentGroup({
   return (
     <SidebarGroup>
       <SidebarGroupHeader>
-        <SidebarGroupTrigger label={label} isOpen={isOpen} onToggle={toggle} />
+        <SidebarGroupTrigger
+          label={label}
+          isOpen={isOpen}
+          onToggle={() => {
+            if (!isSearching) {
+              toggle();
+            }
+          }}
+        />
       </SidebarGroupHeader>
       {isOpen && <SidebarGroupContent>{children}</SidebarGroupContent>}
     </SidebarGroup>

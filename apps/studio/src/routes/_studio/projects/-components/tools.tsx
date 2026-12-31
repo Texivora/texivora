@@ -1,4 +1,9 @@
-import { getRouteApi, useLocation, useNavigate } from '@tanstack/react-router';
+import {
+  getRouteApi,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from '@tanstack/react-router';
 import { allowsActions, draftActions, isAppPart } from '@texivora/kernel';
 import { sidebar } from '@texivora/sidebar-plugin';
 import {
@@ -35,7 +40,11 @@ export function ProjectTools({
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const opened = useLocation({ select: ({ search }) => search.opened });
+  const opened = useMatch({
+    from: '/_studio/projects/$projectId/$screen',
+    shouldThrow: false,
+    select: ({ search }) => search.opened,
+  });
   const query = explorer?.[project.id] ?? '';
   const apps = useMemo(
     () =>

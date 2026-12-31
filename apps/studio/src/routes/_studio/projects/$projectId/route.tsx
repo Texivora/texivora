@@ -86,7 +86,7 @@ import {
   selectedApp,
   selectedWebApp,
 } from '../-utils/parts';
-import { onlyEditsContent } from '../-utils/project-href';
+import { opensAtContent } from '../-utils/project-href';
 import { sizeClassLabels } from '../-utils/size-preview';
 import { decodePane, noSplit, splitKeys, splitSearch } from '../-utils/split';
 
@@ -155,7 +155,7 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
     const isOverview =
       location.pathname.replace(/\/$/, '') === `/projects/${params.projectId}`;
 
-    if (isOverview && project && onlyEditsContent(project)) {
+    if (isOverview && project && opensAtContent(project)) {
       throw redirect({
         to: '/projects/$projectId/content',
         params: { projectId: project.id },

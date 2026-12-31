@@ -22,16 +22,17 @@ export function appHref(
     : `/projects/${projectId}/apps/${part.id}`;
 }
 
-/** Whether someone changes what the pages of a project say, and not the pages. */
-export function onlyEditsContent({
-  actions,
-  parts,
-}: Pick<Project, 'actions' | 'parts'>) {
+/** Whether someone changes what a project says and shows, and not its design. */
+export function onlyEditsContent({ actions }: Pick<Project, 'actions'>) {
   return (
-    selectedApp(parts) !== undefined &&
     allowsActions(actions, contentEditors) &&
     !allowsActions(actions, 'editor.editPages')
   );
+}
+
+/** Whether a project opens at the form with the content of its pages. */
+export function opensAtContent(project: Pick<Project, 'actions' | 'parts'>) {
+  return selectedApp(project.parts) !== undefined && onlyEditsContent(project);
 }
 
 /**
@@ -42,7 +43,7 @@ export function onlyEditsContent({
 export function projectHref(
   project: Pick<Project, 'id' | 'actions' | 'parts'>,
 ) {
-  if (onlyEditsContent(project)) {
+  if (opensAtContent(project)) {
     return `/projects/${project.id}/content`;
   }
 
