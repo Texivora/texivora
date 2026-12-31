@@ -37,7 +37,7 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await dropFiles(page.getByText('No files yet', { exact: true }), [
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('First') },
   ]);
-  const row = page.getByRole('button', { name: 'notes.txt', exact: true });
+  const row = page.getByRole('link', { name: 'notes.txt', exact: true });
   await row.click();
   const text = page.getByRole('textbox', { name: 'notes.txt' });
   await expect(text).toHaveValue('First');
@@ -65,7 +65,7 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await site.goto(address);
   await expect(site.getByText('First', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'All files' }).click();
+  await page.getByRole('link', { name: 'All files' }).click();
   await page.getByRole('button', { name: 'More for notes.txt' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
   await expect(row).toHaveCount(0);
@@ -92,7 +92,7 @@ test('someone reads a PDF in Studio', async ({ page }) => {
       buffer: await readFile(new URL('fixtures/chapters.pdf', import.meta.url)),
     },
   ]);
-  await page.getByRole('button', { name: 'chapters.pdf', exact: true }).click();
+  await page.getByRole('link', { name: 'chapters.pdf', exact: true }).click();
 
   const pdf = page.getByRole('document', { name: 'chapters.pdf' });
   await expect(pdf.getByText('Chapter one')).toBeVisible();

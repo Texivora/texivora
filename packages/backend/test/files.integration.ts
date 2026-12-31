@@ -91,7 +91,7 @@ async function project() {
 }
 
 type Files = { id: string; name: string; content: string }[];
-type Versions = { id: string; content: string }[];
+type Versions = { id: string; content: string; savedAt: number }[];
 
 /** What the sites of a project serve. */
 async function onSite(projectId: string) {
@@ -119,11 +119,36 @@ it('replaces a file at the same address, and goes back to what it was', async ()
 
   const versions = (await owner.ask('versions', { id: file!.id })) as Versions;
   const older = versions.find(({ content }) => content === first);
+  const { id: after, savedAt } = versions[0]!;
+  expect(
+    await owner.ask('versions', {
+      id: file!.id,
+      after: { id: after, savedAt },
+    }),
+  ).toEqual([older]);
+  expect(
+    await owner.ask('versions', { id: file!.id, version: older!.id }),
+  ).toEqual([older]);
   await owner.act('restore', { id: file!.id, version: older!.id });
   expect(await onSite(id)).toEqual([
     { path: 'files/Resume.pdf', content: first },
   ]);
   expect(await owner.read(first)).toBe('first');
+});
+
+it('counts only the uploads that are used', async () => {
+  const { id, owner } = await project();
+  await owner.act('write', { name: 'README', text: 'Read this' });
+  const content = await owner.upload('refused');
+  await expect(
+    owner.act('upload', { name: 'readme', content }),
+  ).rejects.toThrow('already a file called readme');
+  const kept = await bucket.list({ prefix: `projects/${id}/plugins/files/` });
+  expect(kept.objects).toHaveLength(1);
+
+  // It is still there for another try.
+  await owner.act('upload', { name: 'other.txt', content });
+  expect(await owner.read(content)).toBe('refused');
 });
 
 it('takes a removed file off the site, and recovers it once its name is free', async () => {

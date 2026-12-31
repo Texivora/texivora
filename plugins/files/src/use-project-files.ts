@@ -1,7 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useFiles, usePlugin } from '@texivora/plugin-sdk-react';
 import { useCallback } from 'react';
-import { files } from './index';
+import { type FileVersion, files, versionsAtOnce } from './index';
 import { nameOf, problemOf } from './utils';
 
 function filesKey(projectId: string) {
@@ -30,23 +36,79 @@ export function useRemovedFiles(projectId: string, isShown: boolean) {
 export function useVersions(projectId: string, id: string, isShown: boolean) {
   const { query } = usePlugin(files);
 
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: [...filesKey(projectId), 'versions', id],
-    queryFn: () => query('versions', { id }),
+    queryFn: ({ pageParam }) =>
+      query('versions', { id, ...(pageParam && { after: pageParam }) }),
+    initialPageParam: undefined as
+      | Pick<FileVersion, 'id' | 'savedAt'>
+      | undefined,
+    getNextPageParam: (page) => {
+      const last = page.at(-1);
+
+      return last && page.length === versionsAtOnce
+        ? { id: last.id, savedAt: last.savedAt }
+        : undefined;
+    },
     enabled: isShown,
   });
 }
 
-/** Reads what is in a file, which never changes for the same content. */
-export function useContent(content: string) {
+/** One version of a file, however old. */
+export function useVersion(
+  projectId: string,
+  id: string,
+  version: string | undefined,
+) {
+  const { query } = usePlugin(files);
+
+  return useQuery({
+    queryKey: [...filesKey(projectId), 'version', id, version],
+    queryFn: async () =>
+      (await query('versions', { id, version: version! })).at(0) ?? null,
+    enabled: version !== undefined,
+  });
+}
+
+/** Whatever the server said, so that nothing can run by its address. */
+function withoutType(content: Blob) {
+  return new Blob([content], { type: 'application/octet-stream' });
+}
+
+/** What is in a file, which never changes for the same `content`. */
+function contentQuery(
+  projectId: string,
+  content: string,
+  read: ReturnType<typeof useFiles>['read'],
+) {
+  return queryOptions({
+    queryKey: ['file-content', projectId, content],
+    queryFn: async () => withoutType(await read(content)),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** Reads what is in a file, once for everything that shows it. */
+export function useContent(projectId: string, content: string) {
   const { read } = useFiles();
+  const queryClient = useQueryClient();
 
-  return useCallback(async () => {
-    const found = await read(content);
+  return useCallback(
+    () => queryClient.fetchQuery(contentQuery(projectId, content, read)),
+    [queryClient, projectId, content, read],
+  );
+}
 
-    // Whatever the server said, so that nothing can run by its address.
-    return new Blob([found], { type: 'application/octet-stream' });
-  }, [read, content]);
+/** The ID that the server gives this content, which is its SHA-256. */
+async function idOf(content: Blob) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    await content.arrayBuffer(),
+  );
+
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
 }
 
 /** Changes the files of a project, and reads them again. */
@@ -93,6 +155,8 @@ export function useUpload(projectId: string) {
 
 export function useReplace(projectId: string, id: string) {
   const { action } = usePlugin(files);
+  const { read } = useFiles();
+  const queryClient = useQueryClient();
 
   return useFileChange(projectId, async (content: Blob) => {
     const problem = content instanceof File ? problemOf(content) : undefined;
@@ -101,6 +165,11 @@ export function useReplace(projectId: string, id: string) {
       throw new files.errors.replace(problem);
     }
 
+    // It shows again right after this, and does not have to come back for that.
+    queryClient.setQueryData(
+      contentQuery(projectId, await idOf(content), read).queryKey,
+      withoutType(content),
+    );
     await action('replace', { id, content });
   });
 }

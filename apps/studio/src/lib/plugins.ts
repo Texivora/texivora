@@ -16,6 +16,7 @@ import {
 } from '@texivora/plugin-sdk-react';
 import { views as popoverViews } from '@texivora/popover-ui-plugin/views';
 import { views as sidebarViews } from '@texivora/sidebar-ui-plugin/views';
+import { views as viewerViews } from '@texivora/viewer-ui-plugin/views';
 
 const features = featuresIn(
   import.meta.glob<Record<string, unknown>>(
@@ -55,6 +56,7 @@ export const hostedPlugins: readonly HostedPlugin[] = [
   ...baseViews,
   ...popoverViews,
   ...sidebarViews,
+  ...viewerViews,
 ];
 
 /**

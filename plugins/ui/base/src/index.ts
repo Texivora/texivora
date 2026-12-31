@@ -110,6 +110,7 @@ export const iconName = z.enum([
   'keyboard',
   'layers',
   'list-x',
+  'minus',
   'palette',
   'pause',
   'phone',

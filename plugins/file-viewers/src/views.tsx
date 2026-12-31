@@ -1,140 +1,161 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import type { OpenFileProps } from '@texivora/files-plugin';
-import { isPluginError } from '@texivora/plugin-sdk';
 import { defineViews, lazyView } from '@texivora/plugin-sdk-react';
-import { Button } from '@texivora/ui/components/button';
-import { Skeleton } from '@texivora/ui/components/skeleton';
-import { Spinner } from '@texivora/ui/components/spinner';
-import { Textarea } from '@texivora/ui/components/textarea';
-import { Suspense, useEffect, useState } from 'react';
+import {
+  Viewer,
+  ViewerArea,
+  ViewerBar,
+  ViewerLoading,
+  ViewerProblem,
+  ViewerStatus,
+  ViewerZoom,
+} from '@texivora/viewer-ui-plugin';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { fileViewers } from './index';
+import { TextViewer } from './text-viewer';
+import { asBlob, useFileContent } from './use-file-content';
 
 // It is large and only works in a browser, so it loads once a PDF is there.
 const PdfPages = lazyView(() => import('./pdf-pages'));
 
-function Unreadable() {
-  return (
-    <p role='alert' className='p-4'>
-      This file can’t be read right now. Please try again.
-    </p>
-  );
+const unreadable = 'This file can’t be read right now. Please try again.';
+
+/** Loads what draws a file that someone is about to open. */
+function Ready({ file: { contentType } }: OpenFileProps) {
+  useEffect(() => {
+    if (contentType === 'application/pdf') {
+      // Where it is shown says why that is not possible.
+      PdfPages.preload().catch(() => undefined);
+    }
+  }, [contentType]);
+
+  return null;
 }
 
-function ImageViewer({ file, load }: OpenFileProps) {
+/** An address for a picture that is there, while it is shown. */
+function usePicture(content: Blob | undefined, type: string) {
   const [address, setAddress] = useState<string>();
-  const image = useQuery({
-    queryKey: ['file-viewers', 'image', file.content],
-    queryFn: load,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
 
   useEffect(() => {
-    if (!image.data) {
+    if (!content) {
       return;
     }
 
     // Only types that hold nothing but a picture get here.
-    const next = URL.createObjectURL(
-      new Blob([image.data], { type: file.contentType }),
-    );
+    const next = URL.createObjectURL(new Blob([content], { type }));
     setAddress(next);
 
     return () => URL.revokeObjectURL(next);
-  }, [image.data, file.contentType]);
+  }, [content, type]);
 
-  if (image.isError) {
-    return <Unreadable />;
+  return address;
+}
+
+type Size = { width: number; height: number };
+
+/** How wide a picture is at 100%, where all of it is in view. */
+function fittedWidth(picture: Size, area: Size) {
+  return (
+    picture.width *
+    Math.min(1, area.width / picture.width, area.height / picture.height)
+  );
+}
+
+function ImageViewer({ file, load }: OpenFileProps) {
+  const image = useFileContent(file, load, asBlob);
+  const address = usePicture(image.data, file.contentType);
+  const [area, setArea] = useState<Size>();
+  const [picture, setPicture] = useState<Size>();
+  const [broken, setBroken] = useState<string>();
+  const [zoom, setZoom] = useState(1);
+  const isBroken = address !== undefined && address === broken;
+
+  if (image.isError || isBroken) {
+    return (
+      <ViewerProblem
+        message={
+          isBroken
+            ? 'This picture can’t be shown. You can still download it.'
+            : unreadable
+        }
+      />
+    );
   }
 
-  return address ? (
-    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center bg-muted/40 p-4'>
-      <img src={address} alt={file.name} className='max-h-full max-w-full' />
-    </div>
-  ) : (
-    <Skeleton className='m-4 flex-1' />
+  return (
+    <Viewer>
+      <ViewerBar>
+        <ViewerZoom zoom={zoom} onZoom={setZoom} isDisabled={!picture} />
+        <ViewerStatus
+          message={picture ? `${picture.width} × ${picture.height}` : ''}
+        />
+      </ViewerBar>
+      <ViewerArea
+        label={file.name}
+        onSize={setArea}
+        css={{ root: 'display: flex;' }}
+      >
+        {!picture && <ViewerLoading />}
+        {address && (
+          <img
+            src={address}
+            alt={file.name}
+            // Around a large one there is room on every side when it scrolls.
+            className='m-auto block max-w-none shrink-0'
+            hidden={!picture}
+            style={{
+              width: picture && area && fittedWidth(picture, area) * zoom,
+            }}
+            onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
+              setPicture({
+                // An SVG without a size has none, and those are not here.
+                width: naturalWidth || 1,
+                height: naturalHeight || 1,
+              })
+            }
+            onError={() => setBroken(address)}
+          />
+        )}
+      </ViewerArea>
+    </Viewer>
   );
 }
 
 function PdfViewer({ file, load }: OpenFileProps) {
-  const pdf = useQuery({
-    queryKey: ['file-viewers', 'pdf', file.content],
-    queryFn: load,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  const pdf = useFileContent(file, load, asBlob);
+  const scroller = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<Size>();
+  const [zoom, setZoom] = useState(1);
+  const [status, setStatus] = useState('');
 
   if (pdf.isError) {
-    return <Unreadable />;
+    return <ViewerProblem message={unreadable} />;
   }
 
-  const loading = <Skeleton className='m-4 flex-1' />;
-
-  return pdf.data ? (
-    <Suspense fallback={loading}>
-      <PdfPages name={file.name} content={pdf.data} />
-    </Suspense>
-  ) : (
-    loading
-  );
-}
-
-function TextEditor({
-  file,
-  text,
-  save,
-}: Pick<OpenFileProps, 'file' | 'save'> & { text: string }) {
-  const [value, setValue] = useState(text);
-  const saving = useMutation({
-    // Its type is known from its name.
-    mutationFn: async () => save?.(new Blob([value])),
-  });
+  const loading: ReactNode = <ViewerLoading />;
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <Textarea
-        aria-label={file.name}
-        value={value}
-        readOnly={!save || saving.isPending}
-        spellCheck={false}
-        className='min-h-0 flex-1 resize-none rounded-none border-0 p-4 font-mono text-sm shadow-none focus-visible:ring-0'
-        onChange={({ target }) => setValue(target.value)}
-      />
-      {save && (
-        <div className='flex items-center gap-3 border-t px-4 py-2'>
-          <Button
-            size='sm'
-            disabled={value === text || value === '' || saving.isPending}
-            onClick={() => saving.mutate()}
-          >
-            {saving.isPending && <Spinner />}
-            Save
-          </Button>
-          {saving.isError && (
-            <p role='alert' className='text-destructive'>
-              {(isPluginError(saving.error) && saving.error.reason) ||
-                'That was not saved. Please try again.'}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TextViewer({ file, load, save }: OpenFileProps) {
-  const text = useQuery({
-    queryKey: ['file-viewers', 'text', file.content],
-    queryFn: async () => (await load()).text(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-  if (text.isError) {
-    return <Unreadable />;
-  }
-
-  return text.data === undefined ? (
-    <Skeleton className='m-4 flex-1' />
-  ) : (
-    <TextEditor file={file} text={text.data} {...(save && { save })} />
+    <Viewer>
+      <ViewerBar>
+        <ViewerZoom zoom={zoom} onZoom={setZoom} isDisabled={!status} />
+        <ViewerStatus message={status} />
+      </ViewerBar>
+      <ViewerArea label={file.name} scroller={scroller} onSize={setArea}>
+        {pdf.data && area ? (
+          <Suspense fallback={loading}>
+            <PdfPages
+              content={pdf.data}
+              scroller={scroller}
+              areaWidth={area.width}
+              zoom={zoom}
+              loading={loading}
+              onStatus={setStatus}
+            />
+          </Suspense>
+        ) : (
+          loading
+        )}
+      </ViewerArea>
+    </Viewer>
   );
 }
 
@@ -142,4 +163,5 @@ export const views = defineViews(fileViewers, {
   image: ImageViewer,
   pdf: PdfViewer,
   text: TextViewer,
+  ready: Ready,
 });

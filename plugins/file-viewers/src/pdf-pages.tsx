@@ -1,8 +1,7 @@
+import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Button } from '@texivora/ui/components/button';
-import { Skeleton } from '@texivora/ui/components/skeleton';
-import { Minus, Plus } from 'lucide-react';
 import {
+  type ReactNode,
   type Ref,
   type RefObject,
   useEffect,
@@ -11,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Document, Page, pdfjs } from 'react-pdf';
+import { Document, Page, pdfjs, usePageContext } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
@@ -25,7 +24,6 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 const decoders: Readonly<Record<string, URL>> = {
   'jbig2.wasm': new URL('pdfjs-dist/wasm/jbig2.wasm', import.meta.url),
   'openjpeg.wasm': new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url),
-  'qcms_bg.wasm': new URL('pdfjs-dist/wasm/qcms_bg.wasm', import.meta.url),
 };
 
 /** Finds the decoders where the build put them, under names of its own. */
@@ -43,33 +41,128 @@ class Decoders {
 }
 
 // The same one each time, or the document would load again.
-const options = { BinaryDataFactory: Decoders, useWorkerFetch: false };
+const options = {
+  BinaryDataFactory: Decoders,
+  useWorkerFetch: false,
+  // It takes a while to start, so all documents share one that is there early.
+  worker: new pdfjs.PDFWorker(),
+};
 
-const zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-/** The space around and between pages. */
+/** The space between pages. */
 const gap = 16;
 /** The widest that a page is at 100%. */
 const widestPage = 900;
+/** More than this costs a lot to draw, and nobody sees it. */
+const sharpest = 2;
 
-/** The width that an element has, once that is known. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+/**
+ * The text of a page, which can be selected. It is put together before it is
+ * in the document. PDF.js measures each piece as it adds it, and the browser
+ * would lay out all of Studio again every time.
+ */
+function PageText() {
+  const { page, scale } = usePageContext() ?? {};
+  const place = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!ref.current) {
+    if (!page || !scale) {
       return;
     }
 
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry?.contentRect.width ?? 0)),
+    const container = document.createElement('div');
+    container.className = 'textLayer';
+    const layer = new pdfjs.TextLayer({
+      container,
+      textContentSource: page.streamTextContent({ includeMarkedContent: true }),
+      viewport: page.getViewport({ scale }),
+    });
+
+    async function show() {
+      try {
+        await layer.render();
+      } catch {
+        // It is no longer needed, or the page has no text that can be read.
+        return;
+      }
+
+      // Without it, a selection jumps when it leaves the text.
+      const end = document.createElement('div');
+      end.className = 'endOfContent';
+      container.append(end);
+      place.current?.replaceChildren(container);
+    }
+
+    void show();
+
+    return () => layer.cancel();
+  }, [page, scale]);
+
+  function select(isSelecting: boolean) {
+    place.current?.firstElementChild?.classList.toggle(
+      'selecting',
+      isSelecting,
     );
-    observer.observe(ref.current);
+  }
 
-    return () => observer.disconnect();
-  }, []);
+  return (
+    <div
+      ref={place}
+      onPointerDown={() => select(true)}
+      onPointerUp={() => select(false)}
+      onPointerCancel={() => select(false)}
+    />
+  );
+}
 
-  return { ref, width };
+/**
+ * One page. When its width changes, what was drawn stays and is stretched
+ * until it is there in the new width.
+ */
+function PdfPage({
+  number,
+  width,
+  drawAt,
+  onRatio,
+  onDrawn,
+}: {
+  number: number;
+  width: number;
+  /** The width to draw it for, which follows `width` a little later. */
+  drawAt: number;
+  /** How high it is for its width. */
+  onRatio: (ratio: number) => void;
+  onDrawn: () => void;
+}) {
+  const [drawn, setDrawn] = useState(drawAt);
+
+  return [...new Set([drawn, drawAt])].map((each) => (
+    <div
+      key={each}
+      className='absolute top-0 left-0 origin-top-left'
+      style={{
+        width: each,
+        transform: `scale(${width / each})`,
+      }}
+      inert={each !== drawAt}
+    >
+      <Page
+        pageNumber={number}
+        width={each}
+        devicePixelRatio={Math.min(window.devicePixelRatio, sharpest)}
+        loading={null}
+        renderTextLayer={false}
+        onLoadSuccess={({ originalWidth, originalHeight }) =>
+          onRatio(originalHeight / originalWidth)
+        }
+        onRenderSuccess={() => {
+          setDrawn(each);
+          onDrawn();
+        }}
+      >
+        <PageText />
+      </Page>
+    </div>
+  ));
 }
 
 /** Every page below each other. Only those near what is in view are drawn. */
@@ -79,7 +172,7 @@ function Pages({
   width,
   scroller,
   goTo,
-  onPage,
+  onStatus,
 }: {
   total: number;
   /** How high the first page is for its width, until each has its own. */
@@ -88,40 +181,53 @@ function Pages({
   scroller: RefObject<HTMLDivElement | null>;
   /** Gets what brings a page into view, for the links in the document. */
   goTo: Ref<(page: number) => void>;
-  onPage: (page: number) => void;
+  onStatus: (status: string) => void;
 }) {
+  const [drawAt] = useDebouncedValue(width, { wait: 120 });
   // Heights come from the document and are never measured, since a page that
   // still loads would move everything below it.
   const ratios = useRef(new Map<number, number>());
   const heightOf = (index: number) =>
     Math.round(width * (ratios.current.get(index) ?? ratio));
+  const [hasDrawn, setHasDrawn] = useState(false);
   const virtualizer = useVirtualizer({
     count: total,
     getScrollElement: () => scroller.current,
     estimateSize: heightOf,
     gap,
-    overscan: 1,
+    // The first thing that someone sees waits for nothing else.
+    overscan: hasDrawn ? 2 : 0,
   });
+  // Only what is wholly above moves what someone reads.
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
+    { end },
+    _,
+    { scrollOffset },
+  ) => end <= (scrollOffset ?? 0);
   const { scrollOffset, scrollRect } = virtualizer;
   const middle = (scrollOffset ?? 0) + (scrollRect?.height ?? 0) / 2;
   const items = virtualizer.getVirtualItems();
   const current =
     (items.findLast(({ start }) => start <= middle)?.index ?? 0) + 1;
 
-  useEffect(() => onPage(current), [onPage, current]);
+  useEffect(
+    () => onStatus(`Page ${current} of ${total}`),
+    [onStatus, current, total],
+  );
   useImperativeHandle(
     goTo,
     () => (page) => virtualizer.scrollToIndex(page - 1, { align: 'start' }),
     [virtualizer],
   );
 
-  // Every height changes with the width, and the same page stays in view.
-  const resize = useEffectEvent((_: number) => {
+  // Every height changes with the width, and the same place stays in view.
+  const shownWidth = useRef(width);
+  const resize = useEffectEvent((next: number) => {
+    const offset = scroller.current?.scrollTop ?? 0;
+    const larger = next / shownWidth.current;
+    shownWidth.current = next;
     virtualizer.measure();
-
-    if (current > 1) {
-      virtualizer.scrollToIndex(current - 1, { align: 'start' });
-    }
+    virtualizer.scrollToOffset(offset * larger);
   });
   useEffect(() => resize(width), [width]);
 
@@ -136,14 +242,15 @@ function Pages({
           className='absolute inset-x-0 top-0 overflow-hidden bg-white shadow-sm'
           style={{ height: size, transform: `translateY(${start}px)` }}
         >
-          <Page
-            pageNumber={index + 1}
+          <PdfPage
+            number={index + 1}
             width={width}
-            loading={null}
-            onLoadSuccess={({ originalWidth, originalHeight }) => {
-              ratios.current.set(index, originalHeight / originalWidth);
+            drawAt={drawAt}
+            onRatio={(own) => {
+              ratios.current.set(index, own);
               virtualizer.resizeItem(index, heightOf(index));
             }}
+            onDrawn={() => setHasDrawn(true)}
           />
         </div>
       ))}
@@ -151,107 +258,62 @@ function Pages({
   );
 }
 
-function Zoom({
-  zoom,
-  onZoom,
-}: {
-  zoom: number;
-  onZoom: (zoom: number) => void;
-}) {
-  const at = zooms.indexOf(zoom);
-
-  return (
-    <div className='flex items-center gap-1'>
-      <Button
-        size='icon-sm'
-        variant='ghost'
-        aria-label='Zoom out'
-        disabled={at === 0}
-        onClick={() => onZoom(zooms[at - 1] ?? zoom)}
-      >
-        <Minus />
-      </Button>
-      <span className='w-10 text-center tabular-nums'>
-        {Math.round(zoom * 100)}%
-      </span>
-      <Button
-        size='icon-sm'
-        variant='ghost'
-        aria-label='Zoom in'
-        disabled={at === zooms.length - 1}
-        onClick={() => onZoom(zooms[at + 1] ?? zoom)}
-      >
-        <Plus />
-      </Button>
-    </div>
-  );
-}
-
 /** Shows a PDF. Text in it can be selected, and its links open elsewhere. */
 export default function PdfPages({
-  name,
   content,
+  scroller,
+  areaWidth,
+  zoom,
+  loading,
+  onStatus,
 }: {
-  name: string;
   content: Blob;
+  scroller: RefObject<HTMLDivElement | null>;
+  areaWidth: number;
+  zoom: number;
+  loading: ReactNode;
+  /** Hears where someone is in it. */
+  onStatus: (status: string) => void;
 }) {
-  const { ref, width } = useWidth();
   const goTo = useRef<(page: number) => void>(null);
-  const [zoom, setZoom] = useState(1);
-  const [page, setPage] = useState(1);
-  const [opened, setOpened] = useState<{ total: number; ratio: number }>();
-  const pageWidth = Math.round(Math.min(width - gap * 2, widestPage) * zoom);
+  const [opened, setOpened] = useState<{
+    content: Blob;
+    total: number;
+    ratio: number;
+  }>();
+  const width = Math.round(Math.min(areaWidth, widestPage) * zoom);
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <div
-        ref={ref}
-        role='document'
-        aria-label={name}
-        // Someone without a mouse scrolls it with the keyboard.
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls
-        tabIndex={0}
-        className='min-h-0 flex-1 overflow-auto bg-muted/40 p-4 outline-none'
-      >
-        <Document
-          file={content}
-          options={options}
-          // A page that loads would otherwise take the others away meanwhile.
-          suspense={false}
-          onItemClick={({ pageNumber }) => goTo.current?.(pageNumber)}
-          externalLinkTarget='_blank'
-          externalLinkRel='noopener noreferrer'
-          loading={<Skeleton className='mx-auto h-96 max-w-4xl' />}
-          error={
-            <p role='alert'>
-              This PDF can’t be shown. You can still download it.
-            </p>
-          }
-          onLoadSuccess={async (pdf) => {
-            const first = await pdf.getPage(1);
-            const { width, height } = first.getViewport({ scale: 1 });
-            setOpened({ total: pdf.numPages, ratio: height / width });
-          }}
-        >
-          {opened && pageWidth > 0 && (
-            <Pages
-              {...opened}
-              width={pageWidth}
-              scroller={ref}
-              goTo={goTo}
-              onPage={setPage}
-            />
-          )}
-        </Document>
-      </div>
-      {opened && (
-        <div className='flex items-center gap-3 border-t px-4 py-1.5'>
-          <Zoom zoom={zoom} onZoom={setZoom} />
-          <span role='status' className='text-muted-foreground'>
-            Page {page} of {opened.total}
-          </span>
-        </div>
+    <Document
+      file={content}
+      options={options}
+      // A page that loads would otherwise take the others away meanwhile.
+      suspense={false}
+      onItemClick={({ pageNumber }) => goTo.current?.(pageNumber)}
+      externalLinkTarget='_blank'
+      externalLinkRel='noopener noreferrer'
+      loading={loading}
+      error={
+        <p role='alert'>This PDF can’t be shown. You can still download it.</p>
+      }
+      onLoadSuccess={async (pdf) => {
+        const first = await pdf.getPage(1);
+        const { width, height } = first.getViewport({ scale: 1 });
+        setOpened({ content, total: pdf.numPages, ratio: height / width });
+      }}
+    >
+      {opened?.content === content && width > 0 ? (
+        <Pages
+          total={opened.total}
+          ratio={opened.ratio}
+          width={width}
+          scroller={scroller}
+          goTo={goTo}
+          onStatus={onStatus}
+        />
+      ) : (
+        loading
       )}
-    </div>
+    </Document>
   );
 }

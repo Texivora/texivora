@@ -28,10 +28,21 @@ import { Workspaces } from './workspaces';
 export const maximumPluginFileBytes = 25 * 1024 * 1024;
 /** How many files a plugin can keep in one project, with older versions. */
 const maximumPluginFiles = 1000;
+/** How many can wait in a project until an action uses them, and how long. */
+const maximumUploads = 200;
+const uploadsStayFor = 24 * 60 * 60 * 1000;
 /** Someone gives a file for an action before that runs, so its type is open. */
 const uploadedType = 'application/octet-stream';
 
 const refusal = z.object({ code: z.string(), reason: z.string().optional() });
+
+/**
+ * Where a file waits for the action that it was uploaded for. One that is
+ * refused leaves it there, where it takes no room of the project.
+ */
+function uploadKey(projectId: string, plugin: string, id: string) {
+  return `projects/${projectId}/uploads/${plugin}/${id}`;
+}
 
 /** What a plugin's server refused or failed with, as an error of the backend. */
 function failureOf(cause: unknown) {
@@ -74,6 +85,32 @@ const makePluginServers = Effect.gen(function* () {
   const servers = yield* IncludedServers;
   const workspaces = yield* Workspaces;
   const { db } = database;
+
+  /** A file of a plugin. One that was just uploaded is kept from now on. */
+  const openFile = Effect.fnUntraced(function* (
+    projectId: string,
+    plugin: string,
+    id: string,
+  ) {
+    const key = pluginFileKey(projectId, plugin, id);
+    const kept = yield* files.get(key);
+
+    if (kept) {
+      return kept;
+    }
+
+    const upload = uploadKey(projectId, plugin, id);
+    const bytes = yield* files.bytes(upload);
+
+    if (!bytes) {
+      return null;
+    }
+
+    yield* files.put(key, bytes, uploadedType);
+    yield* files.remove(upload);
+
+    return yield* files.get(key);
+  });
 
   const execute = Effect.fnUntraced(function* ({
     plugin,
@@ -127,7 +164,7 @@ const makePluginServers = Effect.gen(function* () {
             const object =
               applicationId &&
               (await Effect.runPromise(
-                files.get(pluginFileKey(applicationId, plugin.name, id)),
+                openFile(applicationId, plugin.name, id),
               ));
 
             return object
@@ -244,7 +281,8 @@ const makePluginServers = Effect.gen(function* () {
 
   /**
    * Keeps a file that someone gives to an action, who has to be able to use
-   * that. The action gets the ID, and decides what to do with the file.
+   * that. The action gets the ID, and decides what to do with the file, which
+   * is only kept once the action opens it.
    */
   const uploadFile = Effect.fnUntraced(function* (
     projectId: string,
@@ -280,7 +318,28 @@ const makePluginServers = Effect.gen(function* () {
         );
       }
 
-      yield* files.put(key, bytes, uploadedType);
+      const before = yield* files.list(uploadKey(projectId, plugin.name, ''));
+      const unused = before.filter(
+        ({ uploadedAt }) => uploadedAt < Date.now() - uploadsStayFor,
+      );
+
+      if (unused.length > 0) {
+        yield* files.remove(unused.map(({ key }) => key));
+      }
+
+      if (before.length - unused.length >= maximumUploads) {
+        return yield* Effect.fail(
+          new PluginRefusedError({
+            reason: 'Too many files were uploaded at once. Try again tomorrow.',
+          }),
+        );
+      }
+
+      yield* files.put(
+        uploadKey(projectId, plugin.name, id),
+        bytes,
+        uploadedType,
+      );
     }
 
     return { id };

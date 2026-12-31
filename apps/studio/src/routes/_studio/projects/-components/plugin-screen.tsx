@@ -1,8 +1,10 @@
 import {
   Link,
+  useLocation,
   useMatches,
   useNavigate,
   useParams,
+  useRouter,
   useSearch,
 } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
@@ -169,7 +171,19 @@ function useScreenProps(): ScreenProps {
     [navigate],
   );
 
-  return { projectId, site, opened, onOpen };
+  const router = useRouter();
+  // Another one after each step, as the rest of the address can have changed.
+  const { search, pathname } = useLocation();
+  const addressOf = useCallback(
+    (next?: string) =>
+      router.buildLocation({
+        to: pathname,
+        search: { ...search, opened: next },
+      }).href,
+    [router, pathname, search],
+  );
+
+  return { projectId, site, opened, onOpen, addressOf };
 }
 
 export function PluginScreenPage() {

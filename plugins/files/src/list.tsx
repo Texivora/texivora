@@ -6,6 +6,7 @@ import {
 } from '@texivora/action-row-ui-plugin';
 import { useAllowed } from '@texivora/plugin-sdk-react';
 import { SettingsItem, SettingsList } from '@texivora/settings-ui-plugin';
+import type { ScreenProps } from '@texivora/tabs-plugin';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -25,6 +26,7 @@ import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { FileIcon, MoreHorizontal, Upload } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
+import { GetReady } from './get-ready';
 import { files, type ProjectFile } from './index';
 import { RenameDialog } from './rename-dialog';
 import {
@@ -34,7 +36,7 @@ import {
   useRemovedFiles,
   useUpload,
 } from './use-project-files';
-import { addressOf, kindOf, reasonOf, sizeOf } from './utils';
+import { kindOf, publicAddressOf, reasonOf, sizeOf } from './utils';
 
 type Failed = { name: string; error: unknown }[];
 
@@ -150,8 +152,9 @@ function FileMenu({
   const canRename = useAllowed(files, 'rename');
   const canRemove = useAllowed(files, 'remove');
   const remove = useRemove(projectId);
+  const address = publicAddressOf(file, site);
 
-  if (!canRename && !canRemove && !file.isPublic) {
+  if (!canRename && !canRemove && !address) {
     return null;
   }
 
@@ -171,11 +174,11 @@ function FileMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
-          {file.isPublic && (
+          {address && (
             <DropdownMenuItem
               onSelect={() =>
                 void navigator.clipboard
-                  .writeText(addressOf(file, site))
+                  .writeText(address)
                   // It can also be selected where the file is open.
                   .catch(() => undefined)
               }
@@ -208,11 +211,15 @@ function FileMenu({
 
 function FileRow({
   file,
-  onOpen,
+  href,
+  onNear,
   children,
 }: {
   file: ProjectFile;
-  onOpen?: () => void;
+  /** Where it opens. A removed one opens nowhere. */
+  href?: string;
+  /** Hears that someone is about to open it. */
+  onNear?: () => void;
   children: ReactNode;
 }) {
   const details = [
@@ -225,14 +232,16 @@ function FileRow({
     <SettingsItem>
       <ActionRow>
         <ActionRowTitle>
-          {onOpen ? (
-            <button
-              type='button'
-              className='cursor-pointer truncate text-left underline-offset-4 outline-none hover:underline focus-visible:underline'
-              onClick={onOpen}
+          {href ? (
+            <a
+              href={href}
+              className='truncate underline-offset-4 outline-none hover:underline focus-visible:underline'
+              onPointerEnter={onNear}
+              onPointerDown={onNear}
+              onFocus={onNear}
             >
               {file.name}
-            </button>
+            </a>
           ) : (
             file.name
           )}
@@ -330,13 +339,11 @@ function UploadProblems({ failed }: { failed: Failed }) {
 export function FileList({
   projectId,
   site,
-  onOpen,
-}: {
-  projectId: string;
-  site: string | undefined;
-  onOpen: (id: string) => void;
-}) {
+  addressOf,
+}: Pick<ScreenProps, 'projectId' | 'site' | 'addressOf'>) {
   const found = useProjectFiles(projectId);
+  const [nearId, setNearId] = useState<string>();
+  const near = found.data?.find(({ id }) => id === nearId);
   const upload = useUpload(projectId);
   const canUpload = useAllowed(files, 'upload');
   const canSeeRemoved = useAllowed(files, 'removed');
@@ -381,12 +388,18 @@ export function FileList({
       {found.data && found.data.length > 0 && (
         <SettingsList>
           {found.data.map((file) => (
-            <FileRow key={file.id} file={file} onOpen={() => onOpen(file.id)}>
+            <FileRow
+              key={file.id}
+              file={file}
+              href={addressOf(file.id)}
+              onNear={() => setNearId(file.id)}
+            >
               <FileMenu projectId={projectId} site={site} file={file} />
             </FileRow>
           ))}
         </SettingsList>
       )}
+      {near && <GetReady key={near.id} projectId={projectId} file={near} />}
       {canSeeRemoved && canRecover && <RemovedFiles projectId={projectId} />}
     </FilesArea>
   );

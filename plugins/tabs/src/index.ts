@@ -19,6 +19,10 @@ export const screenProps = {
   onOpen: z.custom<(opened?: string) => void>(
     (value) => typeof value === 'function',
   ),
+  /** Where that is, for a link to it. */
+  addressOf: z.custom<(opened?: string) => string>(
+    (value) => typeof value === 'function',
+  ),
 };
 export type ScreenProps = z.infer<z.ZodObject<typeof screenProps>>;
 

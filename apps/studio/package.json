@@ -84,6 +84,7 @@
     "@texivora/theme-import": "workspace:*",
     "@texivora/theme-plugin": "workspace:*",
     "@texivora/ui": "workspace:*",
+    "@texivora/viewer-ui-plugin": "workspace:*",
     "@texivora/workspace-plugin": "workspace:*",
     "@uiw/react-codemirror": "^4.25.14",
     "@xyflow/react": "^13.1.0",

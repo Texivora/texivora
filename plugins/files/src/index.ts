@@ -15,12 +15,15 @@ export const fileName = z
   .trim()
   .max(100, 'Use up to 100 characters.')
   .regex(
-    /^[\p{L}\p{N}][\p{L}\p{N} _()-]*(?:\.[\p{L}\p{N} _()-]+)*\.[a-z\d]{1,10}$/iu,
-    'Use letters, digits, spaces and dashes, with an ending such as .pdf.',
+    /^[\p{L}\p{N}][\p{L}\p{N} _()-]*(?:(?:\.[\p{L}\p{N} _()-]+)*\.[a-z\d]{1,10})?$/iu,
+    'Use letters, digits, spaces and dashes, and an ending such as .pdf.',
   )
   .meta({ title: 'Name' });
 
 const fileId = z.string().min(1).meta({ title: 'File' });
+
+/** How many versions of a file come at once. */
+export const versionsAtOnce = 100;
 
 /** The most that agents write or read at once. */
 export const maximumText = 90_000;
@@ -103,7 +106,19 @@ export const files = defineFeaturePlugin({
     },
     versions: {
       label: 'See older versions of files',
-      input: z.strictObject({ id: fileId }),
+      input: z.strictObject({
+        id: fileId,
+        version: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({ title: 'Version', description: 'Only this one.' }),
+        after: fileVersion.pick({ id: true, savedAt: true }).optional().meta({
+          title: 'After',
+          description: 'The last one of the page before, for older ones.',
+        }),
+      }),
+      /** Newest first, up to `versionsAtOnce` of them. */
       output: z.array(fileVersion),
     },
     removed: {
@@ -172,6 +187,11 @@ export const files = defineFeaturePlugin({
         icon: iconName,
         contentTypes,
         view: view(openFile),
+        /**
+         * Drawn unseen once someone is about to open such a file. It can load
+         * what `view` needs, so that the file opens at once.
+         */
+        ready: view(openFile).optional(),
       }),
     },
     /** Beside the name of an open file, such as a button that makes another. */

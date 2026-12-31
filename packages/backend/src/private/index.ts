@@ -352,12 +352,12 @@ export function createPrivateBackend(
     // Only GET: anything else gets 405.
     handlePluginFileRead: (
       request: Request,
-      file: Parameters<typeof handlePluginFileRead>[0],
+      file: Parameters<typeof handlePluginFileRead>[1],
     ) =>
       respondByMethod(
         { GET: 'plugin_file.read' },
         request,
-        handlePluginFileRead(file),
+        handlePluginFileRead(request, file),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

@@ -403,15 +403,18 @@ export const handlePluginFileUpload = Effect.fnUntraced(function* (
 });
 
 /** What is in a file of a plugin, for people who can see that there. */
-export const handlePluginFileRead = Effect.fnUntraced(function* ({
-  projectId,
-  plugin,
-  file,
-}: {
-  projectId: string;
-  plugin: string;
-  file: string;
-}) {
+export const handlePluginFileRead = Effect.fnUntraced(function* (
+  request: Request,
+  {
+    projectId,
+    plugin,
+    file,
+  }: {
+    projectId: string;
+    plugin: string;
+    file: string;
+  },
+) {
   if (
     !uuid.test(projectId) ||
     !pluginFolder.test(plugin) ||
@@ -430,13 +433,26 @@ export const handlePluginFileRead = Effect.fnUntraced(function* ({
     return notFound();
   }
 
+  // Its name says what is in it. A browser keeps it, but asks each time, as
+  // someone may not be allowed to read it any more.
+  const caching = {
+    etag: `"${file}"`,
+    'cache-control': 'private, no-cache',
+  };
+
+  if (request.headers.get('if-none-match')?.includes(caching.etag)) {
+    yield* Effect.promise(() => object.body.cancel());
+
+    return new Response(null, { status: 304, headers: caching });
+  }
+
   return new Response(object.body as BodyInit, {
     headers: {
+      ...caching,
       // Anybody could have made it, so nothing in it runs on this address.
       'content-type': 'application/octet-stream',
       'content-disposition': 'attachment',
       'content-security-policy': "default-src 'none'; sandbox",
-      'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     },
   });
