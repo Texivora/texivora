@@ -19,7 +19,16 @@ export const defaultRoles: readonly Role[] = [
     name: 'Editor',
     startsWith: 'nothing',
     // Everything that a site says and shows, and nothing of how it looks.
-    except: ['editor.editContent', 'editor.editImages', 'editor.editItems'],
+    except: [
+      'editor.editContent',
+      'editor.editImages',
+      'editor.editItems',
+      // The same items, for the agents of these people.
+      'collections.list',
+      'collections.items',
+      'collections.add',
+      'collections.change',
+    ],
     isDefault: true,
   },
   {

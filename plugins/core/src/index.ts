@@ -341,6 +341,57 @@ export const closeNoticeInput = notice.pick({ id: true });
 export const latexEngine = z.enum(['pdflatex', 'xelatex', 'lualatex']);
 export type LatexEngine = z.infer<typeof latexEngine>;
 
+/** A collection of a project, with what each of its items has. */
+export const projectCollection = z.strictObject({
+  id: z.string().min(1),
+  name: z.string(),
+  fields: z.array(
+    z.strictObject({
+      name: z.string(),
+      /** Such as `text`, `date` or `image`. */
+      type: z.string(),
+      isRequired: z.boolean(),
+      /** What there is to choose from, for a choice. */
+      options: z.array(z.string()).optional(),
+    }),
+  ),
+});
+
+/** By the names of the fields. */
+const itemValues = z.record(z.string(), z.unknown());
+
+/** One item of a collection, as sites show it or as it is about to be. */
+export const collectionItem = z.strictObject({
+  id: z.string().min(1),
+  title: z.string(),
+  /** The last part of its address. */
+  address: z.string(),
+  isPublished: z.boolean(),
+  values: itemValues,
+});
+
+/** The most items that come at once. */
+export const itemsAtOnce = 100;
+
+export const itemsInput = z.strictObject({
+  collection: projectCollection.shape.id,
+  /** Only those that have this in one of their texts. */
+  search: z.string().max(200).optional(),
+});
+
+export const newItemInput = z.strictObject({
+  collection: projectCollection.shape.id,
+  values: itemValues,
+  /** Whether sites show it at once. */
+  isPublished: z.boolean(),
+});
+
+/** Only the values that change. A null empties one. */
+export const changedItemInput = newItemInput.extend({
+  /** Its ID or its address. */
+  item: z.string().min(1).max(200),
+});
+
 /** What every app has, for the plugins that decide how it works. */
 export const core = defineFeaturePlugin({
   name: 'Core',
@@ -438,6 +489,16 @@ export const core = defineFeaturePlugin({
       }),
       output: z.strictObject({ pdf: file() }),
     },
+    /** These are for the server of a plugin too. */
+    collections: {
+      label: 'See collections',
+      output: z.array(projectCollection),
+    },
+    items: {
+      label: 'See the items of collections',
+      input: itemsInput,
+      output: z.array(collectionItem),
+    },
     /** Only for the project that a plugin is drawn in. */
     toolParts: {
       label: 'See what tools can do',
@@ -459,6 +520,17 @@ export const core = defineFeaturePlugin({
       label: 'Say what happened',
       input: news,
       browser: true,
+    },
+    /** Only for the server of a plugin, as whoever asked that one. */
+    addItem: {
+      label: 'Add items to collections',
+      input: newItemInput,
+      output: collectionItem,
+    },
+    changeItem: {
+      label: 'Change the items of collections',
+      input: changedItemInput,
+      output: collectionItem,
     },
     /** Does what an agent asked for, as whoever accepts what they saw. */
     acceptCall: { label: 'Accept what waits', input: acceptCallInput },

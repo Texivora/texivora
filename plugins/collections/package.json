@@ -1,0 +1,23 @@
+{
+  "name": "@texivora/collections-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/core-plugin": "workspace:*",
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.27.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

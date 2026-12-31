@@ -72,9 +72,11 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Layer } from 'effect';
 import { Config } from '../config/config';
+import type { DatabaseError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Checkpoint } from './checkpoint';
@@ -399,6 +401,28 @@ function itemOrder(
   const value = fieldValue(values, field);
 
   return [sql`(${value} IS NULL)`, order(sql`${value} COLLATE NOCASE`)];
+}
+
+type NewItemInput = ItemInput & {
+  /** The date where the person is, for dates that fill in on their own. */
+  today?: string | undefined;
+  /** Shows it on sites with the same save, for live items. */
+  publish?: boolean | undefined;
+};
+
+/**
+ * Saves the row of one item, with what goes with it, and gives that row. It is
+ * its own so that the change can be saved together with others.
+ */
+export type SaveItemRow = (
+  authorized: SQL,
+  row: BatchItem<'sqlite'>,
+  after: readonly BatchItem<'sqlite'>[],
+) => Effect.Effect<unknown[], AccessDeniedError | DatabaseError>;
+
+/** The item that a save gave back. */
+function savedItem([rows]: unknown[]) {
+  return (rows as (typeof collectionItems.$inferSelect)[])[0]!;
 }
 
 const makeCollections = Effect.gen(function* () {
@@ -1483,6 +1507,43 @@ const makeCollections = Effect.gen(function* () {
     return presentItem(collection.fields, record, withDrafts);
   });
 
+  /** A live item for someone who can change it. */
+  const findLiveItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    /** Its ID or its address. */
+    wanted: string,
+  ) {
+    const { collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'live',
+      'editor.editItems',
+    );
+    const [record] = yield* database.query(() =>
+      db
+        .select()
+        .from(collectionItems)
+        .where(
+          and(
+            or(
+              eq(collectionItems.id, wanted),
+              eq(collectionItems.slug, wanted),
+            ),
+            eq(collectionItems.collectionId, collectionId),
+            eq(collectionItems.environment, 'live'),
+            isNull(collectionItems.deletedAt),
+            authorized,
+          ),
+        )
+        .limit(1),
+    );
+
+    return record && presentItem(collection.fields, record, true);
+  });
+
   // Checks values against the collection's fields and the project's library.
   const checkValues = Effect.fnUntraced(function* (
     projectId: string,
@@ -1616,14 +1677,66 @@ const makeCollections = Effect.gen(function* () {
       applicationId: projectId,
       operation,
       executionId: execution.id,
+      agentId: execution.agent?.id,
     });
+
+  /** The records of a change to an item, which can publish it as well. */
+  const itemAudits = (
+    [actorId, workspaceId, projectId]: [string, string, string],
+    operation: 'item.created' | 'item.saved',
+    isPublished: boolean,
+  ) =>
+    [operation, ...(isPublished ? ['item.published'] : [])].map((done) =>
+      audit(actorId, workspaceId, projectId, done),
+    );
+
+  /** Saves the row of an item right away, with what goes with it. */
+  const saveNow: SaveItemRow = (authorized, row, after) =>
+    database.commitSteps(authorized, [{ statement: row }], after);
+
+  /**
+   * What sites show of an item once it is published with these values, which
+   * have all that they need then. `before` is what they show now, if anything.
+   */
+  const publishedValues = Effect.fnUntraced(function* (
+    { fields, retiredFields }: SavedCollection,
+    written: ItemValues,
+    before: string | null,
+    today: string | undefined,
+  ) {
+    // Only a first publish fills dates in: on a published item, an empty date
+    // is one that someone cleared.
+    const values =
+      before === null
+        ? autofilledValues(fields, written, 'published', dateOfToday(today))
+        : written;
+    const missing = missingRequiredFields(fields, values);
+
+    if (missing.length > 0) {
+      return yield* Effect.fail(new ItemIncompleteError({ fields: missing }));
+    }
+
+    // Removed fields keep the values last published, so older releases
+    // still read them.
+    const published = JSON.stringify({
+      ...retiredValues(retiredFields, JSON.parse(before ?? 'null')),
+      ...values,
+    });
+
+    if (published.length > maximumItemValuesSize) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
+    return { values, published };
+  });
 
   const createItem = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     collectionId: string,
     environment: ItemEnvironment,
-    { today, ...input }: ItemInput & { today?: string | undefined },
+    { today, publish = false, ...input }: NewItemInput,
+    save: SaveItemRow = saveNow,
   ) {
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
@@ -1639,12 +1752,16 @@ const makeCollections = Effect.gen(function* () {
       collection.fields,
       input.values,
     );
-    const values = autofilledValues(
+    const created = autofilledValues(
       collection.fields,
       written,
       'created',
       dateOfToday(today),
     );
+    const shown = publish
+      ? yield* publishedValues(collection, created, null, today)
+      : undefined;
+    const values = shown?.values ?? created;
 
     // The dates filled in count too.
     if (JSON.stringify(values).length > maximumItemValuesSize) {
@@ -1660,39 +1777,44 @@ const makeCollections = Effect.gen(function* () {
     );
     const slugFree = itemSlugFree(collectionId, environment, id, slug);
     const belowLimit = roomFor(collectionId, environment, 1);
-    const [, records] = yield* database
-      .commit(
-        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)}`,
-        [
-          db
-            .insert(collectionItems)
-            .values({
-              id,
-              collectionId,
-              applicationId: projectId,
-              environment,
-              slug,
-              // New items go last.
-              position: nextPosition(collectionId, environment),
-              draft: JSON.stringify(values),
-            })
-            .returning(),
-          audit(actor.id, project.workspaceId, projectId, 'item.created'),
-        ],
-      )
-      .pipe(
-        Effect.catchIf(
-          (error) => error instanceof AccessDeniedError,
-          () =>
-            refusedItemWrite(projectId, collectionId, collection.revision, {
-              slugFree,
-              referencesValid,
-              belowLimit,
-            }),
-        ),
-      );
+    const rows = yield* save(
+      sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)}`,
+      db
+        .insert(collectionItems)
+        .values({
+          id,
+          collectionId,
+          applicationId: projectId,
+          environment,
+          slug,
+          // New items go last.
+          position: nextPosition(collectionId, environment),
+          draft: JSON.stringify(values),
+          ...(shown && {
+            published: shown.published,
+            publishedRevision: 1,
+            publishedAt: sql`(unixepoch() * 1000)`,
+          }),
+        })
+        .returning(),
+      itemAudits(
+        [actor.id, project.workspaceId, projectId],
+        'item.created',
+        publish,
+      ),
+    ).pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        () =>
+          refusedItemWrite(projectId, collectionId, collection.revision, {
+            slugFree,
+            referencesValid,
+            belowLimit,
+          }),
+      ),
+    );
 
-    return presentItem(collection.fields, records[0]!, true);
+    return presentItem(collection.fields, savedItem(rows), true);
   });
 
   const saveItem = Effect.fnUntraced(function* (
@@ -1702,7 +1824,8 @@ const makeCollections = Effect.gen(function* () {
     environment: ItemEnvironment,
     itemId: string,
     expectedRevision: number,
-    input: ItemInput,
+    { publish = false, today, ...input }: NewItemInput,
+    save: SaveItemRow = saveNow,
   ) {
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
@@ -1717,12 +1840,16 @@ const makeCollections = Effect.gen(function* () {
       itemId,
       authorized,
     );
-    const { values, referencesValid } = yield* checkValues(
+    const { values: written, referencesValid } = yield* checkValues(
       projectId,
       environment,
       collection.fields,
       input.values,
     );
+    const shown = publish
+      ? yield* publishedValues(collection, written, current.published, today)
+      : undefined;
+    const values = shown?.values ?? written;
     // A published item keeps its address, so links to it keep working.
     const slug =
       input.slug === undefined && current.publishedRevision !== null
@@ -1750,35 +1877,41 @@ const makeCollections = Effect.gen(function* () {
       return yield* Effect.fail(new PayloadTooLargeError(undefined));
     }
 
-    const [, records] = yield* database
-      .commit(
-        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND ${itemExists(collectionId, environment, itemId, expectedRevision)}`,
-        [
-          db
-            .update(collectionItems)
-            .set({
-              slug,
-              draft,
-              revision: expectedRevision + 1,
-              updatedAt: new Date(),
-            })
-            .where(itemMatches(collectionId, environment, itemId))
-            .returning(),
-          audit(actor.id, project.workspaceId, projectId, 'item.saved'),
-        ],
-      )
-      .pipe(
-        Effect.catchIf(
-          (error) => error instanceof AccessDeniedError,
-          () =>
-            refusedItemWrite(projectId, collectionId, collection.revision, {
-              slugFree,
-              referencesValid,
-            }),
-        ),
-      );
+    const revision = expectedRevision + 1;
+    const rows = yield* save(
+      sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND ${itemExists(collectionId, environment, itemId, expectedRevision)}`,
+      db
+        .update(collectionItems)
+        .set({
+          slug,
+          draft,
+          revision,
+          updatedAt: new Date(),
+          ...(shown && {
+            published: shown.published,
+            publishedRevision: revision,
+            publishedAt: sql`(unixepoch() * 1000)`,
+          }),
+        })
+        .where(itemMatches(collectionId, environment, itemId))
+        .returning(),
+      itemAudits(
+        [actor.id, project.workspaceId, projectId],
+        'item.saved',
+        publish,
+      ),
+    ).pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        () =>
+          refusedItemWrite(projectId, collectionId, collection.revision, {
+            slugFree,
+            referencesValid,
+          }),
+      ),
+    );
 
-    return presentItem(collection.fields, records[0]!, true);
+    return presentItem(collection.fields, savedItem(rows), true);
   });
 
   /**
@@ -1811,17 +1944,12 @@ const makeCollections = Effect.gen(function* () {
 
     const stored = JSON.parse(current.draft);
     const written = readItemValues(collection.fields, stored);
-    // Only a first publish fills dates in: on a published item, an empty date
-    // is one that someone cleared.
-    const values =
-      current.published === null
-        ? autofilledValues(
-            collection.fields,
-            written,
-            'published',
-            dateOfToday(today),
-          )
-        : written;
+    const { values, published } = yield* publishedValues(
+      collection,
+      written,
+      current.published,
+      today,
+    );
     const filled = values !== written;
     const revision = filled ? expectedRevision + 1 : expectedRevision;
     const draft = filled
@@ -1830,23 +1958,8 @@ const makeCollections = Effect.gen(function* () {
           ...values,
         })
       : current.draft;
-    const missing = missingRequiredFields(collection.fields, values);
 
-    if (missing.length > 0) {
-      return yield* Effect.fail(new ItemIncompleteError({ fields: missing }));
-    }
-
-    // Removed fields keep the values last published, so older releases
-    // still read them.
-    const published = JSON.stringify({
-      ...retiredValues(
-        collection.retiredFields,
-        JSON.parse(current.published ?? 'null'),
-      ),
-      ...values,
-    });
-
-    if (Math.max(published.length, draft.length) > maximumItemValuesSize) {
+    if (draft.length > maximumItemValuesSize) {
       return yield* Effect.fail(new PayloadTooLargeError(undefined));
     }
 
@@ -2354,6 +2467,7 @@ const makeCollections = Effect.gen(function* () {
     getItem,
     createItem,
     saveItem,
+    findLiveItem,
     publishItem,
     unpublishItem,
     deleteItem,

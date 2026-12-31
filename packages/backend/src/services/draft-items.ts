@@ -125,7 +125,7 @@ export function itemName(
 }
 
 /** An item's values with those someone wrote by the names of its fields. */
-function writtenValues(
+export function writtenValues(
   fields: CollectionFields,
   saved: ItemValues,
   written: Record<string, unknown>,

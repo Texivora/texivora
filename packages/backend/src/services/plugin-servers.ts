@@ -1,4 +1,9 @@
-import { core } from '@texivora/core-plugin';
+import {
+  changedItemInput,
+  core,
+  itemsInput,
+  newItemInput,
+} from '@texivora/core-plugin';
 import {
   auditEvents,
   projectPlugins,
@@ -29,6 +34,7 @@ import type { Holding } from './held-commits';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { LatexPdfs } from './latex-pdfs';
 import { isInProject, ownsWorkspace } from './ownership';
+import { PluginItems } from './plugin-items';
 import { pluginStorage } from './plugin-storage';
 import { Storage } from './storage';
 import { Workspaces } from './workspaces';
@@ -102,6 +108,15 @@ function refusalIn(cause: unknown) {
   return undefined;
 }
 
+/** A query would get what was there before, and not say so. */
+function requireUnchanged(plugin: string, holding: Holding | undefined) {
+  if (holding?.isChanging(plugin)) {
+    throw new PluginRefusedError({
+      reason: `It uses what an earlier step changes in ${plugin}. Put it in a tool of its own.`,
+    });
+  }
+}
+
 /** What a plugin's server refused or failed with, as an error of the backend. */
 function failureOf(cause: unknown) {
   const refused = refusalIn(cause);
@@ -158,6 +173,7 @@ const makePluginServers = Effect.gen(function* () {
   const execution = yield* Execution;
   const files = yield* Storage;
   const latexPdfs = yield* LatexPdfs;
+  const pluginItems = yield* PluginItems;
   const servers = yield* IncludedServers;
   const workspaces = yield* Workspaces;
   const { db } = database;
@@ -277,15 +293,10 @@ const makePluginServers = Effect.gen(function* () {
     return uploaded;
   });
 
-  /** Answers what plugins on the server ask the core. */
-  const answerCore = Effect.fnUntraced(function* (
+  const makePdf = Effect.fnUntraced(function* (
     scope: { projectId: string; workspaceId: string },
-    { kind, name, input }: CapabilityRequest,
+    input: unknown,
   ) {
-    if (kind !== 'query' || name !== 'makePdf') {
-      return yield* Effect.fail(new UnknownCapabilityError());
-    }
-
     const { latex: source, engine } = core.queries.makePdf.input.parse(input);
     const bytes = yield* latexPdfs.make(scope, { source, engine });
     const pdf = yield* Effect.promise(() => fileIdOf(bytes));
@@ -296,6 +307,38 @@ const makePluginServers = Effect.gen(function* () {
     );
 
     return { pdf };
+  });
+
+  /** Answers what plugins on the server ask the core. */
+  const answerCore = Effect.fnUntraced(function* (
+    scope: { projectId: string; workspaceId: string },
+    { kind, name, input }: CapabilityRequest,
+    holding: Holding | undefined,
+  ) {
+    const { projectId } = scope;
+
+    switch (`${kind} ${name}`) {
+      case 'query makePdf':
+        return yield* makePdf(scope, input);
+      case 'query collections':
+        return yield* pluginItems.listCollections(projectId);
+      case 'query items':
+        return yield* pluginItems.listItems(projectId, itemsInput.parse(input));
+      case 'action addItem':
+        return yield* pluginItems.addItem(
+          projectId,
+          newItemInput.parse(input),
+          holding,
+        );
+      case 'action changeItem':
+        return yield* pluginItems.changeItem(
+          projectId,
+          changedItemInput.parse(input),
+          holding,
+        );
+      default:
+        return yield* Effect.fail(new UnknownCapabilityError());
+    }
   });
 
   /**
@@ -396,20 +439,24 @@ const makePluginServers = Effect.gen(function* () {
               return object ? openedOf(object) : undefined;
             },
             usePlugin: async (used, request) => {
-              if (applicationId && isSamePlugin(used, core)) {
+              const isOfCore = isSamePlugin(used, core);
+
+              // A PDF is made of only what it is given.
+              if (
+                request.kind === 'query' &&
+                !(isOfCore && request.name === 'makePdf')
+              ) {
+                requireUnchanged(used.name, holding);
+              }
+
+              if (applicationId && isOfCore) {
                 return asPerson(
                   answerCore(
                     { projectId: applicationId, workspaceId },
                     request,
+                    holding,
                   ),
                 );
-              }
-
-              // It would get what was there before, and not say so.
-              if (request.kind === 'query' && holding?.isChanging(used.name)) {
-                throw new PluginRefusedError({
-                  reason: `It uses what an earlier step changes in ${used.name}. Put it in a tool of its own.`,
-                });
               }
 
               return asPerson(
@@ -704,6 +751,6 @@ export class PluginServers extends Context.Service<PluginServers>()(
   { make: makePluginServers },
 ) {
   static layer = Layer.effect(PluginServers, PluginServers.make).pipe(
-    Layer.provide(Workspaces.layer),
+    Layer.provide(Layer.mergeAll(PluginItems.layer, Workspaces.layer)),
   );
 }

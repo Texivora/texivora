@@ -131,7 +131,9 @@ function servicesFor(
     IconPacks.layer,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
-    Layer.provideMerge(WorkspacePlugins.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(DraftActions.layer, WorkspacePlugins.layer),
+    ),
     Layer.provideMerge(Hostnames.layer),
     Layer.provideMerge(Pages.layer),
     Layer.provideMerge(DrawnSites.layer),
@@ -158,7 +160,6 @@ function servicesFor(
         DraftImages.layer,
         DraftRedirects.layer,
         DraftName.layer,
-        DraftActions.layer,
       ),
     ),
     Layer.provideMerge(DraftStore.layer),
