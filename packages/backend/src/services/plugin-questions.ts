@@ -1,5 +1,5 @@
 import { projectPlugins } from '@texivora/database/schema';
-import type { CapabilityRef } from '@texivora/plugin-sdk';
+import type { CapabilityRef, ExecutionHost } from '@texivora/plugin-sdk';
 import { isSamePlugin, resolveCapability } from '@texivora/plugin-sdk';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
@@ -64,6 +64,8 @@ type Question = {
   };
   actorId: string;
   executionId: string;
+  /** Without it, the plugin can't use others for its answer. */
+  usePlugin?: ExecutionHost<Record<string, never>>['usePlugin'];
 };
 
 /**
@@ -73,7 +75,7 @@ type Question = {
 export async function askPlugin(
   database: Database['Service'],
   { plugin, server, tables }: IncludedServer,
-  { answeredBy, input, scope, actorId, executionId }: Question,
+  { answeredBy, input, scope, actorId, executionId, usePlugin }: Question,
 ) {
   const { owner, name } = resolveCapability(plugin, answeredBy);
 
@@ -88,6 +90,7 @@ export async function askPlugin(
     {
       context: { executionId, actor: { id: actorId }, scope },
       authorize: async () => true,
+      ...(usePlugin && { usePlugin }),
       storage: () =>
         pluginStorage(database, { tables, scope, authorized: sql`0` }),
     },

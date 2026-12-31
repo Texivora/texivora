@@ -2,7 +2,7 @@ import type {
   ElementField,
   PageElement,
 } from '@texivora/editor-plugin/elements';
-import { findSource } from '@texivora/editor-plugin/sources';
+import { findSource, sourceProblem } from '@texivora/editor-plugin/sources';
 import {
   type ComponentProp,
   type ElementData,
@@ -48,7 +48,15 @@ export function useValueName() {
 
   return (from: SourceInput) => {
     if (isValueSource(from)) {
-      return findSource(sources, from)?.label ?? 'Missing plugin';
+      const offer = findSource(sources, from);
+
+      if (!offer) {
+        return 'Missing plugin';
+      }
+
+      return offer.nameOf && !sourceProblem(sources, from)
+        ? offer.nameOf(from.settings)
+        : offer.label;
     }
 
     if ('value' in from) {

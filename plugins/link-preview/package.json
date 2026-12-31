@@ -9,14 +9,25 @@
   },
   "scripts": {
     "build": "tsc",
+    "test": "vp test run",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@texivora/core-plugin": "workspace:*",
     "@texivora/define-plugin": "workspace:*",
     "@texivora/editor-plugin": "workspace:*",
-    "@texivora/link-card-ui-plugin": "workspace:*"
+    "@texivora/link-card-ui-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.28.0",
+    "@texivora/plugin-sdk-react": "0.14.4",
+    "@texivora/ui": "workspace:*",
+    "htmlparser2": "^12.0.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
     "typescript": "^6.0.3"
   }
 }

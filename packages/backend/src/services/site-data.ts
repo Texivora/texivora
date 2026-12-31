@@ -28,7 +28,7 @@ import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { convertedItems } from './field-conversions';
-import { giveValue, withDrawings } from './page-elements';
+import { withDrawings } from './page-elements';
 import {
   type DataPage,
   type DrawnPage,
@@ -45,6 +45,7 @@ import {
   visitedPages,
 } from './site-pages';
 import { SiteStorage } from './site-storage';
+import { type AnswerAge, answerAges, SourceAnswers } from './source-answers';
 import { Storage } from './storage';
 import { Variables } from './variables';
 
@@ -114,14 +115,22 @@ const makeSiteData = Effect.gen(function* () {
   const storage = yield* SiteStorage;
   const library = yield* Storage;
   const { logger } = yield* Execution;
+  const sourceAnswers = yield* SourceAnswers;
 
-  /** Every page as the data shows it, with what plugins give for it. */
+  /**
+   * Every page as the data shows it, with what plugins give for it. What they
+   * have to find out for that can be as old as `age` says.
+   */
   function drawPages(
+    projectId: string,
     pages: readonly DataPage[],
     siteVariables: SiteVariables,
     content: SiteContent,
+    age: AnswerAge,
   ) {
-    return sitePages.drawPages(pages, siteVariables, content, pages, giveValue);
+    return sourceAnswers.withAnswers(projectId, age, (give) =>
+      sitePages.drawPages(pages, siteVariables, content, pages, give),
+    );
   }
 
   /**
@@ -427,7 +436,13 @@ const makeSiteData = Effect.gen(function* () {
         return current;
       }
 
-      const drawn = yield* drawPages(pages, siteVariables, content);
+      const drawn = yield* drawPages(
+        projectId,
+        pages,
+        siteVariables,
+        content,
+        answerAges.any,
+      );
 
       yield* keepImages(projectId, releaseId, content.images);
       yield* writePages(

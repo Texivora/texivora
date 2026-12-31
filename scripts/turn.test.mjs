@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { takePort } from './turn.mjs';
+import { takePort, takeTurn } from './turn.mjs';
 
 const port = 47814;
 
@@ -28,4 +28,16 @@ test('a turn is free again however the process that had it ended', async () => {
   const turn = await takePort(port);
   assert.ok(turn);
   turn.close();
+});
+
+test('nobody waits for a program that takes no turns', async () => {
+  const other = await takePort(47815);
+  // A push that runs these tests has the turn already.
+  delete process.env.TEXIVORA_CHECK_TURN;
+
+  await assert.rejects(
+    takeTurn('a test', { port: 47815, pause: 1, holders: 'nowhere.json' }),
+    /Another program uses port 47815/,
+  );
+  other.close();
 });

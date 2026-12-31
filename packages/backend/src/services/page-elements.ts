@@ -4,11 +4,7 @@ import {
   elementsOf,
   findElement,
 } from '@texivora/editor-plugin/elements';
-import {
-  giveFrom,
-  sourceProblem,
-  sourcesOf,
-} from '@texivora/editor-plugin/sources';
+import { sourceProblem, sourcesOf } from '@texivora/editor-plugin/sources';
 import {
   type ElementData,
   type ElementDrawing,
@@ -36,9 +32,6 @@ export const includedElements = elementsOf(
 export const includedSources = sourcesOf(
   includedFeatures.map(({ plugin }) => plugin),
 );
-
-/** Asks them for the value of an element. */
-export const giveValue = giveFrom(includedSources);
 
 /** What is wrong with what an element takes from plugins. */
 function dataProblem(node: PluginNode) {

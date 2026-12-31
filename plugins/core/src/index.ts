@@ -497,6 +497,21 @@ export const core = defineFeaturePlugin({
       }),
       output: z.strictObject({ pdf: file() }),
     },
+    /**
+     * A page of the public internet, only for a query that the core asks, as
+     * that keeps the answer. `address` is where it led.
+     */
+    webPage: {
+      label: 'Read a page of the internet',
+      input: z.strictObject({ address: z.url().max(2000) }),
+      output: z.strictObject({ address: z.string(), html: z.string() }),
+    },
+    /** Also only for such a query. The project has the image while it answers. */
+    webImage: {
+      label: 'Use an image of the internet',
+      input: z.strictObject({ address: z.url().max(2000) }),
+      output: z.strictObject({ image: z.string().min(1) }),
+    },
     /** These are for the server of a plugin too. */
     collections: {
       label: 'See collections',

@@ -57,6 +57,7 @@ import { SiteHeads } from '../src/services/site-heads';
 import { SitePages } from '../src/services/site-pages';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
+import { SourceAnswers } from '../src/services/source-answers';
 import { Storage } from '../src/services/storage';
 import { Themes } from '../src/services/themes';
 import { Variables } from '../src/services/variables';
@@ -147,7 +148,7 @@ function servicesFor(
       ),
     ),
     Layer.provideMerge(SiteData.layer),
-    Layer.provideMerge(SitePages.layer),
+    Layer.provideMerge(Layer.mergeAll(SitePages.layer, SourceAnswers.layer)),
     Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
@@ -457,6 +458,21 @@ export function createSiteData(
     { id: actorId },
     crypto.randomUUID(),
     sites,
+    images,
+  );
+}
+
+export function createSourceAnswers(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    SourceAnswers.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
     images,
   );
 }

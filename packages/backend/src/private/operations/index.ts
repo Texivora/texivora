@@ -24,6 +24,7 @@ import { queries } from './queries';
 import { redirects } from './redirects';
 import { session } from './session';
 import { sites } from './sites';
+import { sources } from './sources';
 import { themes } from './themes';
 import { variables } from './variables';
 import { workspaces } from './workspaces';
@@ -57,6 +58,7 @@ export const operations = {
   plugins,
   queries,
   sites,
+  sources,
   themes,
   variables,
 };

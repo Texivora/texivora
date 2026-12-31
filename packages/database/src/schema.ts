@@ -684,6 +684,11 @@ export const projectAssets = sqliteTable(
     actorId: text('actor_id')
       .notNull()
       .references(() => user.id),
+    /**
+     * The hash of one that was downloaded for a plugin's answer. The library
+     * doesn't list those.
+     */
+    digest: text(),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
@@ -694,10 +699,42 @@ export const projectAssets = sqliteTable(
       table.applicationId,
       table.createdAt,
     ),
+    index('project_assets_digest_idx')
+      .on(table.applicationId, table.digest)
+      .where(sql`${table.digest} IS NOT NULL`),
     check('project_asset_size_positive', sql`${table.size} > 0`),
     check(
       'project_asset_dimensions_positive',
       sql`${table.width} > 0 AND ${table.height} > 0`,
+    ),
+  ],
+);
+
+/**
+ * What plugins found out for values on pages, such as what a link says about
+ * itself. Kept, so that sites don't wait for it and stay the same.
+ */
+export const sourceAnswers = sqliteTable(
+  'source_answers',
+  {
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    source: text().notNull(),
+    question: text().notNull(),
+    // Nothing if it was asked and nobody could say.
+    answer: text(),
+    askedAt: integer('asked_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.applicationId, table.source, table.question],
+    }),
+    index('source_answers_asked_idx').on(table.applicationId, table.askedAt),
+    check('source_answers_source', sql`json_valid(${table.source})`),
+    check(
+      'source_answers_answer',
+      sql`${table.answer} IS NULL OR json_valid(${table.answer})`,
     ),
   ],
 );

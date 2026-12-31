@@ -38,7 +38,7 @@ export function sourcesOf(plugins: readonly FeaturePlugin[]) {
 
 export function findSource<Offer extends Pick<ValueSourceOffer, 'source'>>(
   offers: readonly Offer[],
-  { source: { plugin, author, key } }: PlacedSource,
+  { source: { plugin, author, key } }: Pick<PlacedSource, 'source'>,
 ) {
   return offers.find(
     ({ source }) =>
@@ -89,11 +89,20 @@ export function sourceProblem(
   );
 }
 
+/** What someone asked a plugin, and what names it among all questions. */
+export type SourceQuestion = Pick<PlacedSource, 'source'> & {
+  question: string;
+};
+
 /**
  * Asks these plugins for values. There is no answer for one that is gone, or
- * whose settings its plugin doesn't take anymore.
+ * whose settings its plugin doesn't take anymore. `answerTo` has what only a
+ * server finds out, and nothing for what isn't known yet.
  */
-export function giveFrom(offers: readonly ValueSourceOffer[]) {
+export function giveFrom(
+  offers: readonly ValueSourceOffer[],
+  answerTo: (asked: SourceQuestion) => unknown = () => undefined,
+) {
   return (
     placed: PlacedSource,
     read: (name: string) => SourceCell | undefined,
@@ -101,7 +110,13 @@ export function giveFrom(offers: readonly ValueSourceOffer[]) {
     const offer = findSource(offers, placed);
 
     return offer && !sourceProblem(offers, placed)
-      ? { cell: offer.give({ settings: placed.settings, read }) }
+      ? {
+          cell: offer.give({
+            settings: placed.settings,
+            read,
+            ask: (question) => answerTo({ source: offer.source, question }),
+          }),
+        }
       : undefined;
   };
 }

@@ -46,6 +46,7 @@ import { PluginActions } from './plugin-actions';
 import { PublishedQueries } from './published-queries';
 import { SiteData } from './site-data';
 import { SitePages, type SiteVariables } from './site-pages';
+import { answerAges } from './source-answers';
 import { Storage } from './storage';
 import { Themes } from './themes';
 
@@ -289,7 +290,13 @@ const makeScreenshots = Effect.gen(function* () {
       item,
       search: new Map(),
     });
-    const [drawn] = yield* siteData.drawPages(pages, variables, content);
+    const [drawn] = yield* siteData.drawPages(
+      projectId,
+      pages,
+      variables,
+      content,
+      answerAges.any,
+    );
 
     if (!drawn || drawn.missing) {
       return yield* Effect.fail(new ScreenshotError({ reason: 'missing' }));

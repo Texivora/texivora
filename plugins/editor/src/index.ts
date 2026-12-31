@@ -1,6 +1,6 @@
 import { pageValues } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
-import { settingChangeSchema, view } from '@texivora/plugin-sdk';
+import { answeredBy, settingChangeSchema, view } from '@texivora/plugin-sdk';
 import { projectImages } from '@texivora/workspace-plugin';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
@@ -122,6 +122,8 @@ export const valueSourceProps = {
   ),
   /** What the page has of it, or nothing for a new one. */
   settings: z.unknown().optional(),
+  /** What it has to be, or nothing where any value will do. */
+  shows: z.enum(['text', 'number', 'switch', 'choice', 'image']).optional(),
   /** Puts it on the page. Someone can undo each time. */
   onChange: z.custom<(chosen: ChosenSource) => void>(isFunction),
   /** What people call a value. */
@@ -131,6 +133,8 @@ export const valueSourceProps = {
     z.custom<
       (options: {
         children: ReactNode;
+        /** What is chosen now, to change what another plugin has of it. */
+        value?: SourceValue | undefined;
         /** Offers only values that can be shown here. */
         isResult?: boolean;
         onPick: (value: SourceValue) => void;
@@ -147,6 +151,11 @@ export const valueSourceProps = {
 };
 export type ValueSourceProps = z.infer<z.ZodObject<typeof valueSourceProps>>;
 
+/** What someone asks that only the server of a plugin can find out. */
+export const sourceQuestion = z.strictObject({
+  question: z.string().min(1).max(2000),
+});
+
 export const valueSourcePlace = z.strictObject({
   /** What people choose it by, such as `Conditions`. */
   label: z.string().trim().min(1).max(30),
@@ -156,13 +165,18 @@ export const valueSourcePlace = z.strictObject({
   settings: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
   /**
    * Gives the value, or nothing. It runs in Studio and when a site is made, so
-   * the same settings and values have to give the same every time.
+   * the same settings, values and answers have to give the same every time.
    */
   give: z.custom<
     (given: {
       settings: unknown;
       /** Reads one of its inputs. */
       read: (name: string) => SourceCell | undefined;
+      /**
+       * What `asks` answered, or nothing as long as it isn't known. Then this
+       * runs again once it is.
+       */
+      ask: (question: string) => unknown;
     }) => SourceCell | undefined
   >(isFunction),
   /**
@@ -170,6 +184,18 @@ export const valueSourcePlace = z.strictObject({
    * looks at, so those can be of any type.
    */
   passes: z.custom<(settings: unknown) => string[]>(isFunction).optional(),
+  /**
+   * Finds out what `give` asks, on the server. Answers are kept as JSON, so
+   * sites don't wait for it, and everyone sees the same.
+   */
+  asks: answeredBy({ input: sourceQuestion, output: z.unknown() }).optional(),
+  /** What to call it with these settings, such as `Preview image`. */
+  nameOf: z.custom<(settings: unknown) => string>(isFunction).optional(),
+  /**
+   * Whether its view is small enough for a menu. Other plugins can then have
+   * people choose this value as one of theirs.
+   */
+  isSmall: z.boolean().optional(),
   /**
    * What the page has as soon as someone chooses it, from the value that showed
    * before. Without it, the page waits for what they set up.

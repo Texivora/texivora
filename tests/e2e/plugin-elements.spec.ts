@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { sitesOrigin } from '../../scripts/browser-config.mjs';
 import { connectAgent, toolAnswer } from './agent';
 import {
@@ -73,18 +78,19 @@ test('puts what a plugin draws on a page, changes it and publishes it', async ({
   await expect(callout).toContainText('Open <late>');
 });
 
-test('shows what the first true rule about the data says', async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(120000);
+/** Opens a page with a card that takes its title from a variable. */
+async function openCard(
+  page: Page,
+  request: APIRequestContext,
+  { name, title }: { name: string; title: string },
+) {
   await createAccount(
     page,
-    `rules-${crypto.randomUUID()}@example.test`,
-    'Rules owner',
+    `${name.toLowerCase()}-${crypto.randomUUID()}@example.test`,
+    `${name} owner`,
   );
-  const workspace = await createWorkspace(page, 'Rules workspace');
-  const pageUrl = await createApplication(page, workspace, 'Rules');
+  const workspace = await createWorkspace(page, `${name} workspace`);
+  const pageUrl = await createApplication(page, workspace, name);
   const projectId = /projects\/([\da-f-]{36})/.exec(page.url())![1]!;
   const token = await connectAgent(page, request);
   const call = (name: string, input: object = {}) =>
@@ -96,7 +102,7 @@ test('shows what the first true rule about the data says', async ({
   const stock = await call('create_variable', {
     draftId,
     name: 'Stock',
-    source: { type: 'value', value: 'Sold out' },
+    source: { type: 'value', value: title },
   });
   const hug = { mode: 'hug' };
   await call('edit_page', {
@@ -132,8 +138,21 @@ test('shows what the first true rule about the data says', async ({
   const card = page
     .getByLabel('Page canvas', { exact: true })
     .locator('[data-element-type="plugin"]');
-  await expect(card).toContainText('Sold out');
+  await expect(card).toContainText(title);
   await card.click();
+
+  return card;
+}
+
+test('shows what the first true rule about the data says', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  const card = await openCard(page, request, {
+    name: 'Rules',
+    title: 'Sold out',
+  });
   await page.getByRole('button', { name: 'Take Title from data' }).click();
   await page.getByRole('option', { name: 'Conditions…' }).click();
 
@@ -167,4 +186,43 @@ test('shows what the first true rule about the data says', async ({
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(compare).toHaveValue('sold');
   await expect(card).toContainText('Back in May');
+});
+
+test('takes what a link says about itself, also in a rule', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  // No link, so that nothing asks the internet.
+  const card = await openCard(page, request, {
+    name: 'Previews',
+    title: 'No link',
+  });
+  const take = page.getByRole('button', { name: 'Take Title from data' });
+  const other = page.getByRole('option', { name: 'Link preview…' });
+  const variable = page.getByRole('option', { name: 'Stock', exact: true });
+  await take.click();
+  await other.click();
+  const preview = page.getByRole('region', { name: 'Link preview for Title' });
+  await preview.getByRole('button', { name: 'Link', exact: true }).click();
+  await variable.click();
+  await expect(
+    page.getByRole('button', { name: 'Change Preview title of Title' }),
+  ).toBeVisible();
+  await expect(card).not.toContainText('No link');
+
+  // As it closes, it takes the focus back, which would close the next one.
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+
+  // A rule can give the same, set up without leaving the rule.
+  await take.click();
+  await page.getByRole('option', { name: 'Conditions…' }).click();
+  const rules = page.getByRole('region', { name: 'Conditions for Title' });
+  await rules.getByRole('button', { name: /^Value to show/ }).click();
+  await page.getByRole('combobox', { name: 'Part of the preview' }).click();
+  await page.getByRole('option', { name: 'Description', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(
+    rules.getByRole('button', { name: 'Value to show: Preview description' }),
+  ).toBeVisible();
 });

@@ -269,6 +269,14 @@ function plainCell(value: z.infer<typeof elementValue>): LinkedCell {
     : { value, type: typeof value === 'string' ? 'text' : typeof value };
 }
 
+/** A link with its address, for plugins, which don't know how data holds it. */
+function plainAddress(cell: LinkedCell | undefined) {
+  const action = cell?.type === 'link' ? linkedAction(cell.value) : undefined;
+  const address = action && outsideAddress(action);
+
+  return cell && address ? { ...cell, value: address } : cell;
+}
+
 /** Reads what gives a value, also when that depends on others. */
 function readSource(
   from: ElementData | SourceInput,
@@ -279,7 +287,7 @@ function readSource(
     return give?.(from, (name) => {
       const input = from.inputs[name];
 
-      return input && readSource(input, read, give);
+      return input && plainAddress(readSource(input, read, give));
     })?.cell;
   }
 

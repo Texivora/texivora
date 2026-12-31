@@ -17,6 +17,7 @@ type Diagnostic =
   | 'screenshot.failed'
   | 'site.auto_publish_failed'
   | 'site.data_update_failed'
+  | 'source_answer.failed'
   | 'site_domain.check_failed'
   | 'site_domain.unavailable';
 /** A setting whose name a log can give. Its value is never logged. */

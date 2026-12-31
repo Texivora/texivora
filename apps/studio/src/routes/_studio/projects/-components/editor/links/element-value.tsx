@@ -2,7 +2,6 @@ import type { ElementField } from '@texivora/editor-plugin/elements';
 import { findSource } from '@texivora/editor-plugin/sources';
 import { type ElementData, isValueSource, valueSource } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { CommandGroup, CommandItem } from '@texivora/ui/components/command';
 import {
   Popover,
   PopoverContent,
@@ -10,12 +9,13 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { cn } from '@texivora/ui/lib/utils';
-import { Blocks, Braces, X } from 'lucide-react';
+import { Braces, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useQueryDock } from '../../../-hooks/query-dock';
 import { useValueSources } from '../../../-hooks/value-sources';
 import { useInspector } from '../inspector-context';
 import { fitting, useValueName } from './element-fields';
+import { SourceGroup } from './source-group';
 import { VariableList } from './variable-list';
 
 /** What a plugin or data gives, by its name, which opens what sets it up. */
@@ -155,23 +155,13 @@ export function ElementValue({
               choose(picked);
             }}
           >
-            {sources.length > 0 && (
-              <CommandGroup heading='From plugins'>
-                {sources.map((offer) => (
-                  <CommandItem
-                    key={offer.id}
-                    value={`From plugins ${offer.label} ${offer.id}`}
-                    onSelect={() => {
-                      setIsOpen(false);
-                      chooseSource(offer);
-                    }}
-                  >
-                    <Blocks />
-                    {offer.label}…
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
+            <SourceGroup
+              offers={sources}
+              onChoose={(offer) => {
+                setIsOpen(false);
+                chooseSource(offer);
+              }}
+            />
           </VariableList>
         </PopoverContent>
       </Popover>

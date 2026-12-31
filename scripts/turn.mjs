@@ -33,15 +33,20 @@ export function takePort(port) {
   });
 }
 
-function describeHolder() {
+/** Who says that it is their turn, unless their process ended since. */
+function readHolder(file) {
   try {
-    const { what, folder, since } = JSON.parse(
-      readFileSync(holderFile, 'utf8'),
-    );
+    const { what, folder, since, pid } = JSON.parse(readFileSync(file, 'utf8'));
+
+    // Checkouts of an older version don't say which process they are.
+    if (pid) {
+      // Only looks whether it is there, and throws if it is not.
+      process.kill(pid, 0);
+    }
 
     return `${what} in ${folder}, since ${since}`;
   } catch {
-    return 'another check';
+    return undefined;
   }
 }
 
@@ -50,18 +55,30 @@ function describeHolder() {
  * need more memory than there is, and browser tests then run out of time. The
  * turn ends with this process.
  */
-export async function takeTurn(what, { port = turnPort, pause = 2000 } = {}) {
+export async function takeTurn(
+  what,
+  { port = turnPort, pause = 2000, holders = holderFile } = {},
+) {
   if (process.env[turnName]) {
     return undefined;
   }
 
   let turn = await takePort(port);
   let shown;
+  let unknown = 0;
 
   while (!turn) {
-    const holder = describeHolder();
+    const holder = readHolder(holders);
+    // Between two turns, or as one starts, nobody says that it is theirs.
+    unknown = holder ? 0 : unknown + 1;
 
-    if (holder !== shown) {
+    if (unknown > 15) {
+      throw new Error(
+        `Another program uses port ${port}, which checks take turns with. Close it and try again.`,
+      );
+    }
+
+    if (holder && holder !== shown) {
       console.log(`Waiting for ${holder}.`);
       shown = holder;
     }
@@ -76,6 +93,7 @@ export async function takeTurn(what, { port = turnPort, pause = 2000 } = {}) {
     holderFile,
     JSON.stringify({
       what,
+      pid: process.pid,
       folder: fileURLToPath(new URL('../', import.meta.url)),
       since: new Date().toLocaleTimeString(),
     }),

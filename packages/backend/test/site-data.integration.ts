@@ -22,7 +22,15 @@ import {
 import { parseQuery } from '@texivora/queries';
 import { and, eq, getTableColumns } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { renderVisit } from '../src/sites';
 import {
   createAssets,
@@ -34,6 +42,7 @@ import {
   createRole,
   createSiteData,
   createSites,
+  createSourceAnswers,
   createVariables,
 } from './helpers';
 
@@ -68,6 +77,7 @@ beforeAll(async () => {
   }
 });
 afterAll(() => runtime.dispose());
+afterEach(() => vi.unstubAllGlobals());
 
 const titleField = crypto.randomUUID();
 const photoField = crypto.randomUUID();
@@ -80,6 +90,29 @@ const png = Uint8Array.from(
   ),
   (character) => character.charCodeAt(0),
 );
+
+/** Answers for the internet from these pages, and notes what was asked. */
+function internet(pages: Record<string, () => Response>) {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (address: string) => {
+    if (address.startsWith('https://cloudflare-dns.com/')) {
+      return Response.json({ Answer: [{ type: 1, data: '93.184.215.14' }] });
+    }
+
+    asked.push(address);
+
+    return pages[address]?.() ?? new Response(null, { status: 404 });
+  });
+
+  return asked;
+}
+
+/** What a page keeps of a link preview. */
+const previewSource = {
+  plugin: 'Link preview',
+  author: 'Texivora',
+  key: 'preview',
+};
 
 /**
  * A project whose home page lists its Posts in cards filled from a variable,
@@ -672,6 +705,151 @@ describe('published pages with live data', () => {
 
     // A photo, Hello world, Nothing.
     expect(cards).toEqual([photo, usual, undefined]);
+  });
+
+  it('show what a link says about itself where an item has no picture', async () => {
+    const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
+    const photo = await site.upload('Photo');
+    const [page, gone, own] = [
+      'https://a.example.com/',
+      'https://b.example.com/',
+      'https://c.example.com/',
+    ];
+    await site.publishPost(await site.add(page));
+    await site.publishPost(await site.add(gone));
+    await site.publishPost(await site.add(own, 'live', photo));
+    const pages: Record<string, () => Response> = {
+      [page]: () =>
+        new Response('<meta property="og:image" content="/share.png">', {
+          headers: { 'content-type': 'text/html' },
+        }),
+      [`${page}share.png`]: () => new Response(png),
+    };
+    const asked = internet(pages);
+    const title = { variable: site.variable.id, column: titleField };
+    const rules = [
+      {
+        join: 'and',
+        checks: [{ input: 'photo', is: 'notEmpty' }],
+        gives: 'photo',
+      },
+    ];
+    await site.savePage(
+      2,
+      {
+        id: 'list',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: { ...emptyLayout, direction: 'vertical' },
+        list: { variable: site.variable.id },
+        ...hug,
+      },
+      {
+        id: 'card',
+        parentId: 'list',
+        type: 'plugin',
+        plugin: { name: 'Link card', author: 'Texivora' },
+        props: { look: 'image' },
+        data: {
+          title,
+          image: {
+            source: {
+              plugin: 'Conditions',
+              author: 'Texivora',
+              key: 'conditions',
+            },
+            inputs: {
+              photo: { variable: site.variable.id, column: photoField },
+              preview: {
+                source: previewSource,
+                inputs: { link: title },
+                settings: { part: 'image' },
+              },
+            },
+            settings: { rules, otherwise: 'preview' },
+          },
+        },
+        ...hug,
+      },
+    );
+    const release = await site.publish();
+
+    const shownPictures = async () => {
+      const html = await bucket.get(
+        releaseKey(site.project.id, release.id, 'index.html'),
+      );
+
+      return (await html!.text())
+        .split('<strong')
+        .slice(0, -1)
+        .map((card) => /<img[^>]* src="[^"]*\/([^/"]+)\.png"/.exec(card)?.[1]);
+    };
+
+    const [unlinked, preview, ...others] = await shownPictures();
+
+    // The first title is no link.
+    expect(unlinked).toBeUndefined();
+    expect(preview).toEqual(expect.any(String));
+    expect(others).toEqual([undefined, photo]);
+    // The rule found a picture for the last link, so nobody asked about it.
+    expect(asked).toEqual(expect.arrayContaining([page, gone]));
+    expect(asked).not.toContain(own);
+
+    const library = await createAssets(db, site.ownerId, images).listAssets(
+      site.project.id,
+    );
+    expect(library.map(({ id }) => id)).toEqual([photo]);
+
+    // The site follows its items without asking about known links again.
+    delete pages[page];
+    asked.length = 0;
+    await site.publishPost(await site.add('https://a.example.com/#later'));
+    expect(await site.follow()).toEqual({ updated: true });
+    expect((await shownPictures()).slice(1, 3)).toEqual([preview, preview]);
+    expect(asked).toEqual([]);
+  });
+
+  it('only ask about links for someone who can change the page', async () => {
+    const site = await fixture();
+    const page = 'https://a.example.com/';
+    const asked = internet({
+      [page]: () =>
+        new Response('<title>A page</title>', {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+    const [viewerId, strangerId] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(user).values(
+      [viewerId, strangerId].map((id) => ({
+        id,
+        email: `${id}@example.test`,
+        name: 'Someone else',
+      })),
+    );
+    await db.insert(applicationGrants).values({
+      applicationId: site.project.id,
+      userId: viewerId,
+      role: 'viewer',
+    });
+    const ask = (actorId: string, question = page) =>
+      createSourceAnswers(db, actorId, images).readAnswer(site.project.id, {
+        source: previewSource,
+        question,
+      });
+    const known = { answer: { title: 'A page', site: 'a.example.com' } };
+
+    expect(await ask(viewerId)).toEqual({ answer: null });
+    expect(asked).toEqual([]);
+    expect(await ask(site.ownerId)).toEqual(known);
+    expect(await ask(viewerId)).toEqual(known);
+    expect(await ask(site.ownerId, 'https://localhost/')).toEqual({
+      answer: null,
+    });
+    await expect(ask(strangerId)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    expect(asked).toEqual([page]);
   });
 
   it('refuse elements of plugins whose data only a visit knows', async () => {

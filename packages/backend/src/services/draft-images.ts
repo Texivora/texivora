@@ -304,7 +304,7 @@ const makeDraftImages = Effect.gen(function* () {
       return { guard: sql`TRUE`, statements: [] };
     }
 
-    const library = sql`(SELECT count(*) FROM ${projectAssets} WHERE application_id = ${projectId} AND deleted_at IS NULL)`;
+    const library = sql`(SELECT count(*) FROM ${projectAssets} WHERE application_id = ${projectId} AND deleted_at IS NULL AND digest IS NULL)`;
     const [state] = yield* query(() =>
       db
         .select({ total: sql<number>`${library}`.as('total') })

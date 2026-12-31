@@ -12,6 +12,7 @@ import {
   valueSource,
 } from '@texivora/kernel';
 import { PluginView } from '@texivora/plugin-sdk-react';
+import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
   EmptyDescription,
@@ -25,6 +26,8 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { Skeleton } from '@texivora/ui/components/skeleton';
+import { cn } from '@texivora/ui/lib/utils';
+import { ChevronLeft } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { usePageElements } from '../../../-hooks/page-elements';
 import { useQueryDock } from '../../../-hooks/query-dock';
@@ -41,45 +44,166 @@ import { QueryDockActions } from '../../query/dock-actions';
 import { useEditor } from '../form/editor';
 import { fitting, useValueName, withLinkedField } from './element-fields';
 import { FieldControl } from './field-control';
+import { SourceGroup } from './source-group';
 import { VariableList } from './variable-list';
 
 type Value = NonNullable<PluginNode['props']>[string];
 type ListProps = ComponentProps<typeof VariableList<true>>;
 
 /** What fits where a value shows. Rules can look at any value. */
-type FittingValues = Pick<ListProps, 'types' | 'propKinds'>;
+type FittingValues = Pick<ListProps, 'types' | 'propKinds'> &
+  Pick<ValueSourceProps, 'shows'>;
+type Offer = ReturnType<typeof useValueSources>[number];
 
-const anyValue: FittingValues = { propKinds: ['text', 'link', 'visibility'] };
+const anyValue: FittingValues = {
+  propKinds: ['text', 'link', 'visibility'],
+  shows: undefined,
+};
 
-/** Chooses a field or a prop from a button that a plugin draws. */
+function plainPicker({
+  children,
+  onPick,
+}: Parameters<ValueSourceProps['valuePicker']>[0]) {
+  return (
+    <ValuePicker
+      fitting={anyValue}
+      offers={[]}
+      value={undefined}
+      onPick={onPick}
+    >
+      {children}
+    </ValuePicker>
+  );
+}
+
+/** Sets up what a plugin gives for the value of another one. */
+function SmallSource({
+  offer,
+  value,
+  shows,
+  onBack,
+  onPick,
+}: Pick<ValueSourceProps, 'shows'> & {
+  offer: Offer;
+  value: ValueSource | undefined;
+  onBack: () => void;
+  onPick: (value: ValueSource) => void;
+}) {
+  const valueName = useValueName();
+  // What it wrote itself comes back, so it keeps what it had at first.
+  const [first] = useState(value);
+
+  return (
+    <div className='space-y-3 p-3'>
+      <div className='flex items-center gap-1'>
+        <Button
+          type='button'
+          size='icon-xs'
+          variant='ghost'
+          aria-label='Other values'
+          onClick={onBack}
+        >
+          <ChevronLeft />
+        </Button>
+        <p className='font-medium'>{offer.label}</p>
+      </div>
+      <PluginView
+        plugin={offer.plugin}
+        view={offer.view}
+        props={
+          {
+            inputs: value?.inputs ?? first?.inputs ?? {},
+            settings: value?.settings ?? first?.settings,
+            shows,
+            valueName: (from) => valueName(from as SourceInput),
+            valuePicker: plainPicker,
+            ownValue: () => null,
+            onChange: (chosen) => {
+              const next = valueSource.safeParse({
+                source: offer.source,
+                ...chosen,
+              });
+
+              if (next.success) {
+                onPick(next.data);
+              }
+            },
+          } satisfies ValueSourceProps
+        }
+        loading={<Skeleton className='h-8 w-full' />}
+        failed={
+          <p role='alert' className='text-muted-foreground'>
+            This can’t be shown right now.
+          </p>
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Chooses a field, a prop or what another plugin gives, from a button that a
+ * plugin draws.
+ */
 function ValuePicker({
-  fitting,
+  fitting: { shows, ...fitting },
+  offers,
+  value,
   children,
   onPick,
 }: {
   fitting: FittingValues;
+  /** The plugins to choose from too. */
+  offers: readonly Offer[];
+  value: SourceValue | undefined;
   children: ReactNode;
   onPick: (value: SourceValue) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [chosen, setChosen] = useState<string>();
+  const offer = offers.find(({ id }) => id === chosen);
+  const current = valueSource.safeParse(value).data;
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover
+      open={isOpen}
+      onOpenChange={(next) => {
+        setIsOpen(next);
+        setChosen(current && findSource(offers, current)?.id);
+      }}
+    >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align='start' className='w-56 gap-0 p-0 text-xs'>
+      <PopoverContent
+        align='start'
+        className={cn('gap-0 p-0 text-xs', offer ? 'w-96' : 'w-56')}
+      >
         <PopoverTitle className='sr-only'>Choose a value</PopoverTitle>
-        <VariableList
-          props
-          {...fitting}
-          onClose={() => setIsOpen(false)}
-          onPick={(picked) => {
-            setIsOpen(false);
-
-            if (picked) {
-              onPick(picked);
+        {offer ? (
+          <SmallSource
+            offer={offer}
+            value={
+              current && findSource([offer], current) ? current : undefined
             }
-          }}
-        />
+            shows={shows}
+            onBack={() => setChosen(undefined)}
+            onPick={onPick}
+          />
+        ) : (
+          <VariableList
+            props
+            {...fitting}
+            onClose={() => setIsOpen(false)}
+            onPick={(picked) => {
+              setIsOpen(false);
+
+              if (picked) {
+                onPick(picked);
+              }
+            }}
+          >
+            <SourceGroup offers={offers} onChoose={({ id }) => setChosen(id)} />
+          </VariableList>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -104,15 +228,19 @@ function SourceSettings({
 }: {
   node: PluginNode;
   field: ElementField;
-  offer: ReturnType<typeof useValueSources>[number];
+  offer: Offer;
   onChange: (value: ValueSource) => void;
 }) {
+  const sources = useValueSources();
   const valueName = useValueName();
   const link = node.data?.[field.name];
   const isOwn =
     link && isValueSource(link) && findSource([offer], link) !== undefined;
   const value = isOwn ? link : undefined;
   const { types, props: propKinds } = fitting[field.type];
+  const others = sources.filter(
+    ({ id, isSmall }) => isSmall && id !== offer.id,
+  );
   const shown = JSON.stringify(value ?? null);
   const [view, setView] = useState({ shown, version: 0 });
   const [isTooLong, setIsTooLong] = useState(false);
@@ -133,11 +261,21 @@ function SourceSettings({
           {
             inputs: value?.inputs ?? {},
             settings: value?.settings,
+            shows: field.type,
             // Whatever a plugin was given comes back as it was.
             valueName: (from) => valueName(from as SourceInput),
-            valuePicker: ({ children, isResult = false, onPick }) => (
+            valuePicker: ({
+              children,
+              value: from,
+              isResult = false,
+              onPick,
+            }) => (
               <ValuePicker
-                fitting={isResult ? { types, propKinds } : anyValue}
+                fitting={
+                  isResult ? { types, propKinds, shows: field.type } : anyValue
+                }
+                offers={others}
+                value={from}
                 onPick={onPick}
               >
                 {children}

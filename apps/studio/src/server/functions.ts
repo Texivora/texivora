@@ -43,6 +43,7 @@ import {
   getQueryInput,
   getRedirectInput,
   getSiteInput,
+  getSourceInput,
   getThemeInput,
   getVariablesInput,
   getWorkspaceInput,
@@ -372,6 +373,9 @@ export const addSampleItems = createServerFn({ method: 'POST' })
 export const copyLiveItems = createServerFn({ method: 'POST' })
   .validator(getItemInput('copy'))
   .handler(({ data }) => getOperations().items.copy(data));
+export const askValueSource = createServerFn({ method: 'POST' })
+  .validator(getSourceInput('ask'))
+  .handler(({ data }) => getOperations().sources.ask(data));
 export const previewQuery = createServerFn({ method: 'POST' })
   .validator(getQueryInput('preview'))
   .handler(({ data }) => getOperations().queries.preview(data));

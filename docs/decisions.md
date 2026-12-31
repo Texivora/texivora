@@ -8,7 +8,14 @@ A push ran everything that CI runs, because CI cost money. The repository is pub
 - **Stacked pull requests are checked in CI again,** because nothing else runs their slow checks now. Each is compared with the one below it, so `main` doesn't take that for its own checks.
 - **Heavy checks on one computer still take turns.** There are far fewer of them.
 
-## 2026-12-31: Heavy checks take turns
+## 2026-12-31 — Links can show what they say about themselves
+
+- **Link preview gives values, and is not a kind of card.** Its title, description, site name, image and icon can go wherever a value can, also in a rule of Conditions: the picture of an item, and otherwise the one of its link.
+- **A plugin asks, and its server answers.** What a value shows is still worked out without waiting, in Studio and when a site is made. If something isn't known, it is asked and the page is drawn again. The editor and the backend don't know what is asked.
+- **Answers are kept,** so a site doesn't change or lose a picture because another site did. Publishing asks again after an hour, and keeps the last answer if there is no new one.
+- **Images are copied into the project,** so visitors never load anything from the other site. The library doesn't list them, as nobody chose them.
+
+## 2026-12-31 — Heavy checks take turns
 
 Several agents can work on the project at once, each in a checkout of its own. Two sets of checks together need more memory than most computers have, and browser tests then fail only because they run out of time.
 

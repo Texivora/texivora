@@ -26,7 +26,7 @@ import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import { useCollections } from '../../../-hooks/collections';
-import { useGiveValue } from '../../../-hooks/value-sources';
+import { useGiven } from '../../../-hooks/value-sources';
 import { useVariables } from '../../../-hooks/variables';
 import {
   queryPreviewOptions,
@@ -441,11 +441,10 @@ function readRows(data: CanvasData, rows: CanvasRows): ReadLink {
 export function useShownNode(node: PageNode): PageNode {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
-  const give = useGiveValue();
 
-  return data.placeholders
-    ? node
-    : linkedNode(node, readRows(data, rows), give);
+  return useGiven((give) =>
+    data.placeholders ? node : linkedNode(node, readRows(data, rows), give),
+  );
 }
 
 /**

@@ -80,6 +80,7 @@ const makeAssets = Effect.gen(function* () {
           and(
             eq(projectAssets.applicationId, projectId),
             isNull(projectAssets.deletedAt),
+            isNull(projectAssets.digest),
           ),
         ),
     );
@@ -154,6 +155,7 @@ const makeAssets = Effect.gen(function* () {
             and(
               eq(projectAssets.applicationId, projectId),
               isNull(projectAssets.deletedAt),
+              isNull(projectAssets.digest),
             ),
           )
           .orderBy(desc(projectAssets.createdAt), desc(projectAssets.id)),
@@ -246,7 +248,7 @@ const makeAssets = Effect.gen(function* () {
     yield* storage.put(key, upload.bytes, upload.contentType);
     yield* database
       .commit(
-        sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
+        sql`${isInProject(actor.id, projectId)} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL AND digest IS NULL) < ${maximumAssets}`,
         [
           db.insert(projectAssets).values(record),
           db.insert(auditEvents).values({

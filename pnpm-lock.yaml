@@ -1167,6 +1167,9 @@ importers:
 
   plugins/link-preview:
     dependencies:
+      '@texivora/core-plugin':
+        specifier: workspace:*
+        version: link:../core
       '@texivora/define-plugin':
         specifier: workspace:*
         version: link:../define-plugin
@@ -1176,7 +1179,28 @@ importers:
       '@texivora/link-card-ui-plugin':
         specifier: workspace:*
         version: link:../ui/link-card
+      '@texivora/plugin-sdk':
+        specifier: 0.28.0
+        version: 0.28.0
+      '@texivora/plugin-sdk-react':
+        specifier: 0.14.4
+        version: 0.14.4(react@19.3.1)
+      '@texivora/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      htmlparser2:
+        specifier: ^12.0.0
+        version: 12.0.0
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
