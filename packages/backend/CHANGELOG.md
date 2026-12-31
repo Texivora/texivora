@@ -1,5 +1,11 @@
 # @texivora/backend
 
+## 0.107.1
+
+### Patch Changes
+
+- @texivora/mcp-server-plugin@0.2.4
+
 ## 0.107.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.150.0",
+    "changes": [
+      "People who only change content can now see pages, collections and files in the sidebar."
+    ]
+  },
+  {
     "version": "0.149.0",
     "changes": [
       "Clients can now change the words and images of pages in a form, without the design."
