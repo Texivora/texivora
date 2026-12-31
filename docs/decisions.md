@@ -3,7 +3,7 @@
 ## 2026-12-31 — LaTeX runs in a Worker of its own
 
 - **It is apart from Studio.** Studio's deploys need no Docker, and what runs LaTeX has no access to anything of Studio.
-- **Each workspace has a container of its own,** because nobody checks a document before LaTeX runs it.
+- **Each document has a container of its own,** because nobody checks a document before LaTeX runs it. Starting one takes a moment each time, and is the only boundary that Cloudflare gives.
 - **Cloudflare runs the command in the container.** The image has a script and no server.
 - **It is deployed only when it changes,** as its image takes minutes to make.
 

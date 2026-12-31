@@ -9,16 +9,11 @@ interface Env {
 
 /** What Studio asks through its service binding. */
 export default class Latex extends WorkerEntrypoint<Env> {
-  /**
-   * Makes a PDF of a document. Whoever asks has checked that the person can use
-   * the workspace, which decides the container.
-   */
-  async makePdf(document: {
-    workspaceId: string;
-    source: string;
-    engine: Engine;
-  }): Promise<Result> {
-    return this.env.CONTAINER.getByName(document.workspaceId).makePdf(
+  /** Makes a PDF of a document, in a container that is only for that one. */
+  async makePdf(document: { source: string; engine: Engine }): Promise<Result> {
+    const { CONTAINER } = this.env;
+
+    return CONTAINER.get(CONTAINER.newUniqueId()).makePdf(
       document.source,
       document.engine,
     );

@@ -19,10 +19,7 @@ RUN apt-get update \
     texlive-pictures \
     texlive-science \
     texlive-xetex \
-  && rm -rf /var/lib/apt/lists/* \
-  && for number in 1 2 3 4; do \
-    useradd --no-create-home --home-dir /nonexistent "latex$number"; \
-  done
+  && rm -rf /var/lib/apt/lists/*
 
 COPY fonts.conf /etc/fonts/conf.d/09-texlive.conf
 COPY --chmod=755 make-pdf /usr/local/bin/
@@ -39,8 +36,8 @@ RUN export HOME=/opt/latex-home TEXMFCACHE=/opt/latex-home/.texlive2025/texmf-va
   && rm /tmp/warm.* \
   && fc-cache --system-only
 
-# The Worker names another one for each document that is made at the same time.
 USER nobody
 
-# It only waits. The Worker runs make-pdf in it for each document.
-CMD ["sleep", "infinity"]
+# It only waits while the Worker runs make-pdf in it for one document. The Worker
+# stops it after that, and it ends on its own if the Worker can't.
+CMD ["sleep", "180"]

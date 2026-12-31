@@ -100,8 +100,8 @@ A failed one is logged as `screenshot.failed`, with the browser's status when it
 
 The `texivora-latex` Worker in `apps/latex` makes a PDF from LaTeX with TeX Live, in a [Cloudflare container](https://developers.cloudflare.com/containers/). It has no address: only a Worker with a service binding reaches it.
 
-- **One container for each workspace.** It starts with the first document and stops two minutes after the last one. Documents of two workspaces are never in the same one.
-- **Nothing in a document is trusted.** The container has no internet, no bindings and no secrets. LaTeX runs as a user without rights, can't start programs, and has 90 seconds. Each document has a folder of its own, which is removed after it. Documents that are made at the same time run as different users (`latex1` to `latex4`), so that none can read another.
+- **One container for each document.** It starts with the document and is destroyed after it, so there is never anything of another document to find. A user in the container would not keep two apart: with the scheduling policy `durable_object`, all that Cloudflare runs in it [has the rights of root](https://developers.cloudflare.com/containers/api/durable-object-container/#exec), and the policy `default` is deprecated.
+- **Nothing in a document is trusted.** The container has no internet, no bindings and no secrets. LaTeX can't start programs, and has 90 seconds. The container ends on its own after three minutes, also if the Worker is gone.
 - **Cost:** it needs the Workers Paid plan. An instance is a `standard-1`, with half a CPU, 4 GiB of memory and 8 GB of disk, and is only paid for while it runs.
 - **Deploying needs Docker,** which makes the image. GitHub's machines have it. The API token has to be allowed to edit containers besides what the other Workers need.
 - **Trying it on your own machine:** start Docker and run `pnpm --filter @texivora/latex dev` on macOS or Linux. Wrangler runs no containers on Windows, only in WSL with a kernel that has the `xt_socket` and `xt_TPROXY` modules. `pnpm dev` leaves it out.
