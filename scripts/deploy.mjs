@@ -11,11 +11,11 @@ const {
 });
 const isKnown =
   (app === 'studio' && ['production', 'alpha'].includes(environment)) ||
-  (['sites', 'website'].includes(app) && environment === 'production');
+  (['latex', 'sites', 'website'].includes(app) && environment === 'production');
 
 if (!isKnown) {
   throw new Error(
-    'Usage: deploy.mjs <studio|sites|website> [production|alpha] [--dry-run]',
+    'Usage: deploy.mjs <studio|latex|sites|website> [production|alpha] [--dry-run]',
   );
 }
 
@@ -45,11 +45,13 @@ if (app === 'studio') {
   // The Worker reads the release tables, so it never runs ahead of them,
   // even if Studio's deploy failed before it applied the migrations.
   applyMigrations();
-} else {
+} else if (app === 'website') {
   execSync('pnpm build', options);
 }
 
-// Studio and the website build their environment in; the sites Worker names it.
+// The LaTeX Worker has no build of its own: Wrangler makes its image, which
+// needs Docker. Studio and the website build their environment in; the sites
+// Worker names it.
 execSync(
   [
     'pnpm exec wrangler deploy',

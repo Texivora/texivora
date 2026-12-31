@@ -28,9 +28,10 @@ import { projectFolders } from './tag-releases.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
 const apps = ['studio', 'website'];
-// Deployed in this order: Studio applies migrations first, and the website
-// links to Studio. The sites Worker has no browser tests of its own.
-const deployable = ['studio', 'sites', 'website'];
+// Deployed in this order: Studio has a binding to the LaTeX Worker and applies
+// migrations, and the website links to Studio. The LaTeX and sites Workers have
+// no browser tests of their own.
+const deployable = ['latex', 'studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
 
 export function readWorkspace() {
@@ -115,10 +116,14 @@ export function resolveAffected(files, workspace) {
     } else if (/^(scripts|\.github)\//.test(file)) {
       everything.forEach((name) => checked.add(name));
     } else {
-      // Root files such as the lockfile can change any build.
+      // Root files such as the lockfile can change any build. The LaTeX Worker
+      // uses no packages, and its image takes minutes to make.
       everything.forEach((name) => {
         checked.add(name);
-        shipped.add(name);
+
+        if (file === 'unknown' || name !== '@texivora/latex') {
+          shipped.add(name);
+        }
       });
     }
   }

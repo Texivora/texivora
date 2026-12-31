@@ -60,7 +60,7 @@ Main validation compares with the mutable `validated/main` tag, recorded by the 
 
 Browser tests create accounts through the auth API and open forms directly, using `tests/e2e/helpers.ts`. `workspaces.spec.ts` tests the signup form and the menus that lead to those forms.
 
-A push to main deploys affected apps after CI and the release job pass, from one machine with `scripts/deploy-apps.mjs`: Studio first (D1 migrations before its code), then the sites Worker and Website together. Each deploy is smoke tested and recorded with a `deployed/<app>` tag. The next push compares each app with its tag, so a failed deploy, or one that a failed release job held back, is retried. Migrations run before the new code, so each must also work with the old code.
+A push to main deploys affected apps after CI and the release job pass, from one machine with `scripts/deploy-apps.mjs`: the LaTeX Worker first (Studio will have a binding to it), then Studio (D1 migrations before its code), then the sites Worker and Website together. Each deploy is smoke tested and recorded with a `deployed/<app>` tag. The next push compares each app with its tag, so a failed deploy, or one that a failed release job held back, is retried. Migrations run before the new code, so each must also work with the old code.
 
 Deploys need the `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable in GitHub. Configured CI is not a claim that a remote run has passed.
 
@@ -127,6 +127,8 @@ pnpm --filter @texivora/studio deploy:production
 pnpm --filter @texivora/sites deploy:production
 pnpm --filter @texivora/website deploy:production
 ```
+
+CI deploys the LaTeX Worker (`apps/latex`) only when something in its folder changed, because making its image takes minutes. It has no address, so it has no smoke test. See [LaTeX](operations.md#latex).
 
 CI deploys the sites Worker (`apps/sites`) after Studio, applying pending migrations first. Setting it up the first time is described in [published sites](operations.md#published-sites).
 

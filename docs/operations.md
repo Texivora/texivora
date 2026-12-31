@@ -96,6 +96,16 @@ One call opens one browser for all the sizes it asks for, and closes it when it 
 
 A failed one is logged as `screenshot.failed`, with the browser's status when it answered. Status 429 is one of the limits above, and the agent is told which. Without a status, the browser opened but did not finish in time, or the page failed in it.
 
+## LaTeX
+
+The `texivora-latex` Worker in `apps/latex` makes a PDF from LaTeX with TeX Live, in a [Cloudflare container](https://developers.cloudflare.com/containers/). It has no address: only a Worker with a service binding reaches it.
+
+- **One container for each document.** It starts with the document and is destroyed after it, so there is never anything of another document to find. A user in the container would not keep two apart: with the scheduling policy `durable_object`, all that Cloudflare runs in it [has the rights of root](https://developers.cloudflare.com/containers/api/durable-object-container/#exec), and the policy `default` is deprecated.
+- **Nothing in a document is trusted.** The container has no internet, no bindings and no secrets. LaTeX can't start programs, and has 90 seconds. The container ends on its own after three minutes, also if the Worker is gone.
+- **Cost:** it needs the Workers Paid plan. An instance is a `standard-1`, with half a CPU, 4 GiB of memory and 8 GB of disk, and is only paid for while it runs.
+- **Deploying needs Docker,** which makes the image. GitHub's machines have it. The API token has to be allowed to edit containers besides what the other Workers need.
+- **Trying it on your own machine:** start Docker and run `pnpm --filter @texivora/latex dev` on macOS or Linux. Wrangler runs no containers on Windows, only in WSL with a kernel that has the `xt_socket` and `xt_TPROXY` modules. `pnpm dev` leaves it out.
+
 ## Changesets and versioning
 
 Draft → validate → preview diff → approve → apply → publish/activate → history. Version application manifests, plugin installations, settings, permissions/config where appropriate; optimistic concurrency against base revision, reject stale changes. Restore creates a new audited revision. Separate configuration changesets from operational actions (payments, messages, refunds) and data migrations; compensation or forward fix may be required. Package release Changesets is separate tooling. Upgrade plans include dependency graph, grants, migrations, extension compatibility and rollback limitations. MVP: config revision history, diff, approval for sensitive changes, audit and correlation; advanced branching and staged rollout later.

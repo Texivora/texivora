@@ -40,14 +40,16 @@ async function deployApp(app, runCommand) {
 }
 
 /**
- * Studio goes first, so its migrations are there before the sites Worker reads
- * them and the website never links to a page that does not exist yet. One that
- * fails doesn't stop the others, and is tried again by the next run.
+ * The LaTeX Worker goes first, because Studio can't be deployed with a binding
+ * to a Worker that isn't there. Then Studio, so its migrations are there before
+ * the sites Worker reads them and the website never links to a page that does
+ * not exist yet. One that fails doesn't stop the others, and is tried again by
+ * the next run.
  */
 export async function deployApps(apps, runCommand = run) {
   const results = [];
 
-  for (const together of [['studio'], ['sites', 'website']]) {
+  for (const together of [['latex'], ['studio'], ['sites', 'website']]) {
     results.push(
       ...(await Promise.all(
         together

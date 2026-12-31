@@ -1,4 +1,6 @@
 const checks = {
+  // It has no address. Only Studio reaches it, through a binding.
+  latex: [],
   studio: [
     ['https://studio.texivora.com/login', 200],
     // Reads the database, so it also proves the binding works.
@@ -22,7 +24,7 @@ const checks = {
 const app = checks[process.argv[2]];
 
 if (!app) {
-  throw new Error('Usage: smoke.mjs <studio|sites|website>');
+  throw new Error('Usage: smoke.mjs <studio|latex|sites|website>');
 }
 
 /** The response's status, and whether it says `text` when that is given. */
