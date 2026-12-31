@@ -203,6 +203,14 @@ export function releaseKey(projectId: string, releaseId: string, path: string) {
 }
 
 /**
+ * Where a file that a plugin keeps lives, by the name of its folder. Studio
+ * writes them, and the sites Worker reads those that `site_files` lists.
+ */
+export function pluginFileKey(projectId: string, plugin: string, file: string) {
+  return `projects/${projectId}/plugins/${plugin}/${file}`;
+}
+
+/**
  * Where what a release was made from lives, for releases that show live
  * data and are rendered again when it changes. The sites Worker serves only
  * `releaseKey` addresses, so visitors can never read it.

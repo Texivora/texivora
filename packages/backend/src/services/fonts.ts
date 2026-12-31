@@ -4,6 +4,7 @@ import {
   type FontFiles,
   fontFiles,
   type PackLicense,
+  pluginFileKey,
   usedFonts,
 } from '@texivora/kernel';
 import { contributionsTo } from '@texivora/plugin-sdk';
@@ -16,7 +17,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { askPlugin, installedIn, isAction } from './plugin-questions';
-import { pluginFileKey, Storage } from './storage';
+import { Storage } from './storage';
 
 /** The files of each font that a site was drawn with. */
 const fontAnswer = z.record(z.string(), z.array(z.string()));

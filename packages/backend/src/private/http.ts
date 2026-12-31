@@ -12,6 +12,7 @@ import {
   imageContentType,
   readAsset,
   readImage,
+  readUploaded,
 } from '../media/image-validation';
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
@@ -19,6 +20,10 @@ import { Assets } from '../services/assets';
 import { DraftImages } from '../services/draft-images';
 import { Execution } from '../services/execution';
 import { Fonts } from '../services/fonts';
+import {
+  maximumPluginFileBytes,
+  PluginServers,
+} from '../services/plugin-servers';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
@@ -356,6 +361,82 @@ export const handleFontRead = Effect.fnUntraced(function* (
       'content-type': 'font/woff2',
       // Its name says what is in it, so it never changes.
       'cache-control': 'private, max-age=86400',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+});
+
+const pluginFolder = /^[a-z\d-]{1,60}$/;
+const pluginFile = /^[a-f\d]{64}$/;
+
+/**
+ * Keeps a file that someone gives to an action of a plugin: the request body is
+ * the file and `?for=` the action. That gets the ID in the answer.
+ */
+export const handlePluginFileUpload = Effect.fnUntraced(function* (
+  request: Request,
+  projectId: string,
+  plugin: string,
+) {
+  if (!uuid.test(projectId) || !pluginFolder.test(plugin)) {
+    return notFound();
+  }
+
+  const rejected = yield* rejectForeignOrigin(request);
+
+  if (rejected) {
+    return rejected;
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const action = new URL(request.url).searchParams.get('for') ?? '';
+  const bytes = yield* readUploaded(request, maximumPluginFileBytes);
+  const file = yield* PluginServers.use((plugins) =>
+    plugins.uploadFile(projectId, plugin, { action, bytes }),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  return Response.json(file, {
+    status: 201,
+    headers: { 'cache-control': 'private, no-store' },
+  });
+});
+
+/** What is in a file of a plugin, for people who can see that there. */
+export const handlePluginFileRead = Effect.fnUntraced(function* ({
+  projectId,
+  plugin,
+  file,
+}: {
+  projectId: string;
+  plugin: string;
+  file: string;
+}) {
+  if (
+    !uuid.test(projectId) ||
+    !pluginFolder.test(plugin) ||
+    !pluginFile.test(file)
+  ) {
+    return notFound();
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const object = yield* PluginServers.use((plugins) =>
+    plugins.readFile(projectId, plugin, file),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  if (!object) {
+    return notFound();
+  }
+
+  return new Response(object.body as BodyInit, {
+    headers: {
+      // Anybody could have made it, so nothing in it runs on this address.
+      'content-type': 'application/octet-stream',
+      'content-disposition': 'attachment',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     },
   });

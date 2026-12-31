@@ -20,12 +20,18 @@ const runtime = new Miniflare(
     script: 'export default { fetch() { return new Response("test"); } }',
     compatibilityDate: '2026-11-30',
     d1Databases: ['DB'],
-    r2Buckets: ['SITES'],
+    r2Buckets: ['SITES', 'FILES'],
   }),
 );
 const db = (await runtime.getD1Database('DB')) as unknown as D1Database;
 const bucket = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
-const env: SitesEnv = { DB: db, SITES: bucket, SITES_DOMAIN: 'texivora.app' };
+const filesBucket = (await runtime.getR2Bucket('FILES')) as unknown as R2Bucket;
+const env: SitesEnv = {
+  DB: db,
+  SITES: bucket,
+  FILES: filesBucket,
+  SITES_DOMAIN: 'texivora.app',
+};
 
 beforeAll(async () => {
   const directory = new URL(
@@ -274,6 +280,43 @@ it('redirects an address without a page, for its own site only', async () => {
   expect(
     (await get(`https://${other.slug}.texivora.app/blog/hello`)).status,
   ).toBe(404);
+});
+
+it('serves what an owner put on a site, and nothing that is private', async () => {
+  const { slug, projectId } = await publishedSite(siteFiles);
+  const other = await publishedSite(siteFiles);
+  const content = 'a'.repeat(64);
+  const add = db.prepare(
+    `INSERT INTO project_files (id, application_id, name, content_type, content, size, is_public, changed_at)
+     VALUES (?, ?, ?, ?, ?, 3, ?, 0)`,
+  );
+  await db.batch([
+    add.bind('pdf', projectId, 'My resume.pdf', 'application/pdf', content, 1),
+    add.bind('page', projectId, 'page.html', 'text/html', content, 1),
+    add.bind('secret', projectId, 'secret.txt', 'text/plain', content, 0),
+  ]);
+  await filesBucket.put(
+    `projects/${projectId}/plugins/files/${content}`,
+    'PDF',
+  );
+  const address = `https://${slug}.texivora.app/files`;
+  const pdf = await get(`${address}/My%20resume.pdf`);
+  const page = await get(`${address}/page.html`);
+
+  expect(await pdf.text()).toBe('PDF');
+  expect(pdf.headers.get('Content-Disposition')).toBe('inline');
+  // A browser would run what is in it.
+  expect(page.headers.get('Content-Disposition')).toBe('attachment');
+  expect((await get(`${address}/secret.txt`)).status).toBe(404);
+  expect(
+    (await get(`https://${other.slug}.texivora.app/files/My%20resume.pdf`))
+      .status,
+  ).toBe(404);
+
+  await db
+    .prepare("UPDATE project_files SET is_public = 0 WHERE id = 'pdf'")
+    .run();
+  expect((await get(`${address}/My%20resume.pdf`)).status).toBe(404);
 });
 
 it("shows the release's Error page when a file cannot be read", async () => {

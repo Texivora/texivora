@@ -3,7 +3,12 @@ import {
   projectPlugins,
   workspaceInstallations,
 } from '@texivora/database/schema';
-import { AccessDeniedError, PluginRefusedError } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  PayloadTooLargeError,
+  PluginRefusedError,
+  pluginFileKey,
+} from '@texivora/kernel';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
@@ -16,11 +21,15 @@ import { Execution } from './execution';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { isInProject, ownsWorkspace } from './ownership';
 import { pluginStorage } from './plugin-storage';
-import { pluginFileKey, Storage } from './storage';
+import { Storage } from './storage';
 import { Workspaces } from './workspaces';
 
 /** The most that one file of a plugin can have. */
-const maximumFileBytes = 2 * 1024 * 1024;
+export const maximumPluginFileBytes = 25 * 1024 * 1024;
+/** How many files a plugin can keep in one project, with older versions. */
+const maximumPluginFiles = 1000;
+/** Someone gives a file for an action before that runs, so its type is open. */
+const uploadedType = 'application/octet-stream';
 
 const refusal = z.object({ code: z.string(), reason: z.string().optional() });
 
@@ -102,8 +111,8 @@ const makePluginServers = Effect.gen(function* () {
             return answer?.allowed === 1;
           },
           saveFile: async ({ id, bytes, contentType }) => {
-            if (!applicationId || bytes.byteLength > maximumFileBytes) {
-              throw new Error('Only small files of a project can be kept.');
+            if (!applicationId || bytes.byteLength > maximumPluginFileBytes) {
+              throw new Error('Only smaller files of a project can be kept.');
             }
 
             await Effect.runPromise(
@@ -113,6 +122,21 @@ const makePluginServers = Effect.gen(function* () {
                 contentType,
               ),
             );
+          },
+          openFile: async (id) => {
+            const object =
+              applicationId &&
+              (await Effect.runPromise(
+                files.get(pluginFileKey(applicationId, plugin.name, id)),
+              ));
+
+            return object
+              ? {
+                  contentType: object.httpMetadata?.contentType ?? uploadedType,
+                  size: object.size,
+                  bytes: async () => new Uint8Array(await object.arrayBuffer()),
+                }
+              : undefined;
           },
           storage: (_tables, { name }) =>
             pluginStorage(database, {
@@ -140,13 +164,11 @@ const makePluginServers = Effect.gen(function* () {
     });
   });
 
-  /** Runs one query or action of a plugin that the project has. */
-  const run = Effect.fnUntraced(function* (
+  /** The plugin with this ID, if the project has it, for someone in there. */
+  const requirePlugin = Effect.fnUntraced(function* (
     projectId: string,
     pluginId: string,
-    request: unknown,
   ) {
-    const actor = yield* Actor;
     const { workspaceId } = yield* applications.requireApplication(
       projectId,
       'workspace.viewProject',
@@ -162,6 +184,7 @@ const makePluginServers = Effect.gen(function* () {
               and(
                 eq(projectPlugins.applicationId, projectId),
                 eq(projectPlugins.pluginId, pluginId),
+                sql`NOT EXISTS (SELECT 1 FROM plugin_installations WHERE id = ${projectPlugins.id} AND enabled = 0)`,
               ),
             )
             .orderBy(projectPlugins.id)
@@ -172,7 +195,20 @@ const makePluginServers = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const { id: installationId } = installation;
+    return { workspaceId, plugin, installationId: installation.id };
+  });
+
+  /** Runs one query or action of a plugin that the project has. */
+  const run = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    request: unknown,
+  ) {
+    const actor = yield* Actor;
+    const { workspaceId, plugin, installationId } = yield* requirePlugin(
+      projectId,
+      pluginId,
+    );
     // It must still be there, and not turned off for the project.
     const isThere = plugin.isBuiltIn
       ? sql`1`
@@ -187,6 +223,79 @@ const makePluginServers = Effect.gen(function* () {
       // whoever reads it would hear of what they can't see.
       authorized: sql`${decides(plugin) ? ownsWorkspace(actor.id, workspaceId) : isInProject(actor.id, projectId)} AND ${isThere}`,
     });
+  });
+
+  /** Whether someone can use this one of a plugin, which has to have it. */
+  const requireCapability = Effect.fnUntraced(function* (
+    projectId: string,
+    { name, plugin }: IncludedServer,
+    [kind, capability]: ['queries' | 'actions', string | undefined],
+  ) {
+    const { [capability ?? '']: found } = plugin[kind] ?? {};
+
+    if (
+      !found ||
+      found.browser ||
+      !(yield* checkpoint.allows(projectId, `${name}.${capability}`))
+    ) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+  });
+
+  /**
+   * Keeps a file that someone gives to an action, who has to be able to use
+   * that. The action gets the ID, and decides what to do with the file.
+   */
+  const uploadFile = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    { action, bytes }: { action: string; bytes: Uint8Array<ArrayBuffer> },
+  ) {
+    const { plugin } = yield* requirePlugin(projectId, pluginId);
+    yield* requireCapability(projectId, plugin, ['actions', action]);
+
+    if (bytes.byteLength > maximumPluginFileBytes) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
+    const digest = yield* Effect.promise(() =>
+      crypto.subtle.digest('SHA-256', bytes),
+    );
+    const id = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
+    const key = pluginFileKey(projectId, plugin.name, id);
+
+    // One that is there already is the same file.
+    if (!(yield* files.exists(key))) {
+      const kept = yield* files.count(
+        pluginFileKey(projectId, plugin.name, ''),
+      );
+
+      if (kept >= maximumPluginFiles) {
+        return yield* Effect.fail(
+          new PluginRefusedError({
+            reason: 'This project has no room for more files.',
+          }),
+        );
+      }
+
+      yield* files.put(key, bytes, uploadedType);
+    }
+
+    return { id };
+  });
+
+  /** What is in a file of a plugin that lets people get those. */
+  const readFile = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    file: string,
+  ) {
+    const { plugin } = yield* requirePlugin(projectId, pluginId);
+    yield* requireCapability(projectId, plugin, ['queries', plugin.filesNeed]);
+
+    return yield* files.get(pluginFileKey(projectId, plugin.name, file));
   });
 
   /**
@@ -233,7 +342,7 @@ const makePluginServers = Effect.gen(function* () {
     });
   });
 
-  return { run, runForWorkspace };
+  return { readFile, run, runForWorkspace, uploadFile };
 });
 
 /** Runs what plugins bring for the server, without knowing any of them. */

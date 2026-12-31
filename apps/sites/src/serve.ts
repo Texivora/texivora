@@ -1,4 +1,5 @@
 import {
+  pluginFileKey,
   redirectLocation,
   redirectSources,
   releaseKey,
@@ -18,6 +19,8 @@ import {
 export type SitesEnv = {
   DB: D1Database;
   SITES: R2Bucket;
+  /** What Studio keeps. Only what `site_files` lists is ever read from it. */
+  FILES: R2Bucket;
   SITES_DOMAIN: string;
 };
 
@@ -220,6 +223,62 @@ async function findRedirect(db: D1Database, live: ServedRelease, url: URL) {
   return redirect && redirectLocation(redirect, url);
 }
 
+/** Files that browsers show by themselves, and that hold nothing to run. */
+const shownTypes = new Set([
+  'application/pdf',
+  'image/avif',
+  'image/gif',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'text/plain',
+]);
+
+/**
+ * A file that the owner of a site put on it besides its pages. It is asked for
+ * each time, so one that was replaced or taken back is so at once.
+ */
+async function findSiteFile(
+  request: Request,
+  env: SitesEnv,
+  { projectId }: ServedRelease,
+  path: string,
+) {
+  const found = await env.DB.prepare(
+    `SELECT plugin, content, content_type AS contentType FROM site_files
+     WHERE application_id = ? AND path = ?`,
+  )
+    .bind(projectId, path)
+    .first<{ plugin: string; content: string; contentType: string }>();
+
+  if (!found) {
+    return undefined;
+  }
+
+  const { plugin, content, contentType } = found;
+  const isShown = shownTypes.has(contentType);
+  const etag = `"${content}"`;
+  const headers = {
+    'Content-Type':
+      contentType === 'text/plain' ? 'text/plain; charset=utf-8' : contentType,
+    'Content-Disposition': isShown ? 'inline' : 'attachment',
+    // What draws a PDF in a browser does not work with more than this.
+    ...(contentType === 'application/pdf' && {
+      'Content-Security-Policy': "frame-ancestors 'none'",
+    }),
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    ETag: etag,
+  };
+
+  if (request.headers.get('If-None-Match') === etag) {
+    return respond(request, 304, null, headers);
+  }
+
+  const file = await env.FILES.get(pluginFileKey(projectId, plugin, content));
+
+  return file ? respond(request, 200, file.body, headers) : undefined;
+}
+
 /**
  * What an address without a page answers: where a redirect leads, or the
  * release's Not found page. Only these requests look for redirects, so a page
@@ -411,7 +470,11 @@ async function serveFile(
   }
 
   if (!file) {
-    return releaseNotFound(request, env, live, url);
+    // A page always comes before one, as it does before a redirect.
+    return (
+      (await findSiteFile(request, env, live, path)) ??
+      releaseNotFound(request, env, live, url)
+    );
   }
 
   // The release is part of the tag, so publishing again changes every ETag

@@ -8,6 +8,20 @@ const screen = z.string().regex(/^[a-z][a-z\d]{0,39}$/i);
 
 export const openInput = z.strictObject({ projectId: z.string(), screen });
 
+/** What a screen of a project gets. */
+export const screenProps = {
+  projectId: z.string(),
+  /** Where the first site of the project is, such as `https://bakery.texivora.app`. */
+  site: z.string().optional(),
+  /** What is open in the screen, by a name of its own. The address keeps it. */
+  opened: z.string().optional(),
+  /** Opens something else, or nothing. */
+  onOpen: z.custom<(opened?: string) => void>(
+    (value) => typeof value === 'function',
+  ),
+};
+export type ScreenProps = z.infer<z.ZodObject<typeof screenProps>>;
+
 /** Where a screen of a project is. */
 export function screenAddress({
   projectId,
@@ -42,7 +56,7 @@ export const tabs = definePlugin({
          * The screen itself, below the bar with its title. Without one, the
          * app has a screen of its own at that address.
          */
-        view: view({ projectId: z.string() }).optional(),
+        view: view(screenProps).optional(),
         /** The shape of the screen until it is there. */
         loading: view({ projectId: z.string() }).optional(),
         /** Its buttons in the bar, which do nothing until then. */

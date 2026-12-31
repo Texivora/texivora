@@ -23,6 +23,11 @@ export type IncludedServer = {
   };
   /** Where its rows are, by the name that its code uses. */
   tables: Tables;
+  /**
+   * The query that lets someone get what is in its files. Without it, nobody
+   * gets them, as they can hold something that is for the plugin alone.
+   */
+  filesNeed?: string;
 };
 
 export const includedServers: readonly IncludedServer[] = Object.values(

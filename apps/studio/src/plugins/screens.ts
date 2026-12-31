@@ -86,6 +86,8 @@ export const studioScreenSearch = z.object({
   proposal: z.uuid().optional().catch(undefined),
   /** The image shown in the preview; one that is gone shows an error. */
   preview: z.string().max(100).optional().catch(undefined),
+  /** What a screen of a plugin has open, by a name that only it knows. */
+  opened: z.string().min(1).max(200).optional().catch(undefined),
   /** The entry of the activity that is open, by its key. */
   entry: z.string().min(1).max(200).optional().catch(undefined),
   /** The first revision of a few in a row that show as that entry. */

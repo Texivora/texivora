@@ -6,11 +6,6 @@ export function assetKey(projectId: string, assetId: string) {
   return `projects/${projectId}/assets/${assetId}`;
 }
 
-/** Where a plugin's file is stored, by the name of its folder. */
-export function pluginFileKey(projectId: string, plugin: string, file: string) {
-  return `projects/${projectId}/plugins/${plugin}/${file}`;
-}
-
 function makeStorage(bucket: R2Bucket) {
   function attempt<A>(evaluate: () => Promise<A>) {
     return Effect.tryPromise({
