@@ -1,5 +1,12 @@
 # @texivora/file-viewers-plugin
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [4fc51fb]
+  - @texivora/files-plugin@0.2.1
+
 ## 0.3.0
 
 ### Minor Changes

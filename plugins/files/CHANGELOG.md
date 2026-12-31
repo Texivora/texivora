@@ -1,5 +1,13 @@
 # @texivora/files-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- 4fc51fb: A project has an MCP server of its own, with tools for agents that you make from what your plugins can do
+- Updated dependencies [4fc51fb]
+  - @texivora/core-plugin@0.12.0
+
 ## 0.2.0
 
 ### Minor Changes
