@@ -1,0 +1,31 @@
+{
+  "name": "@texivora/latex-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@texivora/button-ui-plugin": "workspace:*",
+    "@texivora/core-plugin": "workspace:*",
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/files-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.27.0",
+    "@texivora/plugin-sdk-react": "0.14.3",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3"
+  }
+}

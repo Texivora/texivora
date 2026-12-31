@@ -12,6 +12,7 @@ type Diagnostic =
   | 'auth.provider_diagnostic'
   | 'auth.password_reset'
   | 'database.cleanup_failed'
+  | 'latex.failed'
   | 'plugin.install_failed'
   | 'screenshot.failed'
   | 'site.auto_publish_failed'

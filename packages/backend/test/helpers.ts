@@ -40,6 +40,7 @@ import {
   type IncludedServer,
   IncludedServers,
 } from '../src/services/included-servers';
+import { type LatexBinding, LatexPdfs } from '../src/services/latex-pdfs';
 import { Members } from '../src/services/members';
 import { Pages } from '../src/services/pages';
 import { PluginActions } from '../src/services/plugin-actions';
@@ -83,6 +84,7 @@ function servicesFor(
   images?: R2Bucket,
   agent?: Execution['Service']['agent'],
   servers?: readonly IncludedServer[],
+  latex?: LatexBinding,
 ) {
   const platform = Layer.mergeAll(
     Config.layer({
@@ -163,7 +165,7 @@ function servicesFor(
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
     Layer.provideMerge(
-      Checkpoint.layer.pipe(
+      Layer.mergeAll(Checkpoint.layer, LatexPdfs.layer(latex)).pipe(
         Layer.provideMerge(
           servers
             ? Layer.succeed(IncludedServers, servers)
@@ -189,6 +191,7 @@ function promised<T extends object>(
   images?: R2Bucket,
   agent?: Execution['Service']['agent'],
   servers?: readonly IncludedServer[],
+  latex?: LatexBinding,
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -205,7 +208,15 @@ function promised<T extends object>(
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
             Effect.provide(
-              servicesFor(db, executionId, sites, images, agent, servers),
+              servicesFor(
+                db,
+                executionId,
+                sites,
+                images,
+                agent,
+                servers,
+                latex,
+              ),
             ),
           ),
         ),
@@ -250,6 +261,7 @@ export function createPluginServers(
   executionId: string = crypto.randomUUID(),
   servers?: readonly IncludedServer[],
   images?: R2Bucket,
+  latex?: LatexBinding,
 ) {
   return promised(
     PluginServers.use(Effect.succeed),
@@ -260,6 +272,7 @@ export function createPluginServers(
     images,
     undefined,
     servers,
+    latex,
   );
 }
 

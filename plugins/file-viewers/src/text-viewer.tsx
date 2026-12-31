@@ -11,7 +11,7 @@ import {
   ViewerProblem,
   ViewerStatus,
 } from '@texivora/viewer-ui-plugin';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFileContent } from './use-file-content';
 
 type ReadText = {
@@ -63,11 +63,11 @@ function TextEditor({
   name,
   read: { text, lineEnd, canEdit },
   save,
+  onEdited,
 }: {
   name: string;
   read: ReadText;
-  save: OpenFileProps['save'];
-}) {
+} & Pick<OpenFileProps, 'save' | 'onEdited'>) {
   const [draft, setDraft] = useState<{
     saved: string;
     value: string;
@@ -91,6 +91,14 @@ function TextEditor({
 
   const { value } = draft;
   const isEdited = value !== text;
+
+  useEffect(() => {
+    onEdited(isEdited);
+
+    // What was typed is gone with the editor.
+    return () => onEdited(false);
+  }, [isEdited, onEdited]);
+
   const problem =
     saving.isError &&
     ((isPluginError(saving.error) && saving.error.reason) ||
@@ -135,7 +143,7 @@ function TextEditor({
   );
 }
 
-export function TextViewer({ file, load, save }: OpenFileProps) {
+export function TextViewer({ file, load, save, onEdited }: OpenFileProps) {
   const read = useFileContent(file, load, asText);
 
   if (read.isError) {
@@ -145,7 +153,12 @@ export function TextViewer({ file, load, save }: OpenFileProps) {
   }
 
   return read.data ? (
-    <TextEditor name={file.name} read={read.data} save={save} />
+    <TextEditor
+      name={file.name}
+      read={read.data}
+      save={save}
+      onEdited={onEdited}
+    />
   ) : (
     <Viewer>
       <ViewerBar>

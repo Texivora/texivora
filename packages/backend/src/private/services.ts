@@ -39,6 +39,7 @@ import { IconPacks } from '../services/icon-packs';
 import { Icons } from '../services/icons';
 import { IncludedServers } from '../services/included-servers';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
+import { type LatexBinding, LatexPdfs } from '../services/latex-pdfs';
 import { Members } from '../services/members';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
 import { Pages } from '../services/pages';
@@ -73,6 +74,11 @@ export type BackendEnvironment = {
   SITES?: R2Bucket | undefined;
   /** Takes pictures of pages; without it, agents get none. */
   BROWSER?: BrowserBinding | undefined;
+  /**
+   * Makes PDFs of LaTeX; without it, plugins say that this can't be done.
+   * Wrangler types a binding to another Worker as a `Fetcher`.
+   */
+  LATEX?: LatexBinding | Fetcher | undefined;
   LOG_LEVEL?: 'debug' | 'info' | 'warn' | 'error' | undefined;
 };
 
@@ -170,7 +176,10 @@ export function createServices(
     ),
     // Everything that someone does passes the checkpoint.
     Layer.provideMerge(
-      Checkpoint.layer.pipe(
+      Layer.mergeAll(
+        Checkpoint.layer,
+        LatexPdfs.layer(environment.LATEX as LatexBinding | undefined),
+      ).pipe(
         Layer.provideMerge(IncludedServers.layer),
         Layer.provideMerge(platform),
       ),

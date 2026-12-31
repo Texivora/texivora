@@ -22,6 +22,9 @@
   // Takes the screenshots that agents ask for. Locally that is a Chrome of
   // Wrangler's own, which it downloads the first time.
   "browser": { "binding": "BROWSER" },
+  // Makes PDFs of LaTeX. Locally it isn't running unless you start it (see
+  // docs/operations.md), and Studio says that PDFs can't be made.
+  "services": [{ "binding": "LATEX", "service": "texivora-latex" }],
   "vars": {
     "LOG_LEVEL": "info",
     // Without portless; under it, vite.config.ts uses portless's address.
@@ -81,6 +84,8 @@
       ],
       "triggers": { "crons": ["* * * * *"] },
       "browser": { "binding": "BROWSER" },
+      // The texivora-latex Worker must be deployed before this binding.
+      "services": [{ "binding": "LATEX", "service": "texivora-latex" }],
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "studio.texivora.com", "custom_domain": true }],

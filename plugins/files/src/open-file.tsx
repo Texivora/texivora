@@ -323,6 +323,7 @@ function Opened({
   version,
   versions,
   list,
+  onOpen,
   onLeaveVersion,
 }: {
   projectId: string;
@@ -332,6 +333,7 @@ function Opened({
   version: FileVersion | undefined;
   versions: ReactNode;
   list: string;
+  onOpen: (id: string) => void;
   onLeaveVersion: () => void;
 }) {
   const { id, name, contentType } = file;
@@ -341,6 +343,7 @@ function Opened({
   const canReplace = useAllowed(files, 'replace');
   const [chosen, setChosen] = useState<string>();
   const [problem, setProblem] = useState<string>();
+  const [isEdited, setIsEdited] = useState(false);
   const openers = useOpeners(contentType);
   const tools = useContributions(files, 'tools').filter(({ value }) =>
     takesType(value.contentTypes, contentType),
@@ -370,7 +373,7 @@ function Opened({
               key={id}
               plugin={plugin}
               view={value.view}
-              props={props}
+              props={{ ...props, isEdited, onOpen }}
             />
           ))}
           {openers.length > 1 && opener && (
@@ -427,7 +430,7 @@ function Opened({
           key={`${opener.id}/${version?.id ?? 'newest'}`}
           plugin={opener.plugin}
           view={opener.value.view}
-          props={props}
+          props={{ ...props, onEdited: setIsEdited }}
           loading={<Skeleton className='m-4 flex-1' />}
           failed={
             <p role='alert' className='p-4'>
@@ -500,6 +503,7 @@ export function FileView({
         )
       }
       list={addressOf()}
+      onOpen={onOpen}
       onLeaveVersion={() => onOpen(id)}
     />
   );

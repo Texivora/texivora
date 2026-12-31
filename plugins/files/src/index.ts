@@ -65,7 +65,7 @@ export const fileVersion = projectFile
 export type FileVersion = z.infer<typeof fileVersion>;
 
 /** What each plugin that opens or uses a file gets about it. */
-export const openFile = {
+const givenFile = {
   projectId: z.string(),
   file: projectFile.pick({
     id: true,
@@ -88,7 +88,39 @@ export const openFile = {
     )
     .optional(),
 };
+
+/** What a plugin that shows a file gets. */
+export const openFile = {
+  ...givenFile,
+  /** Says whether someone changed something that is not saved yet. */
+  onEdited: z.custom<(isEdited: boolean) => void>(
+    (value) => typeof value === 'function',
+  ),
+};
 export type OpenFileProps = z.infer<z.ZodObject<typeof openFile>>;
+
+/** What a plugin beside the name of an open file gets. */
+export const fileTool = {
+  ...givenFile,
+  /**
+   * Whether someone changed something that is not saved yet, which `load`
+   * doesn't have and opening another file loses.
+   */
+  isEdited: z.boolean(),
+  /** Opens another file, such as one that it made, by its ID. */
+  onOpen: z.custom<(id: string) => void>(
+    (value) => typeof value === 'function',
+  ),
+};
+export type FileToolProps = z.infer<z.ZodObject<typeof fileTool>>;
+
+/**
+ * Where TanStack Query keeps what is known about the files of a project. A
+ * plugin that changes files invalidates it.
+ */
+export function filesKey(projectId: string) {
+  return ['files', projectId];
+}
 
 /** Such as `application/pdf`, or `text/*` for all of a kind. */
 const contentTypes = z
@@ -220,7 +252,7 @@ export const files = defineFeaturePlugin({
     /** Beside the name of an open file, such as a button that makes another. */
     tools: {
       label: 'More to do with a file',
-      accepts: z.strictObject({ contentTypes, view: view(openFile) }),
+      accepts: z.strictObject({ contentTypes, view: view(fileTool) }),
     },
   },
   components: {
