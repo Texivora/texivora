@@ -30,10 +30,7 @@ if (!pnpm) {
 
 await takeTurn('browser tests');
 
-// Reused builds already contain the addresses they were built for.
-if (process.env.BROWSER_REUSE_BUILD !== 'true') {
-  process.env.BROWSER_PORT ??= String(await findBrowserPort(browserWorkers()));
-}
+process.env.BROWSER_PORT ??= String(await findBrowserPort(browserWorkers()));
 
 const first = browserOrigins();
 const environment = {
@@ -84,14 +81,7 @@ try {
       'wrangler.json',
     );
 
-    if (
-      !process.env.CI ||
-      process.env.BROWSER_REUSE_BUILD !== 'true' ||
-      !existsSync(builtPath)
-    ) {
-      run(process.execPath, [pnpm, '--filter', `@texivora/${app}`, 'build']);
-    }
-
+    run(process.execPath, [pnpm, '--filter', `@texivora/${app}`, 'build']);
     built[app] = JSON.parse(readFileSync(builtPath, 'utf8'));
   }
 
