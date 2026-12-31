@@ -1,5 +1,14 @@
 # @texivora/sidebar-plugin
 
+## 0.5.1
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/define-plugin@0.0.5
+  - @texivora/sidebar-ui-plugin@0.1.16
+
 ## 0.5.0
 
 ### Minor Changes

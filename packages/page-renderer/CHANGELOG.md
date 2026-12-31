@@ -1,5 +1,20 @@
 # @texivora/page-renderer
 
+## 0.24.8
+
+### Patch Changes
+
+- Updated dependencies [68b97f8]
+  - @texivora/kernel@0.73.0
+
+## 0.24.7
+
+### Patch Changes
+
+- 332eb49: Put a link with a title, a description and your own picture on a page, and let elements of plugins show images of the library
+- Updated dependencies [332eb49]
+  - @texivora/kernel@0.72.2
+
 ## 0.24.6
 
 ### Patch Changes

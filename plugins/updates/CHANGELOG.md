@@ -1,5 +1,14 @@
 # @texivora/updates-plugin
 
+## 0.1.22
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+
 ## 0.1.21
 
 ### Patch Changes

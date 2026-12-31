@@ -1,5 +1,11 @@
 # @texivora/define-plugin
 
+## 0.0.5
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+
 ## 0.0.4
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @texivora/viewer-ui-plugin
 
+## 0.1.3
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/base-ui-plugin@0.9.1
+  - @texivora/button-ui-plugin@0.1.4
+  - @texivora/define-plugin@0.0.5
+
 ## 0.1.2
 
 ### Patch Changes

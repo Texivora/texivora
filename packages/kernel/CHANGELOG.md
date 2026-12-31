@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.73.0
+
+### Minor Changes
+
+- 68b97f8: Fill elements of plugins, such as link cards, from collection fields and component props, and show a chosen image larger when you rest on it
+
+## 0.72.2
+
+### Patch Changes
+
+- 332eb49: Put a link with a title, a description and your own picture on a page, and let elements of plugins show images of the library
+
 ## 0.72.1
 
 ### Patch Changes
