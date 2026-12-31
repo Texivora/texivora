@@ -11,11 +11,13 @@ import {
 import {
   type ComponentFill,
   type CopyNode,
-  elementLinks,
+  type ElementData,
+  elementSources,
   emptyLayout,
   type FilledPart,
   type FilledValues,
   filledValues,
+  isValueSource,
   type LinkValue,
   linkValue,
   type PageDocument,
@@ -25,6 +27,8 @@ import {
   pageDocumentVersion,
   propId,
   propValue,
+  type SourceInput,
+  sourceLinks,
 } from './pages';
 import { formatValue } from './value-format';
 
@@ -132,13 +136,11 @@ export function nodeTemplate(node: PageNode): TextTemplate | undefined {
     : undefined;
 }
 
-/** The values that a component's props give an element, by their name. */
-export function elementProps(node: PageNode) {
-  return node.type === 'plugin'
-    ? Object.entries(node.data ?? {}).filter(
-        (entry): entry is [string, PropLink] => isPropLink(entry[1]),
-      )
-    : [];
+/** The props that the values of an element of a plugin depend on. */
+export function elementProps(node: PageNode): PropLink[] {
+  return elementSources(node).flatMap(([, from]) =>
+    sourceLinks(from).filter((link) => isPropLink(link)),
+  );
 }
 
 /** The props an element's text shows. */
@@ -181,7 +183,7 @@ function bindingIssue(item: Component) {
       return `Images and actions in ${item.name} must use a valid prop for the link placement.`;
     }
 
-    if (elementProps(node).some(([, { prop }]) => !props.has(prop))) {
+    if (elementProps(node).some(({ prop }) => !props.has(prop))) {
       return `What plugins draw in ${item.name} must use a prop that it has.`;
     }
 
@@ -479,6 +481,43 @@ function elementValueOf(value: PropValue | null | undefined) {
 }
 
 /**
+ * What gives a value, with a copy's in place of the component's props, or
+ * nothing if all it reads is a prop that the copy leaves empty.
+ */
+function withSourceProps<From extends ElementData | SourceInput>(
+  from: From,
+  values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
+): Exclude<From, PropLink> | SourceInput | undefined {
+  if (isValueSource(from)) {
+    return {
+      ...from,
+      inputs: Object.fromEntries(
+        Object.entries(from.inputs).flatMap(([name, input]) => {
+          const next = withSourceProps(input, values, fill);
+
+          return next ? [[name, next]] : [];
+        }),
+      ),
+    };
+  }
+
+  if (!('prop' in from)) {
+    return from as Exclude<From, PropLink>;
+  }
+
+  const column = fill?.props[from.prop];
+
+  if (column) {
+    return { variable: fill.variable, ...column };
+  }
+
+  const value = elementValueOf(values.get(from.prop));
+
+  return value === undefined ? undefined : { value };
+}
+
+/**
  * An element of a plugin with its props' values in place: those of the copy,
  * or the columns that fill them. One without a value keeps the element's own.
  */
@@ -487,27 +526,23 @@ function withElementProps(
   values: ReadonlyMap<string, PropValue | null>,
   fill?: ComponentFill,
 ): PageNode {
-  const bound = elementProps(node);
-
-  if (node.type !== 'plugin' || bound.length === 0) {
+  if (node.type !== 'plugin' || elementProps(node).length === 0) {
     return node;
   }
 
+  const { data: _, ...rest } = node;
   const props = { ...node.props };
-  const data = Object.fromEntries(elementLinks(node));
+  const data: Record<string, ElementData> = {};
 
-  for (const [name, { prop }] of bound) {
-    const column = fill?.props[prop];
-    const value = elementValueOf(values.get(prop));
+  for (const [name, from] of elementSources(node)) {
+    const next = withSourceProps(from, values, fill);
 
-    if (column) {
-      data[name] = { variable: fill.variable, ...column };
-    } else if (value !== undefined) {
-      props[name] = value;
+    if (next && 'value' in next) {
+      props[name] = next.value;
+    } else if (next) {
+      data[name] = next;
     }
   }
-
-  const { data: _, ...rest } = node;
 
   return {
     ...rest,

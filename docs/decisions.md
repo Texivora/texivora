@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-31 — Plugins can give values, and conditions are one of them
+
+- **What shows when something is empty is not fixed.** Whoever designs it makes rules, and the first true one decides. An option of the link card would only have served the link card.
+- **The editor has a placeholder for where values come from,** and knows no plugin that uses it. The page keeps the plugin, its settings and the values it looks at. Those are named apart from the settings, so the kernel can find each field and prop without knowing the plugin.
+- **A value can look at others that plugins give,** up to four deep.
+- **What a plugin gives is final, also when that is nothing.** Only an empty field leaves the element its own value.
+- **It is set up in the dock below the page,** where queries are, so the page stays in view. The page follows each change, and keeps what it had while a rule isn't finished.
+- **It runs where the page is made:** in Studio while someone edits, and on its server when it publishes and when items change. Sites run no plugins, so a page made for each visit can't have such a value yet.
+
 ## 2026-12-31 — What plugins draw can show data
 
 - **Each value can come from a field or from a prop of the component it is in,** as texts and images do. One element then shows every item of a list.

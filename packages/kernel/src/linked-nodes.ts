@@ -6,19 +6,24 @@ import {
   joinedWords,
   type TextTemplate,
   textPieces,
+  type ValueDisplay,
   type ValueLink,
   type WordLink,
 } from './page-links';
 import {
-  elementLinks,
+  type ElementData,
+  type elementValue,
   type FilledPart,
   filledValues,
+  isValueSource,
   linkAction,
   maximumElementText,
   outsideAddress,
   type PageAction,
   type PageNode,
   pageAction,
+  type SourceInput,
+  type ValueSource,
 } from './pages';
 import { elementPageAddress, type PluginNode } from './plugin-elements';
 import { formatValue, type LinkedValue } from './value-format';
@@ -33,18 +38,30 @@ export type LinkedCell = { value: LinkedValue; type: string };
  */
 export type ReadLink = (link: ValueLink) => LinkedCell | undefined;
 
+/**
+ * What a plugin gives for a value, with the ones it looks at to read by their
+ * name. Its answer has nothing in it for no value, and there is no answer if
+ * the plugin is gone.
+ */
+export type GiveSource = (
+  source: ValueSource,
+  read: (name: string) => LinkedCell | undefined,
+) => { cell: LinkedCell | undefined } | undefined;
+
 // An image field holds the ID of an image in the project's library.
 const assetId = z.uuid();
+
+function cellText({ value, type }: LinkedCell, display?: ValueDisplay) {
+  return type === 'formatted' && typeof value === 'string'
+    ? formatValue(formattedWords(value), 'text', display)
+    : formatValue(value, type, display);
+}
 
 /** A linked value's words with its display options. */
 export function linkedText(link: ValueLink, read: ReadLink) {
   const cell = read(link);
 
-  if (cell?.type === 'formatted' && typeof cell.value === 'string') {
-    return formatValue(formattedWords(cell.value), 'text', link.display);
-  }
-
-  return cell && formatValue(cell.value, cell.type, link.display);
+  return cell && cellText(cell, link.display);
 }
 
 /**
@@ -245,35 +262,85 @@ export function nodeArticle(node: PageNode) {
   return (node as ArticleNode).article;
 }
 
+/** What a value set in Studio is, as if data held it. */
+function plainCell(value: z.infer<typeof elementValue>): LinkedCell {
+  return typeof value === 'object'
+    ? { value: value.assetId, type: 'image' }
+    : { value, type: typeof value === 'string' ? 'text' : typeof value };
+}
+
+/** Reads what gives a value, also when that depends on others. */
+function readSource(
+  from: ElementData | SourceInput,
+  read: ReadLink,
+  give: GiveSource | undefined,
+): LinkedCell | undefined {
+  if (isValueSource(from)) {
+    return give?.(from, (name) => {
+      const input = from.inputs[name];
+
+      return input && readSource(input, read, give);
+    })?.cell;
+  }
+
+  if ('value' in from) {
+    return plainCell(from.value);
+  }
+
+  // A prop has its value once a copy gives it.
+  return 'prop' in from ? undefined : read(from);
+}
+
 /**
- * An element of a plugin with its values from data in place. Empty ones are
- * its own again, so that a row without a picture can still show one.
+ * An element of a plugin with its values from data in place. Where a field is
+ * empty it shows its own, so that a row without a picture can still have one.
+ * What a plugin decides is final, also when that is nothing.
  */
-function withElementData(node: PluginNode, read: ReadLink): PageNode {
-  const { data = {}, ...rest } = node;
-  const links = elementLinks(node);
-  const values = links.flatMap(([name, link]) => {
-    const value = elementData(link, read);
+function withElementData(
+  node: PluginNode,
+  read: ReadLink,
+  give: GiveSource | undefined,
+): PageNode {
+  const { data, ...rest } = node;
 
-    return value === undefined ? [] : [[name, value] as const];
-  });
-  const filled = Object.fromEntries(values);
+  if (!data) {
+    return node;
+  }
+
+  const props = { ...rest.props };
   // What has no value stays, for an element that can't do without it.
-  const empty = Object.entries(data).filter(([name]) => !(name in filled));
+  const empty: Record<string, ElementData> = {};
 
-  return links.length > 0
-    ? {
-        ...rest,
-        props: { ...rest.props, ...filled },
-        ...(empty.length > 0 && { data: Object.fromEntries(empty) }),
-      }
-    : node;
+  for (const [name, from] of Object.entries(data)) {
+    const value = elementData(
+      readSource(from, read, give),
+      'display' in from ? from.display : undefined,
+    );
+
+    if (value !== undefined) {
+      props[name] = value;
+      continue;
+    }
+
+    empty[name] = from;
+
+    if (isValueSource(from)) {
+      delete props[name];
+    }
+  }
+
+  return {
+    ...rest,
+    props,
+    ...(Object.keys(empty).length > 0 && { data: empty }),
+  };
 }
 
 /** What a linked value is to an element of a plugin, if there is one. */
-function elementData(link: ValueLink, read: ReadLink) {
-  const cell = read(link);
-
+function elementData(
+  cell: LinkedCell | undefined,
+  display: ValueDisplay | undefined,
+) {
   if (!cell || cell.value === null || cell.value === '') {
     return undefined;
   }
@@ -296,11 +363,11 @@ function elementData(link: ValueLink, read: ReadLink) {
       : action && outsideAddress(action);
   }
 
-  if (typeof value !== 'string' && !link.display) {
+  if (typeof value !== 'string' && !display) {
     return value;
   }
 
-  return linkedText(link, read)?.slice(0, maximumElementText) || undefined;
+  return cellText(cell, display).slice(0, maximumElementText) || undefined;
 }
 
 /**
@@ -308,7 +375,12 @@ function elementData(link: ValueLink, read: ReadLink) {
  * in a filled copy, where it goes and whether it shows. Anything whose data
  * cannot be read keeps the element's own value.
  */
-export function linkedNode(node: PageNode, read: ReadLink): PageNode {
+export function linkedNode(
+  node: PageNode,
+  read: ReadLink,
+  /** What plugins give, unless none can run. */
+  give?: GiveSource,
+): PageNode {
   let shown: ArticleNode = presentedNode(node, read);
 
   if (shown.type === 'image' && shown.links) {
@@ -331,7 +403,7 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
   }
 
   if (shown.type === 'plugin') {
-    shown = withElementData(shown, read);
+    shown = withElementData(shown, read, give);
   }
 
   const filled = filledValues(node);

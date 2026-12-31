@@ -1,6 +1,7 @@
 import type { ElementField } from '@texivora/editor-plugin/elements';
 import { maximumFormattedText } from '@texivora/kernel';
-import { includedElements } from '../services/page-elements';
+import { z } from 'zod';
+import { includedElements, includedSources } from '../services/page-elements';
 
 function fieldText(field: ElementField) {
   const type =
@@ -16,6 +17,14 @@ const elementsText = includedElements
   .map(
     ({ description, starts, fields, parts }) =>
       `- \`${JSON.stringify(starts.plugin)}\`: ${description} Its props are ${fields.map(fieldText).join(', ')}, and its parts ${parts.map((part) => `\`${part}\``).join(', ')}.`,
+  )
+  .join('\n');
+
+/** What plugins can give those props, with the settings that it takes. */
+const sourcesText = includedSources
+  .map(
+    ({ source, description, settings }) =>
+      `- \`${JSON.stringify(source)}\`: ${description} Its \`settings\` follow this JSON Schema: \`${JSON.stringify(z.toJSONSchema(settings))}\``,
   )
   .join('\n');
 
@@ -157,9 +166,13 @@ What each type has of its own:
 
 ### Elements of plugins
 
-A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and \`props\` with the values that it takes. An image is \`{"type": "asset", "assetId": "…"}\`. \`data\` gives props their values from data, by the name of the prop: \`{"title": {"variable": "…", "column": "…"}}\`, or in a component \`{"title": {"prop": "…"}}\`, where an image or an address is a prop of the kind \`link\`. Where the data is empty, the value in \`props\` shows. \`css\` changes the look of its parts, by their name, as in \`{"root": "border-radius: 0;"}\`. Its CSS can use the theme with \`var(--background)\`, \`var(--foreground)\`, \`var(--accent)\`, \`var(--primary)\`, \`var(--primary-foreground)\`, \`var(--muted-foreground)\`, \`var(--border)\` and \`var(--radius)\`, and can load no files. \`appearance\` does nothing for these. The elements there are:
+A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and \`props\` with the values that it takes. An image is \`{"type": "asset", "assetId": "…"}\`. \`data\` gives props their values from data, by the name of the prop: \`{"title": {"variable": "…", "column": "…"}}\`, or in a component \`{"title": {"prop": "…"}}\`, where an image or an address is a prop of the kind \`link\`. Where the data is empty, the value in \`props\` shows. A plugin can also give a value, see below. \`css\` changes the look of its parts, by their name, as in \`{"root": "border-radius: 0;"}\`. Its CSS can use the theme with \`var(--background)\`, \`var(--foreground)\`, \`var(--accent)\`, \`var(--primary)\`, \`var(--primary-foreground)\`, \`var(--muted-foreground)\`, \`var(--border)\` and \`var(--radius)\`, and can load no files. \`appearance\` does nothing for these. The elements there are:
 
 ${elementsText}
+
+In \`data\`, a prop can also be \`{"source": {…}, "inputs": {…}, "settings": {…}}\`, for a value that a plugin gives. \`inputs\` names each value that it looks at, and \`settings\` uses those names. An input is a column, a prop, another source, or \`{"value": …}\` for one of its own, as in \`{"photo": {"variable": "…", "column": "…"}, "usual": {"value": {"type": "asset", "assetId": "…"}}}\`. What a plugin gives is final, also when that is nothing. The sources there are:
+
+${sourcesText}
 
 ### Collections and their items
 

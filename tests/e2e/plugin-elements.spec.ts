@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { sitesOrigin } from '../../scripts/browser-config.mjs';
+import { connectAgent, toolAnswer } from './agent';
 import {
   createAccount,
   createApplication,
@@ -70,4 +71,95 @@ test('puts what a plugin draws on a page, changes it and publishes it', async ({
   await page.reload();
   await waitForHydration(page);
   await expect(callout).toContainText('Open <late>');
+});
+
+test('shows what the first true rule about the data says', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `rules-${crypto.randomUUID()}@example.test`,
+    'Rules owner',
+  );
+  const workspace = await createWorkspace(page, 'Rules workspace');
+  const pageUrl = await createApplication(page, workspace, 'Rules');
+  const projectId = /projects\/([\da-f-]{36})/.exec(page.url())![1]!;
+  const token = await connectAgent(page, request);
+  const call = (name: string, input: object = {}) =>
+    toolAnswer(request, token, name, { projectId, ...input });
+  const {
+    apps: [app],
+  } = await call('read_project');
+  const { draftId } = await call('edit_app', { appId: app.id });
+  const stock = await call('create_variable', {
+    draftId,
+    name: 'Stock',
+    source: { type: 'value', value: 'Sold out' },
+  });
+  const hug = { mode: 'hug' };
+  await call('edit_page', {
+    draftId,
+    pageId: app.pages[0].id,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'card',
+            parentId: 'root',
+            type: 'plugin',
+            plugin: { name: 'Link card', author: 'Texivora' },
+            props: { look: 'text' },
+            data: {
+              title: {
+                variable: stock.variableId,
+                column: stock.columns[0].key,
+              },
+            },
+            width: hug,
+            height: hug,
+          },
+        ],
+      },
+    ],
+  });
+  await call('apply_draft', { draftId, requested: 'Save it' });
+
+  await page.goto(pageUrl);
+  await waitForHydration(page);
+  const card = page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-type="plugin"]');
+  await expect(card).toContainText('Sold out');
+  await card.click();
+  await page.getByRole('button', { name: 'Take Title from data' }).click();
+  await page.getByRole('option', { name: 'Conditions…' }).click();
+
+  // The first rule starts with what the title showed, which it still does.
+  const rules = page.getByRole('region', { name: 'Conditions for Title' });
+  await expect(rules).toBeVisible();
+  await expect(card).toContainText('Sold out');
+
+  // The page follows each change, and waits while something is missing.
+  const compare = rules.getByLabel('Compare with');
+  await rules.getByRole('combobox', { name: 'Comparison' }).click();
+  await page.getByRole('option', { name: 'contains', exact: true }).click();
+  await compare.fill('sold');
+  await compare.press('Enter');
+  await rules.getByRole('combobox', { name: 'What rule 1 shows' }).click();
+  await page.getByRole('option', { name: 'Set here', exact: true }).click();
+  await expect(rules.getByText('Choose what each rule shows.')).toBeVisible();
+  await expect(card).toContainText('Sold out');
+  await rules.getByLabel('Title', { exact: true }).fill('Back in May');
+  await rules.getByLabel('Title', { exact: true }).press('Tab');
+  await expect(card).toContainText('Back in May');
+
+  // Undoing shows in the rules as well.
+  await compare.fill('plenty');
+  await compare.press('Enter');
+  await expect(card).not.toContainText('Back in May');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(compare).not.toHaveValue('plenty');
 });

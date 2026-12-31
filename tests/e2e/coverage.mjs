@@ -102,14 +102,18 @@ export const coverage = {
   ],
   'components.spec.ts': componentPropEditor,
   'plugin-elements.spec.ts': [
+    'plugins/conditions/**',
     'plugins/elements/**',
     'plugins/link-preview/**',
     'plugins/ui/link-card/**',
     'plugins/ui/page/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/plugin-element.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/links/element-value.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/links/source-dialog.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/plugin-element-inspector.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/plugin-element-picker.tsx',
     'apps/studio/src/routes/_studio/projects/-hooks/page-elements.ts',
+    'apps/studio/src/routes/_studio/projects/-hooks/value-sources.ts',
   ],
   'plugins.spec.ts': [
     'plugins/icons/**',

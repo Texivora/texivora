@@ -49,17 +49,19 @@ function DataDockPanel() {
 }
 
 /**
- * A page editor's canvas with a variable's query docked below it. It covers
- * the canvas only, so the sidebars beside it stay where they are. It opens
- * from a variable, so it has no shortcut of its own. Where the inspector is
- * stacked under the canvas, the query is a tab beside it instead
- * (`docked` false).
+ * A page editor's canvas with a panel docked below it, such as a variable's
+ * query. It covers the canvas only, so the sidebars beside it stay where they
+ * are. It opens from what it is about, so it has no shortcut of its own. Where
+ * the inspector is stacked under the canvas, the panel is a tab beside it
+ * instead (`docked` false).
  */
-export function VariableQueryWorkbench({
+export function EditorWorkbench({
   docked,
+  panel,
   children,
 }: {
   docked: boolean;
+  panel: ReactNode;
   children: ReactNode;
 }) {
   if (!docked) {
@@ -69,16 +71,16 @@ export function VariableQueryWorkbench({
   }
 
   return (
-    <DockedWorkbench shortcut={false} panel={<VariableQueryView />}>
+    <DockedWorkbench shortcut={false} panel={panel}>
       {children}
     </DockedWorkbench>
   );
 }
 
 /**
- * Holds a query inside the page editor's form. Enter in its fields does not
+ * Holds a docked panel inside the page editor's form. Enter in its fields does not
  * submit the page, and the page's submit handler ignores its buttons
- * (`data-query-workbench`), so working on a query never saves the page.
+ * (`data-query-workbench`), so working in it never saves the page.
  * Tabbed, it cannot be maximized.
  */
 export function QueryWorkbenchSection({
@@ -88,6 +90,8 @@ export function QueryWorkbenchSection({
   tabbed?: boolean;
   children: ReactNode;
 }) {
+  const { value } = useQueryDock();
+
   function keepFromForm(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault();
@@ -97,7 +101,7 @@ export function QueryWorkbenchSection({
   return (
     <QueryDockTabbedContext value={tabbed}>
       <section
-        aria-label='Query workbench'
+        aria-label={value ? 'Value' : 'Query workbench'}
         data-query-workbench=''
         className='flex h-full min-h-0 flex-col bg-background'
         onKeyDown={keepFromForm}

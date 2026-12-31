@@ -11,6 +11,7 @@ import { pageAppearance } from './page-appearance';
 import {
   isValueLink,
   linkedVariables,
+  type PropLink,
   propId,
   propLink,
   textTemplate,
@@ -351,6 +352,62 @@ const plainValue = z.union([
 
 /** A value of an element that a plugin draws. */
 export const elementValue = z.union([plainValue, libraryImage]);
+
+const plainInput = z.strictObject({ value: elementValue });
+
+/**
+ * A value that a plugin gives, such as one that depends on others. The page
+ * keeps which plugin it is and what it needs, and never what it gave.
+ */
+export type ValueSource = {
+  source: { plugin: string; author: string; key: string };
+  /** The values that it looks at, by a name that only the plugin knows. */
+  inputs: Readonly<Record<string, SourceInput>>;
+  /** What someone chose for it, which only the plugin can read. */
+  settings?: z.infer<ReturnType<typeof z.json>> | undefined;
+};
+export type SourceInput =
+  | z.infer<typeof plainInput>
+  | ValueLink
+  | PropLink
+  | ValueSource;
+
+/** How deep a value can depend on others that plugins give. */
+const maximumSourceDepth = 4;
+
+function sourceSchema(depth: number): z.ZodType<ValueSource, ValueSource> {
+  const input = z.union([
+    plainInput,
+    valueLink,
+    propLink,
+    ...(depth < maximumSourceDepth ? [sourceSchema(depth + 1)] : []),
+  ]);
+
+  return z.strictObject({
+    source: z.strictObject({
+      plugin: settingName,
+      author: settingName,
+      key: settingName,
+    }),
+    inputs: z
+      .record(settingName, input)
+      .refine((inputs) => Object.keys(inputs).length <= 60, {
+        error: 'Use up to 60 values.',
+      }),
+    settings: z
+      .json()
+      .refine((settings) => JSON.stringify(settings).length <= 20000, {
+        error: 'These settings are too long.',
+      })
+      .optional(),
+  });
+}
+
+export const valueSource = sourceSchema(1);
+
+/** What gives a value of an element that a plugin draws. */
+const elementData = z.union([valueLink, propLink, valueSource]);
+export type ElementData = z.infer<typeof elementData>;
 export type ElementValue = z.infer<typeof elementValue>;
 
 export const pageNode = z.discriminatedUnion('type', [
@@ -449,7 +506,7 @@ export const pageNode = z.discriminatedUnion('type', [
        * Values that come from data, or in a component from its props. They
        * go over the ones in `props`, unless there is nothing to read.
        */
-      data: z.record(settingName, z.union([valueLink, propLink])).optional(),
+      data: z.record(settingName, elementData).optional(),
       /** CSS of its own for its parts, by their name. */
       css: z.record(settingName, z.string().max(5000)).optional(),
     })
@@ -786,13 +843,44 @@ export function filledValues(node: PageNode) {
   return (node as PageNode & { filled?: FilledValues }).filled;
 }
 
-/** The values that data gives an element of a plugin, by their name. */
+export function isValueSource(
+  from: ElementData | SourceInput,
+): from is ValueSource {
+  return 'source' in from;
+}
+
+/** Every field and prop that something reads, also those inside others. */
+export function sourceLinks(
+  from: ElementData | SourceInput,
+): (ValueLink | PropLink)[] {
+  if (isValueSource(from)) {
+    return Object.values(from.inputs).flatMap(sourceLinks);
+  }
+
+  return 'value' in from ? [] : [from];
+}
+
+/** The values set in Studio that a plugin can give. */
+function plainInputs(
+  from: ElementData | SourceInput,
+): z.infer<typeof elementValue>[] {
+  if (isValueSource(from)) {
+    return Object.values(from.inputs).flatMap(plainInputs);
+  }
+
+  return 'value' in from ? [from.value] : [];
+}
+
+/** What gives the values of an element of a plugin, by their name. */
+export function elementSources(node: PageNode) {
+  return node.type === 'plugin' ? Object.entries(node.data ?? {}) : [];
+}
+
+/** The values from data that an element of a plugin shows or looks at. */
 export function elementLinks(node: PageNode) {
-  return node.type === 'plugin'
-    ? Object.entries(node.data ?? {}).filter(
-        (entry): entry is [string, ValueLink] => isValueLink(entry[1]),
-      )
-    : [];
+  return elementSources(node).flatMap(([, from]) =>
+    sourceLinks(from).filter(isValueLink),
+  );
 }
 
 /** The variables an element shows data from, each once. */
@@ -811,7 +899,7 @@ export function nodeVariables(node: PageNode) {
     ...new Set([
       ...linkedVariables(links ?? {}),
       ...others.flatMap((item) => (item ? [item.variable] : [])),
-      ...elementLinks(node).map(([, link]) => link.variable),
+      ...elementLinks(node).map(({ variable }) => variable),
     ]),
   ];
 }
@@ -883,13 +971,19 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
         }
 
         // So do the values of copies and of what plugins draw.
-        return node.type === 'component' || node.type === 'plugin'
-          ? Object.values(node.props ?? {}).flatMap((value) =>
-              typeof value === 'object' && value.type === 'asset'
-                ? [value.assetId]
-                : [],
-            )
-          : [];
+        const values =
+          node.type === 'component' || node.type === 'plugin'
+            ? Object.values(node.props ?? {})
+            : [];
+
+        return [
+          ...values,
+          ...elementSources(node).flatMap(([, from]) => plainInputs(from)),
+        ].flatMap((value) =>
+          typeof value === 'object' && value.type === 'asset'
+            ? [value.assetId]
+            : [],
+        );
       }),
     ),
   ];

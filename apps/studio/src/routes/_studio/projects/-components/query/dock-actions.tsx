@@ -5,19 +5,21 @@ import { useQueryDock, useQueryDockTabbed } from '../../-hooks/query-dock';
 export function QueryDockActions() {
   const dock = useQueryDock();
   const tabbed = useQueryDockTabbed();
+  const name = dock.value ? 'panel' : 'query dock';
+  const resizing = `${dock.full ? 'Restore' : 'Maximize'} ${name}`;
 
   return (
     <div
       className='flex shrink-0 items-center gap-1 border-l pl-2'
-      aria-label='Query panel actions'
+      aria-label='Panel actions'
     >
       {!tabbed && (
         <Button
           type='button'
           size='icon-xs'
           variant='ghost'
-          aria-label={dock.full ? 'Restore query dock' : 'Maximize query dock'}
-          title={dock.full ? 'Restore query dock' : 'Maximize query dock'}
+          aria-label={resizing}
+          title={resizing}
           onClick={dock.maximize}
         >
           {dock.full ? <Minimize2 /> : <Maximize2 />}
@@ -27,8 +29,8 @@ export function QueryDockActions() {
         type='button'
         size='icon-xs'
         variant='ghost'
-        aria-label='Close query dock'
-        title='Close query dock'
+        aria-label={`Close ${name}`}
+        title={`Close ${name}`}
         onClick={dock.close}
       >
         <X />

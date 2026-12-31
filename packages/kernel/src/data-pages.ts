@@ -1,4 +1,4 @@
-import { linkedNode, type ReadLink } from './linked-nodes';
+import { type GiveSource, linkedNode, type ReadLink } from './linked-nodes';
 import { mapActions } from './node-actions';
 import {
   isValueLink,
@@ -87,7 +87,7 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
     filled?.visible,
-    ...elementLinks(node).map(([, link]) => link),
+    ...elementLinks(node),
   ];
 
   return [
@@ -149,6 +149,8 @@ export function dataPage(
   data: ReadonlyMap<string, PageData>,
   now?: Date,
   itemLinks?: ItemLinks,
+  /** What plugins give. Sites have none, so theirs is known before. */
+  give?: GiveSource,
 ): {
   document: PageDocument;
   states: ResolvedStates;
@@ -319,7 +321,7 @@ export function dataPage(
       filled: ___,
       links,
       ...shown
-    } = linkedNode(node, read) as PageNode & {
+    } = linkedNode(node, read, give) as PageNode & {
       filled?: unknown;
       links?: { text?: TextTemplate };
     };

@@ -3,7 +3,7 @@ import {
   assignSlugs,
   baseSizeClass,
   drawnFonts,
-  elementLinks,
+  elementSources,
   expandCopies,
   homePageId,
   IconMissingError,
@@ -248,7 +248,7 @@ const makeDrawnSites = Effect.gen(function* () {
     const unknown = dataPages.filter(
       ({ id, document }) =>
         visited.has(id) &&
-        document.nodes.some((node) => elementLinks(node).length > 0),
+        document.nodes.some((node) => elementSources(node).length > 0),
     );
 
     if (unknown.length > 0) {

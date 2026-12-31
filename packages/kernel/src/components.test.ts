@@ -585,6 +585,42 @@ describe('an element of a plugin in a component', () => {
     });
   });
 
+  it('gives plugins the values of its copy, also in others', () => {
+    const inputs = {
+      image: { prop: 'image' },
+      inner: {
+        source: { plugin: 'Rules', author: 'Someone', key: 'rules' },
+        inputs: { title: { prop: 'title' }, link: { prop: 'link' } },
+      },
+    };
+    const [root, preview] = card.design.nodes;
+    const source = { ...inputs.inner, inputs };
+    const ruled = {
+      ...card,
+      design: {
+        ...card.design,
+        nodes: [root!, { ...preview!, data: { image: source } } as PageNode],
+      },
+    };
+    const node = expandCopies(
+      page({ ...copy, props: { image: { type: 'asset', assetId: asset } } }),
+      [ruled],
+    ).nodes.find(({ type }) => type === 'plugin');
+
+    // What the copy leaves empty has nothing to read.
+    expect(node).toMatchObject({
+      data: {
+        image: {
+          ...source,
+          inputs: {
+            image: { value: { type: 'asset', assetId: asset } },
+            inner: { ...inputs.inner, inputs: {} },
+          },
+        },
+      },
+    });
+  });
+
   it('takes the values of the row that fills its copy', () => {
     const node = drawn({
       ...copy,

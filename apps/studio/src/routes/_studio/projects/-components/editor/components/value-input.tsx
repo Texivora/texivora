@@ -5,7 +5,7 @@ import type {
   LinkValue,
   PropValue,
 } from '@texivora/kernel';
-import { elementProps, linkValue } from '@texivora/kernel';
+import { elementSources, linkValue, sourceLinks } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
@@ -32,18 +32,23 @@ export function PropInput({
   const elements = usePageElements();
   const placements = propBindingSlots(component.design, prop);
 
-  /** Whether something that a plugin draws shows it as an image. */
+  /**
+   * Whether what plugins draw only shows it as an image. A rule about an image
+   * can look at an address too, which is then also shown as one.
+   */
   function isElementImage({ id: propId }: ComponentProp) {
-    return component.design.nodes.some((node) =>
-      elementProps(node).some(
-        ([name, link]) =>
-          link.prop === propId &&
-          node.type === 'plugin' &&
-          findElement(elements, node)?.fields.some(
-            (field) => field.name === name && field.type === 'image',
-          ),
-      ),
-    );
+    const types = component.design.nodes.flatMap((node) => {
+      const fields =
+        node.type === 'plugin' ? findElement(elements, node)?.fields : [];
+
+      return elementSources(node).flatMap(([name, from]) =>
+        sourceLinks(from).some((link) => 'prop' in link && link.prop === propId)
+          ? [fields?.find((field) => field.name === name)?.type]
+          : [],
+      );
+    });
+
+    return types.length > 0 && types.every((type) => type === 'image');
   }
 
   if (

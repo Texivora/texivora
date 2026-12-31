@@ -6,6 +6,7 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { createContext, useContext } from 'react';
+import type { DockedValue } from '../-utils/query-search';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -29,10 +30,15 @@ export function useDockedVariable() {
   return { projectId, variableId: params.variableId ?? search.queryVariable };
 }
 
-/** One dock action contract for the sidebar, header and keyboard shortcut. */
+/**
+ * One dock action contract for the sidebar, header and keyboard shortcut. In
+ * a page editor it also holds where the value of an element is set up.
+ */
 export function useQueryDock() {
   const { projectId } = projectRoute.useParams();
-  const { queryDock, queryVariable } = useSearch({ strict: false });
+  const { queryDock, queryVariable, elementValue } = useSearch({
+    strict: false,
+  });
   const navigate = useNavigate();
   const scratch = useMatch({
     from: '/_studio/projects/$projectId/data/_first/query',
@@ -42,7 +48,9 @@ export function useQueryDock() {
     from: '/_studio/projects/$projectId/data/_first/variables/$variableId',
     shouldThrow: false,
   });
-  const open = Boolean(queryDock || scratch || variable || queryVariable);
+  const open = Boolean(
+    queryDock || scratch || variable || queryVariable || elementValue,
+  );
   const full = queryDock === 'full';
 
   function close() {
@@ -66,9 +74,23 @@ export function useQueryDock() {
           ...previous,
           queryDock: undefined,
           queryVariable: undefined,
+          elementValue: undefined,
         }),
       });
     }
+  }
+
+  /** Shows where a value of an element is set up, in place of a query. */
+  function openValue(value: DockedValue) {
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (previous) => ({
+        ...previous,
+        queryVariable: undefined,
+        elementValue: value,
+      }),
+    });
   }
 
   function toggle() {
@@ -98,6 +120,9 @@ export function useQueryDock() {
     open,
     full,
     variable: Boolean(variable || queryVariable),
+    /** The value of an element that it is about, unless it shows a query. */
+    value: variable || queryVariable ? undefined : elementValue,
+    openValue,
     close,
     toggle,
     maximize,

@@ -596,6 +596,84 @@ describe('published pages with live data', () => {
     expect((await cards()).at(-1)).toEqual(['Later &lt;b&gt;', own]);
   });
 
+  it('draw what a rule about each item gives, and no more than that', async () => {
+    const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
+    const [photo, usual] = [
+      await site.upload('Photo'),
+      await site.upload('Usual'),
+    ];
+    await site.publishPost(await site.add('A photo', 'live', photo));
+    await site.publishPost(await site.add('Nothing'));
+    const title = { variable: site.variable.id, column: titleField };
+    const card = (settings: object): PageNode => ({
+      id: 'card',
+      parentId: 'list',
+      type: 'plugin',
+      plugin: { name: 'Link card', author: 'Texivora' },
+      props: { look: 'image' },
+      data: {
+        title,
+        image: {
+          source: {
+            plugin: 'Conditions',
+            author: 'Texivora',
+            key: 'conditions',
+          },
+          inputs: {
+            title,
+            photo: { variable: site.variable.id, column: photoField },
+            usual: { value: { type: 'asset', assetId: usual } },
+          },
+          settings: { ...settings, otherwise: null },
+        },
+      },
+      ...hug,
+    });
+    const list: PageNode = {
+      id: 'list',
+      parentId: 'root',
+      type: 'rectangle',
+      text: '',
+      layout: { ...emptyLayout, direction: 'vertical' },
+      list: { variable: site.variable.id },
+      ...hug,
+    };
+
+    await expect(
+      site.savePage(2, list, card({ rules: 'none' })),
+    ).rejects.toThrow('Conditions can’t have these settings');
+
+    await site.savePage(
+      2,
+      list,
+      card({
+        rules: [
+          {
+            join: 'and',
+            checks: [{ input: 'photo', is: 'notEmpty' }],
+            gives: 'photo',
+          },
+          {
+            join: 'and',
+            checks: [{ input: 'title', is: 'contains', than: 'world' }],
+            gives: 'usual',
+          },
+        ],
+      }),
+    );
+    const release = await site.publish();
+    const page = await bucket.get(
+      releaseKey(site.project.id, release.id, 'index.html'),
+    );
+    const cards = (await page!.text())
+      .split('<strong')
+      .slice(0, -1)
+      .map((html) => /<img[^>]* src="[^"]*\/([^/"]+)\.png"/.exec(html)?.[1]);
+
+    // A photo, Hello world, Nothing.
+    expect(cards).toEqual([photo, usual, undefined]);
+  });
+
   it('refuse elements of plugins whose data only a visit knows', async () => {
     const site = await fixture('SELECT title FROM posts WHERE title = :title');
     await site.savePage(2, {
