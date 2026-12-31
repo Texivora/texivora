@@ -582,7 +582,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
 12. **MCP servers that people make in Studio** (asked for on 2026-12-30), in the same plan. **Built:**
     - A project can have a server of its own, with the tools that its owner chooses.
     - What a tool does comes from the actions of plugins, never from Studio. Its owner sets which ones, on what, and whether the result goes live at once, together or after someone accepts it.
-13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools. It has a [plan of its own](content-for-clients.md). **The words and images of pages are built,** and so is a sidebar with only content.
+13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools. It has a [plan of its own](content-for-clients.md). **The words and images of pages are built,** and so are a sidebar with only content and items in the tools for agents.
 14. **The Plugins page as a small store** (asked for on 2026-12-30). It is discussed before anything is built: a card for each category that opens a page of its own, and filters such as by author and by what is built in.
 
 Steps 1 to 4 give the client example. Step 7 is the largest and has a [plan of its own](published-apps.md).

@@ -130,7 +130,9 @@ export function createServices(
       ),
     ),
     Layer.provideMerge(Layer.mergeAll(AppDrafts.layer, DraftRemovals.layer)),
-    Layer.provideMerge(WorkspacePlugins.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(DraftActions.layer, WorkspacePlugins.layer),
+    ),
     Layer.provideMerge(Hostnames.layer),
     // Drafts of apps are checked and drawn as saved ones are.
     Layer.provideMerge(Pages.layer),
@@ -159,7 +161,6 @@ export function createServices(
         DraftImages.layer,
         DraftRedirects.layer,
         DraftName.layer,
-        DraftActions.layer,
       ),
     ),
     Layer.provideMerge(DraftStore.layer),

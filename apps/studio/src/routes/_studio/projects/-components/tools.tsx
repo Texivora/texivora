@@ -37,6 +37,8 @@ export function ProjectTools({
   // Designers work on pages; only owners change the project's parts.
   const canEditPages = allowsActions(project.actions, 'editor.editPages');
   const canManage = allowsActions(project.actions, 'workspace.manageProject');
+  // Collections are added in the tree, so who can do that keeps it.
+  const canEditData = allowsActions(project.actions, 'editor.editData');
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -101,7 +103,7 @@ export function ProjectTools({
             <DraftInbox projectId={project.id} />
           )}
           <SidebarContent>
-            {onlyEditsContent(project) && !canManage ? (
+            {onlyEditsContent(project) && !canManage && !canEditData ? (
               <PluginPart
                 plugin={sidebar}
                 name='contentGroups'

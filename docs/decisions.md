@@ -1,5 +1,12 @@
 # Decision register
 
+## 2026-12-31 — Tools of a project can add and change items
+
+- **The core gives plugins the items of a project,** and the Collections plugin offers them to tools. So any plugin on the server can use them, with the access of whoever asks.
+- **It is the same save as in Studio,** with the same checks. Studio, drafts and tools can't come to differ in what an item may have.
+- **An item is saved together with the other steps of its tool,** or not at all. Showing it on sites is a part of the same save.
+- **Values go by the names of the fields,** as agents read those. What they get wrong is refused with the names there are, so they can try again.
+
 ## 2026-12-31 — People who only change content have their own sidebar
 
 - **It lists what they change,** which is pages, collections and files. The apps and the Backend around those mean nothing to them.

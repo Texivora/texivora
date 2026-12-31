@@ -38,10 +38,11 @@ A client opens a project and finds what they can change, in plain fields. They c
 ## Tests
 
 - **The kernel** has tests for what of a page can be changed, and that nothing else changes.
-- **Integration tests:** someone who changes only words can't save a page, change what is locked or open another project.
+- **Integration tests:** someone who changes only words can't save a page, change what is locked or open another project. A tool adds and changes items with its other steps or not at all, and only for people who can change them.
 - **One browser journey:** a client opens a project, changes a heading, sees it on the page and finds it saved.
 
 ## Status
 
 - **Step 1 is built.**
 - **Step 2 is built.** The usual Editor role has no files, until an owner lets it see them.
+- **Step 3 is built.** The Collections plugin has the items of a project as steps for tools. An image is the ID of one that the project has already, as a tool can't upload images yet. The owner says in the tool which fields an agent should fill in.

@@ -35,7 +35,13 @@ import {
 } from '../src/private';
 import { screenshotHeight } from '../src/screenshots/photograph';
 import type { PackWorkflow } from '../src/services/open-packs';
-import { createAssets, createManagement, createProjects } from './helpers';
+import {
+  createAssets,
+  createCollections,
+  createManagement,
+  createPluginServers,
+  createProjects,
+} from './helpers';
 // The backend loads this on demand. Loading it here keeps that out of the first test.
 import '../src/auth/agent-auth';
 
@@ -4809,4 +4815,230 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   }
 
   expect(await run('mcp-server', 'query', 'list')).toEqual([last]);
+});
+
+it('lets the tools of a project add and change items, with everything else', async () => {
+  const [person, client, viewer, stranger] = await Promise.all([
+    signUp(),
+    signUp(),
+    signUp(),
+    signUp(),
+  ]);
+  const { id: projectId } = await project(person.id, 'Blog');
+  await db.insert(applicationGrants).values([
+    { applicationId: projectId, userId: client.id, role: 'editor' },
+    { applicationId: projectId, userId: viewer.id, role: 'viewer' },
+  ]);
+  const [part] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const title = crypto.randomUUID();
+  const posts = await createCollections(db, person.id).createCollection(
+    projectId,
+    part!.id,
+    {
+      name: 'Posts',
+      fields: [
+        { id: title, name: 'Title', type: 'text', required: true },
+        { id: crypto.randomUUID(), name: 'Body', type: 'long-text' },
+        {
+          id: crypto.randomUUID(),
+          name: 'Date',
+          type: 'date',
+          // Publishing fills it in, so agents don't have to.
+          required: true,
+          autofill: 'published',
+        },
+      ],
+    },
+  );
+
+  const as =
+    (actorId: string) =>
+    (
+      pluginId: string,
+      kind: 'query' | 'action',
+      name: string,
+      input?: unknown,
+    ) =>
+      createPluginServers(
+        db,
+        actorId,
+        crypto.randomUUID(),
+        undefined,
+        images,
+      ).run(projectId, pluginId, { kind, name, input });
+  const owner = as(person.id);
+  const items = (run = owner) =>
+    run('collections', 'query', 'items', { collection: posts.id });
+  const itemValues = {
+    collection: { from: 'fixed' as const, value: posts.id },
+    values: { from: 'agent' as const, name: 'post' },
+    isPublished: { from: 'fixed' as const, value: true },
+  };
+  const writing = {
+    id: 'write',
+    pluginId: 'files',
+    kind: 'action' as const,
+    name: 'write',
+    values: {
+      name: { from: 'fixed' as const, value: 'last.txt' },
+      text: { from: 'agent' as const, name: 'text' },
+    },
+  };
+
+  for (const [name, steps] of [
+    [
+      'Add a post',
+      [
+        {
+          id: 'add',
+          pluginId: 'collections',
+          kind: 'action' as const,
+          name: 'add',
+          values: itemValues,
+        },
+        writing,
+      ],
+    ],
+    [
+      'Change a post',
+      [
+        {
+          id: 'change',
+          pluginId: 'collections',
+          kind: 'action' as const,
+          name: 'change',
+          values: {
+            ...itemValues,
+            item: { from: 'agent' as const, name: 'address' },
+          },
+        },
+      ],
+    ],
+  ] as const) {
+    await owner('mcp-server', 'action', 'save', {
+      title: name,
+      description: name,
+      steps,
+      waits: false,
+    });
+  }
+
+  const tokens = await connectToTools(person.cookie);
+
+  async function use(name: string, input: object) {
+    const { result } = await readMessage(
+      await projectMessage(tokens, projectId, 'tools/call', {
+        name,
+        arguments: input,
+      }),
+    );
+
+    return { isError: !!result.isError, text: JSON.stringify(result.content) };
+  }
+
+  const post = { Title: 'Hello', Body: 'First' };
+  expect(await use('add_a_post', { post, text: 'one' })).toMatchObject({
+    isError: false,
+  });
+  const {
+    items: [hello],
+  } = (await items()) as { items: { id: string }[] };
+  const values = { ...post, Date: expect.any(String) };
+  expect(hello).toEqual({
+    id: hello!.id,
+    title: 'Hello',
+    address: 'hello',
+    isPublished: true,
+    values,
+  });
+  const files = await owner('files', 'query', 'list');
+  expect(files).toMatchObject([{ name: 'last.txt' }]);
+
+  // The agent can correct what it got wrong, and nothing of it is saved.
+  for (const [wrong, reason] of [
+    [{ Titel: 'Hi' }, 'There are: Title, Body, Date'],
+    [{ Body: 'Without a title' }, 'Title'],
+  ] as const) {
+    const answer = await use('add_a_post', { post: wrong, text: 'two' });
+    expect(answer.isError).toBe(true);
+    expect(answer.text).toContain(reason);
+  }
+
+  expect(await items()).toEqual({ items: [hello], total: 1 });
+  expect(await owner('files', 'query', 'list')).toEqual(files);
+
+  expect(
+    await use('change_a_post', { post: { Body: 'Better' }, address: 'hello' }),
+  ).toMatchObject({ isError: false });
+  expect(await items()).toEqual({
+    items: [{ ...hello, values: { ...values, Body: 'Better' } }],
+    total: 1,
+  });
+  expect(
+    (await use('change_a_post', { post, address: 'gone' })).text,
+  ).toContain('Posts has no item');
+  const audit = await db
+    .select({ operation: auditEvents.operation, agent: auditEvents.agentId })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.applicationId, projectId),
+        sql`${auditEvents.operation} LIKE 'item.%'`,
+      ),
+    )
+    .orderBy(sql`rowid`);
+  expect(audit).toEqual(
+    ['item.created', 'item.published', 'item.saved', 'item.published'].map(
+      (operation) => ({ operation, agent: claudeCode }),
+    ),
+  );
+
+  // Who can change items can do it here, and nobody else.
+  const added = {
+    collection: posts.id,
+    values: { Title: 'Draft' },
+    isPublished: false,
+  };
+  expect(
+    await as(client.id)('collections', 'action', 'add', added),
+  ).toMatchObject({ isPublished: false });
+
+  // An address can look like the ID of another item.
+  await owner('collections', 'action', 'add', {
+    ...added,
+    values: { Title: hello!.id },
+  });
+  await expect(
+    owner('collections', 'action', 'change', { ...added, item: hello!.id }),
+  ).rejects.toThrow('the address of another');
+
+  for (const id of [viewer.id, stranger.id]) {
+    const run = as(id);
+
+    for (const attempt of [
+      () => items(run),
+      () => run('collections', 'action', 'add', added),
+      () =>
+        run('collections', 'action', 'change', { ...added, item: hello!.id }),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({ code: 'access_denied' });
+    }
+  }
+
+  const { id: otherId } = await project(stranger.id, 'Other');
+  await expect(
+    createPluginServers(db, stranger.id).run(otherId, 'collections', {
+      kind: 'query',
+      name: 'items',
+      input: { collection: posts.id },
+    }),
+  ).rejects.toThrow('does not have this collection');
 });
