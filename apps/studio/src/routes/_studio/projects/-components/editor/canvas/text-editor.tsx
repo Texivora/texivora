@@ -1,12 +1,15 @@
+import { findSource } from '@texivora/editor-plugin/sources';
 import {
   isPropLink,
   isValueLink,
+  isValueSource,
   isWordLink,
   type PageAction,
   type ValueLink,
 } from '@texivora/kernel';
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useValueSources } from '../../../-hooks/value-sources';
 import {
   editedTemplate,
   readProps,
@@ -53,6 +56,7 @@ export function TextEditor({
   const field = useRef<HTMLDivElement>(null);
   const caret = useTextCaret();
   const { props } = useComponentProps();
+  const sources = useValueSources();
   // What the field started with; its chips stand for these parts.
   const [template] = useState(() => editedTemplate(node));
   const linked = template.some((part) => typeof part !== 'string');
@@ -255,6 +259,11 @@ export function TextEditor({
                 </span>
               )}
               {isValueLink(part) && <EditedValue index={index} link={part} />}
+              {isValueSource(part) && (
+                <EditedChip index={index}>
+                  {findSource(sources, part)?.label ?? 'Missing plugin'}
+                </EditedChip>
+              )}
               {caretRoom}
             </Fragment>
           ),
@@ -283,12 +292,18 @@ function EditedValue({ index, link }: { index: number; link: ValueLink }) {
   const { column } = useLinkedValue(link);
 
   return (
+    <EditedChip index={index}>{column?.name ?? 'Missing value'}</EditedChip>
+  );
+}
+
+function EditedChip({ index, children }: { index: number; children: string }) {
+  return (
     <span
       contentEditable={false}
       data-value-part={index}
       className='mx-px rounded-sm bg-primary/15 px-1 text-primary'
     >
-      {column?.name ?? 'Missing value'}
+      {children}
     </span>
   );
 }

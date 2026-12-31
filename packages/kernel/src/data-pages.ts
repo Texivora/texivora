@@ -1,7 +1,14 @@
-import { type GiveSource, linkedNode, type ReadLink } from './linked-nodes';
+import {
+  type GiveSource,
+  givenValue,
+  linkedNode,
+  type ReadLink,
+} from './linked-nodes';
 import { mapActions } from './node-actions';
 import {
   isValueLink,
+  isValueSource,
+  sourceLinks,
   type TextTemplate,
   textPieces,
   type ValueLink,
@@ -82,7 +89,9 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
   const text = links && 'text' in links ? (links.text ?? []) : [];
   const values = [
     ...text.filter(isValueLink),
-    links && 'image' in links ? links.image : undefined,
+    links && 'image' in links && isValueLink(links.image)
+      ? links.image
+      : undefined,
     links && 'alt' in links ? links.alt : undefined,
     node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
@@ -142,7 +151,9 @@ export function hasBrokenData(
  * the linked values written into the elements, and the state each one is in.
  * A variable missing from `data` has nothing to read yet, so its elements
  * keep their own values. `missing` says the page shows a required row that
- * does not exist, and `tooLarge` that its lists did not fit.
+ * does not exist, and `tooLarge` that its lists did not fit. `undecided` says
+ * that nothing could tell whether an element shows, which is then left out: a
+ * page that would hide something must not be published by guessing.
  */
 export function dataPage(
   document: PageDocument,
@@ -156,6 +167,7 @@ export function dataPage(
   states: ResolvedStates;
   missing: boolean;
   tooLarge: boolean;
+  undecided: boolean;
 } {
   const children = new Map<string | null, PageNode[]>();
 
@@ -176,6 +188,7 @@ export function dataPage(
   const drawnIds = new Set<string>();
   const scopesOf: Drawn['scopes'][] = [];
   let tooLarge = false;
+  let undecided = false;
 
   function reader(rows: Drawn['rows']): ReadLink {
     return (link) => {
@@ -193,6 +206,37 @@ export function dataPage(
       // A row that does not exist has no value, never the design's words.
       return { value: variable.rows[row]?.[index] ?? null, type: column.type };
     };
+  }
+
+  /** Whether an element shows, or undefined if nothing can tell. */
+  function isShown(node: PageNode, read: ReadLink) {
+    if (!node.visible) {
+      return true;
+    }
+
+    if (
+      sourceLinks(node.visible).some(
+        (link) => !isValueLink(link) || !data.has(link.variable),
+      )
+    ) {
+      return undefined;
+    }
+
+    if (!isValueSource(node.visible)) {
+      return read(node.visible)?.value === true;
+    }
+
+    let isAnswered = give !== undefined;
+
+    // One that it looks at can also be of a plugin that is gone.
+    const given = givenValue(node.visible, read, (source, input) => {
+      const answer = give?.(source, input);
+      isAnswered &&= answer !== undefined;
+
+      return answer;
+    });
+
+    return isAnswered ? given?.cell?.value === true : undefined;
   }
 
   /**
@@ -308,6 +352,14 @@ export function dataPage(
       return;
     }
 
+    const shows = isShown(node, read);
+
+    if (!shows) {
+      undecided ||= shows === undefined;
+
+      return;
+    }
+
     if (nodes.length >= maximumDataNodes) {
       tooLarge = true;
 
@@ -319,6 +371,7 @@ export function dataPage(
       showIn: _,
       states: __,
       filled: ___,
+      visible: ____,
       links,
       ...shown
     } = linkedNode(node, read, give) as PageNode & {
@@ -441,5 +494,6 @@ export function dataPage(
     states: { active, fallback: states.fallback },
     missing: states.fallback === 'notFound',
     tooLarge,
+    undecided,
   };
 }

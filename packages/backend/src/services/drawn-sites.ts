@@ -10,6 +10,7 @@ import {
   InvalidPageLinkError,
   iconKey,
   missingTokens,
+  needsPlugins,
   nodeActions,
   type PageDocument,
   PluginActionMissingError,
@@ -252,7 +253,9 @@ const makeDrawnSites = Effect.gen(function* () {
     const unknown = dataPages.filter(
       ({ id, document }) =>
         visited.has(id) &&
-        document.nodes.some((node) => elementSources(node).length > 0),
+        document.nodes.some(
+          (node) => elementSources(node).length > 0 || needsPlugins(node),
+        ),
     );
 
     if (unknown.length > 0) {

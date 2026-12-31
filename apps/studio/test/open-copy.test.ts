@@ -3,6 +3,7 @@ import {
   type CopyNode,
   createPageDocument,
   emptyLayout,
+  filledValues,
   type PageDocument,
   type PageNode,
 } from '@texivora/kernel';
@@ -144,6 +145,30 @@ test('words typed around a placed prop change the component, not its value', () 
     ...component.design.nodes[1],
     links: { text },
   });
+});
+
+test('what a plugin looks at keeps its prop, and draws what the copy gives', () => {
+  const visible = {
+    source: { plugin: 'Rules', author: 'Someone', key: 'rules' },
+    inputs: { it: { prop: 'title' } },
+  };
+  const [box, text] = component.design.nodes;
+  const ruled = {
+    ...component,
+    props: [{ id: 'title', name: 'Title', default: 'Hello' }],
+    design: { ...component.design, nodes: [box!, { ...text!, visible }] },
+  };
+  const { page, copy } = opened();
+  const open = openCopy(page, copy, ruled, 'expanded', 'expanded');
+  const node = open.document.nodes.at(-1)!;
+
+  expect(node.visible).toEqual(visible);
+  expect(filledValues(node)?.drawn).toMatchObject({
+    visible: { inputs: { it: { value: 'Hello' } } },
+  });
+  expect(
+    edit(open, (item) => ({ ...item, name: 'Name' })).design?.nodes[1],
+  ).toEqual({ ...text, visible, name: 'Name' });
 });
 
 test('an element added inside a copy joins its component', () => {

@@ -20,6 +20,7 @@ import {
   templateText,
   treeOrder,
   type ValueLink,
+  type ValueSource,
   type Variable,
 } from '@texivora/kernel';
 import { printQuery, type QueryCollection } from '@texivora/queries';
@@ -177,9 +178,16 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
     return variables.get(id)?.name ?? 'missing variable';
   }
 
-  /** What gives a value of an element of a plugin, whole if it has settings. */
+  /** What gives an element a value, whole if it has settings. */
   function sourceText(from: ElementData) {
     return isValueSource(from) ? JSON.stringify(from) : valueText(from);
+  }
+
+  /** A value among words, which names the plugin that gives it. */
+  function partText(value: ValueLink | PropLink | ValueSource) {
+    return isValueSource(value)
+      ? `{${value.source.key} of ${value.source.plugin}}`
+      : valueText(value);
   }
 
   function valueText(value: ValueLink | PropLink) {
@@ -213,7 +221,7 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
     const template = nodeTemplate(node);
 
     if (template) {
-      return `says ${quoted(templateText(template, valueText))}`;
+      return `says ${quoted(templateText(template, partText))}`;
     }
 
     return 'text' in node && node.text ? `says ${quoted(node.text)}` : '';
@@ -298,7 +306,7 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
         return [wordsText(node)];
       case 'image':
         return [
-          node.links?.image ? `shows ${valueText(node.links.image)}` : '',
+          node.links?.image ? `shows ${sourceText(node.links.image)}` : '',
           node.links?.alt
             ? `alt ${valueText(node.links.alt)}`
             : `alt ${quoted(node.alt)}`,
@@ -352,6 +360,7 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
 
     return [
       node.hidden ? 'hidden' : '',
+      node.visible ? `shown only if ${sourceText(node.visible)} is true` : '',
       ...sizes,
       node.states?.length
         ? `has states ${stateNames(node.states.map(({ id }) => id))}`

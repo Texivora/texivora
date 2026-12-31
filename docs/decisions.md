@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-31 — Plugins can give texts and images, and decide what shows
+
+- **Every element takes values the way that elements of plugins do,** with the same list to choose from and the same dock. A rule about a text is set up like a rule about a link card.
+- **In a text, such a value is a piece among the words,** as a field is. It can also be the whole text.
+- **Only the value yes shows an element.** Nothing, an empty field and any other value hide it, and one that is hidden by hand stays hidden.
+- **When nothing can tell whether an element shows, the page can't be published.** Leaving it out could break a page without a word, and showing it could show what someone meant to hide.
+- **Hiding is not a permission.** What is hidden is not in the site's files, but anyone who can read the data still can. What people may see is decided elsewhere.
+- **The page format got only new optional fields,** so it kept its version.
+
 ## 2026-12-31: Heavy checks take turns
 
 Several agents can work on the project at once, each in a checkout of its own. Two sets of checks together need more memory than most computers have, and browser tests then fail only because they run out of time.

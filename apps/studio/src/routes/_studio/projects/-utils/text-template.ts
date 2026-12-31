@@ -7,6 +7,7 @@ import {
   type PropLink,
   type TextTemplate,
   type ValueLink,
+  type ValueSource,
   type WordLink,
 } from '@texivora/kernel';
 import diff from 'fast-diff';
@@ -14,8 +15,13 @@ import diff from 'fast-diff';
 /** The most words and values one text holds. */
 export const templateParts = 40;
 
-/** Words, a link, one linked value or one prop of a text. */
-export type TemplatePart = string | WordLink | ValueLink | PropLink;
+/** Words, a link, a prop, or a value from data or a plugin in a text. */
+export type TemplatePart =
+  | string
+  | WordLink
+  | ValueLink
+  | PropLink
+  | ValueSource;
 
 /** An element whose words can link values. */
 export type WordedNode = Extract<PageNode, { type: 'text' | 'rectangle' }>;
@@ -79,7 +85,7 @@ export function editedTemplate(node: WordedNode): TemplatePart[] {
  */
 export function insertValue(
   node: WordedNode,
-  link: ValueLink | PropLink,
+  link: ValueLink | PropLink | ValueSource,
   caret: TemplateCaret | null,
 ) {
   const current = editedTemplate(node);
@@ -145,7 +151,7 @@ export function withTemplate<Node extends WordedNode>(
 /** Keeps each linked value as the words it shows now, and links nothing. */
 export function unlinkTemplate<Node extends WordedNode>(
   node: Node,
-  words: (link: ValueLink | PropLink) => string | undefined,
+  words: (link: ValueLink | PropLink | ValueSource) => string | undefined,
 ) {
   return withTemplate(
     node,

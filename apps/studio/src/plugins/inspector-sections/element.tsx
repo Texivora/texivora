@@ -30,6 +30,7 @@ import {
 } from '../../routes/_studio/projects/-components/editor/inspector-section';
 import { InspectorSelectTrigger } from '../../routes/_studio/projects/-components/editor/inspector-select-trigger';
 import { LayoutInspector } from '../../routes/_studio/projects/-components/editor/layout-inspector';
+import { PlacedValueRow } from '../../routes/_studio/projects/-components/editor/links/placed-value';
 import { shapeIcons } from '../../routes/_studio/projects/-components/editor/node-icons';
 import { PluginElementInspector } from '../../routes/_studio/projects/-components/editor/plugin-element-inspector';
 import { TextContent } from '../../routes/_studio/projects/-components/editor/text-content';
@@ -77,6 +78,14 @@ export function Layer() {
           />
         </ActionRowAction>
       </ActionRow>
+      {!isRoot && (
+        // What plugins give is there for every plugin that gives something.
+        <HostContent>
+          <PlacedValueRow place='visible' title='Visible'>
+            Always
+          </PlacedValueRow>
+        </HostContent>
+      )}
       {!isRoot && (
         <ActionRow isSmall>
           <ActionRowTitle>Order</ActionRowTitle>
@@ -234,7 +243,9 @@ export function Image() {
 
   return (
     node.type === 'image' && (
-      <ImageInspector node={node} disabled={disabled} onChange={onChange} />
+      <HostContent>
+        <ImageInspector node={node} disabled={disabled} onChange={onChange} />
+      </HostContent>
     )
   );
 }

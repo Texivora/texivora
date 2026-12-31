@@ -20,7 +20,7 @@ const elementsText = includedElements
   )
   .join('\n');
 
-/** What plugins can give those props, with the settings that it takes. */
+/** What plugins can give, with the settings that each takes. */
 const sourcesText = includedSources
   .map(
     ({ source, description, settings }) =>
@@ -153,6 +153,7 @@ Every element has an \`id\` of up to 64 letters, digits, \`-\` and \`_\`, which 
 - \`action\`: \`{"type": "navigate", "pageId": "…"}\`, \`{"type": "openUrl", "url": "https://…"}\`, \`{"type": "email", "address": "…"}\`, \`{"type": "call", "phone": "…"}\` or \`{"type": "scrollTo", "nodeId": "…"}\`. Plugins can add actions: \`{"type": "plugin", "plugin": "…", "action": "…"}\`, with the plugin's \`id\` and one of its \`actions\` from find_plugins. If it is not installed, add it with add_plugin first. Theme toggle has \`toggleTheme\`, for a button that switches the site between light and dark, and \`cycleTheme\`, which also goes back to what the visitor's device is set to. On an \`icon\` element they show a sun, a moon or, for the device's setting, a monitor in place of the element's own icon.
 - \`sticky\`: \`{"top": 0}\` keeps it in view while the page scrolls. Where its row becomes a stack it scrolls away on its own. \`false\` in an override does that where the row stays.
 - \`hidden\`: \`true\` hides it, mostly in an override.
+- \`visible\`: shows it only while a value is yes: a yes or no field as \`{"variable": "…", "column": "…"}\`, or a value that a plugin gives, see below. It only decides what a page draws, so never use it to keep something secret.
 - \`overrides\`: \`{"compact": {…}, "medium": {…}}\` with the \`width\`, \`height\`, \`layout\`, \`appearance\`, \`sticky\` or \`hidden\` that differ there.
 
 What each type has of its own:
@@ -170,7 +171,16 @@ A \`plugin\` element has \`plugin\` as \`{"name": "…", "author": "…"}\`, and
 
 ${elementsText}
 
-In \`data\`, a prop can also be \`{"source": {…}, "inputs": {…}, "settings": {…}}\`, for a value that a plugin gives. \`inputs\` names each value that it looks at, and \`settings\` uses those names. An input is a column, a prop, another source, or \`{"value": …}\` for one of its own, as in \`{"photo": {"variable": "…", "column": "…"}, "usual": {"value": {"type": "asset", "assetId": "…"}}}\`. What a plugin gives is final, also when that is nothing. The sources there are:
+### Values that plugins give
+
+A plugin can give a value that depends on others, as \`{"source": {…}, "inputs": {…}, "settings": {…}}\`. It can stand in these places:
+
+- in the \`data\` of a \`plugin\` element, for one of its props;
+- as a piece of a text, as in \`"links": {"text": ["Only ", {"source": {…}, …}]}\`, alone or among words;
+- as \`"links": {"image": {"source": {…}, …}}\` of an \`image\`;
+- as \`visible\` of any element but \`root\`, where only the value \`true\` shows it.
+
+\`inputs\` names each value that it looks at, and \`settings\` uses those names. An input is a column, a prop, another source, or \`{"value": …}\` for one of its own, as in \`{"photo": {"variable": "…", "column": "…"}, "usual": {"value": {"type": "asset", "assetId": "…"}}}\`. What a plugin gives is final, also when that is nothing. Sites run no plugins, so a page that depends on its address or on the time can't have such values. The sources there are:
 
 ${sourcesText}
 

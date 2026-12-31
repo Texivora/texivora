@@ -621,6 +621,65 @@ describe('an element of a plugin in a component', () => {
     });
   });
 
+  it('gives plugins its values for texts, images and what shows', () => {
+    const looksAt = (prop: string) => ({
+      source: { plugin: 'Rules', author: 'Someone', key: 'rules' },
+      inputs: { it: { prop } },
+    });
+    const [root] = card.design.nodes;
+    const { width, height } = copy;
+    const place = { parentId: root!.id, width, height };
+    const ruled = {
+      ...card,
+      design: {
+        ...card.design,
+        nodes: [
+          root!,
+          {
+            ...place,
+            id: 'text',
+            type: 'text',
+            variant: 'paragraph',
+            text: '',
+            links: { text: ['By ', looksAt('title')] },
+          },
+          {
+            ...place,
+            id: 'photo',
+            type: 'image',
+            alt: '',
+            fit: 'cover',
+            links: { image: looksAt('image') },
+            visible: looksAt('title'),
+          },
+        ] as PageNode[],
+      },
+    };
+    const { nodes } = expandCopies(
+      page({
+        ...copy,
+        visible: { variable: posts, column: 'new' },
+        props: { title: 'One', image: { type: 'asset', assetId: asset } },
+      }),
+      [ruled],
+    );
+    const one = { inputs: { it: { value: 'One' } } };
+
+    // Whether the copy itself shows is up to its page.
+    expect(nodes.slice(-3)).toMatchObject([
+      { visible: { variable: posts, column: 'new' } },
+      { links: { text: ['By ', one] } },
+      {
+        links: {
+          image: {
+            inputs: { it: { value: { type: 'asset', assetId: asset } } },
+          },
+        },
+        visible: one,
+      },
+    ]);
+  });
+
   it('takes the values of the row that fills its copy', () => {
     const node = drawn({
       ...copy,

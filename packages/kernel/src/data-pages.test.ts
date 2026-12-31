@@ -7,7 +7,8 @@ import {
   maximumDataNodes,
   type PageData,
 } from './data-pages';
-import { nodeArticle } from './linked-nodes';
+import { type GiveSource, nodeArticle } from './linked-nodes';
+import type { ValueSource } from './page-links';
 import {
   type ComponentFill,
   createPageDocument,
@@ -95,7 +96,19 @@ function cards(list: false | Partial<ListFill> = {}) {
   );
 }
 
-function rows(...values: [string, boolean][]): Map<string, PageData> {
+/** A value of a plugin, which gives the one that it looks at. */
+function given(column: string, variable = posts): ValueSource {
+  return {
+    source: { plugin: 'Rules', author: 'Someone', key: 'same' },
+    inputs: { it: { variable, column } },
+  };
+}
+
+const give: GiveSource = (_, read) => ({ cell: read('it') });
+
+function rows(
+  ...values: [string, boolean, (string | null)?][]
+): Map<string, PageData> {
   return new Map([
     [
       posts,
@@ -105,8 +118,13 @@ function rows(...values: [string, boolean][]): Map<string, PageData> {
         columns: [
           { key: 'title', type: 'text' },
           { key: 'new', type: 'boolean' },
+          { key: 'photo', type: 'image' },
         ],
-        rows: values,
+        rows: values.map(([title, isNew, photo = null]) => [
+          title,
+          isNew,
+          photo,
+        ]),
       },
     ],
   ]);
@@ -589,6 +607,79 @@ describe('pages drawn with data', () => {
       { words: 'up', action: { type: 'scrollTo', nodeId: lines[1]!.id } },
     ]);
   });
+
+  it('shows what a plugin gives texts, images and whether an element shows', () => {
+    const shown = page(
+      {
+        id: 'list',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        list: { variable: posts },
+        ...hug,
+      },
+      {
+        ...text('alone', 'list', 'Own'),
+        links: { text: [given('title')] },
+      } as PageNode,
+      {
+        ...text('among', 'list', 'Own'),
+        links: { text: ['By ', given('title'), '!'] },
+        visible: given('new'),
+        overrides: { compact: { hidden: false } },
+      } as PageNode,
+      {
+        id: 'image',
+        parentId: 'list',
+        type: 'image',
+        assetId: site,
+        alt: '',
+        fit: 'cover',
+        links: { image: given('photo') },
+        ...hug,
+      },
+    );
+    const data = rows(['One', true, cardId], ['', false, null]);
+    const { document, undecided } = dataPage(
+      currentPageDocument.parse(shown),
+      data,
+      undefined,
+      undefined,
+      give,
+    );
+
+    expect(undecided).toBe(false);
+    // What it gives is final, also when that is nothing.
+    expect(words(document)).toEqual(['One', 'By One!', '']);
+    expect(
+      document.nodes.flatMap((node) =>
+        node.type === 'image' ? [node.assetId] : [],
+      ),
+    ).toEqual([cardId, undefined]);
+    expect(JSON.stringify(document)).not.toMatch(/"(visible|source)"/);
+  });
+
+  it.each([
+    ['its data is never read', { variable: site, column: 'new' }, give],
+    ['its plugin is gone', given('new'), () => undefined],
+    ['what its plugin looks at is never read', given('new', site), give],
+  ])(
+    'leaves out what nothing can decide about, as %s',
+    (_, visible, plugins) => {
+      const hidden = { ...text('secret', 'root', 'Secret'), visible };
+      const drawn = dataPage(
+        page(hidden as PageNode, text('inside', 'root', 'Shown')),
+        rows(['One', true]),
+        undefined,
+        undefined,
+        plugins,
+      );
+
+      expect(drawn.undecided).toBe(true);
+      expect(words(drawn.document)).toEqual(['Shown']);
+    },
+  );
 
   it('finds links to values a variable does not have', () => {
     const columns = new Map([[posts, new Set(['title', 'new'])]]);

@@ -3,7 +3,9 @@ import {
   type Component,
   type ComponentProp,
   type CopyNode,
+  elementProps,
   expandCopy,
+  filledValues,
   type PageDocument,
   type PageNode,
   type PropValue,
@@ -57,6 +59,25 @@ export function selectedInside(document: PageDocument, ids: string[]) {
   );
 }
 
+/** What props can be in, apart from the pieces of a text and bindings. */
+const sourceKeys = ['text', 'links', 'visible', 'data', 'props'] as const;
+
+/**
+ * What plugins look at in an element as its component's design says, with its
+ * props to edit, and what the copy gives for them, which is what is drawn.
+ */
+function withOwnSources(shown: PageNode, own: PageNode) {
+  const pick = (node: PageNode) =>
+    Object.fromEntries(
+      sourceKeys.map((key) => [key, (node as Record<string, unknown>)[key]]),
+    );
+
+  return {
+    ...pick(own),
+    filled: { ...filledValues(shown), drawn: pick(shown) },
+  };
+}
+
 /** Puts a copy's elements on its page, in one size class. */
 export function openCopy(
   page: PageDocument,
@@ -76,9 +97,11 @@ export function openCopy(
   // bindings tell values from the design's own when edits come back.
   const inside = nodes.map((node) => {
     const own = stored.get(node.id);
+    const shown = resolveNode(node, size, base);
 
     return {
-      ...resolveNode(node, size, base),
+      ...shown,
+      ...(own && elementProps(own).length > 0 && withOwnSources(shown, own)),
       ...(own?.bind && { bind: own.bind }),
       ...(own &&
         textProps(own).length > 0 &&
