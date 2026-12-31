@@ -1,5 +1,5 @@
 import { type checkedPerson, core, projectAccess } from '@texivora/core-plugin';
-import { decidesAccess } from '@texivora/core-plugin/features';
+import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
 import {
   applicationGrants,
   applications,
@@ -67,8 +67,24 @@ export function advanceRules(
     );
 }
 
+/**
+ * Whether only the owner can do this. The tools of a project run as whoever's
+ * agent uses them, so anyone else could do through the owner's agent what they
+ * can't do themselves.
+ */
+export function isForOwner(
+  { plugin }: IncludedServer,
+  kind: 'queries' | 'actions',
+) {
+  return decidesAccess(plugin) || (kind === 'actions' && givesTools(plugin));
+}
+
 /** What all of them allow. Nothing is allowed when none says so. */
-function allowedBy(answers: readonly ProjectAccess[][], projectId: string) {
+function allowedBy(
+  answers: readonly ProjectAccess[][],
+  projectId: string,
+  forOwner: ReadonlySet<string>,
+) {
   const decided = answers.map((projects) =>
     projects.find((project) => project.projectId === projectId),
   );
@@ -76,7 +92,7 @@ function allowedBy(answers: readonly ProjectAccess[][], projectId: string) {
   function isAllowed(action: string) {
     return (
       decided.length > 0 &&
-      !ownerActions.some((owners) => owners === action) &&
+      !forOwner.has(action) &&
       decided.every(
         (access) =>
           access &&
@@ -101,6 +117,14 @@ const makeCheckpoint = Effect.gen(function* () {
   const { db } = database;
   const deciding = servers.filter(decides);
   const builtIn = deciding.filter((server) => server.isBuiltIn);
+  const forOwner = new Set<string>([
+    ...ownerActions,
+    ...servers
+      .filter((server) => isForOwner(server, 'actions'))
+      .flatMap(({ name, plugin }) =>
+        Object.keys(plugin.actions ?? {}).map((action) => `${name}.${action}`),
+      ),
+  ]);
   // One request asks once for each project.
   const known = new Map<string, Access>();
 
@@ -238,7 +262,7 @@ const makeCheckpoint = Effect.gen(function* () {
         const decided = answers.get(workspaceId) ?? [];
         const access: Access = {
           isOwner,
-          can: isOwner ? () => true : allowedBy(decided, projectId),
+          can: isOwner ? () => true : allowedBy(decided, projectId, forOwner),
           limits: isOwner
             ? []
             : decided

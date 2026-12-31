@@ -1,4 +1,5 @@
 import { activity } from './activity';
+import { agentTools } from './agent-tools';
 import { agents } from './agents';
 import { appDrafts } from './app-drafts';
 import { appearance } from './appearance';
@@ -30,6 +31,7 @@ import { workspaces } from './workspaces';
 export const operations = {
   jobs,
   agents,
+  agentTools,
   appDrafts,
   appearance,
   applicationAccess,

@@ -130,6 +130,147 @@ export const font = z.strictObject({
 });
 export type Font = z.infer<typeof font>;
 
+/** What people and agents call a value that an agent gives to a tool. */
+export const toolInput = z
+  .string()
+  .regex(/^[a-z][a-z\d_]*$/i, 'Use letters, digits and underscores.')
+  .max(40, 'Use up to 40 characters.');
+
+/** Where a step of a tool gets one of its values from. */
+export const toolValue = z.discriminatedUnion('from', [
+  z.strictObject({
+    from: z.literal('fixed'),
+    value: z.union([z.string(), z.number(), z.boolean()]),
+  }),
+  /** Two that have the same name are one value, which the agent gives once. */
+  z.strictObject({
+    from: z.literal('agent'),
+    name: toolInput,
+    description: z.string().trim().max(300).optional(),
+  }),
+  /** What an earlier step gave, or one field of that. */
+  z.strictObject({
+    from: z.literal('step'),
+    step: z.string().min(1),
+    field: z.string().min(1).optional(),
+  }),
+]);
+export type ToolValue = z.infer<typeof toolValue>;
+
+/** One query or action of a plugin that a tool uses. */
+export const toolStep = z.strictObject({
+  id: z.string().min(1).max(100),
+  pluginId: z.string().min(1).max(100),
+  kind: z.enum(['query', 'action']),
+  name: z.string().min(1).max(100),
+  /** By the names that the query or action gives them. */
+  values: z.record(z.string(), toolValue),
+});
+export type ToolStep = z.infer<typeof toolStep>;
+
+/**
+ * What a tool does, in order. What it changes is saved together at the end, so
+ * it looks things up before that.
+ */
+const toolSteps = z
+  .array(toolStep)
+  .min(1, 'Add a step.')
+  .max(10)
+  .superRefine((steps, { addIssue }) => {
+    const firstChange = steps.findIndex(({ kind }) => kind === 'action');
+
+    for (const [index, { kind, values }] of steps.entries()) {
+      if (kind === 'query' && firstChange >= 0 && firstChange < index) {
+        addIssue({
+          code: 'custom',
+          message: `Step ${index + 1} looks something up after step ${firstChange + 1} changed something. Put it before that.`,
+        });
+      }
+
+      const isLost = Object.values(values).some(
+        (value) =>
+          value.from === 'step' &&
+          !steps.slice(0, index).some(({ id }) => id === value.step),
+      );
+
+      if (isLost) {
+        addIssue({
+          code: 'custom',
+          message: `Step ${index + 1} uses a step that is not there any more. Choose where its values come from.`,
+        });
+      }
+    }
+  });
+
+/** What agents call a tool with this name, which takes only plain letters. */
+export function toolNameOf(title: string) {
+  return title
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll(/\p{M}/gu, '')
+    .replaceAll(/[^a-z\d]+/g, '_')
+    .replaceAll(/^_+|_+$/g, '')
+    .slice(0, 50);
+}
+
+/** Something that agents can do in one project, one step after the other. */
+export const agentTool = z.strictObject({
+  id: z.string().min(1).max(100),
+  title: z.string().trim().min(1, 'Give it a name.').max(60),
+  /** Tells an agent what it does, and when to use it. */
+  description: z
+    .string()
+    .trim()
+    .min(1, 'Say what it does, so that agents know when to use it.')
+    .max(1000),
+  steps: toolSteps,
+});
+export type AgentTool = z.infer<typeof agentTool>;
+
+const jsonSchema = z.record(z.string(), z.unknown());
+
+/** A query or an action that a step can use, with its JSON Schemas. */
+export const toolPart = z.strictObject({
+  kind: toolStep.shape.kind,
+  name: z.string(),
+  label: z.string(),
+  /** Without it, it takes nothing. */
+  input: jsonSchema.optional(),
+  output: jsonSchema.optional(),
+});
+export type ToolPart = z.infer<typeof toolPart>;
+
+/** What there is to make tools with, for one person in a project. */
+export const toolParts = z.strictObject({
+  /** Where agents connect to use the tools of the project. */
+  address: z.string(),
+  plugins: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      parts: z.array(toolPart),
+    }),
+  ),
+});
+export type ToolParts = z.infer<typeof toolParts>;
+
+/**
+ * A field whose value someone chooses from what a query of its plugin gives,
+ * such as a file by its name. It goes in the `meta` of the field's schema.
+ */
+export const chosenFrom = z.strictObject({
+  /** A query without input, which gives a list. */
+  query: z.string(),
+  /** The fields of each that hold the value, and what people see. */
+  value: z.string(),
+  label: z.string(),
+});
+
+export const toolChoicesInput = z.strictObject({
+  pluginId: z.string(),
+  from: chosenFrom,
+});
+
 export const refreshInput = z.strictObject({
   /** Goes on when some changes could not be saved. */
   evenUnsaved: z.boolean(),
@@ -221,6 +362,13 @@ export const core = defineFeaturePlugin({
         lists: answeredBy({ output: z.array(font) }),
       }),
     },
+    /** Asked for a project whenever an agent uses the tools of that. */
+    agentTools: {
+      label: 'Tools for agents',
+      accepts: z.strictObject({
+        lists: answeredBy({ output: z.array(agentTool) }),
+      }),
+    },
   },
   queries: {
     /** Without those that only the owner of a workspace can do. */
@@ -231,6 +379,16 @@ export const core = defineFeaturePlugin({
     versions: {
       label: 'See if there is a new version',
       output: versions,
+    },
+    /** Only for the project that a plugin is drawn in. */
+    toolParts: {
+      label: 'See what tools can do',
+      output: toolParts,
+    },
+    toolChoices: {
+      label: 'See what a tool can use',
+      input: toolChoicesInput,
+      output: z.array(z.strictObject({ value: z.string(), label: z.string() })),
     },
   },
   actions: {

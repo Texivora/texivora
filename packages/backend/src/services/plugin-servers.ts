@@ -15,9 +15,10 @@ import { z } from 'zod';
 import { DatabaseError, InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
-import { advanceRules, Checkpoint, decides } from './checkpoint';
+import { advanceRules, Checkpoint, decides, isForOwner } from './checkpoint';
 import { Database } from './database';
 import { Execution } from './execution';
+import type { Holding } from './held-commits';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { isInProject, ownsWorkspace } from './ownership';
 import { pluginStorage } from './plugin-storage';
@@ -33,6 +34,10 @@ const maximumUploads = 200;
 const uploadsStayFor = 24 * 60 * 60 * 1000;
 /** Someone gives a file for an action before that runs, so its type is open. */
 const uploadedType = 'application/octet-stream';
+
+function isAction(request: unknown) {
+  return z.object({ kind: z.literal('action') }).safeParse(request).success;
+}
 
 const refusal = z.object({ code: z.string(), reason: z.string().optional() });
 
@@ -77,6 +82,8 @@ type Call = {
   allows: (action: string) => Effect.Effect<boolean, unknown, Actor>;
   /** What is checked again with every write. */
   authorized: SQL;
+  /** Saves what it writes some other way, such as together with others. */
+  holding?: Holding | undefined;
 };
 
 const makePluginServers = Effect.gen(function* () {
@@ -104,21 +111,54 @@ const makePluginServers = Effect.gen(function* () {
     }
   });
 
-  /** A file of a plugin. One that was just uploaded is kept from now on. */
-  const openFile = Effect.fnUntraced(function* (
+  /** Moves a file that waits to those that the project keeps. */
+  const keepUpload = Effect.fnUntraced(function* (
     projectId: string,
     plugin: string,
     id: string,
   ) {
     const key = pluginFileKey(projectId, plugin, id);
-    const kept = yield* files.get(key);
+    const isKept = yield* files.exists(key);
+    const upload = uploadKey(projectId, plugin, id);
+    const uploaded = yield* files.get(upload);
+
+    if (!uploaded) {
+      return isKept
+        ? undefined
+        : yield* Effect.fail(
+            new PluginRefusedError({
+              reason: 'A file is not there any more. Upload it again.',
+            }),
+          );
+    }
+
+    if (!isKept) {
+      yield* requireRoom(projectId, plugin);
+    }
+
+    const bytes = yield* Effect.promise(() => uploaded.arrayBuffer());
+    yield* files.put(
+      key,
+      new Uint8Array(bytes),
+      uploaded.httpMetadata?.contentType ?? uploadedType,
+    );
+    yield* files.remove(upload);
+  });
+
+  /** A file of a plugin. One that was just uploaded is kept from now on. */
+  const openFile = Effect.fnUntraced(function* (
+    projectId: string,
+    plugin: string,
+    id: string,
+    holding: Holding | undefined,
+  ) {
+    const kept = yield* files.get(pluginFileKey(projectId, plugin, id));
 
     if (kept) {
       return kept;
     }
 
-    const upload = uploadKey(projectId, plugin, id);
-    const uploaded = yield* files.get(upload);
+    const uploaded = yield* files.get(uploadKey(projectId, plugin, id));
 
     if (
       !uploaded ||
@@ -127,12 +167,10 @@ const makePluginServers = Effect.gen(function* () {
       return null;
     }
 
-    yield* requireRoom(projectId, plugin);
-    const bytes = yield* Effect.promise(() => uploaded.arrayBuffer());
-    yield* files.put(key, new Uint8Array(bytes), uploadedType);
-    yield* files.remove(upload);
+    const keep = keepUpload(projectId, plugin, id);
+    yield* holding ? holding.keepFile(keep) : keep;
 
-    return yield* files.get(key);
+    return uploaded;
   });
 
   const execute = Effect.fnUntraced(function* ({
@@ -141,6 +179,7 @@ const makePluginServers = Effect.gen(function* () {
     scope,
     allows,
     authorized,
+    holding,
   }: Call) {
     const actor = yield* Actor;
     const { workspaceId, applicationId } = scope;
@@ -193,6 +232,19 @@ const makePluginServers = Effect.gen(function* () {
             const key = pluginFileKey(applicationId, plugin.name, id);
             await withFiles(
               Effect.gen(function* () {
+                if (holding) {
+                  // It waits like an upload, in case the rest is not saved.
+                  yield* files.put(
+                    uploadKey(applicationId, plugin.name, id),
+                    bytes,
+                    contentType,
+                  );
+
+                  return yield* holding.keepFile(
+                    keepUpload(applicationId, plugin.name, id),
+                  );
+                }
+
                 if (!(yield* files.exists(key))) {
                   yield* requireRoom(applicationId, plugin.name);
                 }
@@ -204,7 +256,9 @@ const makePluginServers = Effect.gen(function* () {
           openFile: async (id) => {
             const object =
               applicationId &&
-              (await withFiles(openFile(applicationId, plugin.name, id)));
+              (await withFiles(
+                openFile(applicationId, plugin.name, id, holding),
+              ));
 
             return object
               ? {
@@ -215,26 +269,32 @@ const makePluginServers = Effect.gen(function* () {
               : undefined;
           },
           storage: (_tables, { name }) =>
-            pluginStorage(database, {
-              tables: plugin.tables,
-              scope,
-              authorized,
-              after: () => [
-                db.insert(auditEvents).values({
-                  id: crypto.randomUUID(),
-                  actorId: actor.id,
-                  workspaceId,
-                  applicationId,
-                  operation: `${plugin.name}.${name}`,
-                  executionId: execution.id,
-                  agentId: execution.agent?.id,
-                }),
-                // It may have changed what people can do.
-                ...(decides(plugin)
-                  ? [advanceRules(database, workspaceId)]
-                  : []),
-              ],
-            }),
+            pluginStorage(
+              {
+                ...database,
+                commitSteps: holding?.commitSteps ?? database.commitSteps,
+              },
+              {
+                tables: plugin.tables,
+                scope,
+                authorized,
+                after: () => [
+                  db.insert(auditEvents).values({
+                    id: crypto.randomUUID(),
+                    actorId: actor.id,
+                    workspaceId,
+                    applicationId,
+                    operation: `${plugin.name}.${name}`,
+                    executionId: execution.id,
+                    agentId: execution.agent?.id,
+                  }),
+                  // It may have changed what people can do.
+                  ...(decides(plugin)
+                    ? [advanceRules(database, workspaceId)]
+                    : []),
+                ],
+              },
+            ),
         }),
       catch: (cause) => refused ?? failureOf(cause),
     });
@@ -279,6 +339,7 @@ const makePluginServers = Effect.gen(function* () {
     projectId: string,
     pluginId: string,
     request: unknown,
+    holding?: Holding,
   ) {
     const actor = yield* Actor;
     const { workspaceId, plugin, installationId } = yield* requirePlugin(
@@ -297,7 +358,8 @@ const makePluginServers = Effect.gen(function* () {
       allows: (action) => checkpoint.allows(projectId, action),
       // Whoever changes what people can do could give themselves everything, and
       // whoever reads it would hear of what they can't see.
-      authorized: sql`${decides(plugin) ? ownsWorkspace(actor.id, workspaceId) : isInProject(actor.id, projectId)} AND ${isThere}`,
+      authorized: sql`${isForOwner(plugin, isAction(request) ? 'actions' : 'queries') ? ownsWorkspace(actor.id, workspaceId) : isInProject(actor.id, projectId)} AND ${isThere}`,
+      holding,
     });
   });
 

@@ -53,6 +53,18 @@ const memberCalls = {
     setProjectAccess: () =>
       operations.agents.setProjectAccess({ id, access: 'draft' }),
   },
+  agentTools: {
+    parts: () => operations.agentTools.parts({ projectId: id }),
+    list: () => operations.agentTools.list({ projectId: id }),
+    call: () =>
+      operations.agentTools.call({ projectId: id, tool: 'tool', input: {} }),
+    prepareUpload: () =>
+      operations.agentTools.prepareUpload({
+        projectId: id,
+        tool: 'tool',
+        value: 'file',
+      }),
+  },
   appearance: {
     get: () => operations.appearance.get(),
     save: () => operations.appearance.save({ iconShape: 'square' }),

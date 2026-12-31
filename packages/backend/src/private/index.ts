@@ -244,12 +244,15 @@ export function createPrivateBackend(
   return {
     operations,
     // Only POST: anything else gets 405.
-    handleAgent: (request: Request) =>
+    handleAgent: (request: Request, projectId?: string) =>
       respondByMethod(
-        { POST: 'agent.request' },
+        {
+          POST:
+            projectId === undefined ? 'agent.request' : 'agent_tool.request',
+        },
         request,
         // The tools' operations are logged under the agent's own request.
-        handleAgent(request, (agent, executionId) =>
+        handleAgent(request, projectId, (agent, executionId) =>
           operations({
             executionId,
             headers: new Headers(),

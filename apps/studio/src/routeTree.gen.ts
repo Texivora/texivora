@@ -25,6 +25,7 @@ import { Route as ApiFeedbackWebhookRouteImport } from './routes/api/feedback-we
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as StudioSplatRouteImport } from './routes/studio/$'
+import { Route as ToolsProjectIdRouteImport } from './routes/tools/$projectId'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known/oauth-authorization-server/$'
 import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource/$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
@@ -141,6 +142,11 @@ const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
 const StudioSplatRoute = StudioSplatRouteImport.update({
   id: '/studio/$',
   path: '/studio/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsProjectIdRoute = ToolsProjectIdRouteImport.update({
+  id: '/tools/$projectId',
+  path: '/tools/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownOauthAuthorizationServerSplatRoute =
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
+  '/tools/$projectId': typeof ToolsProjectIdRoute
   '/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
+  '/tools/$projectId': typeof ToolsProjectIdRoute
   '/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -495,6 +503,7 @@ export interface FileRoutesById {
   '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
+  '/tools/$projectId': typeof ToolsProjectIdRoute
   '/_studio/': typeof StudioIndexRoute
   '/_studio/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/_studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
@@ -553,6 +562,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
+    | '/tools/$projectId'
     | '/projects/$projectId'
     | '/workspaces/$workspaceId'
     | '/.well-known/oauth-authorization-server/$'
@@ -607,6 +617,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
+    | '/tools/$projectId'
     | '/projects/$projectId'
     | '/workspaces/$workspaceId'
     | '/.well-known/oauth-authorization-server/$'
@@ -661,6 +672,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
+    | '/tools/$projectId'
     | '/_studio/'
     | '/_studio/projects/$projectId'
     | '/_studio/workspaces/$workspaceId'
@@ -713,6 +725,7 @@ export interface RootRouteChildren {
   ApiVersionRoute: typeof ApiVersionRoute
   InvitationsTokenRoute: typeof InvitationsTokenRoute
   StudioSplatRoute: typeof StudioSplatRoute
+  ToolsProjectIdRoute: typeof ToolsProjectIdRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -841,6 +854,13 @@ declare module '@tanstack/react-router' {
       path: '/studio/$'
       fullPath: '/studio/$'
       preLoaderRoute: typeof StudioSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/$projectId': {
+      id: '/tools/$projectId'
+      path: '/tools/$projectId'
+      fullPath: '/tools/$projectId'
+      preLoaderRoute: typeof ToolsProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-authorization-server/$': {
@@ -1279,6 +1299,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVersionRoute: ApiVersionRoute,
   InvitationsTokenRoute: InvitationsTokenRoute,
   StudioSplatRoute: StudioSplatRoute,
+  ToolsProjectIdRoute: ToolsProjectIdRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:
     DotwellKnownOauthAuthorizationServerSplatRoute,
   DotwellKnownOauthProtectedResourceSplatRoute:

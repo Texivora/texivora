@@ -1,5 +1,9 @@
-import { DraftImageError, PayloadTooLargeError } from '@texivora/kernel';
-import { Effect } from 'effect';
+import {
+  DraftImageError,
+  PayloadTooLargeError,
+  PlatformError,
+} from '@texivora/kernel';
+import { Cause, Effect, Exit } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';
 import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
@@ -15,6 +19,7 @@ import {
   readUploaded,
 } from '../media/image-validation';
 import { Actor } from '../services/actor';
+import { AgentTools } from '../services/agent-tools';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { DraftImages } from '../services/draft-images';
@@ -63,11 +68,19 @@ export const handleAuth = Effect.fnUntraced(function* (request: Request) {
   });
 });
 
-/** An agent's call to a tool, answered with `operationsFor` its person. */
+/**
+ * An agent's call to a tool, answered with `operationsFor` its person. With a
+ * project, it is about the tools which that has.
+ */
 export const handleAgent = Effect.fnUntraced(function* (
   request: Request,
+  projectId: string | undefined,
   operationsFor: (agent: ConnectedAgent, executionId: string) => OperationCalls,
 ) {
+  if (projectId !== undefined && !uuid.test(projectId)) {
+    return notFound();
+  }
+
   const { BETTER_AUTH_URL } = yield* Config;
   const { id } = yield* Execution;
   const origin = request.headers.get('origin');
@@ -82,11 +95,43 @@ export const handleAgent = Effect.fnUntraced(function* (
   }
 
   const auth = yield* Auth;
-  const response = yield* auth.handleAgent(request, async (verified, agent) => {
-    const { answerAgent } = await import('../agents/tools');
+  const applications = yield* Applications;
+  const response = yield* auth.handleAgent(
+    request,
+    projectId === undefined ? 'texivora' : 'projects',
+    async (verified, agent) => {
+      const operations = operationsFor(agent, id);
 
-    return answerAgent(verified, operationsFor(agent, id), agent.permissions);
-  });
+      if (projectId !== undefined) {
+        const found = await Effect.runPromiseExit(
+          applications
+            .requireApplication(projectId, 'workspace.viewProject')
+            .pipe(Effect.provideService(Actor, agent.user)),
+        );
+
+        if (Exit.isFailure(found)) {
+          const error = Cause.squash(found.cause);
+
+          if (!(error instanceof PlatformError)) {
+            throw error;
+          }
+
+          return Response.json(
+            { message: error.message },
+            { status: error.status },
+          );
+        }
+
+        const { answerProjectAgent } = await import('../agents/project-tools');
+
+        return answerProjectAgent(verified, operations, projectId);
+      }
+
+      const { answerAgent } = await import('../agents/tools');
+
+      return answerAgent(verified, operations, agent.permissions);
+    },
+  );
 
   if (!response) {
     return authUnavailable();
@@ -257,6 +302,11 @@ export const handleAssetUpload = Effect.fnUntraced(function* (
   return Response.json(asset, { status: 201 });
 });
 
+/** The pass that an agent's shell brings to upload a file. */
+function bearerOf(request: Request) {
+  return /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+}
+
 /**
  * Adds an image to a draft: the request body is the file and `?name=` its file
  * name. It has no session. The upload pass it brings says which agent it is
@@ -271,9 +321,7 @@ export const handleDraftImage = Effect.fnUntraced(function* (
     effect: Effect.Effect<A, E, BackendServices>,
   ) => Effect.Effect<A, E | ConfigurationError, BackendServices>,
 ) {
-  const pass = /^Bearer (.+)$/i.exec(
-    request.headers.get('authorization') ?? '',
-  )?.[1];
+  const pass = bearerOf(request);
   const agent = yield* DraftImages.use((images) =>
     images.readPass(projectId, draftId, pass ?? ''),
   );
@@ -382,15 +430,31 @@ export const handlePluginFileUpload = Effect.fnUntraced(function* (
     return notFound();
   }
 
-  const rejected = yield* rejectForeignOrigin(request);
+  const action = new URL(request.url).searchParams.get('for') ?? '';
+  const pass = bearerOf(request);
+  const agent =
+    pass === undefined
+      ? undefined
+      : yield* AgentTools.use((tools) =>
+          tools.readPass({ projectId, plugin, action }, pass),
+        );
+
+  // An agent has no session, and no page of another site can have its pass.
+  if (pass !== undefined && !agent) {
+    return Response.json(
+      { message: 'This pass is not valid any more. Get another one.' },
+      { status: 401, headers: { 'cache-control': 'private, no-store' } },
+    );
+  }
+
+  const rejected = agent ? null : yield* rejectForeignOrigin(request);
 
   if (rejected) {
     return rejected;
   }
 
   const auth = yield* Auth;
-  const actor = yield* auth.requireUser;
-  const action = new URL(request.url).searchParams.get('for') ?? '';
+  const actor = agent?.user ?? (yield* auth.requireUser);
   const bytes = yield* readUploaded(request, maximumPluginFileBytes);
   const file = yield* PluginServers.use((plugins) =>
     plugins.uploadFile(projectId, plugin, { action, bytes }),

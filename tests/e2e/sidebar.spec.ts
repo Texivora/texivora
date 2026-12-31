@@ -20,6 +20,10 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
     name: /^(Assets|Activity|Files|Plugins|Theme)$/,
   });
 
+  // Whatever else plugins put in the menu, these two are next to each other.
+  const atTheEnd = page.getByText(/^Assets is at place (\d+) of \1\.$/);
+  const oneUp = page.getByText(/^Assets is at place (\d+) of (?!\1\.)\d+\.$/);
+
   // Dragging an entry moves it, and does not follow its link.
   const assets = await projectResource(page, 'Assets');
   const theme = await projectResource(page, 'Theme');
@@ -28,7 +32,7 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   await page.mouse.down();
   await theme.hover();
   await theme.hover();
-  await expect(page.getByText('Assets is at place 5 of 5.')).toBeAttached();
+  await expect(atTheEnd).toBeAttached();
   await page.mouse.up();
   await expect(entries).toHaveText([
     'Activity',
@@ -53,11 +57,11 @@ test('someone arranges the menu of a project and opens a link of it in a new tab
   await assets.focus();
   await expect(assets).toHaveAccessibleDescription(/^Press the space bar/);
   await page.keyboard.press('Space');
-  await expect(page.getByText('Assets is at place 5 of 5.')).toBeAttached();
+  await expect(atTheEnd).toBeAttached();
   await expect(async () => {
     // One that comes right after it was picked up can get lost.
     await page.keyboard.press('ArrowUp');
-    await expect(page.getByText('Assets is at place 4 of 5.')).toBeAttached({
+    await expect(oneUp).toBeAttached({
       timeout: 1000,
     });
   }).toPass();

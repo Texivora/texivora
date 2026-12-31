@@ -1,4 +1,4 @@
-import { decidesAccess } from '@texivora/core-plugin/features';
+import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
 import {
   auditEvents,
   draftChanges,
@@ -34,6 +34,12 @@ import {
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { parseInput } from './input';
 import { shownInput } from './plugin-input';
+import {
+  describeSchema,
+  listOffers,
+  type OfferKind,
+  offeredBy,
+} from './plugin-offers';
 import { installedIn } from './plugin-questions';
 import { PluginServers } from './plugin-servers';
 
@@ -52,8 +58,6 @@ export const draftedAction = z.strictObject({
   seen: z.int().nonnegative(),
 });
 
-type Kind = 'query' | 'action';
-type Offered = NonNullable<IncludedServer['plugin']['actions']>[string];
 export type DraftedAction = z.infer<typeof draftedAction> & {
   id: string;
   revision: number;
@@ -64,38 +68,6 @@ export type DraftedAction = z.infer<typeof draftedAction> & {
 /** Whether the plugin changed something since, which this could replace. */
 export function isOutdated({ seen, writes }: DraftedAction) {
   return writes !== seen;
-}
-
-/** What a plugin has of a kind for people to use, by name. */
-function offeredBy({ plugin }: IncludedServer, kind: Kind) {
-  const all: Record<string, Offered> =
-    (kind === 'query' ? plugin.queries : plugin.actions) ?? {};
-
-  return Object.entries(all).filter(
-    ([, { internal, browser }]) => !internal && !browser,
-  );
-}
-
-/**
- * The JSON Schema of what a query or an action takes. An agent can't use one
- * that JSON has no way to say, such as one that takes bytes.
- */
-function describedInput({ input }: Offered) {
-  if (!input) {
-    return {};
-  }
-
-  if (!(input instanceof z.ZodType)) {
-    return undefined;
-  }
-
-  try {
-    const { $schema: _, ...schema } = z.toJSONSchema(input, { io: 'input' });
-
-    return schema;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Why an action was not done, for the person who accepted it. */
@@ -109,9 +81,12 @@ function reasonOf(error: unknown) {
     : 'The plugin could not do this. Try again.';
 }
 
-/** Whether agents can use a plugin. Who can do what is only for people. */
+/**
+ * Whether agents can use a plugin. Who can do what, and which tools agents
+ * have, is only for people.
+ */
 function isForAgents({ plugin }: IncludedServer) {
-  return !decidesAccess(plugin);
+  return !decidesAccess(plugin) && !givesTools(plugin);
 }
 
 /**
@@ -130,50 +105,34 @@ const makeDraftActions = Effect.gen(function* () {
   /** What the project's plugins let this person do. */
   const list = Effect.fnUntraced(function* (projectId: string) {
     yield* store.scope(projectId);
-    const installed = yield* installedIn(database, servers, projectId);
+    const plugins = yield* listOffers(
+      { database, checkpoint, servers },
+      projectId,
+    );
 
-    const plugins = yield* Effect.forEach(installed, ({ server }) =>
-      Effect.gen(function* () {
-        const [queries, actions] = yield* Effect.forEach(
-          ['query', 'action'] as const,
-          (kind) => allowedOf(projectId, server, kind),
+    return plugins
+      .filter(({ offers }) => offers.length > 0)
+      .map(({ server, offers }) => {
+        const [queries, actions] = (['query', 'action'] as const).map((kind) =>
+          offers
+            .filter((offer) => offer.kind === kind)
+            .map(({ name, label, input = {} }) => ({ name, label, input })),
         );
 
         return {
           pluginId: server.id,
           name: server.plugin.name,
           description: server.plugin.about?.description,
-          queries: queries ?? [],
-          actions: actions ?? [],
+          queries: queries!,
+          actions: actions!,
         };
-      }),
-    );
-
-    return plugins.filter(
-      ({ queries, actions }) => queries.length + actions.length > 0,
-    );
-  });
-
-  const allowedOf = Effect.fnUntraced(function* (
-    projectId: string,
-    server: IncludedServer,
-    kind: Kind,
-  ) {
-    const described = offeredBy(server, kind).flatMap(([name, offered]) => {
-      const input = describedInput(offered);
-
-      return input ? [{ name, label: offered.label, input }] : [];
-    });
-
-    return yield* Effect.filter(described, ({ name }) =>
-      checkpoint.allows(projectId, `${server.name}.${name}`),
-    );
+      });
   });
 
   /** A query or an action, if the project has it and the person can use it. */
   const find = Effect.fnUntraced(function* (
     projectId: string,
-    kind: Kind,
+    kind: OfferKind,
     { pluginId, name }: { pluginId: string; name: string },
   ) {
     yield* store.scope(projectId);
@@ -395,7 +354,11 @@ const makeDraftActions = Effect.gen(function* () {
         /** No page of the draft shows what it does. */
         file: undefined,
         before: { changedSince: isOutdated(drafted) },
-        values: shownInput(input, schema && describedInput(schema), names),
+        values: shownInput(
+          input,
+          schema && (describeSchema(schema.input, 'input') ?? {}),
+          names,
+        ),
       };
     });
   });

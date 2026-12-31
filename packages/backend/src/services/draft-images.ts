@@ -3,7 +3,6 @@ import {
   draftChanges,
   draftFiles,
   drafts,
-  oauthConsent,
   projectAssets,
 } from '@texivora/database/schema';
 import {
@@ -16,7 +15,7 @@ import { signJWT, verifyJWT } from 'better-auth/crypto';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
-import { findConnected, isRecorded } from '../agents/connections';
+import { findConnected, findConnection } from '../agents/connections';
 import type { ConnectedAgent } from '../auth/agent-auth';
 import { Config } from '../config/config';
 import { DatabaseError } from '../errors';
@@ -206,17 +205,8 @@ const makeDraftImages = Effect.gen(function* () {
     const agent = yield* requireAgent;
     const { actor } = yield* scope(projectId);
     yield* requireRoom(projectId, draftId);
-    const [connection] = yield* query(() =>
-      db
-        .select({ id: oauthConsent.referenceId })
-        .from(oauthConsent)
-        .where(
-          and(
-            eq(oauthConsent.userId, actor.id),
-            eq(oauthConsent.clientId, agent.id),
-            isRecorded(db),
-          ),
-        ),
+    const connection = yield* query(() =>
+      findConnection(db, actor.id, agent.id),
     );
 
     if (!connection?.id) {

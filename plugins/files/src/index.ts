@@ -1,5 +1,6 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { iconName } from '@texivora/base-ui-plugin';
+import type { chosenFrom } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { file, view } from '@texivora/plugin-sdk';
 import * as settingsUi from '@texivora/settings-ui-plugin';
@@ -20,7 +21,17 @@ export const fileName = z
   )
   .meta({ title: 'Name' });
 
-const fileId = z.string().min(1).meta({ title: 'File' });
+const fileId = z
+  .string()
+  .min(1)
+  .meta({
+    title: 'File',
+    chosenFrom: {
+      query: 'list',
+      value: 'id',
+      label: 'name',
+    } satisfies z.infer<typeof chosenFrom>,
+  });
 
 /** How many versions of a file come at once. */
 export const versionsAtOnce = 100;
