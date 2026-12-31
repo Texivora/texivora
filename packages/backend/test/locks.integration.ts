@@ -296,11 +296,13 @@ describe('someone who changes only what pages say', () => {
       const place = [projectId, partId, pageId] as const;
 
       for (const attempt of [
-        contents.readContents(...place),
-        contents.previewContents(...place, hi),
-        contents.saveContents(...place, 2, hi),
+        () => contents.readContents(...place),
+        () => contents.previewContents(...place, hi),
+        () => contents.saveContents(...place, 2, hi),
       ]) {
-        await expect(attempt).rejects.toMatchObject({ code: 'access_denied' });
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'access_denied',
+        });
       }
     }
   });

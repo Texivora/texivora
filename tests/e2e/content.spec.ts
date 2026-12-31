@@ -60,6 +60,10 @@ test('a client changes what a page says, and nothing else of it', async ({
   // What is not saved is still there after they looked at something else.
   await (await projectResource(client, 'Assets')).click();
   await expect(hours).toBeHidden();
+  // The menu goes away with an animation, and opens again only after that.
+  await expect(
+    client.getByRole('dialog', { name: 'Project resources' }),
+  ).toHaveCount(0);
   await (await projectResource(client, 'Content')).click();
   await expect(hours).toHaveValue('Open from 7');
   const save = client.getByRole('button', { name: 'Save', exact: true });
