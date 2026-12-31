@@ -1,5 +1,31 @@
 # @texivora/studio
 
+## 0.144.0
+
+### Minor Changes
+
+- cb7a948: Notifications are plugins: one shows what happened, and another one is the bell, which is made of the new Button and Popover
+
+### Patch Changes
+
+- Updated dependencies [cb7a948]
+  - @texivora/base-ui-plugin@0.7.0
+  - @texivora/button-ui-plugin@0.1.0
+  - @texivora/core-plugin@0.11.0
+  - @texivora/notifications-plugin@0.1.0
+  - @texivora/popover-ui-plugin@0.1.0
+  - @texivora/studio-plugin@0.4.0
+  - @texivora/home-plugin@0.1.7
+  - @texivora/search-plugin@0.1.7
+  - @texivora/tabs-plugin@0.3.2
+  - @texivora/card-ui-plugin@0.1.7
+  - @texivora/sidebar-ui-plugin@0.1.12
+  - @texivora/workspace-plugin@0.6.5
+  - @texivora/backend@0.103.2
+  - @texivora/editor-plugin@0.9.7
+  - @texivora/tab-link-plugin@0.1.14
+  - @texivora/sidebar-plugin@0.4.7
+
 ## 0.143.0
 
 ### Minor Changes

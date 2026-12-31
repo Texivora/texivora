@@ -1,5 +1,12 @@
 # @texivora/action-row-ui-plugin
 
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [cb7a948]
+  - @texivora/base-ui-plugin@0.7.0
+
 ## 0.1.5
 
 ### Patch Changes

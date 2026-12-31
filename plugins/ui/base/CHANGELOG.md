@@ -1,5 +1,11 @@
 # @texivora/base-ui-plugin
 
+## 0.7.0
+
+### Minor Changes
+
+- cb7a948: Notifications are plugins: one shows what happened, and another one is the bell, which is made of the new Button and Popover
+
 ## 0.6.4
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @texivora/editor-plugin
 
+## 0.9.7
+
+### Patch Changes
+
+- Updated dependencies [cb7a948]
+  - @texivora/core-plugin@0.11.0
+  - @texivora/workspace-plugin@0.6.5
+
 ## 0.9.6
 
 ### Patch Changes

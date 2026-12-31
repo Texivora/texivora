@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.144.0",
+    "changes": [
+      "Notifications are now built as plugins.",
+      "One plugin displays notifications, and another provides a bell button with a popover."
+    ]
+  },
+  {
     "version": "0.143.0",
     "changes": [
       "If a plugin fails, Texivora Studio now retries it up to three times before disabling it.",
