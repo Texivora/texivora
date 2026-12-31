@@ -46,7 +46,10 @@ import {
   useOpenProject,
   useProjectPermission,
 } from '../../routes/_studio/projects/-hooks/project-access';
-import { projectFileUrl } from '../../routes/_studio/projects/-utils/asset-files';
+import {
+  assetUrl,
+  projectFileUrl,
+} from '../../routes/_studio/projects/-utils/asset-files';
 import { pagesQueryOptions } from '../../routes/_studio/projects/-utils/pages';
 import { openApps } from '../../routes/_studio/projects/-utils/parts';
 import { tellPublished } from '../../routes/_studio/projects/-utils/releases';
@@ -175,8 +178,15 @@ function hasProblem(contents: readonly PageContent[], values: ContentValues) {
 function useContentForm(place: PagePlace, opened: OpenedContents) {
   const { pageId } = place;
   const canPublish = useProjectPermission('workspace.publishSite');
-  const save = useMutation(saveContentsMutationOptions(place));
   const [base, setBase] = useState(opened);
+  // What was just saved, until the page comes back with it.
+  const sent = useRef<ContentValues>(undefined);
+  const save = useMutation({
+    ...saveContentsMutationOptions(place),
+    onSuccess: (_saved, { changes }) => {
+      sent.current = withChanges(valuesOf(base), changes);
+    },
+  });
   // What is saved, for when the screen goes away.
   const saved = useRef(opened);
   const [lost, setLost] = useState<LostContent[]>([]);
@@ -209,7 +219,11 @@ function useContentForm(place: PagePlace, opened: OpenedContents) {
       return;
     }
 
-    const changes = changesOf(valuesOf(base), form.state.values);
+    const changes = changesOf(
+      sent.current ?? valuesOf(base),
+      form.state.values,
+    );
+    sent.current = undefined;
     const next = valuesOf(opened);
     setBase(opened);
     saved.current = opened;
@@ -244,7 +258,10 @@ function useContentForm(place: PagePlace, opened: OpenedContents) {
 
     return () => {
       const { contents } = saved.current;
-      const changes = changesOf(valuesOf(saved.current), form.state.values);
+      const changes = changesOf(
+        sent.current ?? valuesOf(saved.current),
+        form.state.values,
+      );
 
       if (changes.length > 0 || lostNow.current.length > 0) {
         drafts.set(pageId, { contents, changes, lost: lostNow.current });
@@ -257,23 +274,34 @@ function useContentForm(place: PagePlace, opened: OpenedContents) {
 
 /** What someone wrote where the page has something else now, to copy it. */
 function LostContents({
+  projectId,
   contents,
   onClose,
 }: {
+  projectId: string;
   contents: LostContent[];
   onClose: () => void;
 }) {
   return (
     contents.length > 0 && (
-      <Alert>
+      <Alert variant='warning'>
         <TriangleAlert />
         <AlertTitle>The page changed where you wrote</AlertTitle>
         <AlertDescription>
           <dl>
-            {contents.map(({ id, label, written }, index) => (
+            {contents.map(({ id, label, written, assetId }, index) => (
               <Fragment key={`${id}-${index}`}>
                 <dt className='font-medium'>{label}</dt>
-                <dd className='break-words whitespace-pre-wrap'>{written}</dd>
+                <dd className='break-words whitespace-pre-wrap'>
+                  {assetId && (
+                    <img
+                      src={assetUrl(projectId, assetId)}
+                      alt=''
+                      className='size-16 rounded-md border object-cover'
+                    />
+                  )}
+                  {written}
+                </dd>
               </Fragment>
             ))}
           </dl>
@@ -331,7 +359,11 @@ function OpenedPage({
             </AlertDescription>
           </Alert>
         )}
-        <LostContents contents={lost} onClose={clearLost} />
+        <LostContents
+          projectId={place.projectId}
+          contents={lost}
+          onClose={clearLost}
+        />
         {contents.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
             This page has no words or images that you can change here.
