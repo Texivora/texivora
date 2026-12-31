@@ -13,6 +13,7 @@ import {
 } from '../../server/functions';
 
 export type PagePlace = { projectId: string; partId: string; pageId: string };
+
 export type OpenedContents = Awaited<ReturnType<typeof getPageContents>>;
 
 /** What people can change of a page. */

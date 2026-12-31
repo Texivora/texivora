@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { PluginPart } from '../../-components/plugins/plugin-part';
 import { ApplicationIcon } from '../../-components/projects/icon';
+import { onlyEditsContent } from '../-utils/project-href';
 import { DraftInbox } from './drafts/inbox';
 import { ExplorerProjectContext, ExplorerSearchContext } from './explorer';
 import { AppResources } from './parts/app-resources';
@@ -33,7 +34,8 @@ export function ProjectTools({
   const canManage = allowsActions(project.actions, 'workspace.manageProject');
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const opened = useLocation({ select: ({ search }) => search.opened });
   const query = explorer?.[project.id] ?? '';
   const apps = useMemo(
     () =>
@@ -90,34 +92,42 @@ export function ProjectTools({
             <DraftInbox projectId={project.id} />
           )}
           <SidebarContent>
-            <PartTree
-              project={project}
-              open={canEditPages}
-              manage={canManage && !preview}
-            >
-              {(part) => (
-                <>
-                  {part.kind === 'backend' && (
-                    <PluginPart
-                      plugin={sidebar}
-                      name='backendGroups'
-                      props={{
-                        ...place,
-                        search: query.trim(),
-                        backendId: part.id,
-                      }}
-                    />
-                  )}
-                  {canEditPages && isAppPart(part.kind) && (
-                    <AppResources
-                      project={project}
-                      app={part}
-                      preview={preview}
-                    />
-                  )}
-                </>
-              )}
-            </PartTree>
+            {onlyEditsContent(project) && !canManage ? (
+              <PluginPart
+                plugin={sidebar}
+                name='contentGroups'
+                props={{ ...place, opened, search: query.trim() }}
+              />
+            ) : (
+              <PartTree
+                project={project}
+                open={canEditPages}
+                manage={canManage && !preview}
+              >
+                {(part) => (
+                  <>
+                    {part.kind === 'backend' && (
+                      <PluginPart
+                        plugin={sidebar}
+                        name='backendGroups'
+                        props={{
+                          ...place,
+                          search: query.trim(),
+                          backendId: part.id,
+                        }}
+                      />
+                    )}
+                    {canEditPages && isAppPart(part.kind) && (
+                      <AppResources
+                        project={project}
+                        app={part}
+                        preview={preview}
+                      />
+                    )}
+                  </>
+                )}
+              </PartTree>
+            )}
           </SidebarContent>
           {canManage && !preview && (
             <SidebarFooter>

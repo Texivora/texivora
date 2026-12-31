@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-31 — People who only change content have their own sidebar
+
+- **It lists what they change,** which is pages, collections and files. The apps and the Backend around those mean nothing to them.
+- **The Sidebar plugin has a placeholder for it** and draws the groups. What is in a group comes from the plugin that has it, so a new kind of content needs no change there.
+- **Each entry opens the screen that is already there.** One screen with all of them would need a second version of each.
+
 ## 2026-12-31 — What a page says is changed apart from its design
 
 - **It is an action of its own,** which the usual Editor role has, along with images. So a client can do all of what a site says and shows, and can't break how it looks.

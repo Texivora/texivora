@@ -3,6 +3,12 @@ import {
   PluginView,
   useContributions,
 } from '@texivora/plugin-sdk-react';
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupHeader,
+  SidebarGroupTrigger,
+} from '@texivora/sidebar-ui-plugin';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -11,9 +17,15 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { MoreHorizontal } from 'lucide-react';
-import { type MouseEvent, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 import { Entries } from './entries';
-import { type BackendProps, type ResourcesProps, sidebar } from './index';
+import {
+  type BackendProps,
+  type ContentProps,
+  type ResourcesProps,
+  sidebar,
+} from './index';
+import { useFolded } from './kept';
 
 function Resources({ apps, ...place }: ResourcesProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -97,7 +109,48 @@ function BackendGroups(props: BackendProps) {
     ));
 }
 
+function ContentGroup({
+  id,
+  label,
+  isSearching,
+  children,
+}: {
+  id: string;
+  label: string;
+  isSearching: boolean;
+  children: ReactNode;
+}) {
+  const [isUnfolded, toggle] = useFolded(id);
+  // Whatever someone looks for shows, also in a group that is folded away.
+  const isOpen = isSearching || isUnfolded;
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupHeader>
+        <SidebarGroupTrigger label={label} isOpen={isOpen} onToggle={toggle} />
+      </SidebarGroupHeader>
+      {isOpen && <SidebarGroupContent>{children}</SidebarGroupContent>}
+    </SidebarGroup>
+  );
+}
+
+function ContentGroups(props: ContentProps) {
+  return useContributions(sidebar, 'content')
+    .toSorted((one, other) => one.value.label.localeCompare(other.value.label))
+    .map(({ id, plugin, value }) => (
+      <ContentGroup
+        key={id}
+        id={id}
+        label={value.label}
+        isSearching={props.search !== ''}
+      >
+        <PluginView plugin={plugin} view={value.view} props={props} />
+      </ContentGroup>
+    ));
+}
+
 export const views = defineViews(sidebar, {
   resources: Resources,
   backendGroups: BackendGroups,
+  contentGroups: ContentGroups,
 });

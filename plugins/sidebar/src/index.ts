@@ -28,6 +28,15 @@ export const backendProps = {
 };
 export type BackendProps = z.infer<z.ZodObject<typeof backendProps>>;
 
+export const contentProps = {
+  ...placeProps,
+  /** What is open in the screen at that path, by a name of its own. */
+  opened: z.string().optional(),
+  /** What someone looks for in the sidebar, or nothing. */
+  search: z.string(),
+};
+export type ContentProps = z.infer<z.ZodObject<typeof contentProps>>;
+
 /** What an entry is called decides its place. */
 const label = z.string().trim().min(1).max(30);
 
@@ -46,6 +55,8 @@ export const sidebar = defineFeaturePlugin({
     resources: { props: resourcesProps },
     /** What the Backend that the apps share has. */
     backendGroups: { props: backendProps },
+    /** All that someone sees who changes content, and not the design. */
+    contentGroups: { props: contentProps },
   },
   placeholders: {
     project: {
@@ -60,6 +71,11 @@ export const sidebar = defineFeaturePlugin({
     backend: {
       label: 'In the Backend',
       accepts: z.strictObject({ label, view: view(backendProps) }),
+    },
+    /** Each is what is inside a group, which the sidebar draws and names. */
+    content: {
+      label: 'For people who only change content',
+      accepts: z.strictObject({ label, view: view(contentProps) }),
     },
   },
 });

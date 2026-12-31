@@ -1,5 +1,5 @@
 import { defineFeaturePlugin } from '@texivora/define-plugin';
-import { backendProps, sidebar } from '@texivora/sidebar-plugin';
+import { backendProps, contentProps, sidebar } from '@texivora/sidebar-plugin';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -37,6 +37,8 @@ export const dataScreen = defineFeaturePlugin({
     loading: {},
     loadingActions: {},
     collections: { props: backendProps },
+    /** The same for someone who only changes the items in them. */
+    links: { props: contentProps },
   },
   contributes: ({ sidebar, tabs }, own) => [
     tabs.screens.add({
@@ -53,6 +55,11 @@ export const dataScreen = defineFeaturePlugin({
       key: 'collections',
       label: 'Collections',
       view: own.collections,
+    }),
+    sidebar.content.add({
+      key: 'collections',
+      label: 'Collections',
+      view: own.links,
     }),
   ],
 });
