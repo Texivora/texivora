@@ -1,6 +1,6 @@
 import { defineFeaturePlugin } from '@texivora/define-plugin';
-import { sidebar } from '@texivora/sidebar-plugin';
-import { SidebarItem } from '@texivora/sidebar-ui-plugin';
+import { contentProps, sidebar } from '@texivora/sidebar-plugin';
+import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
 import { tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
@@ -17,10 +17,12 @@ export const contentScreen = defineFeaturePlugin({
     description:
       'Changes the words and images of pages in a form, without the design.',
   },
-  uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
+  uses: { sidebar, sidebarItem: SidebarItem, SidebarNote, tabLink, tabs },
   components: {
     screen: { props: place },
     loading: { props: place },
+    /** The pages in the sidebar of someone who doesn't design them. */
+    pages: { props: contentProps },
     /** Only for those who can change what pages say. */
     item: { props: { href: z.string(), isActive: z.boolean() } },
   },
@@ -39,5 +41,6 @@ export const contentScreen = defineFeaturePlugin({
       label: 'Content',
       view: tabLink.link.with({ opens: 'content', item: own.item }),
     }),
+    sidebar.content.add({ key: 'pages', label: 'Pages', view: own.pages }),
   ],
 });

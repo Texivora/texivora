@@ -56,6 +56,18 @@ function useKept(name: string) {
   return [names, keep] as const;
 }
 
+/** Whether a group is open, which it is until someone folds it away. */
+export function useFolded(id: string) {
+  const [folded, keep] = useKept('folded');
+  const isOpen = !folded.includes(id);
+
+  return [
+    isOpen,
+    () =>
+      keep(isOpen ? [...folded, id] : folded.filter((other) => other !== id)),
+  ] as const;
+}
+
 type Entry = { id: string; value: { label: string } };
 
 /**

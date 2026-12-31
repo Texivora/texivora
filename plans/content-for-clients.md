@@ -20,12 +20,13 @@ A client opens a project and finds what they can change, in plain fields. They c
 - **Links stay links.** A text with a link in it has a field for each piece, so the words change and where it leads doesn't.
 - **They see the page while they write.** It is drawn like the published one, with what is not saved yet.
 - **Two people can change one page.** What someone wrote stays when somebody else saves first, and is saved on top of that.
+- **Their sidebar has the content itself:** pages, collections and files, in place of the apps and the Backend that hold them. Each group comes from the plugin that has it, and opens the screen that it already has.
 - **Publishing stays an action of its own.** An app that publishes by itself does so after each save of someone who can publish it. The Editor role can't, so somebody else publishes what they save.
 
 ## Steps
 
 1. **Words and images of pages,** in a form with the page beside it. It is where a project opens for people who can change what pages say, and not the pages.
-2. **One place for everything a client changes:** the collections and files that they can change, beside the pages.
+2. **One place for everything a client changes:** the sidebar lists the collections and files that they can change, beside the pages.
 3. **Items of collections in tools for agents,** so that a tool can add an article or change one.
 
 ## Left out for now
@@ -43,3 +44,4 @@ A client opens a project and finds what they can change, in plain fields. They c
 ## Status
 
 - **Step 1 is built.**
+- **Step 2 is built.** The usual Editor role has no files, until an owner lets it see them.

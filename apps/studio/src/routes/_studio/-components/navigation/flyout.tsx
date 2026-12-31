@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useWorkspace } from '../../-hooks/workspace';
+import { ProjectPlugins } from '../plugins/studio-plugins';
 import { useProjectPreview } from './preview';
 
 // Part of the editor's code, which every screen would load otherwise.
@@ -39,7 +40,10 @@ export function ProjectFlyout() {
       }}
     >
       <Suspense fallback={null}>
-        <ProjectTools project={project} preview />
+        {/* What the plugins there ask is about this project. */}
+        <ProjectPlugins projectId={project.id}>
+          <ProjectTools project={project} preview />
+        </ProjectPlugins>
       </Suspense>
     </aside>
   );

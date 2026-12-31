@@ -4,8 +4,8 @@ import type { chosenFrom } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { file, view } from '@texivora/plugin-sdk';
 import * as settingsUi from '@texivora/settings-ui-plugin';
-import { sidebar } from '@texivora/sidebar-plugin';
-import { SidebarItem } from '@texivora/sidebar-ui-plugin';
+import { contentProps, sidebar } from '@texivora/sidebar-plugin';
+import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
 import { screenProps, tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
@@ -137,6 +137,7 @@ export const files = defineFeaturePlugin({
   uses: {
     sidebar,
     sidebarItem: SidebarItem,
+    sidebarNote: SidebarNote,
     tabLink,
     tabs,
     ...actionRowUi,
@@ -258,6 +259,8 @@ export const files = defineFeaturePlugin({
   components: {
     screen: { props: screenProps },
     loading: { props: { projectId: z.string() } },
+    /** The files in the sidebar of someone who only changes content. */
+    links: { props: contentProps },
   },
   contributes: ({ sidebar, sidebarItem, tabLink, tabs }, own) => [
     tabs.screens.add({
@@ -277,6 +280,12 @@ export const files = defineFeaturePlugin({
         opens: 'files',
         item: sidebarItem.with({ label: 'Files', icon: 'file' }),
       }),
+    }),
+    sidebar.content.add({
+      key: 'files',
+      needs: own.list,
+      label: 'Files',
+      view: own.links,
     }),
   ],
 });

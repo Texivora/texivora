@@ -60,11 +60,10 @@ test('a client changes what a page says, and nothing else of it', async ({
   // What is not saved is still there after they looked at something else.
   await (await projectResource(client, 'Assets')).click();
   await expect(hours).toBeHidden();
-  // The menu goes away with an animation, and opens again only after that.
-  await expect(
-    client.getByRole('dialog', { name: 'Project resources' }),
-  ).toHaveCount(0);
-  await (await projectResource(client, 'Content')).click();
+  // Their sidebar has the pages themselves, and not the app that has them.
+  const tools = client.getByRole('complementary', { name: 'Project tools' });
+  await expect(tools.getByRole('button', { name: 'Web app' })).toHaveCount(0);
+  await tools.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(hours).toHaveValue('Open from 7');
   const save = client.getByRole('button', { name: 'Save', exact: true });
   await save.click();

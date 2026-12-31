@@ -13,6 +13,7 @@ import {
 } from '../../server/functions';
 
 export type PagePlace = { projectId: string; partId: string; pageId: string };
+
 export type OpenedContents = Awaited<ReturnType<typeof getPageContents>>;
 
 /** What people can change of a page. */
@@ -131,7 +132,13 @@ export function withChanges(
 }
 
 /** What someone wrote for a place that is not there as it was. */
-export type LostContent = { id: string; label: string; written: string };
+export type LostContent = {
+  id: string;
+  label: string;
+  /** The words, or the description of the image. */
+  written: string;
+  assetId?: string;
+};
 
 /** What of those changes has no place on the page any more, to copy it. */
 export function lostContents(
@@ -144,7 +151,9 @@ export function lostContents(
     .map((change) => ({
       id: change.id,
       label: before.find(({ id }) => id === change.id)?.label ?? 'Text',
-      written: change.kind === 'text' ? change.words.join('') : 'Another image',
+      ...(change.kind === 'text'
+        ? { written: change.words.join('') }
+        : { written: change.alt ?? '', assetId: change.assetId }),
     }));
 }
 
