@@ -87,6 +87,14 @@ export function missingIn({ rules, otherwise }: Draft) {
     return 'Choose the value that each rule looks at.';
   }
 
+  if (
+    rules.some(({ checks }) =>
+      checks.some(({ is, than }) => comparesWith(is) && !than.trim()),
+    )
+  ) {
+    return 'Enter what each rule compares with.';
+  }
+
   return [...rules.map(({ gives }) => gives), otherwise].some(
     (result) => result.kind !== 'nothing' && !result.from,
   )

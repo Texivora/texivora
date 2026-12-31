@@ -166,6 +166,11 @@ export const valueSourcePlace = z.strictObject({
     }) => SourceCell | undefined
   >(isFunction),
   /**
+   * The names of the inputs that it can give as they are. The others it only
+   * looks at, so those can be of any type.
+   */
+  passes: z.custom<(settings: unknown) => string[]>(isFunction).optional(),
+  /**
    * What the page has as soon as someone chooses it, from the value that showed
    * before. Without it, the page waits for what they set up.
    */

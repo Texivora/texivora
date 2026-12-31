@@ -1,6 +1,12 @@
 import type { SourceCell } from '@texivora/editor-plugin';
 import { describe, expect, it } from 'vite-plus/test';
-import { type Check, type ConditionSettings, decide } from '../src/rules';
+import { missingIn, newDraft, savedDraft } from '../src/draft';
+import {
+  type Check,
+  type ConditionSettings,
+  decide,
+  givenInputs,
+} from '../src/rules';
 
 function text(value: string | number | null, type = 'text'): SourceCell {
   return { value, type };
@@ -84,4 +90,27 @@ describe('conditions', () => {
   ] as const)('checks %o of %o', (check, value, expected) => {
     expect(holds(check, value)).toBe(expected);
   });
+});
+
+it('waits for what a rule compares with, and says what it can show', () => {
+  const draft = newDraft({ variable: 'a', column: 'stock' });
+  const [rule] = draft.rules;
+  const compared = {
+    ...draft,
+    rules: [
+      { ...rule!, checks: [{ ...rule!.checks[0]!, is: 'contains' as const }] },
+    ],
+  };
+
+  expect(missingIn(draft)).toBeUndefined();
+  expect(missingIn(compared)).toMatch(/compares with/);
+
+  const { settings } = savedDraft({
+    ...draft,
+    rules: [
+      ...draft.rules,
+      { ...rule!, gives: { kind: 'own', from: { value: 'Back soon' } } },
+    ],
+  });
+  expect(givenInputs(settings)).toEqual(['value1', 'value2']);
 });

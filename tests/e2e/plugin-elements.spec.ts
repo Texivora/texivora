@@ -146,6 +146,10 @@ test('shows what the first true rule about the data says', async ({
   const compare = rules.getByLabel('Compare with');
   await rules.getByRole('combobox', { name: 'Comparison' }).click();
   await page.getByRole('option', { name: 'contains', exact: true }).click();
+  await expect(
+    rules.getByText('Enter what each rule compares with.'),
+  ).toBeVisible();
+  await expect(card).toContainText('Sold out');
   await compare.fill('sold');
   await compare.press('Enter');
   await rules.getByRole('combobox', { name: 'What rule 1 shows' }).click();
@@ -156,10 +160,11 @@ test('shows what the first true rule about the data says', async ({
   await rules.getByLabel('Title', { exact: true }).press('Tab');
   await expect(card).toContainText('Back in May');
 
-  // Undoing shows in the rules as well.
+  // Each change undoes by itself, which shows in the rules as well.
   await compare.fill('plenty');
   await compare.press('Enter');
   await expect(card).not.toContainText('Back in May');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(compare).not.toHaveValue('plenty');
+  await expect(compare).toHaveValue('sold');
+  await expect(card).toContainText('Back in May');
 });

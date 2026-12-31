@@ -38,6 +38,11 @@ export function useEditHistory(key: string) {
     lastChange.current = { at: now, target };
   }
 
+  /** The next change is a step of its own, however soon it comes. */
+  function endStep() {
+    lastChange.current = { at: 0, target: '' };
+  }
+
   /** Adds what else the last change replaced, so both undo together. */
   function join(replaced: HistoryStep) {
     set(joinChange(pageHistory(key), replaced));
@@ -54,7 +59,7 @@ export function useEditHistory(key: string) {
       return undefined;
     }
 
-    lastChange.current = { at: 0, target: '' };
+    endStep();
     set(result.history);
 
     return result.step;
@@ -64,6 +69,7 @@ export function useEditHistory(key: string) {
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     record,
+    endStep,
     join,
     travel,
     clear: () => set(emptyHistory),

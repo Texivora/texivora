@@ -103,6 +103,16 @@ function isTrue({ input, is, than = '' }: Check, read: ReadInput) {
   }
 }
 
+/** The names of the values that a rule can show. */
+export function givenInputs(settings: unknown) {
+  const { data } = conditionSettings.safeParse(settings);
+  const given = data
+    ? [...data.rules.map(({ gives }) => gives), data.otherwise]
+    : [];
+
+  return [...new Set(given.filter((name) => name !== null))];
+}
+
 /** What the rules give for these values, or nothing. */
 export function decide(settings: ConditionSettings, read: ReadInput) {
   const first = settings.rules.find(({ join, checks }) =>

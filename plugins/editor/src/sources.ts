@@ -48,6 +48,28 @@ export function findSource<Offer extends Pick<ValueSourceOffer, 'source'>>(
   );
 }
 
+/**
+ * What can show in the place of a value: itself, or what the plugin that gives
+ * it passes on. What a plugin only looks at is left out.
+ */
+export function shownInputs(
+  offers: readonly ValueSourceOffer[],
+  from: object,
+): object[] {
+  if (!('source' in from)) {
+    return [from];
+  }
+
+  const placed = from as PlacedSource;
+  const names = findSource(offers, placed)?.passes?.(placed.settings) ?? [];
+
+  return names.flatMap((name) => {
+    const input = placed.inputs[name];
+
+    return input ? shownInputs(offers, input) : [];
+  });
+}
+
 /** What is wrong with a value that a plugin gives, for whoever changed it. */
 export function sourceProblem(
   offers: readonly ValueSourceOffer[],

@@ -1,8 +1,4 @@
 import {
-  findElement,
-  type PageElement,
-} from '@texivora/editor-plugin/elements';
-import {
   type Component,
   type ComponentFill,
   type ComponentProp,
@@ -15,12 +11,10 @@ import {
 import type { ColumnType, QueryColumn } from '@texivora/queries';
 import { propBindingSlots } from './component-props';
 import { canDraw, canWrite } from './prop-elements';
+import type { PropTypes } from './prop-types';
 import type { LinkableVariable } from './variables';
 
 type ListFill = NonNullable<ComponentFill['list']>;
-
-/** What an element of a plugin takes, which says what fits a prop. */
-type TakingElement = Pick<PageElement, 'plugin' | 'fields'>;
 
 /** How a list is stacked when a copy is first filled from one. */
 const newList: ListFill = { direction: 'vertical', gap: 16 };
@@ -49,33 +43,12 @@ function gridWidth(root: PageNode, list: ListFill): PageSize {
 /** Columns whose stored value is not words to show. */
 const wordless = new Set<ColumnType>(['image', 'link', 'reference']);
 
-/** Whether each value that a prop gives an element of a plugin is an image. */
-function givesImages(
-  node: PageNode,
-  prop: string,
-  elements: readonly TakingElement[],
-) {
-  if (node.type !== 'plugin') {
-    return [];
-  }
-
-  const fields = findElement(elements, node)?.fields ?? [];
-
-  return Object.entries(node.data ?? {})
-    .flatMap(([name, from]) =>
-      'prop' in from && from.prop === prop
-        ? fields.filter((field) => field.name === name)
-        : [],
-    )
-    .map(({ type }) => type === 'image');
-}
-
 /** Whether a column's values can give a prop of the component its value. */
 function fits(
   component: Pick<Component, 'design'>,
   prop: ComponentProp,
   type: ColumnType,
-  elements: readonly TakingElement[],
+  typesOf: PropTypes,
 ) {
   const placements = propBindingSlots(component.design, prop);
 
@@ -94,7 +67,7 @@ function fits(
 
   const users = component.design.nodes.flatMap((node) => [
     ...(node.bind?.link === prop.id ? [node.type === 'image'] : []),
-    ...givesImages(node, prop.id, elements),
+    ...typesOf(node, prop.id).map((type) => type === 'image'),
   ]);
   const draws = users.includes(true);
   const opens = users.includes(false);
@@ -114,13 +87,13 @@ export function fittingColumns(
   component: Pick<Component, 'design'>,
   prop: ComponentProp,
   columns: readonly QueryColumn[],
-  elements: readonly TakingElement[],
+  typesOf: PropTypes,
 ) {
   const writes = canWrite(component.design, prop);
 
   return columns.filter(
     (column) =>
-      fits(component, prop, column.type, elements) ||
+      fits(component, prop, column.type, typesOf) ||
       (writes && !wordless.has(column.type)),
   );
 }
@@ -133,7 +106,7 @@ export function fittingColumns(
 export function matchedColumns(
   component: Pick<Component, 'design' | 'props'>,
   columns: readonly QueryColumn[],
-  elements: readonly TakingElement[],
+  typesOf: PropTypes,
 ): ComponentFill['props'] {
   const matched: ComponentFill['props'] = {};
   const taken = new Set<string>();
@@ -142,7 +115,7 @@ export function matchedColumns(
     const column = columns.find(
       (item) =>
         componentKey(item.name) === componentKey(prop.name) &&
-        fits(component, prop, item.type, elements),
+        fits(component, prop, item.type, typesOf),
     );
 
     if (column) {
@@ -165,11 +138,11 @@ export function matchedColumns(
         !taken.has(column.key) &&
         // Text is only an address when the builder says so.
         column.type !== 'text' &&
-        fits(component, prop, column.type, elements),
+        fits(component, prop, column.type, typesOf),
     );
     const contested = left.some(
       (other) =>
-        other !== prop && only && fits(component, other, only.type, elements),
+        other !== prop && only && fits(component, other, only.type, typesOf),
     );
 
     if (only && more.length === 0 && !contested) {
@@ -207,9 +180,9 @@ export function fillCopy(
   id: string,
   component: Component,
   { variable, columns, shape }: LinkableVariable,
-  elements: readonly TakingElement[],
+  typesOf: PropTypes,
 ) {
-  const props = matchedColumns(component, columns, elements);
+  const props = matchedColumns(component, columns, typesOf);
   const current = document.nodes.find((node) => node.id === id);
   const list = current?.type === 'component' ? current.fill?.list : undefined;
   const filled = withCopy(document, id, (copy) => ({

@@ -115,56 +115,73 @@ function SourceSettings({
   const { types, props: propKinds } = fitting[field.type];
   const shown = JSON.stringify(value ?? null);
   const [view, setView] = useState({ shown, version: 0 });
+  const [isTooLong, setIsTooLong] = useState(false);
 
   // Undoing changes it from outside, so the plugin starts again with that.
   if (view.shown !== shown) {
     setView({ shown, version: view.version + 1 });
+    setIsTooLong(false);
   }
 
   return (
-    <PluginView
-      key={view.version}
-      plugin={offer.plugin}
-      view={offer.view}
-      props={
-        {
-          inputs: value?.inputs ?? {},
-          settings: value?.settings,
-          // Whatever a plugin was given comes back as it was.
-          valueName: (from) => valueName(from as SourceInput),
-          valuePicker: ({ children, isResult = false, onPick }) => (
-            <ValuePicker
-              fitting={isResult ? { types, propKinds } : anyValue}
-              onPick={onPick}
-            >
-              {children}
-            </ValuePicker>
-          ),
-          ownValue: ({ value: from, onChange: change }) => (
-            <FieldControl
-              field={field}
-              value={from && (from['value'] as Value)}
-              isDisabled={false}
-              onChange={(next) =>
-                change(next === undefined ? undefined : { value: next })
+    <>
+      <PluginView
+        key={view.version}
+        plugin={offer.plugin}
+        view={offer.view}
+        props={
+          {
+            inputs: value?.inputs ?? {},
+            settings: value?.settings,
+            // Whatever a plugin was given comes back as it was.
+            valueName: (from) => valueName(from as SourceInput),
+            valuePicker: ({ children, isResult = false, onPick }) => (
+              <ValuePicker
+                fitting={isResult ? { types, propKinds } : anyValue}
+                onPick={onPick}
+              >
+                {children}
+              </ValuePicker>
+            ),
+            ownValue: ({ value: from, onChange: change }) => (
+              <FieldControl
+                field={field}
+                value={from && (from['value'] as Value)}
+                isDisabled={false}
+                onChange={(next) =>
+                  change(next === undefined ? undefined : { value: next })
+                }
+              />
+            ),
+            onChange: (chosen) => {
+              // A plugin wrote it, so it is checked like anything it sends.
+              const next = valueSource.safeParse({
+                source: offer.source,
+                ...chosen,
+              });
+              setIsTooLong(!next.success);
+
+              if (next.success) {
+                setView({ ...view, shown: JSON.stringify(next.data) });
+                onChange(next.data);
               }
-            />
-          ),
-          onChange: (chosen) => {
-            // A plugin wrote it, so it is checked like anything it sends.
-            const next = valueSource.parse({ source: offer.source, ...chosen });
-            setView({ ...view, shown: JSON.stringify(next) });
-            onChange(next);
-          },
-        } satisfies ValueSourceProps
-      }
-      loading={<SettingsSkeleton />}
-      failed={
-        <p role='alert' className='text-sm text-muted-foreground'>
-          This can’t be shown right now.
+            },
+          } satisfies ValueSourceProps
+        }
+        loading={<SettingsSkeleton />}
+        failed={
+          <p role='alert' className='text-sm text-muted-foreground'>
+            This can’t be shown right now.
+          </p>
+        }
+      />
+      {isTooLong && (
+        <p role='alert' className='text-xs text-destructive'>
+          This is more than a page can keep, so the page still has what it had.
+          Make it shorter.
         </p>
-      }
-    />
+      )}
+    </>
   );
 }
 
@@ -209,7 +226,7 @@ export function ValueDock() {
             field={field}
             offer={offer}
             onChange={(next) =>
-              edits.update(
+              edits.updateStep(
                 resizeCombinedShape(
                   document,
                   withLinkedField(plugin, element, field, next),

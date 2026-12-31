@@ -1,7 +1,7 @@
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor, valueSourceProps } from '@texivora/editor-plugin';
 import { newDraft, savedDraft } from './draft';
-import { conditionSettings, decide } from './rules';
+import { conditionSettings, decide, givenInputs } from './rules';
 
 /** Values that depend on others, such as a picture only if there is one. */
 export const conditions = defineFeaturePlugin({
@@ -20,6 +20,7 @@ export const conditions = defineFeaturePlugin({
       settings: conditionSettings,
       give: ({ settings, read }) =>
         decide(conditionSettings.parse(settings), read),
+      passes: givenInputs,
       start: (current) => savedDraft(newDraft(current)),
       view: own.builder,
     }),

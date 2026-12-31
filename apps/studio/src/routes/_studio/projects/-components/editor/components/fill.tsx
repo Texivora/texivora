@@ -35,8 +35,8 @@ import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
-import { usePageElements } from '../../../-hooks/page-elements';
 import { useProjectPermission } from '../../../-hooks/project-access';
+import { usePropTypes } from '../../../-hooks/prop-types';
 import { useSaveVariables } from '../../../-hooks/variables';
 import {
   fillCopy,
@@ -73,7 +73,7 @@ export function CopyFill({
   const canEditData = useProjectPermission('editor.editData');
   const page = useEditedPage();
   const saveVariables = useSaveVariables();
-  const elements = usePageElements();
+  const typesOf = usePropTypes();
   const { document: components } = useComponents();
   const design = use(CopyDesignContext);
   // Props just created can be mapped before they are saved.
@@ -147,7 +147,7 @@ export function CopyFill({
               variable: created,
               ...variableColumns(created, sql, collections),
             },
-            elements,
+            typesOf,
           ),
         );
       }
@@ -171,7 +171,7 @@ export function CopyFill({
 
     commit(
       next
-        ? fillCopy(document, node.id, component, next, elements)
+        ? fillCopy(document, node.id, component, next, typesOf)
         : unfillCopy(document, node.id, component),
     );
   }
@@ -284,8 +284,8 @@ function FilledProp({
   value: ComponentFill['props'][string] | undefined;
   onChange: (value: ComponentFill['props'][string] | undefined) => void;
 }) {
-  const elements = usePageElements();
-  const columns = fittingColumns(component, prop, variable.columns, elements);
+  const typesOf = usePropTypes();
+  const columns = fittingColumns(component, prop, variable.columns, typesOf);
   const column = columns.find((item) => item.key === value?.column);
 
   return (

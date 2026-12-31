@@ -1,18 +1,18 @@
-import { findElement } from '@texivora/editor-plugin/elements';
 import type {
   Component,
   ComponentProp,
   LinkValue,
   PropValue,
 } from '@texivora/kernel';
-import { elementSources, linkValue, sourceLinks } from '@texivora/kernel';
+import { linkValue } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { Switch } from '@texivora/ui/components/switch';
 import { useEffect, useId, useState } from 'react';
-import { usePageElements } from '../../../-hooks/page-elements';
+import { usePropTypes } from '../../../-hooks/prop-types';
 import { propBindingSlots } from '../../../-utils/component-props';
+import type { PropTypes } from '../../../-utils/prop-types';
 import { AssetPicker } from '../../assets/picker';
 import { AssetThumbnail } from '../../assets/thumbnail';
 
@@ -29,27 +29,8 @@ export function PropInput({
   onChange: (value: PropValue | null) => void;
 }) {
   const id = useId();
-  const elements = usePageElements();
+  const typesOf = usePropTypes();
   const placements = propBindingSlots(component.design, prop);
-
-  /**
-   * Whether what plugins draw only shows it as an image. A rule about an image
-   * can look at an address too, which is then also shown as one.
-   */
-  function isElementImage({ id: propId }: ComponentProp) {
-    const types = component.design.nodes.flatMap((node) => {
-      const fields =
-        node.type === 'plugin' ? findElement(elements, node)?.fields : [];
-
-      return elementSources(node).flatMap(([name, from]) =>
-        sourceLinks(from).some((link) => 'prop' in link && link.prop === propId)
-          ? [fields?.find((field) => field.name === name)?.type]
-          : [],
-      );
-    });
-
-    return types.length > 0 && types.every((type) => type === 'image');
-  }
 
   if (
     typeof value === 'boolean' ||
@@ -93,17 +74,26 @@ export function PropInput({
     <LinkInput
       id={id}
       label={prop.name}
-      image={imageBound(component, prop) || isElementImage(prop)}
+      image={imageBound(component, prop, typesOf)}
       value={typeof value === 'object' ? value : null}
       onChange={onChange}
     />
   );
 }
 
-/** Whether a link prop draws an image in its component's main design. */
-function imageBound(component: Pick<Component, 'design'>, prop: ComponentProp) {
-  return component.design.nodes.some(
-    (node) => node.type === 'image' && node.bind?.link === prop.id,
+/** Whether a link prop only shows as an image in its component's design. */
+function imageBound(
+  { design: { nodes } }: Pick<Component, 'design'>,
+  prop: ComponentProp,
+  typesOf: PropTypes,
+) {
+  const types = nodes.flatMap((node) => typesOf(node, prop.id));
+
+  return (
+    nodes.some(
+      (node) => node.type === 'image' && node.bind?.link === prop.id,
+    ) ||
+    (types.length > 0 && types.every((type) => type === 'image'))
   );
 }
 

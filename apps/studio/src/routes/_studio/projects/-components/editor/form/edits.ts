@@ -143,6 +143,13 @@ export function useEdits({
     return copy.open ? updateInside(copy.open, edited) : updatePage(edited);
   }
 
+  /** The same for something finished, which undoes by itself. */
+  function updateStep(value: PageDocument) {
+    history.endStep();
+
+    return update(value);
+  }
+
   /** Selects what an edit just added, wherever it went, and returns it. */
   function selectAdded(ids: string[]) {
     const added = ids.map((id) => addedIds.current.get(id) ?? id);
@@ -225,6 +232,7 @@ export function useEdits({
     source,
     commit,
     update,
+    updateStep,
     selectAdded,
     setProps,
     travel,
