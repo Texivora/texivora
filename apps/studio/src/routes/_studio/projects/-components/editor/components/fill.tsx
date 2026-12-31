@@ -35,6 +35,7 @@ import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { usePageElements } from '../../../-hooks/page-elements';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { useSaveVariables } from '../../../-hooks/variables';
 import {
@@ -72,6 +73,7 @@ export function CopyFill({
   const canEditData = useProjectPermission('editor.editData');
   const page = useEditedPage();
   const saveVariables = useSaveVariables();
+  const elements = usePageElements();
   const { document: components } = useComponents();
   const design = use(CopyDesignContext);
   // Props just created can be mapped before they are saved.
@@ -137,10 +139,16 @@ export function CopyFill({
         )
       ) {
         latest.commit(
-          fillCopy(latest.document, node.id, component, {
-            variable: created,
-            ...variableColumns(created, sql, collections),
-          }),
+          fillCopy(
+            latest.document,
+            node.id,
+            component,
+            {
+              variable: created,
+              ...variableColumns(created, sql, collections),
+            },
+            elements,
+          ),
         );
       }
     } catch {
@@ -163,7 +171,7 @@ export function CopyFill({
 
     commit(
       next
-        ? fillCopy(document, node.id, component, next)
+        ? fillCopy(document, node.id, component, next, elements)
         : unfillCopy(document, node.id, component),
     );
   }
@@ -276,7 +284,8 @@ function FilledProp({
   value: ComponentFill['props'][string] | undefined;
   onChange: (value: ComponentFill['props'][string] | undefined) => void;
 }) {
-  const columns = fittingColumns(component, prop, variable.columns);
+  const elements = usePageElements();
+  const columns = fittingColumns(component, prop, variable.columns, elements);
   const column = columns.find((item) => item.key === value?.column);
 
   return (

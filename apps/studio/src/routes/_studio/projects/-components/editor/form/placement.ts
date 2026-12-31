@@ -13,6 +13,7 @@ import { notify } from '../../../../-utils/notify';
 import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { usePageElements } from '../../../-hooks/page-elements';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { useSaveVariables } from '../../../-hooks/variables';
 import type { DraggedAsset } from '../../../-utils/asset-files';
@@ -81,6 +82,7 @@ export function usePlacement({
 }) {
   const collections = useCollections();
   const { document: components } = useComponents();
+  const elements = usePageElements();
   const linkableVariables = useLinkableVariables();
   const saveVariables = useSaveVariables();
   const canUpload = useProjectPermission('editor.editImages');
@@ -278,7 +280,13 @@ export function usePlacement({
       );
       const next =
         variable &&
-        dropVariable(document, targetId, variable, components.components);
+        dropVariable(
+          document,
+          targetId,
+          variable,
+          components.components,
+          elements,
+        );
 
       if (next && update(next)) {
         selection.select(targetId);

@@ -26,7 +26,11 @@ import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Fonts } from './fonts';
 import { Icons } from './icons';
-import { canDrawElements, withDrawings } from './page-elements';
+import {
+  canDrawElements,
+  withDrawings,
+  withoutElementData,
+} from './page-elements';
 import { PluginActions } from './plugin-actions';
 import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
@@ -299,7 +303,11 @@ const makeDrawnSites = Effect.gen(function* () {
     };
 
     return {
-      site: withDrawings(site, drawn),
+      // Elements without data can also show for the first time on a visit.
+      site: withDrawings(site, [
+        ...drawn,
+        ...dataPages.map(withoutElementData),
+      ]),
       drawn,
       headAnswer: answer,
       fontAnswer,

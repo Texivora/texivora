@@ -145,8 +145,8 @@ export function elementsOf(plugins: readonly FeaturePlugin[]) {
 }
 
 /** What draws an element that is on a page. */
-export function findElement(
-  elements: readonly PageElement[],
+export function findElement<Found extends Pick<PageElement, 'plugin'>>(
+  elements: readonly Found[],
   { plugin }: PlacedElement,
 ) {
   return elements.find(

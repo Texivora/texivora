@@ -896,6 +896,48 @@ describe('published pages with live data', () => {
     expect(files.objects.some(({ key }) => key.includes(photo))).toBe(false);
   });
 
+  it('draw an element of a plugin that first shows on a visit', async () => {
+    const site = await fixture('SELECT title FROM posts WHERE title = :title');
+    await site.savePage(
+      2,
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: site.variable.id },
+      },
+      {
+        id: 'badge',
+        parentId: 'posts',
+        type: 'plugin',
+        plugin: { name: 'Badge', author: 'Texivora' },
+        props: { text: 'Found', look: 'soft' },
+        ...hug,
+      },
+    );
+    const release = await site.publish();
+    const { data } = requestPages.parse(
+      await (await bucket.get(
+        releaseSourceKey(site.project.id, release.id, requestPagesFile),
+      ))!.json(),
+    );
+
+    expect(
+      await renderVisit(
+        { DB: binding as unknown as D1Database, SITES: bucket },
+        { projectId: site.project.id, releaseId: release.id },
+        {
+          pageId: site.project.id,
+          search: new Map([['title', 'Hello world']]),
+        },
+        data,
+      ),
+    ).toMatchObject({ body: expect.stringContaining('>Found<') });
+  });
+
   it('publish the images a visit shows, until the data changes', async () => {
     const site = await fixture(
       'SELECT title, photo FROM posts WHERE title = :title',

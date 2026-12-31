@@ -90,6 +90,17 @@ export function drawnElements(
   return drawn;
 }
 
+/** A page with only the elements of plugins that take nothing from data. */
+export function withoutElementData<Shown extends { document: Page }>({
+  document,
+}: Shown) {
+  return {
+    document: {
+      nodes: document.nodes.filter((node) => elementSources(node).length === 0),
+    },
+  };
+}
+
 /**
  * A site that also has what its elements draw with the data of now. What it
  * had already stays, so that later versions of plugins don't change it.
