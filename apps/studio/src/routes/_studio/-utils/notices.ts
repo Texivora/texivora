@@ -1,5 +1,6 @@
 import type { Notice } from '@texivora/core-plugin';
 import { type ReactNode, useSyncExternalStore } from 'react';
+import { onAccountCleared } from '../../../lib/account';
 
 type KeptNotice = Notice & {
   content?: ReactNode;
@@ -23,6 +24,9 @@ function subscribe(listener: () => void) {
 
   return () => void listeners.delete(listener);
 }
+
+// They can say what someone else may not see.
+onAccountCleared(() => keep(none));
 
 /** Another one with the same ID takes its place. */
 export function addNotice({

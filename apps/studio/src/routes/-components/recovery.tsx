@@ -65,7 +65,12 @@ function PluginSearch() {
   const navigate = route.useNavigate();
   const [draft, setDraft] = useState({ source: plugins, value: plugins });
   const sender = useDebouncer(
-    async (value: string) => {
+    async (value: string, source: string) => {
+      // Someone went back before it was sent.
+      if (source !== plugins) {
+        return;
+      }
+
       await navigate({ search: { plugins: value }, replace: true });
       setDraft((current) =>
         current.value === value ? { source: value, value } : current,
@@ -82,7 +87,7 @@ function PluginSearch() {
       value={draft.source === plugins ? draft.value : plugins}
       onValueChange={(value) => {
         setDraft({ source: plugins, value });
-        sender.maybeExecute(value);
+        sender.maybeExecute(value, plugins);
       }}
     />
   );

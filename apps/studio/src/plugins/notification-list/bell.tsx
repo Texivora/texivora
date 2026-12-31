@@ -1,9 +1,7 @@
 import { Button } from '@texivora/button-ui-plugin';
 import { cn } from '@texivora/ui/lib/utils';
-import {
-  isRunning,
-  useNotifications,
-} from '../../routes/_studio/-utils/notifications';
+import { useNotifications } from '../../routes/_studio/-hooks/notifications';
+import { isRunning } from '../../routes/_studio/-utils/notifications';
 
 /** Opens the notifications, and says whether some of them need someone. */
 export function Bell({
@@ -13,7 +11,7 @@ export function Bell({
   isOpen: boolean;
   onPress: () => unknown;
 }) {
-  const notifications = useNotifications();
+  const { notifications } = useNotifications();
   const running = notifications.filter(isRunning).length;
   const drafts = notifications.filter(({ kind }) => kind === 'draft').length;
   const saves = notifications.filter(({ kind }) => kind === 'saved').length;

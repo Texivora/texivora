@@ -77,8 +77,11 @@ function itemStatus(job: SampleJob, index: number) {
   return job.status === 'failed' ? 'not added' : 'queued';
 }
 
-/** Streams observe the active collection; the server owns work and history. */
-export function useNotifications() {
+/**
+ * Streams observe the active collection; the server owns work and history.
+ * Each use has its own stream, so only NotificationsProvider uses it.
+ */
+export function useNotificationUpdates() {
   const { user } = useRouteContext({ from: '/_studio' });
   const client = useQueryClient();
   const location = useLocation();
@@ -226,7 +229,7 @@ export function refreshSampleQueries(
   ]);
 }
 
-export type Notification = ReturnType<typeof useNotifications>[number];
+export type Notification = ReturnType<typeof useNotificationUpdates>[number];
 export type SampleNotification = Extract<Notification, { kind: 'sample' }>;
 /** Work that Studio does, which can be waited for. */
 export type WorkNotification = Extract<

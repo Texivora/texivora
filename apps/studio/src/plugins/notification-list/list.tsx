@@ -2,14 +2,11 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Heading } from '@texivora/base-ui-plugin';
 import { Button } from '@texivora/button-ui-plugin';
 import { Popover } from '@texivora/popover-ui-plugin';
-import { useMemo } from 'react';
 import { useClearNotification } from '../../routes/_studio/-hooks/clear-notification';
-import { useDraftAlerts } from '../../routes/_studio/-hooks/draft-alerts';
-import { useSaveAlerts } from '../../routes/_studio/-hooks/save-alerts';
+import { useNotifications } from '../../routes/_studio/-hooks/notifications';
 import {
   isUnfinished,
   type Notification,
-  useNotifications,
 } from '../../routes/_studio/-utils/notifications';
 import { Bell } from './bell';
 import { DraftNotificationCard } from './draft-card';
@@ -21,7 +18,7 @@ import { SavedNotificationCard } from './saved-card';
 const route = getRouteApi('/_studio');
 
 export function Notifications() {
-  const all = useNotifications();
+  const { notifications: all, closeAlerts } = useNotifications();
   const notifications = all.filter(
     (item) => item.kind !== 'sample' || !item.dismissedAt || isUnfinished(item),
   );
@@ -32,19 +29,9 @@ export function Notifications() {
       (!notificationWorkspace || item.workspaceId === notificationWorkspace) &&
       (!notificationProject || item.projectId === notificationProject),
   );
-  const drafts = useMemo(
-    () => all.filter((item) => item.kind === 'draft'),
-    [all],
-  );
-  const saves = useMemo(
-    () => all.filter((item) => item.kind === 'saved'),
-    [all],
-  );
   const finished = shown
     .filter((item) => item.kind !== 'draft')
     .filter((item) => !isUnfinished(item));
-  const closeDraftAlerts = useDraftAlerts(drafts);
-  const closeSaveAlerts = useSaveAlerts(saves);
 
   return (
     <Popover
@@ -54,10 +41,7 @@ export function Notifications() {
         root: 'width: 25rem; max-width: calc(100vw - 2rem); gap: 0; padding: 0.5rem 1rem;',
       }}
       // The list shows the same, and the alerts would cover it.
-      onOpen={() => {
-        closeDraftAlerts();
-        closeSaveAlerts();
-      }}
+      onOpen={closeAlerts}
       trigger={Bell}
     >
       <div className='flex items-center justify-between gap-2 border-b py-1.5'>

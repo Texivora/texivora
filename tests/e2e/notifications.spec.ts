@@ -32,6 +32,13 @@ test('the bell opens and closes the notifications', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
   await expect(bell).toBeFocused();
+
+  // What is pressed outside it keeps the focus.
+  const tab = page.getByRole('tab', { name: 'Projects', exact: true });
+  await bell.click();
+  await tab.click();
+  await expect(list).toHaveCount(0);
+  await expect(tab).toBeFocused();
 });
 
 test('notices show without the plugin that draws them', async ({ page }) => {

@@ -24,6 +24,7 @@ function PopoverView({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
+  const wentElsewhere = useRef(false);
 
   function toggle(open: boolean) {
     setIsOpen(open);
@@ -55,11 +56,19 @@ function PopoverView({
           // Pressing it again closes it, which would open it once more.
           if (anchor.current?.contains(event.target as Node)) {
             event.preventDefault();
+          } else {
+            wentElsewhere.current = true;
           }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          anchor.current?.querySelector<HTMLElement>('button, a')?.focus();
+
+          // What someone pressed instead keeps the focus.
+          if (!wentElsewhere.current) {
+            anchor.current?.querySelector<HTMLElement>('button, a')?.focus();
+          }
+
+          wentElsewhere.current = false;
         }}
       >
         {children}
