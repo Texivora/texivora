@@ -1,5 +1,14 @@
 # @texivora/studio-plugin
 
+## 0.3.5
+
+### Patch Changes
+
+- ce14f66: A plugin that fails is tried again three times and then turned off, with a notice that says what failed and can reinstall it
+- Updated dependencies [ce14f66]
+  - @texivora/base-ui-plugin@0.6.4
+  - @texivora/define-plugin@0.0.3
+
 ## 0.3.4
 
 ### Patch Changes

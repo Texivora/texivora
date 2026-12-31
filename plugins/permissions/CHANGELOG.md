@@ -1,5 +1,17 @@
 # @texivora/permissions-plugin
 
+## 0.3.20
+
+### Patch Changes
+
+- ce14f66: A plugin that fails is tried again three times and then turned off, with a notice that says what failed and can reinstall it
+- Updated dependencies [ce14f66]
+  - @texivora/action-row-ui-plugin@0.1.5
+  - @texivora/core-plugin@0.10.3
+  - @texivora/define-plugin@0.0.3
+  - @texivora/editor-plugin@0.9.6
+  - @texivora/workspace-plugin@0.6.4
+
 ## 0.3.19
 
 ### Patch Changes

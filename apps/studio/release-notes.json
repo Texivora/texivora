@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.143.0",
+    "changes": [
+      "If a plugin fails, Texivora Studio now retries it up to three times before disabling it.",
+      "A notice appears indicating the failure and offers to reinstall the plugin."
+    ]
+  },
+  {
     "version": "0.142.0",
     "changes": [
       "You can now open PDFs in Studio, view every page, select text, and zoom in or out."
