@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -16,9 +16,12 @@ const site = {
  * The screens of a project that Studio still draws itself. Each goes from here
  * once a plugin brings it.
  */
-export const projectScreens = definePlugin({
-  type: 'feature',
+export const projectScreens = defineFeaturePlugin({
   name: 'Project screens',
+  about: {
+    description:
+      'The screens of a project, such as Publish, Releases and Plugins.',
+  },
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs, workspace },
   components: {
     releases: { props: site },

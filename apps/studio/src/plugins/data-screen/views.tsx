@@ -1,5 +1,4 @@
-import { defineViews } from '@texivora/plugin-sdk-react';
-import { lazy } from 'react';
+import { defineViews, lazyView } from '@texivora/plugin-sdk-react';
 import { useBackendPart } from '../../routes/_studio/projects/-hooks/backend-part';
 import { DataEnvironmentMenu } from '../../routes/_studio/projects/$projectId/data/-components/development-data';
 import { DataSkeleton } from '../../routes/_studio/projects/$projectId/data/-components/skeletons';
@@ -11,7 +10,7 @@ function LoadingActions() {
 }
 
 export const views = defineViews(dataScreen, {
-  screen: lazy(() => import('./screen')),
+  screen: lazyView(() => import('./screen')),
   loading: DataSkeleton,
   loadingActions: LoadingActions,
   collections: Collections,

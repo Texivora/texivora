@@ -49,6 +49,7 @@ import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
 import { views as coreViews } from '../shell/page';
 import { useStudioTabs } from '../tabs/state';
+import { handlePluginFailure } from './plugin-failure';
 
 /**
  * What Studio draws itself, as that uses code from here. The sidebar and its
@@ -151,6 +152,7 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
     <PluginHost
       plugins={usePluginsOn(studioPlugins)}
       run={run}
+      onFailure={handlePluginFailure}
       observer={pluginInspector?.observer}
     >
       {children}
@@ -212,6 +214,7 @@ function ServerPlugins({
     <PluginHost
       plugins={usePluginsOn(studioPlugins)}
       run={run}
+      onFailure={handlePluginFailure}
       files={files}
       allows={allows}
       observer={pluginInspector?.observer}

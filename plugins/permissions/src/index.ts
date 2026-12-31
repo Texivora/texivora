@@ -7,7 +7,7 @@ import {
   projectAccess,
   roleId,
 } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor } from '@texivora/editor-plugin';
 import { workspace } from '@texivora/workspace-plugin';
 import { z } from 'zod';
@@ -61,8 +61,7 @@ const workspaceProps = { workspaceId: z.string() };
 const roleProps = { ...workspaceProps, role: roleId };
 
 /** Decides what people can do: with their roles, and with rules about one thing. */
-export const permissions = definePlugin({
-  type: 'feature',
+export const permissions = defineFeaturePlugin({
   name: 'Permissions',
   about: {
     description:

@@ -1,6 +1,6 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { file, view } from '@texivora/plugin-sdk';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
@@ -77,8 +77,7 @@ const contentTypes = z
   .min(1);
 
 /** The files of a project, of any type, with every version of each. */
-export const files = definePlugin({
-  type: 'feature',
+export const files = defineFeaturePlugin({
   name: 'Files',
   about: {
     description:

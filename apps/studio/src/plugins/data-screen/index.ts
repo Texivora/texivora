@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { backendProps, sidebar } from '@texivora/sidebar-plugin';
 import {
   SidebarGroup,
@@ -17,9 +17,11 @@ const place = { projectId: z.string() };
  * The collections of a project, in the sidebar and on the Data screen. It still
  * uses code of Studio.
  */
-export const dataScreen = definePlugin({
-  type: 'feature',
+export const dataScreen = defineFeaturePlugin({
   name: 'Data',
+  about: {
+    description: 'The screen with collections, items, queries and variables.',
+  },
   uses: {
     sidebar,
     tabs,

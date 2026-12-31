@@ -1,7 +1,7 @@
 import { activityReaders } from '@texivora/kernel';
-import { defineViews } from '@texivora/plugin-sdk-react';
+import { defineViews, lazyView } from '@texivora/plugin-sdk-react';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
-import { lazy, use } from 'react';
+import { use } from 'react';
 import { ExplorerProjectContext } from '../../routes/_studio/projects/-components/explorer';
 import { usePermissionIn } from '../../routes/_studio/projects/-hooks/project-access';
 import { activityScreen } from './index';
@@ -14,7 +14,7 @@ function ActivityItem(link: { href: string; isActive: boolean }) {
 }
 
 export const views = defineViews(activityScreen, {
-  screen: lazy(() => import('./screen')),
+  screen: lazyView(() => import('./screen')),
   loading: ActivityLoading,
   item: ActivityItem,
 });

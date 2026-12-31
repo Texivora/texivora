@@ -1,12 +1,11 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { files, openFile } from '@texivora/files-plugin';
 
 /**
  * Shows the most common files inside Studio. Files knows none of these, so
  * another plugin can open the same types in a way of its own.
  */
-export const fileViewers = definePlugin({
-  type: 'feature',
+export const fileViewers = defineFeaturePlugin({
   name: 'File viewers',
   about: {
     description: 'Shows images and PDFs, and shows and edits text files.',

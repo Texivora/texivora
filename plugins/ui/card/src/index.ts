@@ -1,5 +1,5 @@
 import { Icon, iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin/react';
+import { defineUiPlugin } from '@texivora/define-plugin/react';
 import { doneBy, when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -27,8 +27,7 @@ const cardCss = `
 `;
 
 /** Something to start with. What goes inside it comes below the label. */
-export const Card = definePlugin({
-  type: 'ui',
+export const Card = defineUiPlugin({
   name: 'Card',
   uses: { icon: Icon },
   props: {

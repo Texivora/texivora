@@ -1,12 +1,11 @@
 import { core } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 
 /**
  * Says which version of an app is running, and updates it. It works in every
  * app, because the core of each one knows its own versions.
  */
-export const updates = definePlugin({
-  type: 'feature',
+export const updates = defineFeaturePlugin({
   name: 'Updates',
   about: {
     description:

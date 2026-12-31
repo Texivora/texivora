@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { canvasToolProps, editor } from '@texivora/editor-plugin';
 
 const tool = { props: canvasToolProps };
@@ -7,9 +7,11 @@ const tool = { props: canvasToolProps };
  * What people can put on a page from the toolbar of the canvas. The tools still
  * use code of Studio, and get the canvas from it.
  */
-export const canvasTools = definePlugin({
-  type: 'feature',
+export const canvasTools = defineFeaturePlugin({
   name: 'Canvas tools',
+  about: {
+    description: 'The toolbar and tools around the canvas of a page.',
+  },
   uses: { editor },
   components: {
     select: tool,

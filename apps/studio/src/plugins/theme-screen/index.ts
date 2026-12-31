@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -8,9 +8,12 @@ import { z } from 'zod';
 const place = { projectId: z.string() };
 
 /** The screen of a project's theme. It still uses code of Studio. */
-export const themeScreen = definePlugin({
-  type: 'feature',
+export const themeScreen = defineFeaturePlugin({
   name: 'Theme screen',
+  about: {
+    description:
+      'The screen with the colors, text styles and spacing of a project.',
+  },
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
   components: {
     screen: { props: place },

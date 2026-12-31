@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-30 — A plugin that fails is turned off by itself, and says why
+
+- **It is tried three more times first,** by the plugin SDK, as what failed can be over by then. After that this browser goes on without it, so the rest of Studio keeps working.
+- **The notice says what failed and how often,** and offers Reinstall, which draws the plugin again. The error itself is under Technical details, as most people have no use for it.
+- **There is one notice, however many plugins fail,** so they never cover the page.
+- **A plugin whose code did not load stays on.** Nothing is wrong with it, so the notice offers Refresh.
+- **A new version of Studio tries it again.** The failure can be fixed in it, and nobody would think of turning the plugin on.
+- **Only the plugin that failed is turned off.** Others can use it, and nothing is wrong with them.
+- **Refresh asks first when a form has changes,** as nothing else keeps those.
+- **Without its layout, Studio shows the page they are on,** with its controls and the sidebar of the project, below one bar that says so. This replaces the recovery screen there.
+- **The recovery screen starts with what failed.** The list of all plugins is for a problem that Studio did not notice, so it is closed until someone asks for it.
+
 ## 2026-12-30 — The repository is public
 
 - **GitHub's own machines cost nothing for a public repository,** so every check runs on them. The included minutes were used up twice this month, and checks were split between GitHub and Blacksmith for it.
@@ -68,9 +80,10 @@ It was called History at first. Activity says better that it is about what peopl
 - **What the project remembers anyway is not kept twice.** Pages, components, the theme and variables have all of their revisions, so an entry only names the one it became. Items, collections, redirects and names have none, so it keeps what was there.
 - **Discarded drafts are for one person and for 30 days.** Nobody else saw them, and most are never opened again. Accepted ones stay, as the history of the project.
 
-## 2026-12-30 — Our plugins are defined with one `definePlugin`
+## 2026-12-30 — Our plugins are defined in steps
 
-- **What all of our plugins have is said once.** `@texivora/define-plugin` gives a `definePlugin` with Texivora as the author, made with `createDefinePlugin` of the plugin SDK. Developers can make their own in the same way.
+- **What all of our plugins have is said once.** `@texivora/define-plugin` has one base with Texivora as the author, made with `createDefinePlugin` of the plugin SDK. `defineFeaturePlugin` and `defineUiPlugin` are made from it with its `extend`, and our plugins use those. Each step wins over the one before it. Developers can make their own in the same way.
+- **The base takes `data-*` attributes.** A component refuses what it does not know, and developer tools put such an attribute on every element, which broke Studio in development. A plugin can still refuse them.
 - **It is a package, and not a plugin,** because it adds nothing to Studio and only exists while plugins are defined.
 - **Icon packs keep using the SDK's own.** Others made the icons, and each pack says who.
 
@@ -160,7 +173,7 @@ It was called History at first. Activity says better that it is about what peopl
 - **A screen that is off says so,** and leads to the recovery screen. An address that no plugin has goes to the project.
 - **Theme and Assets are features inside Studio** (`apps/studio/src/plugins/theme-screen` and `assets-screen`), as their code is still used by the canvas. They get their data from there too.
 - **What draws the sidebar comes with Studio's own code,** and does not load later like other views. Each project shows it at once, and it was empty for a moment otherwise.
-- **"Turn all off" on the recovery screen leaves the layout on,** as there would be nothing to open. It has a switch of its own.
+- **"Turn off all but the layout" on the recovery screen leaves the layout on,** as there would be nothing to open. It has a switch of its own.
 
 ## 2026-12-30 — The home screen only has places for others
 
@@ -176,7 +189,7 @@ It was called History at first. Activity says better that it is about what peopl
 
 - **The core has one placeholder for all that someone sees,** `screen`, and a component for the page they are on, `page`. A layout is a plugin that fills the first and puts the second somewhere. Of several, the first one counts.
 - **Studio's own layout goes through it.** It is a feature inside Studio (`apps/studio/src/plugins/studio-layout`), as what it draws still uses code from there.
-- **Without a layout, or when it fails, Studio shows the recovery screen,** which is also at `/recovery`, outside Studio's own routes. It uses only the names of plugins, so it works whatever is wrong with one.
+- **Without a layout, or when it fails, Studio shows the page without menus.** The recovery screen is at `/recovery`, outside Studio's own routes. It uses only what plugins say about themselves, so it works whatever is wrong with one.
 - **Turning a plugin off there only stops what it draws, in that browser.** What it decides on the server stays in force, so nobody gets around a role or a lock with it. That is also why it needs no permission.
 - **An error in a page stays in the page.** The layout around it goes on working, and leads to the recovery screen.
 

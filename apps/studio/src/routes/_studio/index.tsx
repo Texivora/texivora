@@ -1,10 +1,7 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { home } from '@texivora/home-plugin';
-import { componentsOf } from '@texivora/plugin-sdk-react';
 import { loadViews } from '../../lib/plugins';
-import { useIsPluginOn } from '../../lib/plugins-off';
-
-const Home = componentsOf(home);
+import { PluginPart } from './-components/plugins/plugin-part';
 
 export const Route = createFileRoute('/_studio/')({
   loader: async () => {
@@ -14,10 +11,11 @@ export const Route = createFileRoute('/_studio/')({
 });
 
 function StudioHome() {
-  // Someone turned it off, as it was broken.
-  return useIsPluginOn(home) ? (
-    <Home.screen />
-  ) : (
-    <Navigate to='/projects' replace />
+  return (
+    <PluginPart
+      plugin={home}
+      name='screen'
+      otherwise={<Navigate to='/projects' replace />}
+    />
   );
 }

@@ -1,5 +1,5 @@
 import { Stack } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -8,9 +8,11 @@ const label = z.string().trim().min(1).max(40);
 const labelled = z.strictObject({ label, view: view() });
 
 /** What someone sees when nothing is open. It only has places for others. */
-export const home = definePlugin({
-  type: 'feature',
+export const home = defineFeaturePlugin({
   name: 'Home',
+  about: {
+    description: 'The screen that Studio opens with.',
+  },
   uses: { stack: Stack },
   components: { screen: {} },
   placeholders: {

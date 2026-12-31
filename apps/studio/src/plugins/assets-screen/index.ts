@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -8,9 +8,11 @@ import { z } from 'zod';
 const place = { projectId: z.string() };
 
 /** The screen of a project's images. It still uses code of Studio. */
-export const assetsScreen = definePlugin({
-  type: 'feature',
+export const assetsScreen = defineFeaturePlugin({
   name: 'Assets',
+  about: {
+    description: 'The library with the images of a project.',
+  },
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
   components: {
     screen: { props: place },

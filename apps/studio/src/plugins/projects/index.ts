@@ -1,13 +1,15 @@
 import { Card } from '@texivora/card-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { home } from '@texivora/home-plugin';
 import { search } from '@texivora/search-plugin';
 import { studio } from '@texivora/studio-plugin';
 
 /** Leads to projects, and to a new one. Studio still draws their screens. */
-export const projects = definePlugin({
-  type: 'feature',
+export const projects = defineFeaturePlugin({
   name: 'Projects',
+  about: {
+    description: 'The projects on the home screen and in the menu.',
+  },
   uses: { home, studio, search, card: Card },
   components: { newCard: {} },
   contributes: ({ home, studio, search, card }, own) => [

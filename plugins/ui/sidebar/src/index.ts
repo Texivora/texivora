@@ -1,11 +1,10 @@
 import { Icon, iconName, Row, Stack, Text } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin/react';
+import { defineUiPlugin } from '@texivora/define-plugin/react';
 import { doneBy, when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** What someone can go to, below each other. It is as tall as its place. */
-export const Sidebar = definePlugin({
-  type: 'ui',
+export const Sidebar = defineUiPlugin({
   name: 'Sidebar',
   uses: { stack: Stack },
   children: true,
@@ -14,8 +13,7 @@ export const Sidebar = definePlugin({
 });
 
 /** What the sidebar is of, with room beside its title. */
-export const SidebarHeader = definePlugin({
-  type: 'ui',
+export const SidebarHeader = defineUiPlugin({
   name: 'Sidebar header',
   uses: { stack: Stack },
   children: true,
@@ -28,8 +26,7 @@ export const SidebarHeader = definePlugin({
     }),
 });
 
-export const SidebarTitle = definePlugin({
-  type: 'ui',
+export const SidebarTitle = defineUiPlugin({
   name: 'Sidebar title',
   props: { content: z.string() },
   render: ({ html, props }) =>
@@ -49,8 +46,7 @@ export const SidebarTitle = definePlugin({
 });
 
 /** Leaves only what someone looks for. */
-export const SidebarSearch = definePlugin({
-  type: 'ui',
+export const SidebarSearch = defineUiPlugin({
   name: 'Sidebar search',
   props: {
     label: z.string(),
@@ -64,8 +60,7 @@ export const SidebarSearch = definePlugin({
 });
 
 /** The groups, which scroll while the rest stays. */
-export const SidebarContent = definePlugin({
-  type: 'ui',
+export const SidebarContent = defineUiPlugin({
   name: 'Sidebar content',
   uses: { stack: Stack },
   children: true,
@@ -79,8 +74,7 @@ export const SidebarContent = definePlugin({
 });
 
 /** What is always there, below the groups. */
-export const SidebarFooter = definePlugin({
-  type: 'ui',
+export const SidebarFooter = defineUiPlugin({
   name: 'Sidebar footer',
   uses: { stack: Stack },
   children: true,
@@ -99,8 +93,7 @@ export const SidebarFooter = definePlugin({
 });
 
 /** Entries that belong together, which someone can fold away. */
-export const SidebarGroup = definePlugin({
-  type: 'ui',
+export const SidebarGroup = defineUiPlugin({
   name: 'Sidebar group',
   children: true,
   render: ({ html, children }) =>
@@ -112,8 +105,7 @@ export const SidebarGroup = definePlugin({
 });
 
 /** The name of a group, with room for buttons beside it. */
-export const SidebarGroupHeader = definePlugin({
-  type: 'ui',
+export const SidebarGroupHeader = defineUiPlugin({
   name: 'Sidebar group header',
   uses: { stack: Stack },
   children: true,
@@ -122,8 +114,7 @@ export const SidebarGroupHeader = definePlugin({
 });
 
 /** Folds a group away, and back. */
-export const SidebarGroupTrigger = definePlugin({
-  type: 'ui',
+export const SidebarGroupTrigger = defineUiPlugin({
   name: 'Sidebar group trigger',
   uses: { icon: Icon },
   props: {
@@ -177,8 +168,7 @@ export const SidebarGroupTrigger = definePlugin({
 });
 
 /** The entries of a group, which a line shows to belong to it. */
-export const SidebarGroupContent = definePlugin({
-  type: 'ui',
+export const SidebarGroupContent = defineUiPlugin({
   name: 'Sidebar group content',
   children: true,
   render: ({ html, children }) =>
@@ -195,8 +185,7 @@ export const SidebarGroupContent = definePlugin({
 });
 
 /** One thing to go to. What goes inside comes after its label. */
-export const SidebarItem = definePlugin({
-  type: 'ui',
+export const SidebarItem = defineUiPlugin({
   name: 'Sidebar item',
   uses: { row: Row },
   props: {
@@ -222,8 +211,7 @@ export const SidebarItem = definePlugin({
 });
 
 /** Says why there is nothing in a group, or not yet. */
-export const SidebarNote = definePlugin({
-  type: 'ui',
+export const SidebarNote = defineUiPlugin({
   name: 'Sidebar note',
   uses: { text: Text },
   props: { content: z.string() },

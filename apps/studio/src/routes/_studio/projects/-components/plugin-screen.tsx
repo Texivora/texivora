@@ -135,7 +135,7 @@ export function PluginIsOff() {
     <p className='p-4 text-sm'>
       The plugin with this screen is turned off.{' '}
       <Link to='/recovery' className='underline underline-offset-4'>
-        Choose plugins
+        See why
       </Link>
     </p>
   );

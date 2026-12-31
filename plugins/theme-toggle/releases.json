@@ -1,5 +1,147 @@
 [
   {
+    "version": "1.0.2",
+    "contract": {
+      "type": "feature",
+      "queries": {},
+      "actions": {},
+      "components": {},
+      "placeholders": {},
+      "settings": {},
+      "contributes": {
+        "Editor.elementActions.toggleTheme": {
+          "value": {
+            "label": "Toggle theme",
+            "description": "Switches between light and dark.",
+            "does": {
+              "type": "cycle",
+              "setting": {
+                "uses": "theme",
+                "name": "colorScheme"
+              },
+              "options": [
+                {
+                  "value": "light",
+                  "label": "Light",
+                  "icon": "./light.svg"
+                },
+                {
+                  "value": "dark",
+                  "label": "Dark",
+                  "icon": "./dark.svg"
+                }
+              ]
+            }
+          }
+        },
+        "Editor.elementActions.cycleTheme": {
+          "value": {
+            "label": "Cycle theme",
+            "description": "Switches between light, dark and what the visitor’s device is set to.",
+            "does": {
+              "type": "cycle",
+              "setting": {
+                "uses": "theme",
+                "name": "colorScheme"
+              },
+              "options": [
+                {
+                  "value": "light",
+                  "label": "Light",
+                  "icon": "./light.svg"
+                },
+                {
+                  "value": "dark",
+                  "label": "Dark",
+                  "icon": "./dark.svg"
+                },
+                {
+                  "value": "system",
+                  "label": "System",
+                  "icon": "./system.svg"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uses": [
+        "Editor",
+        "Theme"
+      ],
+      "presents": {
+        "name": "Theme toggle",
+        "author": "Texivora",
+        "about": {
+          "description": "Lets visitors of a site switch between light and dark. Their browser remembers what they chose."
+        }
+      }
+    },
+    "elementActions": [
+      {
+        "label": "Toggle theme",
+        "setting": "colorScheme",
+        "options": [
+          {
+            "value": "light",
+            "label": "Light",
+            "icon": {
+              "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></g>",
+              "width": 24,
+              "height": 24
+            }
+          },
+          {
+            "value": "dark",
+            "label": "Dark",
+            "icon": {
+              "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.5 14A8.5 8.5 0 1 1 10 3.5 7 7 0 0 0 20.5 14z\"/></g>",
+              "width": 24,
+              "height": 24
+            }
+          }
+        ],
+        "name": "toggleTheme",
+        "description": "Switches between light and dark."
+      },
+      {
+        "label": "Cycle theme",
+        "setting": "colorScheme",
+        "options": [
+          {
+            "value": "light",
+            "label": "Light",
+            "icon": {
+              "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></g>",
+              "width": 24,
+              "height": 24
+            }
+          },
+          {
+            "value": "dark",
+            "label": "Dark",
+            "icon": {
+              "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.5 14A8.5 8.5 0 1 1 10 3.5 7 7 0 0 0 20.5 14z\"/></g>",
+              "width": 24,
+              "height": 24
+            }
+          },
+          {
+            "value": "system",
+            "label": "System",
+            "icon": {
+              "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/></g>",
+              "width": 24,
+              "height": 24
+            }
+          }
+        ],
+        "name": "cycleTheme",
+        "description": "Switches between light, dark and what the visitor’s device is set to."
+      }
+    ]
+  },
+  {
     "version": "1.0.1",
     "contract": {
       "type": "feature",

@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
@@ -8,9 +8,12 @@ import { z } from 'zod';
 const place = { projectId: z.string() };
 
 /** The screen with what changed in a project, by whom. */
-export const activityScreen = definePlugin({
-  type: 'feature',
+export const activityScreen = defineFeaturePlugin({
   name: 'Activity',
+  about: {
+    description:
+      'Shows what people and agents changed in a project, and recovers how it was.',
+  },
   uses: { sidebar, sidebarItem: SidebarItem, tabLink, tabs },
   components: {
     screen: { props: place },

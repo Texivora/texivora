@@ -1,6 +1,6 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
 import { core, describedSite, siteHead } from '@texivora/core-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { editor, pageSettingsProps } from '@texivora/editor-plugin';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { siteScreenProps, workspace } from '@texivora/workspace-plugin';
@@ -44,8 +44,7 @@ const site = z.strictObject({
 });
 
 /** What browsers, search engines and shared links show of a site. */
-export const seo = definePlugin({
-  type: 'feature',
+export const seo = defineFeaturePlugin({
   name: 'SEO',
   about: {
     description:

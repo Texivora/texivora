@@ -1,4 +1,4 @@
-import { definePlugin } from '@texivora/define-plugin';
+import { defineUiPlugin } from '@texivora/define-plugin';
 import { match, when } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -14,8 +14,7 @@ const lookCss = {
 };
 
 /** A few words that stand out, such as a price or what is new. */
-export const Badge = definePlugin({
-  type: 'ui',
+export const Badge = defineUiPlugin({
   name: 'Badge',
   props: {
     text: z.string().max(200).meta({ title: 'Text' }),
@@ -47,8 +46,7 @@ export const Badge = definePlugin({
 });
 
 /** Something to notice beside the rest of a text. */
-export const Callout = definePlugin({
-  type: 'ui',
+export const Callout = defineUiPlugin({
   name: 'Callout',
   props: {
     title: z.string().max(200).optional().meta({ title: 'Title' }),

@@ -1,13 +1,12 @@
 import { iconName } from '@texivora/base-ui-plugin';
-import { definePlugin } from '@texivora/define-plugin';
+import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 const drawn = z.strictObject({ view: view() });
 
 /** Studio's layout: where plugins can show something in it. */
-export const studio = definePlugin({
-  type: 'feature',
+export const studio = defineFeaturePlugin({
   name: 'Studio',
   placeholders: {
     /**
