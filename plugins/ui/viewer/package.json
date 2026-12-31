@@ -16,8 +16,8 @@
     "@texivora/base-ui-plugin": "workspace:*",
     "@texivora/button-ui-plugin": "workspace:*",
     "@texivora/define-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.26.1",
-    "@texivora/plugin-sdk-react": "0.14.2",
+    "@texivora/plugin-sdk": "0.27.0",
+    "@texivora/plugin-sdk-react": "0.14.3",
     "@texivora/ui": "workspace:*",
     "zod": "^4.6.7"
   },

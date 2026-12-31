@@ -79,6 +79,11 @@ const environment = {
   WORKSPACE_IMAGES: images,
   BROWSER: { fetch: vi.fn() },
   ICON_PACKS: iconPacks,
+  LATEX: {
+    makePdf: async ({ source }: { source: string }) => ({
+      pdf: new TextEncoder().encode(`PDF of ${source}`).buffer,
+    }),
+  },
   BETTER_AUTH_SECRET: crypto.randomUUID(),
   BETTER_AUTH_URL: origin,
   AUTH_IP_SOURCE: 'cloudflare',
@@ -4495,6 +4500,12 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     { ...updating, title: 'Update-the menu!' },
     // It would read what was there before the change.
     { ...updating, title: 'Late', steps: [source, listing] },
+    // What the first one gave would be taken for the second one.
+    {
+      ...updating,
+      title: 'Twice',
+      steps: [listing, { ...source, id: 'list' }],
+    },
   ]) {
     await expect(run('mcp-server', 'action', 'save', wrong)).rejects.toThrow();
   }
@@ -4699,6 +4710,70 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   await agentTools.discard({ projectId, id: stranded!.id });
   expect(await agentTools.waiting({ projectId })).toEqual([]);
   await run('mcp-server', 'action', 'setOn', { id: asking.id, isOn: true });
+
+  // One upload goes to two plugins, and what one makes of it to the other.
+  await run('mcp-server', 'action', 'save', {
+    ...asking,
+    steps: [
+      source,
+      {
+        id: 'make',
+        pluginId: 'latex',
+        kind: 'action' as const,
+        name: 'makePdf',
+        values: { source: { from: 'agent' as const, name: 'source' } },
+      },
+      {
+        ...copy!,
+        values: {
+          ...copy!.values,
+          content: { from: 'step' as const, step: 'make', field: 'pdf' },
+        },
+      },
+    ],
+  });
+  await use('update_the_menu', { source: await upload('source', 'tasty') });
+  const [making] = await agentTools.waiting({ projectId });
+  const [, made, replaced] = making!.steps;
+  // Nobody can download the files of LaTeX, as it keeps none.
+  expect(made!.values).toEqual([{ label: 'Source', value: 'file' }]);
+  expect(replaced!.values).toContainEqual({
+    label: 'Content',
+    value: 'From step 2',
+  });
+  await agentTools.accept({ projectId, id: making!.id, seen: making!.seen! });
+  expect(
+    await run('files', 'query', 'read', { id: copy!.values.id.value }),
+  ).toMatchObject({ text: 'PDF of tasty' });
+  const ofLatex = await images.list({
+    prefix: `projects/${projectId}/plugins/latex/`,
+  });
+  expect(ofLatex.objects).toEqual([]);
+
+  // It would make the PDF of what was there before.
+  await run('mcp-server', 'action', 'save', {
+    ...asking,
+    waits: false,
+    steps: [
+      source,
+      {
+        id: 'make',
+        pluginId: 'latex',
+        kind: 'action' as const,
+        name: 'savePdf',
+        values: { id: source!.values.id },
+      },
+    ],
+  });
+  expect(
+    JSON.stringify(
+      await use('update_the_menu', { source: await upload('source', 'new') }),
+    ),
+  ).toContain('what an earlier step changes in Files');
+  await run('mcp-server', 'action', 'save', {
+    ...updating,
+    id: asking.id,
+  });
 
   // Someone who is not in the project gets nothing of it.
   const strange = await connectToTools(stranger.cookie);

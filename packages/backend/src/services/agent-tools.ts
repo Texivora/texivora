@@ -8,6 +8,7 @@ import {
   type ToolStep,
   type ToolValue,
   toolNameOf,
+  toolSteps,
   type WaitingCall,
 } from '@texivora/core-plugin';
 import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
@@ -82,6 +83,11 @@ function isFileSchema(schema: JsonSchema | undefined) {
   return JSON.stringify(schema) === fileSchema;
 }
 
+/** The ID of a file that an agent gave, which could be anything. */
+function fileIn(value: unknown) {
+  return file().safeParse(value).data;
+}
+
 type Part = ToolParts['plugins'][number]['parts'][number];
 type OfferedPart = Part & { pluginId: string };
 type DescribedStep = ToolStep & {
@@ -149,6 +155,11 @@ function describeTool(
   const required = new Set<string>();
   const files = new Map<string, FileInput>();
   const described: DescribedStep[] = [];
+
+  // Only this one can't be used until someone changes it.
+  if (!toolSteps.safeParse(steps).success) {
+    return undefined;
+  }
 
   for (const step of steps) {
     const part = parts.find(
@@ -475,12 +486,43 @@ const makeAgentTools = Effect.gen(function* () {
   });
 
   /**
+   * A file belongs to one plugin. The one of this step gets those that the agent
+   * uploaded for another, or that an earlier step of another gives.
+   */
+  const passFiles = Effect.fnUntraced(function* (
+    projectId: string,
+    { files, steps }: Pick<DescribedTool, 'files' | 'steps'>,
+    step: DescribedStep,
+    input: Record<string, unknown>,
+    outputs: Outputs = new Map(),
+  ) {
+    for (const [field, value] of Object.entries(step.values)) {
+      const from =
+        value.from === 'agent'
+          ? files[value.name]?.pluginId
+          : steps.find(({ id }) => value.from === 'step' && id === value.step)
+              ?.pluginId;
+      const id = isFileSchema(step.schema[field])
+        ? fileIn(valueOf(value, input, outputs))
+        : undefined;
+
+      if (id && from && from !== step.pluginId) {
+        yield* pluginServers.passFile(projectId, {
+          from,
+          to: step.pluginId,
+          id,
+        });
+      }
+    }
+  });
+
+  /**
    * Does each step of a tool, one after the other. What they change is saved
    * together at the end, so a step that fails leaves everything as it was.
    */
   const run = Effect.fnUntraced(function* (
     projectId: string,
-    { steps }: Pick<DescribedTool, 'steps'>,
+    tool: Pick<DescribedTool, 'files' | 'steps'>,
     input: Record<string, unknown>,
     accepted?: {
       /** What was looked up for whoever accepted it. It is not looked up again. */
@@ -489,6 +531,7 @@ const makeAgentTools = Effect.gen(function* () {
       also: { authorized: SQL; after: readonly BatchItem<'sqlite'>[] };
     },
   ) {
+    const { steps } = tool;
     const actor = yield* Actor;
     const holding = holdCommits(database);
     const started: {
@@ -520,6 +563,14 @@ const makeAgentTools = Effect.gen(function* () {
           step,
           'it uses what an earlier step only gives once everything is saved.',
         );
+      }
+
+      const passed = yield* Effect.exit(
+        passFiles(projectId, tool, step, input, outputs),
+      );
+
+      if (Exit.isFailure(passed)) {
+        return yield* stop(step, reasonOf(Cause.squash(passed.cause)));
       }
 
       const isHeld = holding.nextHeld();
@@ -662,6 +713,11 @@ const makeAgentTools = Effect.gen(function* () {
 
     if (given.length > maximumInput) {
       return yield* refuse('This is too long to wait for someone.');
+    }
+
+    // Whoever decides can only open the files of some plugins.
+    for (const step of tool.steps) {
+      yield* passFiles(projectId, tool, step, input);
     }
 
     const waiting = yield* database.query(() =>
@@ -845,7 +901,10 @@ const makeAgentTools = Effect.gen(function* () {
                       {
                         label: wordsOf(field),
                         value: fileName ?? 'file',
-                        address: `/api/projects/${projectId}/plugin-files/${pluginId}/${value}`,
+                        ...(servers.find(({ id }) => id === pluginId)
+                          ?.filesNeed && {
+                          address: `/api/projects/${projectId}/plugin-files/${pluginId}/${value}`,
+                        }),
                       },
                     ]
                   : // All of it, as someone decides about what they see here.

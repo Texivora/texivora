@@ -1,5 +1,5 @@
 import { defineFeaturePlugin } from '@texivora/define-plugin';
-import { answeredBy, view } from '@texivora/plugin-sdk';
+import { answeredBy, file, view } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
 /** Such as `workspace.publishSite`, or `notes.create` for one of a plugin. */
@@ -172,12 +172,17 @@ export type ToolStep = z.infer<typeof toolStep>;
  * What a tool does, in order. What it changes is saved together at the end, so
  * it looks things up before that.
  */
-const toolSteps = z
+export const toolSteps = z
   .array(toolStep)
   .min(1, 'Add a step.')
   .max(10)
   .superRefine((steps, { addIssue }) => {
     const firstChange = steps.findIndex(({ kind }) => kind === 'action');
+
+    // Later steps find what an earlier one gave by its ID.
+    if (new Set(steps.map(({ id }) => id)).size < steps.length) {
+      addIssue({ code: 'custom', message: 'Two steps have the same ID.' });
+    }
 
     for (const [index, { kind, values }] of steps.entries()) {
       if (kind === 'query' && firstChange >= 0 && firstChange < index) {
@@ -223,7 +228,8 @@ export const agentTool = z.strictObject({
     .trim()
     .min(1, 'Say what it does, so that agents know when to use it.')
     .max(1000),
-  steps: toolSteps,
+  /** `toolSteps` checks more, for a tool that someone saves. */
+  steps: z.array(toolStep),
   /** Whether someone has to accept what an agent does with it first. */
   waits: z.boolean(),
 });
@@ -331,6 +337,10 @@ export type Notice = z.infer<typeof notice>;
 
 export const closeNoticeInput = notice.pick({ id: true });
 
+/** What can make a PDF of a LaTeX document, which some are written for. */
+export const latexEngine = z.enum(['pdflatex', 'xelatex', 'lualatex']);
+export type LatexEngine = z.infer<typeof latexEngine>;
+
 /** What every app has, for the plugins that decide how it works. */
 export const core = defineFeaturePlugin({
   name: 'Core',
@@ -415,6 +425,18 @@ export const core = defineFeaturePlugin({
     versions: {
       label: 'See if there is a new version',
       output: versions,
+    },
+    /**
+     * Only for the server of a plugin. It opens the PDF at once, as nothing
+     * keeps that.
+     */
+    makePdf: {
+      label: 'Make a PDF of LaTeX',
+      input: z.strictObject({
+        latex: z.string().min(1),
+        engine: latexEngine,
+      }),
+      output: z.strictObject({ pdf: file() }),
     },
     /** Only for the project that a plugin is drawn in. */
     toolParts: {

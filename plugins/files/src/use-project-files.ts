@@ -10,15 +10,12 @@ import { useCallback } from 'react';
 import {
   type FileVersion,
   files,
+  filesKey,
   type RemovedFile,
   removedAtOnce,
   versionsAtOnce,
 } from './index';
 import { nameOf, problemOf } from './utils';
-
-function filesKey(projectId: string) {
-  return ['files', projectId];
-}
 
 export function useProjectFiles(projectId: string) {
   const { query } = usePlugin(files);

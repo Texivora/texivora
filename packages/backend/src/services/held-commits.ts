@@ -4,6 +4,7 @@ import type { Database } from './database';
 
 type CommitSteps = Database['Service']['commitSteps'];
 type Held = {
+  plugin: string;
   authorized: SQL;
   steps: Parameters<CommitSteps>[1];
   after: Parameters<CommitSteps>[2];
@@ -24,26 +25,34 @@ export function holdCommits(database: Database['Service']) {
 
   let onHeld = () => {};
 
-  const commitSteps = ((authorized, steps, after) =>
-    Effect.suspend(() => {
-      // Also when an action tries again, as nothing may be saved any more.
-      if (dropped) {
-        return Effect.fail(dropped.error);
-      }
+  const commitStepsOf = (plugin: string) =>
+    ((authorized, steps, after) =>
+      Effect.suspend(() => {
+        // Also when an action tries again, as nothing may be saved any more.
+        if (dropped) {
+          return Effect.fail(dropped.error);
+        }
 
-      return isHolding
-        ? Effect.tryPromise({
-            try: () =>
-              new Promise<unknown[]>((resolve, reject) => {
-                held.push({ authorized, steps, after, resolve, reject });
-                onHeld();
-              }),
-            // It is the error that the changes together failed with.
-            catch: (cause) => cause,
-          })
-        : // Whatever an action still writes after that is its own.
-          database.commitSteps(authorized, steps, after);
-    })) as CommitSteps;
+        return isHolding
+          ? Effect.tryPromise({
+              try: () =>
+                new Promise<unknown[]>((resolve, reject) => {
+                  held.push({
+                    plugin,
+                    authorized,
+                    steps,
+                    after,
+                    resolve,
+                    reject,
+                  });
+                  onHeld();
+                }),
+              // It is the error that the changes together failed with.
+              catch: (cause) => cause,
+            })
+          : // Whatever an action still writes after that is its own.
+            database.commitSteps(authorized, steps, after);
+      })) as CommitSteps;
 
   function drop(error: unknown) {
     isHolding = false;
@@ -104,7 +113,11 @@ export function holdCommits(database: Database['Service']) {
     });
 
   return {
-    commitSteps,
+    /** What saves the changes of one plugin. */
+    commitStepsOf,
+    /** Whether something that a plugin changes is not saved yet. */
+    isChanging: (plugin: string) =>
+      isHolding && held.some((item) => item.plugin === plugin),
     keepFile,
     /** Until the next action waits to be saved. */
     nextHeld: () =>
@@ -118,5 +131,5 @@ export function holdCommits(database: Database['Service']) {
 
 export type Holding = Pick<
   ReturnType<typeof holdCommits>,
-  'commitSteps' | 'keepFile'
+  'commitStepsOf' | 'isChanging' | 'keepFile'
 >;
