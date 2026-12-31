@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-30 — A project has files of any type
+
+- **Files knows no type.** Other plugins say which types they show or edit, and more than one can be for the same type. So a new kind of file, or a full editor for one, needs no change in Files or in Studio.
+- **Replacing keeps the address and the version before it.** A link to a file keeps working, and nobody has to keep copies.
+- **A file on the site is live at once, without a release.** It is replaced far more often than a page, and a release would put unfinished pages live with it. Going back is done with the versions of the file.
+- **An uploaded file never runs on Studio's address.** Studio hands it out as data that a browser doesn't open. A site opens only images, PDFs and plain text, and downloads the rest.
+- **The sites Worker reads the bucket with private files.** It asks the database first, which lists only the files that are on a site.
+
 ## 2026-12-30 — What a site has opens inside Publish
 
 - **Domains, Redirects, SEO and Releases open in place, one at a time.** Each was a link that left the page someone was working on, often for one small change. Each still has its own screen, which it can open in a new tab.

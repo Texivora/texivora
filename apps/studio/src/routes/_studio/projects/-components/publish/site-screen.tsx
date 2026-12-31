@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FeaturePlugin } from '@texivora/plugin-sdk';
 import { PluginView } from '@texivora/plugin-sdk-react';
 import type { SiteScreenProps } from '@texivora/workspace-plugin';
+import type { ReactNode } from 'react';
 import { builtInId } from '../../../../../lib/plugins';
 import { useOpenProject } from '../../-hooks/project-access';
 import { useSiteAddress } from '../../-hooks/site-address';
@@ -45,7 +46,14 @@ function useHome(
 }
 
 /** The screen of a site that a plugin draws, also in what Publish opens. */
-export function SiteScreen({ screen }: { screen: string }) {
+export function SiteScreen({
+  screen,
+  loading = <ContentSkeleton />,
+}: {
+  screen: string;
+  /** Shows until its plugin has loaded, which then has its own. */
+  loading?: ReactNode;
+}) {
   const { projectId, partId } = useSiteApp();
   const project = useOpenProject();
   const shown = useSiteScreens(projectId).find(({ key }) => key === screen);
@@ -84,7 +92,7 @@ export function SiteScreen({ screen }: { screen: string }) {
             ...images,
           } satisfies SiteScreenProps
         }
-        loading={<ContentSkeleton />}
+        loading={loading}
         failed={
           <p role='alert' className='p-4'>
             This screen can’t be shown right now.

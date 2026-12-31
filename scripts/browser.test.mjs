@@ -70,11 +70,12 @@ test('the sites Worker shares only Studio test storage', () => {
     studio.d1_databases[0].database_id,
   );
   assert.equal(sites.d1_databases[0].remote, false);
+  // It serves releases, and files that Studio keeps under another name.
   assert.deepEqual(
-    sites.r2_buckets,
-    studio.r2_buckets.filter((bucket) => bucket.binding === 'SITES'),
+    sites.r2_buckets.map(({ bucket_name }) => bucket_name).sort(),
+    studio.r2_buckets.map(({ bucket_name }) => bucket_name).sort(),
   );
-  assert.equal(sites.r2_buckets[0].remote, false);
+  assert.ok(sites.r2_buckets.every(({ remote }) => remote === false));
   assert.equal(
     studio.vars.SITES_URL,
     `http://{slug}.localhost:${new URL(sitesOrigin).port}`,

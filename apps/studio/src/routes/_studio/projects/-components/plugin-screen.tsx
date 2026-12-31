@@ -1,8 +1,16 @@
-import { Link, useMatches, useParams } from '@tanstack/react-router';
+import {
+  Link,
+  useMatches,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
-import { tabs } from '@texivora/tabs-plugin';
-import type { ReactNode } from 'react';
+import { type ScreenProps, tabs } from '@texivora/tabs-plugin';
+import { type ReactNode, useCallback } from 'react';
 import { StudioHeaderSlot } from '../../-components/shell/header-slot';
+import { useSiteOrigin } from '../-hooks/site-address';
+import { useSiteApp } from '../-hooks/site-app';
 import { ProjectPane, ProjectPaneActions, ProjectPaneTitle } from './pane';
 
 declare module '@tanstack/react-router' {
@@ -142,8 +150,31 @@ export function PluginScreenSkeleton() {
   );
 }
 
+/** What Studio gives a screen. What is open in one is in the address. */
+function useScreenProps(): ScreenProps {
+  const { projectId, partId } = useSiteApp();
+  const site = useSiteOrigin(projectId, partId) ?? undefined;
+  const opened = useSearch({
+    strict: false,
+    select: (search) => search.opened,
+  });
+  const navigate = useNavigate();
+  const onOpen = useCallback(
+    (next?: string) => {
+      void navigate({
+        to: '.',
+        search: (previous) => ({ ...previous, opened: next }),
+      });
+    },
+    [navigate],
+  );
+
+  return { projectId, site, opened, onOpen };
+}
+
 export function PluginScreenPage() {
   const { projectId, screen } = useOpenScreen();
+  const props = useScreenProps();
 
   return (
     <ScreenPane>
@@ -153,7 +184,7 @@ export function PluginScreenPage() {
           key={`${projectId}/${screen.id}`}
           plugin={screen.plugin}
           view={screen.value.view}
-          props={{ projectId }}
+          props={props}
           loading={<PluginScreenLoading />}
           failed={
             <p role='alert' className='p-4 text-sm'>

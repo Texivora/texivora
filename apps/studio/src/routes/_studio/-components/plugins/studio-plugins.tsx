@@ -4,6 +4,7 @@ import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
 import {
   type AskedCapability,
   type HostedPlugin,
+  type HostFiles,
   type PluginCall,
   PluginHost,
 } from '@texivora/plugin-sdk-react';
@@ -11,7 +12,7 @@ import { search } from '@texivora/search-plugin';
 import { views as sidebarViews } from '@texivora/sidebar-plugin/views';
 import { views as tabLinkViews } from '@texivora/tab-link-plugin/views';
 import { openInput, screenAddress, tabs } from '@texivora/tabs-plugin';
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import type { z } from 'zod';
 import { pluginInspector } from '../../../../lib/plugin-inspector';
 import {
@@ -39,6 +40,7 @@ import {
   runWorkspacePlugin,
 } from '../../../../server/functions';
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
+import { pluginFiles } from '../../-utils/plugin-files';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
 import { useAllowsIn } from '../../projects/-hooks/project-access';
@@ -164,10 +166,12 @@ type ServerCall = {
 /** The same, where the plugins that everyone has also use their servers. */
 function ServerPlugins({
   runOnServer,
+  files,
   allows,
   children,
 }: {
   runOnServer: (call: ServerCall) => Promise<unknown>;
+  files?: HostFiles;
   allows?: (capability: AskedCapability) => boolean;
   children: ReactNode;
 }) {
@@ -208,6 +212,7 @@ function ServerPlugins({
     <PluginHost
       plugins={usePluginsOn(studioPlugins)}
       run={run}
+      files={files}
       allows={allows}
       observer={pluginInspector?.observer}
     >
@@ -261,9 +266,14 @@ export function ProjectPlugins({
     },
     [projectId, queryClient],
   );
+  const files = useMemo(() => pluginFiles(projectId), [projectId]);
 
   return (
-    <ServerPlugins runOnServer={runOnServer} allows={useAllowsIn(projectId)}>
+    <ServerPlugins
+      runOnServer={runOnServer}
+      files={files}
+      allows={useAllowsIn(projectId)}
+    >
       {children}
     </ServerPlugins>
   );

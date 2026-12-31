@@ -1,0 +1,29 @@
+{
+  "name": "@texivora/file-viewers-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/files-plugin": "workspace:*",
+    "@texivora/plugin-sdk": "0.25.0",
+    "@texivora/plugin-sdk-react": "0.13.0",
+    "@texivora/ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3"
+  }
+}

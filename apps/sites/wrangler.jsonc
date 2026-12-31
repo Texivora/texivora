@@ -15,7 +15,13 @@
     }
   ],
   "r2_buckets": [
-    { "binding": "SITES", "bucket_name": "texivora-sites", "remote": false }
+    { "binding": "SITES", "bucket_name": "texivora-sites", "remote": false },
+    // Files that people put on their site, which Studio keeps.
+    {
+      "binding": "FILES",
+      "bucket_name": "texivora-workspace-images",
+      "remote": false
+    }
   ],
   "observability": {
     "enabled": true,
@@ -50,7 +56,16 @@
         }
       ],
       "r2_buckets": [
-        { "binding": "SITES", "bucket_name": "texivora-sites", "remote": false }
+        {
+          "binding": "SITES",
+          "bucket_name": "texivora-sites",
+          "remote": false
+        },
+        {
+          "binding": "FILES",
+          "bucket_name": "texivora-workspace-images",
+          "remote": false
+        }
       ]
     }
   }

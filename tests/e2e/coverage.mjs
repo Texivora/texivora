@@ -25,6 +25,12 @@ export const coverage = {
     'apps/studio/src/routes/_studio/applications/-components/person-role.tsx',
     'apps/studio/src/routes/_studio/workspaces/-components/plugin-settings.tsx',
   ],
+  'files.spec.ts': [
+    'plugins/files/**',
+    'plugins/file-viewers/**',
+    'apps/studio/src/routes/_studio/-utils/plugin-files.ts',
+    'apps/studio/src/routes/api/projects/$projectId/plugin-files/**',
+  ],
   'autosave.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/publish/site-details.tsx',
   ],

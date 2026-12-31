@@ -29,6 +29,8 @@ import {
   handleAuth,
   handleDraftImage,
   handleFontRead,
+  handlePluginFileRead,
+  handlePluginFileUpload,
   handleReleaseExport,
   handleReleaseFile,
   handleWorkspaceImage,
@@ -335,6 +337,27 @@ export function createPrivateBackend(
         { GET: 'project_font.read' },
         request,
         handleFontRead(projectId, file),
+      ),
+    // Only POST: anything else gets 405.
+    handlePluginFileUpload: (
+      request: Request,
+      projectId: string,
+      plugin: string,
+    ) =>
+      respondByMethod(
+        { POST: 'plugin_file.upload' },
+        request,
+        handlePluginFileUpload(request, projectId, plugin),
+      ),
+    // Only GET: anything else gets 405.
+    handlePluginFileRead: (
+      request: Request,
+      file: Parameters<typeof handlePluginFileRead>[0],
+    ) =>
+      respondByMethod(
+        { GET: 'plugin_file.read' },
+        request,
+        handlePluginFileRead(file),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

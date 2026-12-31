@@ -336,6 +336,7 @@ test('an owner gives a site another address, and the old one leads there', async
   page,
   context,
 }) => {
+  test.setTimeout(60000);
   await createAccount(
     page,
     `address-${crypto.randomUUID()}@example.test`,

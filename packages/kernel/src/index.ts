@@ -436,6 +436,7 @@ export {
   pageAddressSlug,
   pageSlug,
   parseSiteLabel,
+  pluginFileKey,
   releaseKey,
   releaseSiteLabel,
   releaseSourceKey,

@@ -23,6 +23,20 @@ import { RedirectsLoading } from '../redirects/skeleton';
 import { NewestReleases, NewestReleasesSkeleton } from './newest-releases';
 import { SiteScreen } from './site-screen';
 
+/** Only its plugin knows what a screen looks like, so this is about a form. */
+function ScreenSkeleton() {
+  return (
+    <div role='status' aria-label='Loading' className='space-y-4 p-4'>
+      {['first', 'second', 'third'].map((field) => (
+        <div key={field} className='space-y-2'>
+          <Skeleton className='h-3 w-24' />
+          <Skeleton className='h-8 w-full' />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** One thing that a site has, which opens in place or in its own tab. */
@@ -129,12 +143,12 @@ export function SiteDetails({
           path={`site/${key}`}
           title={title}
           summary={summary}
-          loading={<div className='h-96' />}
+          loading={<ScreenSkeleton />}
         >
           {/* The header is outside of what lets a project's plugins use their servers. */}
           <ProjectPlugins projectId={projectId}>
             <div className='-mx-4 border-b'>
-              <SiteScreen screen={key} />
+              <SiteScreen screen={key} loading={<ScreenSkeleton />} />
             </div>
           </ProjectPlugins>
         </SiteItem>

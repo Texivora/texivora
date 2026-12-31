@@ -87,16 +87,24 @@ export function assetName(fileName: string | null) {
   return name || 'Image';
 }
 
-/** The bytes of an image that a request uploads to a library. */
-export const readAsset = Effect.fnUntraced(function* (request: Request) {
+/** The bytes that a request uploads, up to `limit`. */
+export const readUploaded = Effect.fnUntraced(function* (
+  request: Request,
+  limit: number,
+) {
   return yield* Effect.tryPromise({
-    try: () => readImage(request, maximumAssetBytes),
+    try: () => readImage(request, limit),
     catch: (cause) =>
       cause instanceof PayloadTooLargeError
         ? cause
         : new StorageError(undefined, { cause }),
   });
 });
+
+/** The bytes of an image that a request uploads to a library. */
+export function readAsset(request: Request) {
+  return readUploaded(request, maximumAssetBytes);
+}
 
 // Sites also publish icon formats that uploads do not accept.
 function faviconContentType(bytes: Uint8Array) {

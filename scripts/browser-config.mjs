@@ -63,6 +63,11 @@ const sitesBucket = {
   remote: false,
 };
 
+const filesBucket = {
+  bucket_name: 'browser-tests',
+  remote: false,
+};
+
 export function browserWorkerConfig(
   app,
   built,
@@ -127,11 +132,7 @@ export function browserWorkerConfig(
             },
           ],
           r2_buckets: [
-            {
-              binding: 'WORKSPACE_IMAGES',
-              bucket_name: 'browser-tests',
-              remote: false,
-            },
+            { binding: 'WORKSPACE_IMAGES', ...filesBucket },
             sitesBucket,
           ],
         }
@@ -148,6 +149,6 @@ export function sitesWorkerConfig(root) {
     observability: { enabled: false },
     vars: { SITES_DOMAIN: 'localhost' },
     d1_databases: [database],
-    r2_buckets: [sitesBucket],
+    r2_buckets: [sitesBucket, { binding: 'FILES', ...filesBucket }],
   };
 }
