@@ -269,7 +269,7 @@ function Project() {
               aria-hidden={!sidebarVisible}
               inert={!sidebarVisible}
               className={cn(
-                'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
+                'fixed inset-y-0 left-(--studio-rail-width) z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
                 sidebarMotion &&
                   'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
                 !sidebarVisible &&

@@ -1,6 +1,5 @@
 import { getRouteApi, useLocation, useNavigate } from '@tanstack/react-router';
 import { allowsActions, draftActions, isAppPart } from '@texivora/kernel';
-import { componentsOf } from '@texivora/plugin-sdk-react';
 import { sidebar } from '@texivora/sidebar-plugin';
 import {
   Sidebar,
@@ -11,8 +10,9 @@ import {
   SidebarSearch,
   SidebarTitle,
 } from '@texivora/sidebar-ui-plugin';
-import { useIsPluginOn } from '../../../../lib/plugins-off';
+import { useMemo } from 'react';
 import type { listProjects } from '../../../../server/functions';
+import { PluginPart } from '../../-components/plugins/plugin-part';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { DraftInbox } from './drafts/inbox';
 import { ExplorerProjectContext, ExplorerSearchContext } from './explorer';
@@ -20,7 +20,6 @@ import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
 
 const studioRoute = getRouteApi('/_studio');
-const Entries = componentsOf(sidebar);
 
 export function ProjectTools({
   project,
@@ -32,11 +31,17 @@ export function ProjectTools({
   // Designers work on pages; only owners change the project's parts.
   const canEditPages = allowsActions(project.actions, 'editor.editPages');
   const canManage = allowsActions(project.actions, 'workspace.manageProject');
-  const hasEntries = useIsPluginOn(sidebar);
   const { explorer } = studioRoute.useSearch();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const query = explorer?.[project.id] ?? '';
+  const apps = useMemo(
+    () =>
+      project.parts
+        .filter(({ kind }) => isAppPart(kind))
+        .map(({ id, name }) => ({ id, name })),
+    [project.parts],
+  );
   const place = { projectId: project.id, location: pathname };
 
   return (
@@ -51,14 +56,11 @@ export function ProjectTools({
               className='size-7'
             />
             <SidebarTitle content={project.name} />
-            {hasEntries && (
-              <Entries.resources
-                {...place}
-                apps={project.parts
-                  .filter(({ kind }) => isAppPart(kind))
-                  .map(({ id, name }) => ({ id, name }))}
-              />
-            )}
+            <PluginPart
+              plugin={sidebar}
+              name='resources'
+              props={{ ...place, apps }}
+            />
           </SidebarHeader>
           <SidebarSearch
             label='Search project explorer'
@@ -95,11 +97,15 @@ export function ProjectTools({
             >
               {(part) => (
                 <>
-                  {hasEntries && part.kind === 'backend' && (
-                    <Entries.backendGroups
-                      {...place}
-                      search={query.trim()}
-                      backendId={part.id}
+                  {part.kind === 'backend' && (
+                    <PluginPart
+                      plugin={sidebar}
+                      name='backendGroups'
+                      props={{
+                        ...place,
+                        search: query.trim(),
+                        backendId: part.id,
+                      }}
                     />
                   )}
                   {canEditPages && isAppPart(part.kind) && (

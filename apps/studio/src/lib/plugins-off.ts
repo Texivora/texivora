@@ -35,7 +35,14 @@ const kept = z.array(
   ]),
 );
 
+/** What could not be kept, as storage can be full or not allowed. */
+let onlyHere: string | undefined;
+
 function read() {
+  if (onlyHere !== undefined) {
+    return onlyHere;
+  }
+
   try {
     return localStorage.getItem(key) ?? '[]';
   } catch {
@@ -73,13 +80,22 @@ export function usePluginsOff() {
 }
 
 function keep(off: readonly PluginOff[]) {
+  const text = JSON.stringify(off);
+
   try {
-    localStorage.setItem(key, JSON.stringify(off));
+    localStorage.setItem(key, text);
+    onlyHere = undefined;
   } catch {
-    // They stay on.
+    // They are off until the page is loaded again.
+    onlyHere = text;
   }
 
   window.dispatchEvent(new Event(changed));
+}
+
+/** Whether this browser leaves out a plugin now. */
+export function isPluginOff(plugin: FeaturePlugin) {
+  return parse(read()).some(({ name }) => name === plugin.name);
 }
 
 /** Leaves these out from now on, until someone turns them on again. */

@@ -7,7 +7,9 @@
 - **There is one notice, however many plugins fail,** so they never cover the page.
 - **A plugin whose code did not load stays on.** Nothing is wrong with it, so the notice offers Refresh.
 - **A new version of Studio tries it again.** The failure can be fixed in it, and nobody would think of turning the plugin on.
-- **Without its layout, Studio shows the page they are on** below one bar that says so, without a notice as well. This replaces the recovery screen there.
+- **Only the plugin that failed is turned off.** Others can use it, and nothing is wrong with them.
+- **Refresh asks first when a form has changes,** as nothing else keeps those.
+- **Without its layout, Studio shows the page they are on,** with its controls and the sidebar of the project, below one bar that says so. This replaces the recovery screen there.
 - **The recovery screen starts with what failed.** The list of all plugins is for a problem that Studio did not notice, so it is closed until someone asks for it.
 
 ## 2026-12-30 — The repository is public

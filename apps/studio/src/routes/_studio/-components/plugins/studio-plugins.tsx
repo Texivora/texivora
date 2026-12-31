@@ -39,7 +39,6 @@ import {
   runProjectPlugin,
   runWorkspacePlugin,
 } from '../../../../server/functions';
-import { handlePluginFailure } from '../../../-components/plugin-problem';
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
 import { pluginFiles } from '../../-utils/plugin-files';
 import { draftKeys } from '../../-utils/studio-session';
@@ -50,6 +49,7 @@ import { fontsQueryOptions } from '../../projects/-utils/fonts';
 import { tellPublished } from '../../projects/-utils/releases';
 import { views as coreViews } from '../shell/page';
 import { useStudioTabs } from '../tabs/state';
+import { handlePluginFailure } from './plugin-failure';
 
 /**
  * What Studio draws itself, as that uses code from here. The sidebar and its

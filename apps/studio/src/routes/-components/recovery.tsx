@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { isSamePlugin } from '@texivora/plugin-sdk';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
 import { Button } from '@texivora/ui/components/button';
@@ -17,6 +18,8 @@ import {
 } from '../../lib/plugins-off';
 import { studioLayout } from '../../plugins/studio-layout';
 import { attemptsText, FailedPlugin, ReinstallButton } from './plugin-problem';
+
+const route = getRouteApi('/recovery');
 
 const time = new Intl.DateTimeFormat('en', {
   dateStyle: 'medium',
@@ -57,8 +60,11 @@ function PluginRows({
 
 /** Every plugin that is on, for a problem that Studio did not notice. */
 function TurnOffYourself({ off }: { off: readonly string[] }) {
-  const [search, setSearch] = useState('');
-  const wanted = search.trim().toLowerCase();
+  const { plugins } = route.useSearch();
+  // The address is a moment later than what someone types.
+  const [search, setSearch] = useState(plugins);
+  const navigate = route.useNavigate();
+  const wanted = (search ?? '').trim().toLowerCase();
   const on = shownPlugins.filter(({ name }) => !off.includes(name));
   const found = on.filter(({ name }) =>
     `${name} ${descriptionOf(name) ?? ''}`.toLowerCase().includes(wanted),
@@ -66,8 +72,17 @@ function TurnOffYourself({ off }: { off: readonly string[] }) {
   // Without a layout, Studio has no menus.
   const others = on.filter((plugin) => !isSamePlugin(plugin, studioLayout));
 
+  function searchFor(plugins: string | undefined) {
+    setSearch(plugins);
+    void navigate({ search: { plugins }, replace: true });
+  }
+
   return (
-    <Collapsible className='grid gap-3'>
+    <Collapsible
+      open={search !== undefined}
+      onOpenChange={(open) => searchFor(open ? '' : undefined)}
+      className='grid gap-3'
+    >
       <CollapsibleTrigger asChild>
         <Button variant='ghost' className='group justify-between px-2'>
           Is something else broken?
@@ -78,8 +93,8 @@ function TurnOffYourself({ off }: { off: readonly string[] }) {
         <SearchInput
           aria-label='Search plugins'
           placeholder='Such as sidebar or theme'
-          value={search}
-          onValueChange={setSearch}
+          value={search ?? ''}
+          onValueChange={searchFor}
         />
         {found.length > 0 ? (
           <div className='max-h-80 overflow-y-auto rounded-lg'>
