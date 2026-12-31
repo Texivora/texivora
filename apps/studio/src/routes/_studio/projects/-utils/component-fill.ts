@@ -11,6 +11,7 @@ import {
 import type { ColumnType, QueryColumn } from '@texivora/queries';
 import { propBindingSlots } from './component-props';
 import { canDraw, canWrite } from './prop-elements';
+import type { PropTypes } from './prop-types';
 import type { LinkableVariable } from './variables';
 
 type ListFill = NonNullable<ComponentFill['list']>;
@@ -47,6 +48,7 @@ function fits(
   component: Pick<Component, 'design'>,
   prop: ComponentProp,
   type: ColumnType,
+  typesOf: PropTypes,
 ) {
   const placements = propBindingSlots(component.design, prop);
 
@@ -63,11 +65,12 @@ function fits(
     return false;
   }
 
-  const users = component.design.nodes.filter(
-    (node) => node.bind?.link === prop.id,
-  );
-  const draws = users.some((node) => node.type === 'image');
-  const opens = users.some((node) => node.type !== 'image');
+  const users = component.design.nodes.flatMap((node) => [
+    ...(node.bind?.link === prop.id ? [node.type === 'image'] : []),
+    ...typesOf(node, prop.id).map((type) => type === 'image'),
+  ]);
+  const draws = users.includes(true);
+  const opens = users.includes(false);
 
   // An address can be a link field or plain text, such as a fixed value.
   return (
@@ -84,12 +87,13 @@ export function fittingColumns(
   component: Pick<Component, 'design'>,
   prop: ComponentProp,
   columns: readonly QueryColumn[],
+  typesOf: PropTypes,
 ) {
   const writes = canWrite(component.design, prop);
 
   return columns.filter(
     (column) =>
-      fits(component, prop, column.type) ||
+      fits(component, prop, column.type, typesOf) ||
       (writes && !wordless.has(column.type)),
   );
 }
@@ -102,6 +106,7 @@ export function fittingColumns(
 export function matchedColumns(
   component: Pick<Component, 'design' | 'props'>,
   columns: readonly QueryColumn[],
+  typesOf: PropTypes,
 ): ComponentFill['props'] {
   const matched: ComponentFill['props'] = {};
   const taken = new Set<string>();
@@ -110,7 +115,7 @@ export function matchedColumns(
     const column = columns.find(
       (item) =>
         componentKey(item.name) === componentKey(prop.name) &&
-        fits(component, prop, item.type),
+        fits(component, prop, item.type, typesOf),
     );
 
     if (column) {
@@ -133,10 +138,11 @@ export function matchedColumns(
         !taken.has(column.key) &&
         // Text is only an address when the builder says so.
         column.type !== 'text' &&
-        fits(component, prop, column.type),
+        fits(component, prop, column.type, typesOf),
     );
     const contested = left.some(
-      (other) => other !== prop && only && fits(component, other, only.type),
+      (other) =>
+        other !== prop && only && fits(component, other, only.type, typesOf),
     );
 
     if (only && more.length === 0 && !contested) {
@@ -174,8 +180,9 @@ export function fillCopy(
   id: string,
   component: Component,
   { variable, columns, shape }: LinkableVariable,
+  typesOf: PropTypes,
 ) {
-  const props = matchedColumns(component, columns);
+  const props = matchedColumns(component, columns, typesOf);
   const current = document.nodes.find((node) => node.id === id);
   const list = current?.type === 'component' ? current.fill?.list : undefined;
   const filled = withCopy(document, id, (copy) => ({

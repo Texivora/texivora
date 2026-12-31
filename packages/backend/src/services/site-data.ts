@@ -28,7 +28,7 @@ import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { convertedItems } from './field-conversions';
-import { withDrawings } from './page-elements';
+import { giveValue, withDrawings } from './page-elements';
 import {
   type DataPage,
   type DrawnPage,
@@ -37,6 +37,7 @@ import {
   headImages,
   pagedCollections,
   type ReleaseSource,
+  type SiteContent,
   SitePages,
   type SiteVariables,
   shownImages,
@@ -107,11 +108,21 @@ function stylesheets(html: string) {
 
 const makeSiteData = Effect.gen(function* () {
   const { db, query: run } = yield* Database;
-  const { readData, drawPages, libraryImages, readSource } = yield* SitePages;
+  const sitePages = yield* SitePages;
+  const { readData, libraryImages, readSource } = sitePages;
   const variablesService = yield* Variables;
   const storage = yield* SiteStorage;
   const library = yield* Storage;
   const { logger } = yield* Execution;
+
+  /** Every page as the data shows it, with what plugins give for it. */
+  function drawPages(
+    pages: readonly DataPage[],
+    siteVariables: SiteVariables,
+    content: SiteContent,
+  ) {
+    return sitePages.drawPages(pages, siteVariables, content, pages, giveValue);
+  }
 
   /**
    * The variables a site's pages use, with the fields their queries read.

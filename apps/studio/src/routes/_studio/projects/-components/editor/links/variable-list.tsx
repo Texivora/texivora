@@ -9,6 +9,7 @@ import {
   CommandList,
 } from '@texivora/ui/components/command';
 import { SquareFunction, Unlink } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { useComponentProps } from '../components/use-component-props';
@@ -26,6 +27,7 @@ export function VariableList<Props extends boolean = false>({
   value,
   onPick,
   onClose,
+  children,
 }: {
   types?: ColumnType[] | undefined;
   /** Offers the props of the component being edited too. */
@@ -38,6 +40,8 @@ export function VariableList<Props extends boolean = false>({
     link: ValueLink | (Props extends true ? PropLink : never) | undefined,
   ) => void;
   onClose: () => void;
+  /** Groups of other things to choose. */
+  children?: ReactNode;
 }) {
   const linkable = useLinkableVariables();
   const canEditData = useProjectPermission('editor.editData');
@@ -94,6 +98,7 @@ export function VariableList<Props extends boolean = false>({
               )
             );
           })}
+          {children}
           <CommandGroup>
             {value && (
               <CommandItem value='unlink' onSelect={() => onPick(undefined)}>

@@ -5,13 +5,22 @@ import {
   findElement,
 } from '@texivora/editor-plugin/elements';
 import {
+  giveFrom,
+  sourceProblem,
+  sourcesOf,
+} from '@texivora/editor-plugin/sources';
+import {
+  type ElementData,
   type ElementDrawing,
   elementImageAddress,
+  elementSources,
+  isValueSource,
   type PageDocument,
   PageEditError,
   type PluginNode,
   pluginElementKey,
   pluginNodes,
+  type SourceInput,
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { includedFeatures } from './included-features';
@@ -23,12 +32,38 @@ export const includedElements = elementsOf(
   includedFeatures.map(({ plugin }) => plugin),
 );
 
+/** The values that those plugins can give. */
+export const includedSources = sourcesOf(
+  includedFeatures.map(({ plugin }) => plugin),
+);
+
+/** Asks them for the value of an element. */
+export const giveValue = giveFrom(includedSources);
+
+/** What is wrong with what an element takes from plugins. */
+function dataProblem(node: PluginNode) {
+  function problemOf(from: ElementData | SourceInput): string | undefined {
+    if (!isValueSource(from)) {
+      return undefined;
+    }
+
+    return (
+      sourceProblem(includedSources, from) ??
+      Object.values(from.inputs).map(problemOf).find(Boolean)
+    );
+  }
+
+  return elementSources(node)
+    .map(([, from]) => problemOf(from))
+    .find(Boolean);
+}
+
 /** Whether there is a plugin for each element, which takes its values. */
 export function canDrawElements(page: Page) {
   return pluginNodes(page).every((node) => {
     const element = findElement(includedElements, node);
 
-    return element && !elementProblem(element, node);
+    return element && !elementProblem(element, node) && !dataProblem(node);
   });
 }
 
@@ -55,6 +90,17 @@ export function drawnElements(
   return drawn;
 }
 
+/** A page with only the elements of plugins that take nothing from data. */
+export function withoutElementData<Shown extends { document: Page }>({
+  document,
+}: Shown) {
+  return {
+    document: {
+      nodes: document.nodes.filter((node) => elementSources(node).length === 0),
+    },
+  };
+}
+
 /**
  * A site that also has what its elements draw with the data of now. What it
  * had already stays, so that later versions of plugins don't change it.
@@ -79,7 +125,8 @@ export function withDrawings<Site extends object>(
  */
 export function elementProblems(page: Page, previous?: Page) {
   // Only the same element, as a copy of one that can't be drawn is a new one.
-  const keyOf = (node: PluginNode) => `${node.id} ${pluginElementKey(node)}`;
+  const keyOf = (node: PluginNode) =>
+    `${node.id} ${pluginElementKey(node)} ${JSON.stringify(node.data)}`;
   const before = new Set(pluginNodes(previous ?? { nodes: [] }).map(keyOf));
 
   return pluginNodes(page).flatMap((node) => {
@@ -89,7 +136,7 @@ export function elementProblems(page: Page, previous?: Page) {
 
     const element = findElement(includedElements, node);
     const problem = element
-      ? elementProblem(element, node)
+      ? (elementProblem(element, node) ?? dataProblem(node))
       : `No plugin has an element called ${node.plugin.name}.`;
 
     return problem ? [`Element "${node.id}": ${problem}`] : [];

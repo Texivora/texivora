@@ -10,8 +10,10 @@ import {
   conditionReadsClock,
   dataPage,
   elementDrawing,
+  elementSources,
   expandCopies,
   fontFiles,
+  type GiveSource,
   type ItemLinks,
   iconDrawing,
   type PageData,
@@ -208,8 +210,10 @@ export type SiteVariables = {
 function changesWithData(document: PageDocument) {
   return (
     pageDataVariables(document).length > 0 ||
-    document.nodes.some((node) =>
-      node.states?.some((state) => state.kind === 'custom'),
+    document.nodes.some(
+      (node) =>
+        elementSources(node).length > 0 ||
+        node.states?.some((state) => state.kind === 'custom'),
     )
   );
 }
@@ -875,6 +879,8 @@ const makeSitePages = Effect.gen(function* () {
     { variables, collections }: SiteVariables,
     { data, items }: SiteContent,
     linked: readonly { id: string; document: PageDocument }[] = pages,
+    /** Asks plugins for values. The Worker of sites has none to ask. */
+    give?: GiveSource,
   ) {
     const links: ItemLinks = {
       pages: new Map(
@@ -910,6 +916,7 @@ const makeSitePages = Effect.gen(function* () {
               new Map([...data, ...item.data]),
               undefined,
               { ...links, item: { collection: itemsOf, slug: item.slug } },
+              give,
             );
             elements += page.document.nodes.length;
             characters += JSON.stringify(page.document).length;
@@ -930,7 +937,7 @@ const makeSitePages = Effect.gen(function* () {
 
         return [
           changesWithData(document)
-            ? { pageId, ...dataPage(document, data, undefined, links) }
+            ? { pageId, ...dataPage(document, data, undefined, links, give) }
             : {
                 pageId,
                 document,

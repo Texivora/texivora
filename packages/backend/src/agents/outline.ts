@@ -1,8 +1,10 @@
 import {
   type Component,
   type ComponentProp,
+  type ElementData,
   isPropLink,
   isTokenRef,
+  isValueSource,
   isWordLink,
   nodeActions,
   nodeTemplate,
@@ -175,6 +177,11 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
     return variables.get(id)?.name ?? 'missing variable';
   }
 
+  /** What gives a value of an element of a plugin, whole if it has settings. */
+  function sourceText(from: ElementData) {
+    return isValueSource(from) ? JSON.stringify(from) : valueText(from);
+  }
+
   function valueText(value: ValueLink | PropLink) {
     return 'prop' in value
       ? `{${ownProps.get(value.prop) ?? 'missing prop'}}`
@@ -311,7 +318,7 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
               `${name} = ${typeof value === 'number' ? value : propText(value)}`,
           ),
           ...Object.entries(node.data ?? {}).map(
-            ([name, link]) => `${name} = ${valueText(link)}`,
+            ([name, link]) => `${name} = ${sourceText(link)}`,
           ),
           ...Object.keys(node.css ?? {}).map((part) => `own css for ${part}`),
         ];

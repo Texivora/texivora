@@ -11,12 +11,13 @@ import {
 import { useNarrowPane } from '../../-hooks/narrow-pane';
 import { useQueryDock } from '../../-hooks/query-dock';
 import type { EditorPage } from '../../-utils/components';
-import { VariableQueryWorkbench } from '../query/workbench';
+import { EditorWorkbench } from '../query/workbench';
 import { CanvasDragPreview } from './canvas/preview';
 import { SizeClassCanvasTheme } from './canvas/theme';
 import { type CanvasMode, EditorCanvas } from './form/canvas';
 import { DeleteDialog } from './form/delete-dialog';
 import { DiscardDialog } from './form/discard-dialog';
+import { DockPanel } from './form/dock-panel';
 import { PageEditorContext, usePageEditor } from './form/editor';
 import { EditorHeader } from './form/header';
 import { InspectorArea } from './form/inspector-area';
@@ -146,7 +147,7 @@ export function PageEditorForm({
                   latest: edits.latest,
                 }}
               >
-                <VariableQueryWorkbench docked={!tabbed}>
+                <EditorWorkbench docked={!tabbed} panel={<DockPanel />}>
                   <EditorCanvas
                     mode={canvasMode}
                     zoom={zoom}
@@ -160,7 +161,7 @@ export function PageEditorForm({
                     onToggleInspector={toggleInspector}
                     onQuickInspector={onQuickInspector}
                   />
-                </VariableQueryWorkbench>
+                </EditorWorkbench>
               </PageSourceContext>
               <InspectorArea
                 open={inspectorOpen}

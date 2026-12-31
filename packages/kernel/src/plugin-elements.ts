@@ -91,7 +91,11 @@ export function withElementPages(
   addressOf: (pageId: string, item?: string) => string | undefined,
 ) {
   return html.replace(
-    new RegExp(` href="(${pageAddress.source})"|${pageAddress.source}`, 'g'),
+    // Only as a whole link or text, as other sites can have such paths too.
+    new RegExp(
+      ` href="(${pageAddress.source})"|(?<=>)${pageAddress.source}(?=<)`,
+      'g',
+    ),
     (found, linked?: string) => {
       const page = elementPage(linked ?? found);
       const address = page && addressOf(page.pageId, page.item);

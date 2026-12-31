@@ -14,8 +14,10 @@ import {
   setFilledProp,
   unfillCopy,
 } from '../src/routes/_studio/projects/-utils/component-fill';
+import { propTypesFrom } from '../src/routes/_studio/projects/-utils/prop-types';
 import type { LinkableVariable } from '../src/routes/_studio/projects/-utils/variables';
 
+const noTypes = propTypesFrom([], []);
 const app = crypto.randomUUID();
 const size = {
   width: { mode: 'fixed', value: 240 },
@@ -97,7 +99,7 @@ function copied() {
 }
 
 it('matches props to columns by name, and to the only column that fits', () => {
-  expect(matchedColumns(card, columns)).toEqual({
+  expect(matchedColumns(card, columns, noTypes)).toEqual({
     title: { column: 'title' },
     picture: { column: 'Cover' },
     open: { column: 'Website' },
@@ -105,12 +107,13 @@ it('matches props to columns by name, and to the only column that fits', () => {
   });
   // With two images to choose from, the builder chooses.
   expect(
-    matchedColumns(card, [...columns, column('Thumbnail', 'image')]).picture,
+    matchedColumns(card, [...columns, column('Thumbnail', 'image')], noTypes)
+      .picture,
   ).toBeUndefined();
 });
 
 it('fills a copy from a list as a stack, and gives it its size back', () => {
-  const filled = fillCopy(copied(), 'copy', card, posts('list'));
+  const filled = fillCopy(copied(), 'copy', card, posts('list'), noTypes);
 
   expect(currentPageDocument.safeParse(filled).success).toBe(true);
   expect(filled.nodes[1]).toMatchObject({
@@ -129,25 +132,27 @@ it('fills a copy from a list as a stack, and gives it its size back', () => {
 });
 
 it('keeps a list’s stack for another list, and drops it for a single row', () => {
-  const filled = fillCopy(copied(), 'copy', card, posts('list'));
+  const filled = fillCopy(copied(), 'copy', card, posts('list'), noTypes);
   const across = setCopyList(filled, 'copy', card, {
     direction: 'horizontal',
     gap: 8,
   });
 
-  expect(fillCopy(across, 'copy', card, posts('list')).nodes[1]).toMatchObject({
+  expect(
+    fillCopy(across, 'copy', card, posts('list'), noTypes).nodes[1],
+  ).toMatchObject({
     width: { mode: 'fill' },
     fill: { list: { direction: 'horizontal', gap: 8 } },
   });
 
-  const single = fillCopy(across, 'copy', card, posts('one'));
+  const single = fillCopy(across, 'copy', card, posts('one'), noTypes);
 
   expect(single.nodes[1]).toMatchObject(size);
   expect(single.nodes[1]).not.toHaveProperty('fill.list');
 });
 
 it('fills one copy from a single row at its own size', () => {
-  const filled = fillCopy(copied(), 'copy', card, posts('one'));
+  const filled = fillCopy(copied(), 'copy', card, posts('one'), noTypes);
 
   expect(filled.nodes[1]).toMatchObject(size);
   expect(filled.nodes[1]).not.toHaveProperty('fill.list');
@@ -170,10 +175,12 @@ it('offers image fields to a prop that a text shows alone', () => {
   };
   const design = { ...createPageDocument(), nodes: [root, placed] };
   const names = (from: typeof design) =>
-    fittingColumns({ design: from }, photo, columns).map((item) => item.name);
+    fittingColumns({ design: from }, photo, columns, noTypes).map(
+      (item) => item.name,
+    );
 
   expect(names(design)).toContain('Cover');
-  expect(matchedColumns({ design, props: [photo] }, columns)).toEqual({
+  expect(matchedColumns({ design, props: [photo] }, columns, noTypes)).toEqual({
     photo: { column: 'Cover' },
   });
 
@@ -187,4 +194,52 @@ it('offers image fields to a prop that a text shows alone', () => {
   };
 
   expect(names(worded)).not.toContain('Cover');
+});
+
+it('gives an image of a plugin’s element no address', () => {
+  const picture = {
+    id: 'picture',
+    name: 'Picture',
+    kind: 'link',
+    default: null,
+  } as const;
+  const design = {
+    ...createPageDocument(),
+    nodes: [
+      root,
+      {
+        ...size,
+        id: 'preview',
+        parentId: 'root',
+        type: 'plugin',
+        plugin: { name: 'Link card', author: 'Texivora' },
+        data: { image: { prop: 'picture' } },
+      } satisfies PageNode,
+    ],
+  };
+  const typesOf = propTypesFrom(
+    [
+      {
+        plugin: { name: 'Link card', author: 'Texivora' },
+        fields: [
+          {
+            name: 'image',
+            label: 'Image',
+            isOptional: true,
+            type: 'image' as const,
+          },
+        ],
+      },
+    ],
+    [],
+  );
+  const website = column('Website', 'link');
+  const cover = column('Cover', 'image');
+
+  expect(
+    matchedColumns({ design, props: [picture] }, [website], typesOf),
+  ).toEqual({});
+  expect(
+    fittingColumns({ design }, picture, [website, cover], typesOf),
+  ).toEqual([cover]);
 });

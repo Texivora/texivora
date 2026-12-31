@@ -2,6 +2,7 @@ import { pageValues } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { settingChangeSchema, view } from '@texivora/plugin-sdk';
 import { projectImages } from '@texivora/workspace-plugin';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
 
 const elementAction = z.strictObject({
@@ -96,6 +97,90 @@ const pageElement = z.strictObject({
 });
 export type ElementPlace = z.infer<typeof pageElement>;
 
+/** A value as data holds it, with the type of its field, such as `image`. */
+export type SourceCell = {
+  value: string | number | boolean | null;
+  type: string;
+};
+
+/** What a value is read from: a field, a prop, another plugin or itself. */
+export type SourceValue = Readonly<Record<string, unknown>>;
+export type SourceInputs = Readonly<Record<string, SourceValue>>;
+
+/** What a plugin has a page keep for one of its values. */
+export type ChosenSource = { inputs: SourceInputs; settings: unknown };
+
+function isFunction(value: unknown) {
+  return typeof value === 'function';
+}
+
+/** What the settings of a value get that a plugin gives. */
+export const valueSourceProps = {
+  /** The values that it looks at, by the names that the plugin gave them. */
+  inputs: z.custom<SourceInputs>(
+    (value) => typeof value === 'object' && value !== null,
+  ),
+  /** What the page has of it, or nothing for a new one. */
+  settings: z.unknown().optional(),
+  /** Puts it on the page. Someone can undo each time. */
+  onChange: z.custom<(chosen: ChosenSource) => void>(isFunction),
+  /** What people call a value. */
+  valueName: z.custom<(value: SourceValue) => string>(isFunction),
+  /** Draws a button that chooses a value from the page's data. */
+  valuePicker:
+    z.custom<
+      (options: {
+        children: ReactNode;
+        /** Offers only values that can be shown here. */
+        isResult?: boolean;
+        onPick: (value: SourceValue) => void;
+      }) => ReactNode
+    >(isFunction),
+  /** Draws what sets a value here, as without data. */
+  ownValue:
+    z.custom<
+      (options: {
+        value: SourceValue | undefined;
+        onChange: (value: SourceValue | undefined) => void;
+      }) => ReactNode
+    >(isFunction),
+};
+export type ValueSourceProps = z.infer<z.ZodObject<typeof valueSourceProps>>;
+
+export const valueSourcePlace = z.strictObject({
+  /** What people choose it by, such as `Conditions`. */
+  label: z.string().trim().min(1).max(30),
+  /** One or two sentences on what it gives. */
+  description: z.string().trim().min(1).max(300),
+  /** Checks what the page keeps for it. */
+  settings: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
+  /**
+   * Gives the value, or nothing. It runs in Studio and when a site is made, so
+   * the same settings and values have to give the same every time.
+   */
+  give: z.custom<
+    (given: {
+      settings: unknown;
+      /** Reads one of its inputs. */
+      read: (name: string) => SourceCell | undefined;
+    }) => SourceCell | undefined
+  >(isFunction),
+  /**
+   * The names of the inputs that it can give as they are. The others it only
+   * looks at, so those can be of any type.
+   */
+  passes: z.custom<(settings: unknown) => string[]>(isFunction).optional(),
+  /**
+   * What the page has as soon as someone chooses it, from the value that showed
+   * before. Without it, the page waits for what they set up.
+   */
+  start: z
+    .custom<(current: SourceValue) => ChosenSource | undefined>(isFunction)
+    .optional(),
+  /** Where people set it up, in a panel below the page that changes with it. */
+  view: view(valueSourceProps),
+});
+
 /** Where people build pages, for other plugins to add to. */
 export const editor = defineFeaturePlugin({
   name: 'Editor',
@@ -125,6 +210,15 @@ export const editor = defineFeaturePlugin({
     elements: {
       label: 'On pages',
       accepts: pageElement,
+      describe: ({ label, description }) => ({ label, value: description }),
+    },
+    /**
+     * Where the values of elements can come from, besides fields and props.
+     * The page keeps the plugin, its settings and what it looks at.
+     */
+    values: {
+      label: 'Where values come from',
+      accepts: valueSourcePlace,
       describe: ({ label, description }) => ({ label, value: description }),
     },
     /**

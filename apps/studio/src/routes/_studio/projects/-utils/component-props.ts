@@ -1,12 +1,15 @@
 import {
   type ComponentProp,
   type CopyNode,
+  type ElementData,
   filledDesign,
   isPropLink,
+  isValueSource,
   type PageDocument,
   type PageNode,
   type PropBindings,
   type PropValue,
+  type SourceInput,
   textProps,
 } from '@texivora/kernel';
 import { withoutProp } from './text-template';
@@ -78,6 +81,27 @@ export function propBindingSlots(design: PageDocument, prop: ComponentProp) {
   );
 }
 
+/** What gives a value, without the props that are gone. */
+function withoutGoneProps<From extends ElementData | SourceInput>(
+  from: From,
+  isGone: (id: string) => boolean,
+): From | undefined {
+  if (isValueSource(from)) {
+    return {
+      ...from,
+      inputs: Object.fromEntries(
+        Object.entries(from.inputs).flatMap(([name, input]) => {
+          const next = withoutGoneProps(input, isGone);
+
+          return next ? [[name, next]] : [];
+        }),
+      ),
+    };
+  }
+
+  return 'prop' in from && isGone(from.prop) ? undefined : from;
+}
+
 /**
  * A design that no longer shows some props. A text keeps the words beside
  * them. An image goes with its prop, unless it has an image of its own.
@@ -93,9 +117,11 @@ export function withoutProps(
 
     if (node.type === 'plugin' && node.data) {
       const { data, ...rest } = node;
-      const kept = Object.entries(data).filter(
-        ([, link]) => !isPropLink(link) || !isGone(link.prop),
-      );
+      const kept = Object.entries(data).flatMap(([name, from]) => {
+        const next = withoutGoneProps(from, isGone);
+
+        return next ? [[name, next] as const] : [];
+      });
       node = {
         ...rest,
         ...(kept.length > 0 && { data: Object.fromEntries(kept) }),

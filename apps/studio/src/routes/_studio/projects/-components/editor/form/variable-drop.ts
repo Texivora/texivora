@@ -1,5 +1,6 @@
 import type { Component, PageDocument, PageNode } from '@texivora/kernel';
 import { fillCopy } from '../../../-utils/component-fill';
+import type { PropTypes } from '../../../-utils/prop-types';
 import { insertValue } from '../../../-utils/text-template';
 import type { LinkableVariable } from '../../../-utils/variables';
 import { withNode } from './nodes';
@@ -10,6 +11,7 @@ export function dropVariable(
   targetId: string,
   variable: LinkableVariable,
   components: readonly Component[],
+  typesOf: PropTypes,
 ): PageDocument | undefined {
   const target = document.nodes.find((item) => item.id === targetId);
 
@@ -20,7 +22,9 @@ export function dropVariable(
   if (target.type === 'component') {
     const component = components.find((item) => item.id === target.component);
 
-    return component && fillCopy(document, target.id, component, variable);
+    return (
+      component && fillCopy(document, target.id, component, variable, typesOf)
+    );
   }
 
   const columns = variable.columns.filter((item) =>

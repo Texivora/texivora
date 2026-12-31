@@ -36,6 +36,7 @@ import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import { useProjectPermission } from '../../../-hooks/project-access';
+import { usePropTypes } from '../../../-hooks/prop-types';
 import { useSaveVariables } from '../../../-hooks/variables';
 import {
   fillCopy,
@@ -72,6 +73,7 @@ export function CopyFill({
   const canEditData = useProjectPermission('editor.editData');
   const page = useEditedPage();
   const saveVariables = useSaveVariables();
+  const typesOf = usePropTypes();
   const { document: components } = useComponents();
   const design = use(CopyDesignContext);
   // Props just created can be mapped before they are saved.
@@ -137,10 +139,16 @@ export function CopyFill({
         )
       ) {
         latest.commit(
-          fillCopy(latest.document, node.id, component, {
-            variable: created,
-            ...variableColumns(created, sql, collections),
-          }),
+          fillCopy(
+            latest.document,
+            node.id,
+            component,
+            {
+              variable: created,
+              ...variableColumns(created, sql, collections),
+            },
+            typesOf,
+          ),
         );
       }
     } catch {
@@ -163,7 +171,7 @@ export function CopyFill({
 
     commit(
       next
-        ? fillCopy(document, node.id, component, next)
+        ? fillCopy(document, node.id, component, next, typesOf)
         : unfillCopy(document, node.id, component),
     );
   }
@@ -276,7 +284,8 @@ function FilledProp({
   value: ComponentFill['props'][string] | undefined;
   onChange: (value: ComponentFill['props'][string] | undefined) => void;
 }) {
-  const columns = fittingColumns(component, prop, variable.columns);
+  const typesOf = usePropTypes();
+  const columns = fittingColumns(component, prop, variable.columns, typesOf);
   const column = columns.find((item) => item.key === value?.column);
 
   return (

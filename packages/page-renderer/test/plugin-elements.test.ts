@@ -82,6 +82,7 @@ it('shows the images of an element from where the page has them', () => {
 it('opens the pages of an element where the site has them', () => {
   const [kept, gone] = [crypto.randomUUID(), crypto.randomUUID()];
   const address = elementPageAddress(kept, 'a b');
+  const other = `<a href="https://example.com${address}">https://example.com${address}</a>`;
   const node = badge('one');
   const { html } = renderPage(
     {
@@ -93,7 +94,7 @@ it('opens the pages of an element where the site has them', () => {
         [
           pluginElementKey(node),
           {
-            html: `<a class="x" href="${address}">${address}</a><a href="${elementPageAddress(gone)}">Gone</a>`,
+            html: `<a class="x" href="${address}">${address}</a><a href="${elementPageAddress(gone)}">Gone</a>${other}`,
             styles: [],
           },
         ],
@@ -103,6 +104,6 @@ it('opens the pages of an element where the site has them', () => {
   );
 
   expect(html).toContain(
-    '<a class="x" href="/posts/a b?x&amp;y">/posts/a b?x&amp;y</a><a>Gone</a>',
+    `<a class="x" href="/posts/a b?x&amp;y">/posts/a b?x&amp;y</a><a>Gone</a>${other}`,
   );
 });

@@ -14,3 +14,13 @@ export const querySearch = z.object({
 });
 
 export type QuerySearch = z.infer<typeof querySearch>;
+
+/** The value of an element that the dock sets up, and which plugin gives it. */
+export const dockedValue = z.object({
+  element: z.string().max(200),
+  /** The name that the element's plugin gave it. */
+  field: z.string().max(100),
+  source: z.string().max(300),
+});
+
+export type DockedValue = z.infer<typeof dockedValue>;

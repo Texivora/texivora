@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./elements": "./src/elements.ts"
+    "./elements": "./src/elements.ts",
+    "./sources": "./src/sources.ts"
   },
   "scripts": {
     "build": "tsc",
@@ -20,6 +21,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
     "typescript": "^6.0.3"
   }
 }
