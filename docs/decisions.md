@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-30 — What a site has opens inside Publish
+
+- **Domains, Redirects, SEO and Releases open in place, one at a time.** Each was a link that left the page someone was working on, often for one small change. Each still has its own screen, which it can open in a new tab.
+- **They are the same components as on their screens.** So nothing can be done in one place and not in the other. Releases is the exception: Publish lists the last five, and the screen has all of them with a preview.
+- **What a plugin adds to a site opens there too.** Publish knows only its title, its summary and its view.
+
 ## 2026-12-30 — The landing page shows one working product beside its text
 
 - **The picture is the product.** A screenshot goes out of date, and the demo was a section of its own below it. Now one small model of Studio opens the page, stays in view and plays what the text says.

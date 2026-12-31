@@ -43,6 +43,7 @@ export function PublishPopover({
           search: (previous) => ({
             ...previous,
             panel: next ? 'publish' : undefined,
+            detail: undefined,
           }),
         });
       }}
@@ -62,7 +63,11 @@ export function PublishPopover({
           {auto && <AutoPublishIndicator />}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='end' sideOffset={8}>
+      <PopoverContent
+        align='end'
+        sideOffset={8}
+        className='w-96 max-w-(--radix-popover-content-available-width)'
+      >
         <PopoverTitle className='sr-only'>Publish</PopoverTitle>
         <PublishPanel projectName={projectName} partId={partId} />
       </PopoverContent>

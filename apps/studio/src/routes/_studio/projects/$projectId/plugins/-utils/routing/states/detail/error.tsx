@@ -1,4 +1,4 @@
-import { PaneError } from '../../../../../-layout';
+import { PaneError } from '../../../../../../-components/pane-boundary';
 import { detailFrame } from './frame';
 
 export const detailErrorState = detailFrame.createRenderState({

@@ -186,7 +186,8 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(site.getByText('Hello once more')).toBeVisible();
 
   // Every release can be looked at, read-only, on the releases page.
-  await dialog.getByRole('link', { name: /^Releases/ }).click();
+  await dialog.getByRole('button', { name: /^Releases/ }).click();
+  await dialog.getByRole('link', { name: 'Open in new tab' }).click();
   await expect(page).toHaveURL(/\/releases/);
   await expect(dialog).toHaveCount(0);
   const releases = page.getByRole('list', { name: 'Releases' });
@@ -302,6 +303,35 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
 });
 
+test('an owner manages a site in what Publish opens, one part at a time', async ({
+  page,
+}) => {
+  await createAccount(
+    page,
+    `parts-${crypto.randomUUID()}@example.test`,
+    'Site owner',
+  );
+  const workspace = await createWorkspace(page, 'Parts workspace');
+  await createApplication(page, workspace, 'Bakery');
+  const dialog = await openPublish(page);
+  await dialog.getByRole('button', { name: /^Redirects/ }).click();
+  await dialog.getByLabel('Old address').fill('/menu');
+  await dialog.getByLabel('New address').fill('/prices');
+  await dialog.getByRole('button', { name: 'Add redirect' }).click();
+  await expect(
+    dialog.getByRole('button', { name: 'Remove the redirect from /menu' }),
+  ).toBeVisible();
+
+  await dialog.getByRole('button', { name: /^SEO/ }).click();
+  await expect(dialog.getByLabel('Old address')).toHaveCount(0);
+  await expect(dialog.getByLabel('Title', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(dialog.getByLabel('Title', { exact: true })).toBeVisible();
+  await dialog.getByRole('link', { name: 'Open in new tab' }).click();
+  await expect(page.getByRole('tab', { name: 'SEO' })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('an owner gives a site another address, and the old one leads there', async ({
   page,
   context,
@@ -360,7 +390,7 @@ test('an owner chooses how a site shows in browsers, search and shared links', a
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Site published', { exact: true })).toBeVisible();
-  await dialog.getByRole('link', { name: /^SEO/ }).click();
+  await dialog.getByRole('button', { name: /^SEO/ }).click();
 
   await page.getByLabel('Title', { exact: true }).fill('Fresh bread');
   await page

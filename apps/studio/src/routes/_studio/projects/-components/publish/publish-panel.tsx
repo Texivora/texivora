@@ -6,7 +6,7 @@ import { domainsQueryOptions, isServed } from '../../-utils/domains';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { releasesQueryOptions } from '../../-utils/releases';
 import { themeQueryOptions } from '../../-utils/theme';
-import { SiteLinks } from './site-links';
+import { SiteDetails } from './site-details';
 import { SitePublishing } from './site-publishing';
 import { SitePublishingSkeleton } from './site-publishing-skeleton';
 
@@ -84,9 +84,8 @@ export function PublishPanel({
       ) : (
         <SitePublishingSkeleton />
       )}
-      {/* The same links while it loads, so that one in focus stays so. */}
-      <SiteLinks
-        partId={partId}
+      {/* The same while it loads, so that one that is open stays so. */}
+      <SiteDetails
         releases={releases.data?.total}
         domains={domains.data?.available ? connected.length : undefined}
       />

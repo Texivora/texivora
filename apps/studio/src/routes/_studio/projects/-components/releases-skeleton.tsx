@@ -16,6 +16,23 @@ import { SitePreviewSkeleton } from './site-preview';
 // More than most screens show; the list clips the rest.
 const releases = Array.from({ length: 16 }, (_, item) => `release-${item}`);
 
+/** The row of a release while it loads. */
+export function ReleaseRowSkeleton() {
+  return (
+    <li className='flex flex-col gap-0.5 px-3 py-2'>
+      <div className='flex h-5 items-center'>
+        <Skeleton className='h-3.5 w-20' />
+      </div>
+      <div className='flex h-4 items-center'>
+        <Skeleton className='h-3 w-32' />
+      </div>
+      <div className='flex h-4 items-center'>
+        <Skeleton className='h-3 w-36' />
+      </div>
+    </li>
+  );
+}
+
 /** An app's releases, and the preview of one, while they load. */
 export function ReleasesViewSkeleton() {
   return (
@@ -27,17 +44,7 @@ export function ReleasesViewSkeleton() {
         </ReleaseHistoryHeading>
         <ol className='space-y-1'>
           {releases.map((release) => (
-            <li key={release} className='flex flex-col gap-0.5 px-3 py-2'>
-              <div className='flex h-5 items-center'>
-                <Skeleton className='h-3.5 w-20' />
-              </div>
-              <div className='flex h-4 items-center'>
-                <Skeleton className='h-3 w-32' />
-              </div>
-              <div className='flex h-4 items-center'>
-                <Skeleton className='h-3 w-36' />
-              </div>
-            </li>
+            <ReleaseRowSkeleton key={release} />
           ))}
         </ol>
       </ReleaseHistory>

@@ -1,17 +1,14 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import type { SiteRedirect } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { useId } from 'react';
 import { saveRedirect } from '../../../../../server/functions';
+import { useSiteApp } from '../../-hooks/site-app';
 import { redirectsKey } from '../../-utils/redirects';
-
-const redirectsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/redirects',
-);
 
 const addresses = [
   { name: 'source', label: 'Old address', placeholder: '/blog/hello' },
@@ -20,7 +17,8 @@ const addresses = [
 
 /** Adds a redirect to a site. The server says when it can't be one. */
 export function AddRedirect() {
-  const { projectId, partId } = redirectsRoute.useParams();
+  const id = useId();
+  const { projectId, partId } = useSiteApp();
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (redirect: SiteRedirect) =>
@@ -39,20 +37,20 @@ export function AddRedirect() {
 
   return (
     <form
-      className='space-y-1'
+      className='@container space-y-1'
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <div className='flex flex-col gap-2 sm:flex-row sm:items-end'>
+      <div className='flex flex-col gap-2 @md:flex-row @md:items-end'>
         {addresses.map(({ name, label, placeholder }) => (
           <form.Field key={name} name={name}>
             {(field) => (
               <Field className='gap-1' data-invalid={save.isError}>
-                <FieldLabel htmlFor={`redirect-${name}`}>{label}</FieldLabel>
+                <FieldLabel htmlFor={`${id}-${name}`}>{label}</FieldLabel>
                 <Input
-                  id={`redirect-${name}`}
+                  id={`${id}-${name}`}
                   placeholder={placeholder}
                   autoCapitalize='none'
                   autoComplete='off'

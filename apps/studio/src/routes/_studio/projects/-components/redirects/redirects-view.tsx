@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { useSiteApp } from '../../-hooks/site-app';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { redirectsQueryOptions } from '../../-utils/redirects';
 import { SiteSection, SiteSectionList } from '../site-section';
@@ -7,13 +7,9 @@ import { AddRedirect } from './add-redirect';
 import { RedirectRow } from './redirect-row';
 import { RedirectsIntro } from './redirects-intro';
 
-const redirectsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/redirects',
-);
-
-/** Where a site sends its old addresses. */
-export function RedirectsView() {
-  const { projectId, partId } = redirectsRoute.useParams();
+/** Where a site sends its old addresses, also in what Publish opens. */
+export function Redirects() {
+  const { projectId, partId } = useSiteApp();
   const redirects = useSuspenseQuery(
     redirectsQueryOptions(projectId, partId),
   ).data;
@@ -23,7 +19,7 @@ export function RedirectsView() {
   );
 
   return (
-    <SiteSection aria-label='Redirects'>
+    <>
       <RedirectsIntro />
       <AddRedirect />
       {redirects.length > 0 && (
@@ -38,6 +34,14 @@ export function RedirectsView() {
           ))}
         </SiteSectionList>
       )}
+    </>
+  );
+}
+
+export function RedirectsView() {
+  return (
+    <SiteSection aria-label='Redirects'>
+      <Redirects />
     </SiteSection>
   );
 }

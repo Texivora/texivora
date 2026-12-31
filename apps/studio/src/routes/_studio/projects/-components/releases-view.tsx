@@ -11,16 +11,9 @@ import { Columns2, History, SquareArrowOutUpRight } from 'lucide-react';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { allReleases, releasesQueryOptions } from '../-utils/releases';
 import { PaneEmpty } from '../$projectId/-layout';
-import { LiveDot } from './live-dot';
-import {
-  ReleaseList,
-  ReleaseListHeading,
-  ReleaseListItem,
-  ReleaseListLink,
-  ReleaseListMeta,
-  ReleaseListTitle,
-} from './release-list';
+import { ReleaseList, ReleaseListItem, ReleaseListLink } from './release-list';
 import { ReleasePreview } from './release-preview';
+import { ReleaseSummary } from './release-summary';
 import {
   ReleaseHistory,
   ReleaseHistoryHeading,
@@ -94,23 +87,10 @@ export function ReleasesView({
                     }
                     data-selected={release.id === selected.id ? '' : undefined}
                   >
-                    <ReleaseListHeading>
-                      <ReleaseListTitle>
-                        Release #{release.number}
-                      </ReleaseListTitle>
-                      {release.id === liveReleaseId && (
-                        <LiveDot>This release is live</LiveDot>
-                      )}
-                    </ReleaseListHeading>
-                    <ReleaseListMeta>
-                      {release.actorName} ·{' '}
-                      {release.pageCount === 1
-                        ? '1 page'
-                        : `${release.pageCount} pages`}
-                    </ReleaseListMeta>
-                    <ReleaseListMeta>
-                      {new Date(release.createdAt).toLocaleString()}
-                    </ReleaseListMeta>
+                    <ReleaseSummary
+                      release={release}
+                      live={release.id === liveReleaseId}
+                    />
                   </ReleaseListLink>
                 </ContextMenuTrigger>
                 <ContextMenuContent>

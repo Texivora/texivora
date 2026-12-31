@@ -1,20 +1,18 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { useId } from 'react';
 import { addDomain } from '../../../../../server/functions';
+import { useSiteApp } from '../../-hooks/site-app';
 import { domainsKey } from '../../-utils/domains';
-
-const domainsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/domains',
-);
 
 /** Adds a domain to a site. The server says when it can't be one. */
 export function AddDomain() {
-  const { projectId, partId } = domainsRoute.useParams();
+  const id = useId();
+  const { projectId, partId } = useSiteApp();
   const queryClient = useQueryClient();
   const add = useMutation({
     mutationFn: (domain: string) =>
@@ -41,12 +39,12 @@ export function AddDomain() {
       <form.Field name='domain'>
         {(field) => (
           <Field className='gap-1' data-invalid={add.isError}>
-            <FieldLabel htmlFor='new-domain' className='sr-only'>
+            <FieldLabel htmlFor={id} className='sr-only'>
               Domain
             </FieldLabel>
             <div className='flex gap-2'>
               <Input
-                id='new-domain'
+                id={id}
                 placeholder='www.example.com'
                 autoCapitalize='none'
                 autoComplete='off'
