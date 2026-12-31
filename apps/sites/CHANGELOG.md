@@ -1,5 +1,12 @@
 # @texivora/sites
 
+## 0.14.5
+
+### Patch Changes
+
+- Updated dependencies [cc941a9]
+  - @texivora/backend@0.105.0
+
 ## 0.14.4
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.147.1",
+    "changes": ["Fixes and improvements"]
+  },
+  {
+    "version": "0.147.0",
+    "changes": ["Fixes and improvements"]
+  },
+  {
     "version": "0.146.0",
     "changes": [
       "Each project now has its own MCP server.",

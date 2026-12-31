@@ -1,5 +1,12 @@
 # @texivora/notifications-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [cc941a9]
+  - @texivora/core-plugin@0.13.0
+
 ## 0.1.1
 
 ### Patch Changes

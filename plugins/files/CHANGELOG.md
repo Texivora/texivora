@@ -1,5 +1,12 @@
 # @texivora/files-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [cc941a9]
+  - @texivora/core-plugin@0.13.0
+
 ## 0.2.1
 
 ### Patch Changes
