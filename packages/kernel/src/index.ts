@@ -246,6 +246,7 @@ export {
   type ContentChange,
   type ContentPiece,
   contentChange,
+  missingWords,
   type PageContent,
   pageContents,
   withPageContents,

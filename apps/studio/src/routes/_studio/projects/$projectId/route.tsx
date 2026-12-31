@@ -157,8 +157,8 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
 
     if (isOverview && project && onlyEditsContent(project)) {
       throw redirect({
-        to: '/projects/$projectId/$screen',
-        params: { projectId: project.id, screen: 'content' },
+        to: '/projects/$projectId/content',
+        params: { projectId: project.id },
         search: true,
         replace: true,
       });

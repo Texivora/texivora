@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
+  projectAssets,
   projectPages,
   projectParts,
   user,
@@ -281,6 +282,79 @@ describe('someone who changes only what pages say', () => {
     await expect(pages.getPage(...place)).rejects.toMatchObject({
       code: 'access_denied',
     });
+  });
+
+  it('changes what is around something locked', async () => {
+    const { owner, projectId, partId, pageId, locks } = await fixture();
+    const place = [projectId, partId, pageId] as const;
+    const pages = createPages(db, owner);
+    const { document, revision } = await pages.getPage(...place);
+    const root = document.nodes[0]!.id;
+    const assetId = crypto.randomUUID();
+    await db.insert(projectAssets).values({
+      id: assetId,
+      applicationId: projectId,
+      key: assetId,
+      name: 'bread.png',
+      contentType: 'image/png',
+      size: 1,
+      width: 1,
+      height: 1,
+      actorId: owner,
+    });
+    await pages.savePage(...place, revision, {
+      name: 'Home',
+      document: withNodes(document, [
+        {
+          ...text('linked', root, 'See our menu'),
+          links: {
+            text: [
+              'See ',
+              {
+                words: 'our menu',
+                action: { type: 'openUrl', url: 'https://example.com' },
+              },
+            ],
+          },
+        } as PageNode,
+        {
+          id: 'photo',
+          parentId: root,
+          name: 'photo',
+          type: 'image',
+          assetId,
+          alt: 'Bread',
+          fit: 'fill',
+          ...box,
+        } as PageNode,
+      ]),
+    });
+
+    for (const [elementId, part] of [
+      ['linked', 'links'],
+      ['photo', 'text'],
+    ] as const) {
+      await locks.setLock(projectId, {
+        resourceId: pageId,
+        elementId,
+        parts: [part],
+      });
+    }
+
+    const editor = await person(projectId, 'editor');
+    const { contents } = await createPageContents(db, editor).readContents(
+      ...place,
+    );
+    expect(contents.slice(-2)).toEqual([
+      expect.objectContaining({
+        id: 'linked',
+        pieces: [
+          { kind: 'words', words: 'See ' },
+          { kind: 'link', words: 'our menu', isLocked: true },
+        ],
+      }),
+      { id: 'photo', kind: 'image', label: 'photo', assetId },
+    ]);
   });
 
   it('is not someone who only looks, or has another project', async () => {

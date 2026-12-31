@@ -1,13 +1,23 @@
 import { z } from 'zod';
-import { type Component, nodeTemplate } from './components';
+import {
+  type Component,
+  type ComponentProp,
+  nodeTemplate,
+  textProps,
+} from './components';
 import { isWordLink, joinedWords, type TextTemplate } from './page-links';
-import type { CopyNode, PageDocument, PageNode } from './pages';
+import type { CopyNode, PageDocument, PageNode, PropValue } from './pages';
 
 /** The part of a page that something is in, such as its header. */
 type Section = { id: string; name: string };
 
 /** Some of a text. `value` comes from data, so nobody writes it here. */
-export type ContentPiece = { kind: 'words' | 'link' | 'value'; words: string };
+export type ContentPiece = {
+  kind: 'words' | 'link' | 'value';
+  words: string;
+  /** Whether someone locked these words, though others beside them can change. */
+  isLocked?: boolean;
+};
 
 /**
  * What a page says or shows in one place, for people who change that and not
@@ -19,12 +29,19 @@ export type PageContent = {
   /** Without one, it is on the page itself. */
   section?: Section;
 } & (
-  | { kind: 'text'; pieces: ContentPiece[] }
+  | {
+      kind: 'text';
+      pieces: ContentPiece[];
+      /** Without words it would be a box, where nobody writes. */
+      isRequired?: boolean;
+    }
   | {
       kind: 'image';
       assetId?: string | undefined;
-      /** Without one, it is described elsewhere. */
+      /** Without one, nobody describes it here. */
       alt?: string;
+      /** Whether only its description can change. */
+      isLocked?: boolean;
     }
 );
 
@@ -52,7 +69,6 @@ const usualNames = {
   paragraph: 'Text',
   rectangle: 'Label',
   image: 'Image',
-  component: 'Component',
 } as const;
 
 function piecesOf(node: PageNode): ContentPiece[] {
@@ -75,34 +91,80 @@ function propContentId(node: CopyNode, prop: string) {
   return `${node.id}/${prop}`;
 }
 
+/** Whether an image shows a prop. Others open what it leads to. */
+function showsAsImage({ nodes }: Component['design'], { id }: ComponentProp) {
+  return nodes.some((node) => node.type === 'image' && node.bind?.link === id);
+}
+
+/** What a text says in the design of its component, without this prop. */
+function designWords({ design }: Component, { id }: ComponentProp) {
+  const texts = design.nodes.filter((node) =>
+    textProps(node).some(({ prop }) => prop === id),
+  );
+  const own = texts.find((node) => nodeTemplate(node)?.length === 1);
+
+  if (texts.length === 0) {
+    return undefined;
+  }
+
+  return own && 'text' in own ? own.text : '';
+}
+
+/** What a prop says or shows. One without a value is what its place takes. */
+function propContent(
+  component: Component,
+  prop: ComponentProp,
+  value: PropValue | null,
+) {
+  const words = value === null ? designWords(component, prop) : value;
+
+  if (typeof words === 'string') {
+    const pieces: ContentPiece[] = [{ kind: 'words', words }];
+
+    return { kind: 'text' as const, pieces };
+  }
+
+  if (!showsAsImage(component.design, prop)) {
+    return undefined;
+  }
+
+  if (value === null) {
+    return { kind: 'image' as const };
+  }
+
+  // Another one is a switch, or an address.
+  return typeof value === 'object' && value.type === 'asset'
+    ? { kind: 'image' as const, assetId: value.assetId }
+    : undefined;
+}
+
 /** The props of a copy that hold words or an image which it has itself. */
 function copyContents(
   node: CopyNode,
   components: readonly Component[],
 ): PageContent[] {
   const component = components.find(({ id }) => id === node.component);
-  const name = node.name ?? component?.name ?? usualNames.component;
 
-  return (component?.props ?? []).flatMap((prop): PageContent[] => {
-    const value = node.props?.[prop.id] ?? prop.default;
-    const content = {
-      id: propContentId(node, prop.id),
-      label: `${name}: ${prop.name}`,
-    };
+  if (!component) {
+    return [];
+  }
 
-    // Its data gives it another value.
-    if (node.fill?.props[prop.id] !== undefined) {
-      return [];
-    }
+  return component.props.flatMap((prop) => {
+    const content = propContent(
+      component,
+      prop,
+      node.props?.[prop.id] ?? prop.default,
+    );
 
-    if (typeof value === 'string') {
-      return [
-        { ...content, kind: 'text', pieces: [{ kind: 'words', words: value }] },
-      ];
-    }
-
-    return typeof value === 'object' && value?.type === 'asset'
-      ? [{ ...content, kind: 'image', assetId: value.assetId }]
+    // Its data can give it another value.
+    return content && node.fill?.props[prop.id] === undefined
+      ? [
+          {
+            id: propContentId(node, prop.id),
+            label: `${node.name ?? component.name}: ${prop.name}`,
+            ...content,
+          },
+        ]
       : [];
   });
 }
@@ -131,6 +193,7 @@ function nodeContents(
                 node.name ??
                 usualNames[node.type === 'text' ? node.variant : 'rectangle'],
               pieces,
+              ...(node.type === 'rectangle' && { isRequired: true }),
             },
           ];
     }
@@ -155,7 +218,7 @@ function nodeContents(
 }
 
 function isWritten({ kind, words }: ContentPiece) {
-  return kind !== 'value' && words !== '';
+  return kind !== 'value' && words.trim() !== '';
 }
 
 /**
@@ -286,6 +349,26 @@ function changedNode(node: PageNode, change: ContentChange): PageNode {
   }
 }
 
+/** What is missing in a text, if anything. */
+export function missingWords(
+  { pieces, isRequired }: Extract<PageContent, { kind: 'text' }>,
+  words: readonly string[],
+): string | undefined {
+  const written = pieces.map((piece, index) => ({
+    ...piece,
+    words: words[index] ?? '',
+  }));
+
+  // Without words there is nothing to press.
+  if (written.some((piece) => piece.kind === 'link' && !isWritten(piece))) {
+    return 'A link needs some words.';
+  }
+
+  return isRequired && !written.some(isWritten)
+    ? 'This needs some words.'
+    : undefined;
+}
+
 /** Whether a change is about this place, and has all that it needs. */
 function fits(content: PageContent, change: ContentChange) {
   return (
@@ -293,11 +376,7 @@ function fits(content: PageContent, change: ContentChange) {
     (content.kind === 'text'
       ? change.kind === 'text' &&
         change.words.length === content.pieces.length &&
-        // Without words there is nothing to press.
-        content.pieces.every(
-          ({ kind }, index) =>
-            kind !== 'link' || change.words[index]!.trim() !== '',
-        )
+        !missingWords(content, change.words)
       : change.kind === 'image')
   );
 }

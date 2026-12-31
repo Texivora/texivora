@@ -15,6 +15,7 @@ import { useProjectImages } from '../../routes/_studio/projects/-components/asse
 import type { Written } from './contents';
 
 type TextContent = Extract<PageContent, { kind: 'text' }>;
+type ImageContent = Extract<PageContent, { kind: 'image' }>;
 type WrittenText = Extract<Written, { kind: 'text' }>;
 type WrittenImage = Extract<Written, { kind: 'image' }>;
 
@@ -38,7 +39,7 @@ function TextField({
   return (
     <Field aria-labelledby={id} data-invalid={!!error} className='gap-2'>
       <FieldTitle id={id}>{label}</FieldTitle>
-      {pieces.map(({ kind }, index) =>
+      {pieces.map(({ kind, isLocked }, index) =>
         kind === 'value' ? (
           <FieldDescription key={`${kind}-${index}`}>
             Here comes something from your data.
@@ -49,6 +50,7 @@ function TextField({
             aria-label={isWhole ? label : `${pieceNames[kind]} of ${label}`}
             aria-invalid={kind === 'link' && !!error}
             value={written.words[index]}
+            disabled={isLocked}
             maxLength={2000}
             rows={1}
             className='min-h-9'
@@ -68,12 +70,12 @@ function TextField({
 
 function ImageField({
   projectId,
-  label,
+  content: { label, isLocked },
   written,
   onChange,
 }: {
   projectId: string;
-  label: string;
+  content: ImageContent;
   written: WrittenImage;
   onChange: (written: WrittenImage) => void;
 }) {
@@ -96,14 +98,15 @@ function ImageField({
             <ImageIcon className='size-4' />
           </span>
         )}
-        {imagePicker({
-          onPick: (picked) => onChange({ ...written, assetId: picked }),
-          children: (
-            <Button type='button' size='sm' variant='outline'>
-              {assetId ? 'Replace image' : 'Choose image'}
-            </Button>
-          ),
-        })}
+        {!isLocked &&
+          imagePicker({
+            onPick: (picked) => onChange({ ...written, assetId: picked }),
+            children: (
+              <Button type='button' size='sm' variant='outline'>
+                {assetId ? 'Replace image' : 'Choose image'}
+              </Button>
+            ),
+          })}
       </div>
       {assetId && alt !== undefined && (
         <>
@@ -150,10 +153,10 @@ export function ContentField({
     );
   }
 
-  return written.kind === 'image' ? (
+  return content.kind === 'image' && written.kind === 'image' ? (
     <ImageField
       projectId={projectId}
-      label={content.label}
+      content={content}
       written={written}
       onChange={onChange}
     />

@@ -15,12 +15,12 @@ A client opens a project and finds what they can change, in plain fields. They c
 - **Changing what a page says is an action of its own,** beside changing the page. A role can have it without the other. The usual Editor role has it, with images and items.
 - **The server keeps the design as it is.** Studio sends which words and images are new, and never a page. So nothing else can change, also when someone doesn't use Studio.
 - **Everything on a page is there without setting it up.** The designer marks nothing. A text that comes from data is not there, as it is changed where the data is.
-- **What an owner locked is not there,** and neither is what they hid from the role.
+- **What an owner locked can't be changed there,** though what is around it can. What they hid from the role is not there at all.
 - **Names come from the designer.** A field is called what its element is called, under the part of the page that it is in.
 - **Links stay links.** A text with a link in it has a field for each piece, so the words change and where it leads doesn't.
 - **They see the page while they write.** It is drawn like the published one, with what is not saved yet.
 - **Two people can change one page.** What someone wrote stays when somebody else saves first, and is saved on top of that.
-- **Publishing stays an action of its own.** An app that publishes by itself does so after each save. Otherwise somebody who can has to publish it.
+- **Publishing stays an action of its own.** An app that publishes by itself does so after each save of someone who can publish it. The Editor role can't, so somebody else publishes what they save.
 
 ## Steps
 

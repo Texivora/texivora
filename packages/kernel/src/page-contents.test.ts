@@ -59,6 +59,7 @@ const page = {
       component: 'card',
       fill: { variable: 'posts', props: { price: 'price' } },
     },
+    { ...base, id: 'button', type: 'rectangle', text: 'Order' },
     {
       ...base,
       id: 'secret',
@@ -117,6 +118,14 @@ it('finds what a page itself says and shows', () => {
       section,
       pieces: [{ kind: 'words', words: 'Untitled' }],
     },
+    {
+      id: 'button',
+      kind: 'text',
+      label: 'Label',
+      section,
+      pieces: [{ kind: 'words', words: 'Order' }],
+      isRequired: true,
+    },
   ]);
 });
 
@@ -150,6 +159,95 @@ it('changes the words and images, and nothing else', () => {
   ]);
 });
 
+it('gives a copy its first words and image, and only that copy', () => {
+  const design = {
+    ...createPageDocument(),
+    nodes: [
+      root,
+      {
+        ...size,
+        id: 'name',
+        parentId: root.id,
+        type: 'text',
+        variant: 'heading',
+        text: 'Someone',
+        links: { text: [{ prop: 'name' }] },
+      },
+      {
+        ...size,
+        id: 'face',
+        parentId: root.id,
+        type: 'image',
+        alt: '',
+        fit: 'fill',
+        bind: { link: 'face', visible: 'isShown' },
+        action: { type: 'openUrl', url: 'https://example.com' },
+      },
+      {
+        ...size,
+        id: 'more',
+        parentId: root.id,
+        type: 'rectangle',
+        text: 'More',
+        bind: { link: 'site' },
+      },
+    ],
+  } as PageDocument;
+  const person: Component = {
+    ...card,
+    id: 'person',
+    name: 'Person',
+    design,
+    props: ['name', 'face', 'isShown', 'site'].map((id) => ({
+      id,
+      name: id,
+      default: null,
+    })),
+  };
+  const copies = {
+    ...createPageDocument(),
+    nodes: [
+      root,
+      ...['one', 'two'].map((id) => ({
+        ...size,
+        id,
+        parentId: root.id,
+        type: 'component',
+        component: 'person',
+      })),
+    ],
+  } as PageDocument;
+
+  expect(pageContents(copies, [person]).slice(0, 2)).toEqual([
+    {
+      id: 'one/name',
+      kind: 'text',
+      label: 'Person: name',
+      pieces: [{ kind: 'words', words: 'Someone' }],
+    },
+    { id: 'one/face', kind: 'image', label: 'Person: face' },
+  ]);
+  expect(pageContents(copies, [person])).toHaveLength(4);
+
+  const after = withPageContents(
+    copies,
+    [person],
+    [
+      { kind: 'text', id: 'one/name', words: ['Ada'] },
+      { kind: 'image', id: 'one/face', assetId: image },
+    ],
+  )!;
+
+  expect(after.nodes).toEqual([
+    copies.nodes[0],
+    {
+      ...copies.nodes[1],
+      props: { name: 'Ada', face: { type: 'asset', assetId: image } },
+    },
+    copies.nodes[2],
+  ]);
+});
+
 it.each([
   ['is not there', { kind: 'text', id: 'gone', words: ['x'] }],
   ['nobody sees', { kind: 'text', id: 'secret', words: ['x'] }],
@@ -157,6 +255,7 @@ it.each([
   ['is no text', { kind: 'text', id: 'copy/isNew', words: ['x'] }],
   ['is an image', { kind: 'text', id: 'photo', words: ['x'] }],
   ['has other pieces', { kind: 'text', id: 'linked', words: ['x'] }],
+  ['needs a label', { kind: 'text', id: 'button', words: [' '] }],
   ['is a link', { kind: 'text', id: 'linked', words: ['See ', ' ', '.'] }],
 ] as const)('refuses to write over something that %s', (_, change) => {
   expect(

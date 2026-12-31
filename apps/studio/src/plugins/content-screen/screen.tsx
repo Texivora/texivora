@@ -5,10 +5,19 @@ import {
   useQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import type { ContentChange, PageContent } from '@texivora/kernel';
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import {
+  type ContentChange,
+  missingWords,
+  type PageContent,
+  RevisionConflictError,
+} from '@texivora/kernel';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -20,7 +29,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { FileText, TriangleAlert } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useUnsavedForm } from '../../routes/_studio/-hooks/unsaved-form';
 import { notify } from '../../routes/_studio/-utils/notify';
 import {
@@ -46,6 +55,8 @@ import {
   type ContentValues,
   changesOf,
   contentPreviewQueryOptions,
+  type LostContent,
+  lostContents,
   type OpenedContents,
   type PagePlace,
   pageContentsQueryOptions,
@@ -65,16 +76,22 @@ import {
   ContentPreviewSkeleton,
 } from './layout';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
-const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
+const conflictMessage = new RevisionConflictError(undefined).message;
+
+type Draft = {
+  /** What was there to change when they left. */
+  contents: readonly PageContent[];
+  changes: ContentChange[];
+  /** What had no place on the page any more by then. */
+  lost: LostContent[];
+};
 
 /** What someone wrote on a page and did not save, for when they are back. */
-const drafts = new Map<string, ContentChange[]>();
+const drafts = new Map<string, Draft>();
 
 /** The pages of each app, and the one in the address or else the first. */
 function useContentPages() {
-  const { projectId } = projectRoute.useParams();
-  const { opened } = screenRoute.useSearch();
+  const { projectId = '', partId, pageId } = useParams({ strict: false });
   const apps = openApps(useOpenProject()?.parts ?? []);
   const lists = useSuspenseQueries({
     queries: apps.map(({ id }) => pagesQueryOptions(projectId, id)),
@@ -83,7 +100,7 @@ function useContentPages() {
     id,
     name,
     pages: (lists[index]?.data ?? []).map((page) => ({
-      value: `${id}/${page.id}`,
+      value: page.id,
       name: page.name,
       place: { projectId, partId: id, pageId: page.id },
     })),
@@ -92,7 +109,11 @@ function useContentPages() {
 
   return {
     groups: groups.filter((group) => group.pages.length > 0),
-    current: pages.find(({ value }) => value === opened) ?? pages[0],
+    current: pageId
+      ? pages.find(
+          ({ place }) => place.pageId === pageId && place.partId === partId,
+        )
+      : pages[0],
   };
 }
 
@@ -100,18 +121,24 @@ function PageSelect() {
   const { groups, current } = useContentPages();
   const navigate = useNavigate();
 
+  function open(pageId: string) {
+    const place = groups
+      .flatMap(({ pages }) => pages)
+      .find(({ value }) => value === pageId)?.place;
+
+    if (place) {
+      void navigate({
+        to: '/projects/$projectId/content/$partId/$pageId',
+        params: place,
+        search: true,
+      });
+    }
+  }
+
   return (
-    <Select
-      value={current?.value}
-      onValueChange={(opened) =>
-        void navigate({
-          to: '.',
-          search: (previous) => ({ ...previous, opened }),
-        })
-      }
-    >
+    <Select value={current?.value ?? ''} onValueChange={open}>
       <SelectTrigger aria-label='Page' className='min-w-0 flex-1'>
-        <SelectValue />
+        <SelectValue placeholder='Choose a page' />
       </SelectTrigger>
       <SelectContent>
         {groups.map(({ id, name, pages }) => (
@@ -129,17 +156,12 @@ function PageSelect() {
   );
 }
 
-/** Nobody can press a link that says nothing. */
 function problemOf(
   content: PageContent,
   written: Written | undefined,
 ): string | undefined {
-  return content.kind === 'text' &&
-    written?.kind === 'text' &&
-    content.pieces.some(
-      ({ kind }, index) => kind === 'link' && !written.words[index]?.trim(),
-    )
-    ? 'A link needs some words.'
+  return content.kind === 'text' && written?.kind === 'text'
+    ? missingWords(content, written.words)
     : undefined;
 }
 
@@ -155,6 +177,10 @@ function useContentForm(place: PagePlace, opened: OpenedContents) {
   const canPublish = useProjectPermission('workspace.publishSite');
   const save = useMutation(saveContentsMutationOptions(place));
   const [base, setBase] = useState(opened);
+  // What is saved, for when the screen goes away.
+  const saved = useRef(opened);
+  const [lost, setLost] = useState<LostContent[]>([]);
+  const lostNow = useRef(lost);
   const form = useForm({
     defaultValues: valuesOf(base),
     onSubmit: async ({ value }) => {
@@ -186,34 +212,78 @@ function useContentForm(place: PagePlace, opened: OpenedContents) {
     const changes = changesOf(valuesOf(base), form.state.values);
     const next = valuesOf(opened);
     setBase(opened);
+    saved.current = opened;
     form.reset(next);
 
     if (changes.length > 0) {
       form.setFieldValue('contents', withChanges(next, changes).contents);
+      const more = lostContents(base.contents, next, changes);
+      setLost((previous) => [...previous, ...more]);
     }
   }, [opened, base, form]);
+
+  useEffect(() => {
+    lostNow.current = lost;
+  }, [lost]);
 
   useEffect(() => {
     const draft = drafts.get(pageId);
 
     if (draft) {
       drafts.delete(pageId);
-      form.setFieldValue('contents', (contents) => [
-        ...withChanges({ contents }, draft).contents,
+      const values = valuesOf(saved.current);
+      form.setFieldValue(
+        'contents',
+        withChanges(values, draft.changes).contents,
+      );
+      setLost([
+        ...draft.lost,
+        ...lostContents(draft.contents, values, draft.changes),
       ]);
     }
 
     return () => {
-      const before = form.options.defaultValues;
-      const changes = before ? changesOf(before, form.state.values) : [];
+      const { contents } = saved.current;
+      const changes = changesOf(valuesOf(saved.current), form.state.values);
 
-      if (changes.length > 0) {
-        drafts.set(pageId, changes);
+      if (changes.length > 0 || lostNow.current.length > 0) {
+        drafts.set(pageId, { contents, changes, lost: lostNow.current });
       }
     };
   }, [form, pageId]);
 
-  return { base, form, save };
+  return { base, form, lost, clearLost: () => setLost([]), save };
+}
+
+/** What someone wrote where the page has something else now, to copy it. */
+function LostContents({
+  contents,
+  onClose,
+}: {
+  contents: LostContent[];
+  onClose: () => void;
+}) {
+  return (
+    contents.length > 0 && (
+      <Alert>
+        <TriangleAlert />
+        <AlertTitle>The page changed where you wrote</AlertTitle>
+        <AlertDescription>
+          <dl>
+            {contents.map(({ id, label, written }, index) => (
+              <Fragment key={`${id}-${index}`}>
+                <dt className='font-medium'>{label}</dt>
+                <dd className='break-words whitespace-pre-wrap'>{written}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          <Button type='button' size='sm' variant='outline' onClick={onClose}>
+            Discard
+          </Button>
+        </AlertDescription>
+      </Alert>
+    )
+  );
 }
 
 function OpenedPage({
@@ -223,7 +293,7 @@ function OpenedPage({
   place: PagePlace;
   opened: OpenedContents;
 }) {
-  const { base, form, save } = useContentForm(place, opened);
+  const { base, form, lost, clearLost, save } = useContentForm(place, opened);
   const { contents } = base;
   const values = useStore(form.store, (state) => state.values);
 
@@ -255,10 +325,13 @@ function OpenedPage({
         {save.isError && (
           <Alert variant='destructive'>
             <AlertDescription>
-              {save.error.message} What you wrote is still here.
+              {save.error.message === conflictMessage
+                ? 'Somebody else changed this page. Look at it, then save yours again.'
+                : `${save.error.message} What you wrote is still here.`}
             </AlertDescription>
           </Alert>
         )}
+        <LostContents contents={lost} onClose={clearLost} />
         {contents.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
             This page has no words or images that you can change here.
@@ -386,7 +459,19 @@ function OpenPage({ place }: { place: PagePlace }) {
 }
 
 function Content() {
-  const { current } = useContentPages();
+  const { groups, current } = useContentPages();
+
+  if (!current && groups.length > 0) {
+    return (
+      <PaneEmpty
+        icon={<FileText />}
+        title='This page isn’t here'
+        description='It was deleted, or you can’t see it any more.'
+      >
+        <PageSelect />
+      </PaneEmpty>
+    );
+  }
 
   if (!current) {
     return (

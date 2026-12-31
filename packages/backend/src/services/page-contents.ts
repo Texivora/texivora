@@ -22,17 +22,62 @@ import { Pages } from './pages';
 import { appPages } from './saved-pages';
 import { SitePages } from './site-pages';
 
-/** Something else in this place, to see whether that may change. */
-function otherContent(content: PageContent): ContentChange {
-  const { id } = content;
+type Allows = (change: ContentChange) => boolean;
 
-  return content.kind === 'text'
-    ? {
-        kind: 'text',
-        id,
-        words: content.pieces.map(({ words }) => `${words} other`),
-      }
-    : { kind: 'image', id, assetId: crypto.randomUUID(), alt: 'other' };
+/** A text with what of it is locked, unless that is all of it. */
+function openText(
+  content: Extract<PageContent, { kind: 'text' }>,
+  allows: Allows,
+): PageContent[] {
+  const { id } = content;
+  const words = content.pieces.map((piece) => piece.words);
+  const pieces = content.pieces.map((piece, index) =>
+    piece.kind === 'value' ||
+    allows({
+      kind: 'text',
+      id,
+      words: words.with(index, `${piece.words} other`),
+    })
+      ? piece
+      : { ...piece, isLocked: true },
+  );
+
+  return pieces.some((piece) => piece.kind !== 'value' && !piece.isLocked)
+    ? [{ ...content, pieces }]
+    : [];
+}
+
+/** An image with only what can change: which one it is, what describes it. */
+function openImage(
+  content: Extract<PageContent, { kind: 'image' }>,
+  allows: Allows,
+): PageContent[] {
+  const { alt, ...image } = content;
+  const { id, assetId } = content;
+  const canReplace = allows({
+    kind: 'image',
+    id,
+    assetId: crypto.randomUUID(),
+  });
+  const canDescribe =
+    alt !== undefined &&
+    allows({
+      kind: 'image',
+      id,
+      // One that is not there yet gets its description with the image.
+      assetId: assetId ?? crypto.randomUUID(),
+      alt: `${alt} other`,
+    });
+
+  return canReplace || canDescribe
+    ? [
+        {
+          ...image,
+          ...(canDescribe && { alt }),
+          ...(!canReplace && { isLocked: true }),
+        },
+      ]
+    : [];
 }
 
 const makePageContents = Effect.gen(function* () {
@@ -79,10 +124,8 @@ const makePageContents = Effect.gen(function* () {
     const components = yield* componentsOf(projectId);
     const limits = yield* elementLimits.limitsOf(projectId, pageId);
 
-    function canChange(content: PageContent) {
-      const other = withPageContents(document, components, [
-        otherContent(content),
-      ]);
+    function allows(change: ContentChange) {
+      const other = withPageContents(document, components, [change]);
 
       return !brokenLimit(document, other, limits);
     }
@@ -92,7 +135,14 @@ const makePageContents = Effect.gen(function* () {
     return {
       name,
       revision,
-      contents: limits.length > 0 ? contents.filter(canChange) : contents,
+      contents:
+        limits.length > 0
+          ? contents.flatMap((content) =>
+              content.kind === 'text'
+                ? openText(content, allows)
+                : openImage(content, allows),
+            )
+          : contents,
     };
   });
 

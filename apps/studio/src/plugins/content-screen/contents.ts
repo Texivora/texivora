@@ -91,7 +91,8 @@ export function changesOf(before: ContentValues, after: ContentValues) {
   return after.contents.flatMap((written): ContentChange[] => {
     const old = before.contents.find(({ id }) => id === written.id);
 
-    if (dequal(old, written)) {
+    // One that is not there any more has nothing to change.
+    if (!old || dequal(old, written)) {
       return [];
     }
 
@@ -127,6 +128,24 @@ export function withChanges(
       (written) => changes.find((change) => fits(written, change)) ?? written,
     ),
   };
+}
+
+/** What someone wrote for a place that is not there as it was. */
+export type LostContent = { id: string; label: string; written: string };
+
+/** What of those changes has no place on the page any more, to copy it. */
+export function lostContents(
+  before: readonly PageContent[],
+  { contents }: ContentValues,
+  changes: readonly ContentChange[],
+): LostContent[] {
+  return changes
+    .filter((change) => !contents.some((written) => fits(written, change)))
+    .map((change) => ({
+      id: change.id,
+      label: before.find(({ id }) => id === change.id)?.label ?? 'Text',
+      written: change.kind === 'text' ? change.words.join('') : 'Another image',
+    }));
 }
 
 type ContentSection = {
