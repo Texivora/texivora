@@ -1,5 +1,21 @@
 # @texivora/backend
 
+## 0.110.0
+
+### Minor Changes
+
+- f242115: Decide what an element shows with conditions: rules about your data, of which the first true one wins
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/editor-plugin@0.13.0
+  - @texivora/kernel@0.74.0
+  - @texivora/page-renderer@0.24.9
+  - @texivora/queries@0.10.41
+  - @texivora/theme-import@0.6.14
+  - @texivora/icons-plugin@0.10.28
+
 ## 0.109.0
 
 ### Minor Changes

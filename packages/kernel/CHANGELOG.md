@@ -1,5 +1,11 @@
 # @texivora/kernel
 
+## 0.74.0
+
+### Minor Changes
+
+- f242115: Decide what an element shows with conditions: rules about your data, of which the first true one wins
+
 ## 0.73.0
 
 ### Minor Changes

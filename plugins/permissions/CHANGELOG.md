@@ -1,5 +1,12 @@
 # @texivora/permissions-plugin
 
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/editor-plugin@0.13.0
+
 ## 0.5.3
 
 ### Patch Changes
