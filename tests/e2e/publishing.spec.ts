@@ -325,6 +325,8 @@ test('an owner manages a site in what Publish opens, one part at a time', async 
   await dialog.getByRole('button', { name: /^SEO/ }).click();
   await expect(dialog.getByLabel('Old address')).toHaveCount(0);
   await expect(dialog.getByLabel('Title', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(dialog.getByLabel('Title', { exact: true })).toBeVisible();
   await dialog.getByRole('link', { name: 'Open in new tab' }).click();
   await expect(page.getByRole('tab', { name: 'SEO' })).toBeVisible();
   await expect(dialog).toHaveCount(0);

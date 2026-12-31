@@ -101,6 +101,8 @@ const searchSchema = z.object({
     ])
     .optional()
     .catch(undefined),
+  // What is open inside Publish, such as `domains`.
+  detail: z.string().optional().catch(undefined),
   // The part a rename or archive dialog acts on.
   part: z.string().optional().catch(undefined),
   // The color scheme canvases show; the site's own when unset.

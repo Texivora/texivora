@@ -1,3 +1,4 @@
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   Accordion,
   AccordionContent,
@@ -7,7 +8,8 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { SquareArrowOutUpRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { loadViews } from '../../../../../lib/plugins';
 import { ProjectPlugins } from '../../../-components/plugins/studio-plugins';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { useProjectPermission } from '../../-hooks/project-access';
@@ -20,6 +22,8 @@ import { Redirects } from '../redirects/redirects-view';
 import { RedirectsLoading } from '../redirects/skeleton';
 import { NewestReleases, NewestReleasesSkeleton } from './newest-releases';
 import { SiteScreen } from './site-screen';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** One thing that a site has, which opens in place or in its own tab. */
 function SiteItem({
@@ -59,7 +63,10 @@ function SiteItem({
   );
 }
 
-/** What a site has besides its address, one of them open at a time. */
+/**
+ * What a site has besides its address, one of them open at a time. The URL has
+ * which one.
+ */
 export function SiteDetails({
   releases,
   domains,
@@ -72,9 +79,30 @@ export function SiteDetails({
   const { projectId } = useSiteApp();
   const canRedirect = useProjectPermission('workspace.editRedirects');
   const screens = useSiteScreens(projectId);
+  const { detail = '' } = projectRoute.useSearch();
+  const navigate = useNavigate();
+
+  // Before one is opened, as only its plugin knows how it looks until then.
+  useEffect(() => {
+    for (const { plugin } of screens) {
+      void loadViews(plugin);
+    }
+  }, [screens]);
 
   return (
-    <Accordion type='single' collapsible className='border-t pt-2'>
+    <Accordion
+      type='single'
+      collapsible
+      value={detail}
+      onValueChange={(next) => {
+        void navigate({
+          to: '.',
+          resetScroll: false,
+          search: (previous) => ({ ...previous, detail: next || undefined }),
+        });
+      }}
+      className='border-t pt-2'
+    >
       {domains !== undefined && (
         <SiteItem
           path='domains'

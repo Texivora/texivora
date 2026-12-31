@@ -25,6 +25,9 @@ export const coverage = {
     'apps/studio/src/routes/_studio/applications/-components/person-role.tsx',
     'apps/studio/src/routes/_studio/workspaces/-components/plugin-settings.tsx',
   ],
+  'autosave.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/publish/site-details.tsx',
+  ],
   // Every save checks these rules, so what checks them is not claimed here.
   'locks.spec.ts': [
     'plugins/permissions/**',

@@ -1,6 +1,6 @@
 import { cn } from '@texivora/ui/lib/utils';
 import { ChevronRight } from 'lucide-react';
-import { Accordion as Primitive } from 'radix-ui';
+import { Accordion as Primitive, Slot } from 'radix-ui';
 import type { ComponentProps } from 'react';
 
 /** Parts that open in place, one at a time with `type='single'`. */
@@ -28,7 +28,8 @@ export function AccordionTrigger({
         )}
         {...props}
       >
-        {children}
+        {/* What `asChild` draws gets the arrow too. */}
+        <Slot.Slottable>{children}</Slot.Slottable>
         <ChevronRight className='size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-90' />
       </Primitive.Trigger>
     </Primitive.Header>
