@@ -1,5 +1,12 @@
 # @texivora/icons-plugin
 
+## 0.10.28
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/kernel@0.74.0
+
 ## 0.10.27
 
 ### Patch Changes

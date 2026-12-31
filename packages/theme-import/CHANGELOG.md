@@ -1,5 +1,12 @@
 # @texivora/theme-import
 
+## 0.6.14
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/kernel@0.74.0
+
 ## 0.6.13
 
 ### Patch Changes

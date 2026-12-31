@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.154.0",
+    "changes": [
+      "Elements now display according to the first matching condition rule when their content depends on data.",
+      "If more than one rule applies, the first true rule wins and determines what the element shows."
+    ]
+  },
+  {
     "version": "0.153.0",
     "changes": [
       "Fill plugin elements, such as link cards, from collection fields and component props.",

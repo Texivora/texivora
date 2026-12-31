@@ -1,5 +1,12 @@
 # @texivora/queries
 
+## 0.10.41
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/kernel@0.74.0
+
 ## 0.10.40
 
 ### Patch Changes

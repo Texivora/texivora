@@ -1,5 +1,13 @@
 # @texivora/sites
 
+## 0.14.16
+
+### Patch Changes
+
+- Updated dependencies [f242115]
+  - @texivora/backend@0.110.0
+  - @texivora/kernel@0.74.0
+
 ## 0.14.15
 
 ### Patch Changes
