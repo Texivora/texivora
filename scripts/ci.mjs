@@ -3,16 +3,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   readGitFile,
-  readSuites,
   readWorkspace,
   resolveAffected,
   runsRelatedTests,
-  selectSpecs,
-  specApps,
   withoutConfigs,
 } from './affected.mjs';
-import { browserOrigins, browserWorkers } from './browser-config.mjs';
-import { findBrowserPort } from './browser-ports.mjs';
 import { readProjects } from './tag-releases.mjs';
 import { takeTurn } from './turn.mjs';
 import { productionConfigApps } from './worker-config.mjs';
@@ -49,58 +44,18 @@ export function commitCommands(projects, affected) {
 }
 
 /**
- * What the push hook runs: the commands CI runs for what the push adds, chosen
- * by the same rules. Those in `together` don't depend on each other. Two at a
- * time is what a computer with other work on it has the memory for.
+ * What the push hook runs: the checks that take a computer no more than a few
+ * minutes. CI runs the builds, integration tests and browser tests, on many
+ * machines at once. The two lists don't depend on each other.
  */
 export function pushCommands(projects, affected) {
-  return {
-    together: [
-      [
-        ...policyCommands,
-        ...checkCommands(
-          affected.packages,
-          projects,
-          affected.since,
-          packageScripts,
-        ),
-      ],
-      checkCommands(
-        affected.packages,
-        projects,
-        affected.since,
-        integrationScripts,
-      ),
-    ],
-    after: [
-      ...(affected.e2e.length
-        ? [browserCommand(affected.e2e, affected.specs)]
-        : []),
-      // Last, because it replaces the builds the browser tests use.
-      ...configCommands(affected.configs),
-    ],
-  };
-}
-
-/**
- * The push hook's environment. A browser run always starts Studio and the website,
- * whose builds contain each other's test address. It reuses builds only when
- * this push's checks made both; an older one points at another run's port.
- */
-export function pushEnvironment(affected, port) {
-  const built = ['studio', 'website'].every((app) =>
-    affected.packages.includes(`@texivora/${app}`),
-  );
-
-  const origins = browserOrigins(0, port);
-
-  return {
-    CI: 'true',
-    BROWSER_REUSE_BUILD: built ? 'true' : 'false',
-    BROWSER_PORT: String(port),
-    VITE_STUDIO_URL: origins.studio,
-    VITE_WEBSITE_URL: origins.website,
-  };
+  return [
+    policyCommands,
+    checkCommands(affected.packages, projects, affected.since, [
+      'typecheck',
+      'test',
+    ]),
+  ];
 }
 
 /** Every path the commit adds, changes or removes, both sides of a rename. */
@@ -151,37 +106,17 @@ function readUnpushedFiles() {
   return [...new Set(log.split('\n').filter(Boolean))];
 }
 
-/** Stands for every check but the browser tests, beside the specs' names. */
-const checksName = 'checks';
-
-/** What no earlier run passed on exactly the same files. */
-export function remaining(record, tree, names) {
-  return record?.tree === tree
-    ? names.filter((name) => !record.passed?.includes(name))
-    : names;
-}
-
-/** What passed on these files, with what earlier runs passed on them. */
-export function addPassed(record, tree, names) {
-  return {
-    tree,
-    passed: [
-      ...new Set([
-        ...(record?.tree === tree ? (record.passed ?? []) : []),
-        ...names,
-      ]),
-    ],
-  };
-}
-
 function passedFile() {
   return readGit('rev-parse', '--git-path', 'checks-passed.json');
 }
 
+/** The files that passed last, by the hash that Git has for all of them. */
 function readPassed() {
   const file = passedFile();
 
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+  return existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8')).tree
+    : undefined;
 }
 
 function readTree() {
@@ -197,12 +132,9 @@ function isClean() {
  * Remembers what passed, so that a push GitHub refused does not repeat it. If
  * the files changed while the checks ran, nobody knows which ones they saw.
  */
-function rememberPassed(tree, names) {
+function rememberPassed(tree) {
   if (readTree() === tree && isClean()) {
-    writeFileSync(
-      passedFile(),
-      JSON.stringify(addPassed(readPassed(), tree, names)),
-    );
+    writeFileSync(passedFile(), JSON.stringify({ tree }));
   }
 }
 
@@ -223,35 +155,26 @@ function readPushAffected() {
   // No other check reads what only production uses.
   const files = withoutConfigs(changed, configs);
   const workspace = readWorkspace();
-  const suites = readSuites();
-  const specs = selectSpecs(files, workspace, suites);
 
   return {
     ...resolveAffected(files, workspace),
-    configs,
-    e2e: specApps(specs, suites),
-    specs,
     since: runsRelatedTests(files, workspace) ? `${oldest}^` : undefined,
   };
 }
 
-/**
- * Checks what a push adds. A stacked PR is not checked in CI, so this is where
- * all of its checks run.
- */
+/** Checks what a push adds, before CI checks all of it. */
 async function runPushChecks(pnpm) {
-  const found = readPushAffected();
+  const affected = readPushAffected();
 
-  if (!found) {
+  if (!affected) {
     return 0;
   }
 
   await takeTurn('the checks of a push');
 
   const tree = readTree();
-  const names = remaining(readPassed(), tree, [checksName, ...found.specs]);
 
-  if (!names.length) {
+  if (readPassed() === tree) {
     return 0;
   }
 
@@ -261,51 +184,14 @@ async function runPushChecks(pnpm) {
     );
   }
 
-  const specs = found.specs.filter((spec) => names.includes(spec));
-  const isChecked = !names.includes(checksName);
-  const affected = {
-    ...found,
-    ...(isChecked && { packages: [], configs: [] }),
-    specs,
-    e2e: specApps(specs, readSuites()),
-  };
-  const env = {
-    ...process.env,
-    ...pushEnvironment(affected, await findBrowserPort(browserWorkers())),
-  };
-
-  if (affected.e2e.length) {
-    // Before the minutes of other checks, rather than after them.
-    const status = run(
-      pnpm,
-      ['exec', 'node', 'scripts/check-browser.mjs'],
-      env,
-    );
-
-    if (status !== 0) {
-      return status;
-    }
-  }
-
-  const { together, after } = pushCommands(readProjects(), affected);
-
-  if (!isChecked) {
-    const status = await runTogether(together, (command, isShown) =>
-      start(pnpm, command, env, isShown),
-    );
-
-    if (status !== 0) {
-      return status;
-    }
-  }
-
-  const status = runCommands(after, (command) => run(pnpm, command, env));
+  const env = { ...process.env, CI: 'true' };
+  const status = await runTogether(
+    pushCommands(readProjects(), affected),
+    (command, isShown) => start(pnpm, command, env, isShown),
+  );
 
   if (status === 0) {
-    rememberPassed(tree, names);
-  } else if (!isChecked && !affected.configs.length) {
-    // Only a browser test failed.
-    rememberPassed(tree, [checksName]);
+    rememberPassed(tree);
   }
 
   return status;
