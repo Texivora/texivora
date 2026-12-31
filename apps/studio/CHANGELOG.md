@@ -1,5 +1,19 @@
 # @texivora/studio
 
+## 0.146.0
+
+### Minor Changes
+
+- 4fc51fb: A project has an MCP server of its own, with tools for agents that you make from what your plugins can do
+
+### Patch Changes
+
+- Updated dependencies [4fc51fb]
+  - @texivora/backend@0.104.0
+  - @texivora/core-plugin@0.12.0
+  - @texivora/editor-plugin@0.9.9
+  - @texivora/notifications-plugin@0.1.1
+
 ## 0.145.0
 
 ### Minor Changes

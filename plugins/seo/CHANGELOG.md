@@ -1,5 +1,13 @@
 # @texivora/seo-plugin
 
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies [4fc51fb]
+  - @texivora/core-plugin@0.12.0
+  - @texivora/editor-plugin@0.9.9
+
 ## 0.5.8
 
 ### Patch Changes
