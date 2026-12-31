@@ -3,9 +3,11 @@ import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Minus, Plus } from 'lucide-react';
 import {
+  type Ref,
   type RefObject,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useRef,
   useState,
 } from 'react';
@@ -18,6 +20,30 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
   import.meta.url,
 ).toString();
+
+/** What draws the pictures of many scanned documents, by the names it asks for. */
+const decoders: Readonly<Record<string, URL>> = {
+  'jbig2.wasm': new URL('pdfjs-dist/wasm/jbig2.wasm', import.meta.url),
+  'openjpeg.wasm': new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url),
+  'qcms_bg.wasm': new URL('pdfjs-dist/wasm/qcms_bg.wasm', import.meta.url),
+};
+
+/** Finds the decoders where the build put them, under names of its own. */
+class Decoders {
+  async fetch({ filename }: { filename: string }) {
+    const url = decoders[filename];
+    const response = url && (await fetch(url));
+
+    if (!response?.ok) {
+      throw new Error(`${filename} could not be loaded.`);
+    }
+
+    return new Uint8Array(await response.arrayBuffer());
+  }
+}
+
+// The same one each time, or the document would load again.
+const options = { BinaryDataFactory: Decoders, useWorkerFetch: false };
 
 const zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 /** The space around and between pages. */
@@ -52,6 +78,7 @@ function Pages({
   ratio,
   width,
   scroller,
+  goTo,
   onPage,
 }: {
   total: number;
@@ -59,12 +86,19 @@ function Pages({
   ratio: number;
   width: number;
   scroller: RefObject<HTMLDivElement | null>;
+  /** Gets what brings a page into view, for the links in the document. */
+  goTo: Ref<(page: number) => void>;
   onPage: (page: number) => void;
 }) {
+  // Heights come from the document and are never measured, since a page that
+  // still loads would move everything below it.
+  const ratios = useRef(new Map<number, number>());
+  const heightOf = (index: number) =>
+    Math.round(width * (ratios.current.get(index) ?? ratio));
   const virtualizer = useVirtualizer({
     count: total,
     getScrollElement: () => scroller.current,
-    estimateSize: () => width * ratio,
+    estimateSize: heightOf,
     gap,
     overscan: 1,
   });
@@ -75,6 +109,11 @@ function Pages({
     (items.findLast(({ start }) => start <= middle)?.index ?? 0) + 1;
 
   useEffect(() => onPage(current), [onPage, current]);
+  useImperativeHandle(
+    goTo,
+    () => (page) => virtualizer.scrollToIndex(page - 1, { align: 'start' }),
+    [virtualizer],
+  );
 
   // Every height changes with the width, and the same page stays in view.
   const resize = useEffectEvent((_: number) => {
@@ -91,18 +130,20 @@ function Pages({
       className='relative mx-auto'
       style={{ width, height: virtualizer.getTotalSize() }}
     >
-      {items.map(({ key, index, start }) => (
+      {items.map(({ key, index, start, size }) => (
         <div
           key={key}
-          ref={virtualizer.measureElement}
-          data-index={index}
-          className='absolute inset-x-0 top-0 bg-white shadow-sm'
-          style={{ transform: `translateY(${start}px)` }}
+          className='absolute inset-x-0 top-0 overflow-hidden bg-white shadow-sm'
+          style={{ height: size, transform: `translateY(${start}px)` }}
         >
           <Page
             pageNumber={index + 1}
             width={width}
-            loading={<div style={{ height: width * ratio }} />}
+            loading={null}
+            onLoadSuccess={({ originalWidth, originalHeight }) => {
+              ratios.current.set(index, originalHeight / originalWidth);
+              virtualizer.resizeItem(index, heightOf(index));
+            }}
           />
         </div>
       ))}
@@ -155,6 +196,7 @@ export default function PdfPages({
   content: Blob;
 }) {
   const { ref, width } = useWidth();
+  const goTo = useRef<(page: number) => void>(null);
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
   const [opened, setOpened] = useState<{ total: number; ratio: number }>();
@@ -173,6 +215,10 @@ export default function PdfPages({
       >
         <Document
           file={content}
+          options={options}
+          // A page that loads would otherwise take the others away meanwhile.
+          suspense={false}
+          onItemClick={({ pageNumber }) => goTo.current?.(pageNumber)}
           externalLinkTarget='_blank'
           externalLinkRel='noopener noreferrer'
           loading={<Skeleton className='mx-auto h-96 max-w-4xl' />}
@@ -192,6 +238,7 @@ export default function PdfPages({
               {...opened}
               width={pageWidth}
               scroller={ref}
+              goTo={goTo}
               onPage={setPage}
             />
           )}

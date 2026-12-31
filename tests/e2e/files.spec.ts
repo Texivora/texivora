@@ -96,13 +96,19 @@ test('someone reads a PDF in Studio', async ({ page }) => {
 
   const pdf = page.getByRole('document', { name: 'chapters.pdf' });
   await expect(pdf.getByText('Chapter one')).toBeVisible();
-  await expect(page.getByText('Page 1 of 3')).toBeVisible();
+  await expect(page.getByText('Page 1 of 12')).toBeVisible();
 
   // Every page is there with the keyboard alone, at another size too.
   await page.getByRole('button', { name: 'Zoom out' }).click();
   await expect(page.getByText('75%')).toBeVisible();
   await pdf.focus();
   await page.keyboard.press('End');
-  await expect(pdf.getByText('Chapter three')).toBeVisible();
-  await expect(page.getByText('Page 3 of 3')).toBeVisible();
+  await expect(pdf.getByText('Chapter twelve')).toBeVisible();
+  await expect(page.getByText('Page 12 of 12')).toBeVisible();
+
+  // A link inside it leads to a page that was not drawn yet.
+  await page.keyboard.press('Home');
+  await expect(pdf.getByText('Chapter one')).toBeVisible();
+  await pdf.getByRole('link').click();
+  await expect(page.getByText('Page 12 of 12')).toBeVisible();
 });
