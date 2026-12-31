@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form';
-import { agentTool, type ToolStep } from '@texivora/core-plugin';
+import { agentTool, type ToolStep, toolSteps } from '@texivora/core-plugin';
 import { useAllowed } from '@texivora/plugin-sdk-react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
@@ -111,7 +111,7 @@ function EditorLoading({ isNew, list }: { isNew: boolean; list: string }) {
 
 /** What is wrong with the steps, for someone who tries to save them. */
 function stepsProblem(steps: readonly ToolStep[], parts: readonly Part[]) {
-  const checked = agentTool.shape.steps.safeParse(steps);
+  const checked = toolSteps.safeParse(steps);
 
   if (!checked.success) {
     const [issue] = checked.error.issues;

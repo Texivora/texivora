@@ -5,7 +5,7 @@ import {
   defineServer,
   type OpenedFile,
 } from '@texivora/plugin-sdk';
-import { latex } from './index';
+import { isDocument, latex } from './index';
 
 type Use = ActionContext['use'];
 
@@ -42,7 +42,12 @@ async function pdfOf(use: Use, text: string, engine: LatexEngine = 'pdflatex') {
 const notText = 'This is no LaTeX document of up to 1 MB.';
 
 const latexServer = defineServer(latex, {
-  queries: {},
+  queries: {
+    documents: async ({ use }) =>
+      (await use(files).query('list'))
+        .filter(isDocument)
+        .map(({ id, name }) => ({ id, name })),
+  },
   actions: {
     makePdf: async ({ use, files: own }, { source, engine }) => {
       const opened = await own.open(source);

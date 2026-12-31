@@ -1,5 +1,5 @@
 import * as actionRowUi from '@texivora/action-row-ui-plugin';
-import { agentTool, core } from '@texivora/core-plugin';
+import { agentTool, core, toolSteps } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import * as settingsUi from '@texivora/settings-ui-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
@@ -17,6 +17,7 @@ export type SavedTool = z.infer<typeof savedTool>;
 /** One that was not saved before has no ID yet. */
 export const toolDraft = agentTool.extend({
   id: agentTool.shape.id.optional(),
+  steps: toolSteps,
 });
 export type ToolDraft = z.infer<typeof toolDraft>;
 

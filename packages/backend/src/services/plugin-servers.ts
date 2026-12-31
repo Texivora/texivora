@@ -37,12 +37,14 @@ import { Workspaces } from './workspaces';
 export const maximumPluginFileBytes = 25 * 1024 * 1024;
 /** How many files a plugin can keep in one project, with older versions. */
 const maximumPluginFiles = 1000;
+const day = 24 * 60 * 60 * 1000;
 /**
- * How many can wait in a project until an action uses them, and how long. That
- * is longer than an agent's use of a tool waits for someone.
+ * How many a plugin gets in a project each day, of those that wait until an
+ * action uses them, and how long they do. That is longer than an agent's use of
+ * a tool waits for someone.
  */
 const maximumUploads = 200;
-const uploadsStayFor = 8 * 24 * 60 * 60 * 1000;
+const uploadsStayFor = 8 * day;
 /** Someone gives a file for an action before that runs, so its type is open. */
 const uploadedType = 'application/octet-stream';
 
@@ -224,13 +226,16 @@ const makePluginServers = Effect.gen(function* () {
     // One that is there already is the same file.
     if (!(yield* files.exists(pluginFileKey(projectId, plugin, id)))) {
       yield* requireRoom(projectId, plugin);
-      const waiting = yield* files.count(uploadKey(projectId, plugin, ''));
+      const waiting = yield* files.countNewer(
+        uploadKey(projectId, plugin, ''),
+        Date.now() - day,
+      );
 
       if (waiting >= maximumUploads) {
         return yield* Effect.fail(
           new PluginRefusedError({
             reason:
-              'Too many files were uploaded and not used. Try again in a few days.',
+              'Too many files were uploaded and not used. Try again tomorrow.',
           }),
         );
       }
@@ -400,6 +405,13 @@ const makePluginServers = Effect.gen(function* () {
                 );
               }
 
+              // It would get what was there before, and not say so.
+              if (request.kind === 'query' && holding?.isChanging(used.name)) {
+                throw new PluginRefusedError({
+                  reason: `It uses what an earlier step changes in ${used.name}. Put it in a tool of its own.`,
+                });
+              }
+
               return asPerson(
                 Effect.flatMap(
                   callOf(...otherOf(used), request, holding),
@@ -427,7 +439,9 @@ const makePluginServers = Effect.gen(function* () {
               pluginStorage(
                 {
                   ...database,
-                  commitSteps: holding?.commitSteps ?? database.commitSteps,
+                  commitSteps:
+                    holding?.commitStepsOf(plugin.plugin.name) ??
+                    database.commitSteps,
                 },
                 {
                   tables: plugin.tables,
@@ -588,7 +602,9 @@ const makePluginServers = Effect.gen(function* () {
 
   /**
    * Gives a plugin a file that another one got or made, for two steps of the
-   * same tool. What uses it says when there is none.
+   * same tool. What uses it says when there is none. One that waits was given
+   * by whoever knows its ID, as that is made from what is in it. For one that is
+   * kept, people see the ID also when they can't open it.
    */
   const passFile = Effect.fnUntraced(function* (
     projectId: string,
@@ -600,7 +616,7 @@ const makePluginServers = Effect.gen(function* () {
     ]);
     const object =
       (yield* files.get(uploadKey(projectId, source.plugin.name, id))) ??
-      (yield* files.get(pluginFileKey(projectId, source.plugin.name, id)));
+      (yield* readFile(projectId, from, id));
 
     if (object) {
       const bytes = yield* Effect.promise(() => object.arrayBuffer());

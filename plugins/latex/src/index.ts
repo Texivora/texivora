@@ -1,7 +1,12 @@
 import { Button } from '@texivora/button-ui-plugin';
-import { core, latexEngine } from '@texivora/core-plugin';
+import { type chosenFrom, core, latexEngine } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
-import { files, fileTool } from '@texivora/files-plugin';
+import {
+  files,
+  fileTool,
+  type ProjectFile,
+  projectFile,
+} from '@texivora/files-plugin';
 import { file } from '@texivora/plugin-sdk';
 import { z } from 'zod';
 
@@ -11,6 +16,13 @@ const engine = latexEngine.optional().meta({
     'pdflatex unless you choose another. Documents with fonts of their own need xelatex or lualatex.',
 });
 
+const contentTypes = ['application/x-tex', 'application/x-latex'];
+
+/** Whether a file is a LaTeX document, by its type. */
+export function isDocument({ contentType }: ProjectFile) {
+  return contentTypes.includes(contentType);
+}
+
 /** Makes PDFs of the LaTeX documents of a project. */
 export const latex = defineFeaturePlugin({
   name: 'LaTeX',
@@ -19,6 +31,12 @@ export const latex = defineFeaturePlugin({
       'Makes PDFs of LaTeX documents, for you beside an open .tex file and for agents in their tools.',
   },
   uses: { button: Button, core, files },
+  queries: {
+    documents: {
+      label: 'See LaTeX documents',
+      output: z.array(projectFile.pick({ id: true, name: true })),
+    },
+  },
   actions: {
     /**
      * Keeps nothing, so a tool can put the PDF where it wants in a later step.
@@ -32,7 +50,14 @@ export const latex = defineFeaturePlugin({
     savePdf: {
       label: 'Make PDFs of files',
       input: z.strictObject({
-        id: files.queries.read.input.shape.id,
+        id: projectFile.shape.id.meta({
+          title: 'Document',
+          chosenFrom: {
+            query: 'documents',
+            value: 'id',
+            label: 'name',
+          } satisfies z.infer<typeof chosenFrom>,
+        }),
         engine,
       }),
       /** The PDF, which has the name of the document. */
@@ -46,7 +71,7 @@ export const latex = defineFeaturePlugin({
     files.tools.add({
       key: 'makePdf',
       needs: own.savePdf,
-      contentTypes: ['application/x-tex', 'application/x-latex'],
+      contentTypes,
       view: own.makeButton,
     }),
   ],

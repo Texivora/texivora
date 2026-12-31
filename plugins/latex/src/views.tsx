@@ -4,6 +4,7 @@ import { core } from '@texivora/core-plugin';
 import { type FileToolProps, filesKey } from '@texivora/files-plugin';
 import { isPluginError } from '@texivora/plugin-sdk';
 import { defineViews, usePlugin } from '@texivora/plugin-sdk-react';
+import { useEffect, useRef } from 'react';
 import { latex } from './index';
 
 /** Makes the PDF of an open document, and shows it. */
@@ -17,6 +18,13 @@ function MakeButton({
   const { action } = usePlugin(latex);
   const { action: tell } = usePlugin(core);
   const queryClient = useQueryClient();
+  // People can go on typing while the PDF is made.
+  const hasNewText = useRef(isEdited);
+
+  useEffect(() => {
+    hasNewText.current = isEdited;
+  }, [isEdited]);
+
   const make = useMutation({
     mutationFn: () => action('savePdf', { id: file.id }),
     onError: (error) =>
@@ -42,7 +50,18 @@ function MakeButton({
       isDisabled={isEdited || make.isPending}
       onPress={() =>
         // Not for someone who has left the file by then.
-        make.mutate(undefined, { onSuccess: ({ id }) => onOpen(id) })
+        make.mutate(undefined, {
+          onSuccess: ({ id, name }) =>
+            // Another file would open in its place, and lose what they typed.
+            hasNewText.current
+              ? tell('notify', {
+                  type: 'success',
+                  title: `${name} is ready`,
+                  description:
+                    'It doesn’t have what you typed since. It is in Files.',
+                })
+              : onOpen(id),
+        })
       }
     />
   ) : null;

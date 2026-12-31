@@ -8,6 +8,7 @@ import {
   type ToolStep,
   type ToolValue,
   toolNameOf,
+  toolSteps,
   type WaitingCall,
 } from '@texivora/core-plugin';
 import { decidesAccess, givesTools } from '@texivora/core-plugin/features';
@@ -154,6 +155,11 @@ function describeTool(
   const required = new Set<string>();
   const files = new Map<string, FileInput>();
   const described: DescribedStep[] = [];
+
+  // Only this one can't be used until someone changes it.
+  if (!toolSteps.safeParse(steps).success) {
+    return undefined;
+  }
 
   for (const step of steps) {
     const part = parts.find(

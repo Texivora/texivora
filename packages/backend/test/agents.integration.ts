@@ -4750,6 +4750,31 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   });
   expect(ofLatex.objects).toEqual([]);
 
+  // It would make the PDF of what was there before.
+  await run('mcp-server', 'action', 'save', {
+    ...asking,
+    waits: false,
+    steps: [
+      source,
+      {
+        id: 'make',
+        pluginId: 'latex',
+        kind: 'action' as const,
+        name: 'savePdf',
+        values: { id: source!.values.id },
+      },
+    ],
+  });
+  expect(
+    JSON.stringify(
+      await use('update_the_menu', { source: await upload('source', 'new') }),
+    ),
+  ).toContain('what an earlier step changes in Files');
+  await run('mcp-server', 'action', 'save', {
+    ...updating,
+    id: asking.id,
+  });
+
   // Someone who is not in the project gets nothing of it.
   const strange = await connectToTools(stranger.cookie);
   const nothing = await projectMessage(strange, projectId, 'tools/list');

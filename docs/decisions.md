@@ -7,6 +7,8 @@
 - **A tool has it as a step of its own.** What it makes is only kept when a later step saves it, so the owner decides where the PDF goes.
 - **A file belongs to one plugin.** When a step takes a file that another plugin has, it gets a copy. A plugin without tables keeps none, as nothing would remove them.
 - **It is made of what is saved.** The button waits until what someone typed is saved, as it opens the PDF instead.
+- **A file goes to another plugin only for someone who can open it.** People see the ID of a file also when they can't, so the ID alone gives nothing. What an agent uploads for the same use of a tool goes on without that.
+- **A step can't read what an earlier step changes.** Everything is saved at the end, so it would work with what was there before. The tool says so and changes nothing.
 
 ## 2026-12-31 — LaTeX runs in a Worker of its own
 

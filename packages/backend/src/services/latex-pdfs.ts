@@ -11,7 +11,6 @@ import { isInProject } from './ownership';
 /** The Worker with the LaTeX container, as Studio is bound to it. */
 export type LatexBinding = {
   makePdf(document: {
-    workspaceId: string;
     source: string;
     engine: 'pdflatex' | 'xelatex' | 'lualatex';
   }): Promise<{ pdf: ArrayBuffer } | { problem: string }>;
@@ -33,7 +32,7 @@ export class LatexPdfs extends Context.Service<
   {
     make: (
       scope: { projectId: string; workspaceId: string },
-      document: Omit<Parameters<LatexBinding['makePdf']>[0], 'workspaceId'>,
+      document: Parameters<LatexBinding['makePdf']>[0],
     ) => Effect.Effect<Uint8Array<ArrayBuffer>, unknown, Actor>;
   }
 >()('@texivora/backend/LatexPdfs') {
@@ -79,7 +78,7 @@ export class LatexPdfs extends Context.Service<
               ),
             );
             const result = yield* Effect.tryPromise(() =>
-              binding.makePdf({ workspaceId, ...document }),
+              binding.makePdf(document),
             ).pipe(
               Effect.tapError(() =>
                 Effect.sync(() =>

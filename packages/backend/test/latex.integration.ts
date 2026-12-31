@@ -44,7 +44,7 @@ beforeAll(async () => {
 
 afterAll(() => runtime.dispose());
 
-const asked: { workspaceId: string; source: string; engine: string }[] = [];
+const asked: { source: string; engine: string }[] = [];
 
 /** Stands in for the container: the PDF is what LaTeX got. */
 const standIn = {
@@ -109,6 +109,15 @@ async function project() {
           name: 'savePdf',
           input: { id: fileId },
         }),
+      documents: () =>
+        plugins.run(id, 'latex', { kind: 'query', name: 'documents' }),
+      upload: (text: string) =>
+        plugins.uploadFile(id, 'files', {
+          action: 'replace',
+          bytes: new TextEncoder().encode(text),
+        }),
+      passToLatex: (file: string) =>
+        plugins.passFile(id, { from: 'files', to: 'latex', id: file }),
       read: async (file: string) =>
         (await plugins.readFile(id, 'files', file))?.text(),
     };
@@ -118,11 +127,10 @@ async function project() {
 }
 
 it('makes a PDF beside its document, and puts the next one in its place', async () => {
-  const { owner, workspace } = await project();
+  const { owner } = await project();
   const { id } = await owner.write('one');
   const made = await owner.savePdf(id);
   expect(asked.at(-1)).toEqual({
-    workspaceId: workspace.id,
     source: 'one',
     engine: 'pdflatex',
   });
@@ -137,6 +145,8 @@ it('makes a PDF beside its document, and puts the next one in its place', async 
   const files = await owner.list();
   expect(files.map(({ name }) => name)).toEqual(['resume.pdf', 'resume.tex']);
   expect(await owner.read(files[0]!.content)).toBe('PDF of two');
+  // What a tool can make a PDF of, by its name.
+  expect(await owner.documents()).toEqual([{ id, name: 'resume.tex' }]);
 });
 
 it('does nothing through LaTeX that someone can’t do themselves', async () => {
@@ -152,7 +162,7 @@ it('does nothing through LaTeX that someone can’t do themselves', async () => 
   const role = await createRole(db, ownerId, workspace.id, {
     name: 'Reader',
     startsWith: 'nothing',
-    except: ['files.list', 'files.read', 'latex.savePdf'],
+    except: ['files.list', 'files.replace', 'latex.savePdf', 'latex.makePdf'],
   });
   await db
     .insert(applicationGrants)
@@ -161,6 +171,10 @@ it('does nothing through LaTeX that someone can’t do themselves', async () => 
     id: ownerId,
     email: `${ownerId}@example.test`,
   }).changeRole(id, readerId, role);
-  await expect(as(readerId).savePdf(document.id)).rejects.toThrow();
+  const reader = as(readerId);
+  await expect(reader.savePdf(document.id)).rejects.toThrow();
+  // They see its ID in the list, and still get nothing that is in it.
+  await expect(reader.passToLatex(document.content)).rejects.toThrow();
+  await reader.passToLatex((await reader.upload('mine')).id);
   expect(await owner.list()).toHaveLength(1);
 });

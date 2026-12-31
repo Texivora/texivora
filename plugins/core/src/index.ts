@@ -172,7 +172,7 @@ export type ToolStep = z.infer<typeof toolStep>;
  * What a tool does, in order. What it changes is saved together at the end, so
  * it looks things up before that.
  */
-const toolSteps = z
+export const toolSteps = z
   .array(toolStep)
   .min(1, 'Add a step.')
   .max(10)
@@ -228,7 +228,8 @@ export const agentTool = z.strictObject({
     .trim()
     .min(1, 'Say what it does, so that agents know when to use it.')
     .max(1000),
-  steps: toolSteps,
+  /** `toolSteps` checks more, for a tool that someone saves. */
+  steps: z.array(toolStep),
   /** Whether someone has to accept what an agent does with it first. */
   waits: z.boolean(),
 });
