@@ -1,5 +1,15 @@
 # @texivora/editor-plugin
 
+## 0.9.5
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/core-plugin@0.10.2
+  - @texivora/define-plugin@0.0.2
+  - @texivora/workspace-plugin@0.6.3
+
 ## 0.9.4
 
 ### Patch Changes

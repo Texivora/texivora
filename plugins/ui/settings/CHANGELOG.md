@@ -1,5 +1,14 @@
 # @texivora/settings-ui-plugin
 
+## 0.2.4
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/base-ui-plugin@0.6.3
+  - @texivora/define-plugin@0.0.2
+
 ## 0.2.3
 
 ### Patch Changes

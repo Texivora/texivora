@@ -1,5 +1,14 @@
 # @texivora/theme-toggle-plugin
 
+## 0.3.20
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/define-plugin@0.0.2
+  - @texivora/editor-plugin@0.9.5
+  - @texivora/theme-plugin@0.4.2
+
 ## 0.3.19
 
 ### Patch Changes

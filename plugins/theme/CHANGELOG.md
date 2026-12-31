@@ -1,5 +1,13 @@
 # @texivora/theme-plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/define-plugin@0.0.2
+
 ## 0.4.1
 
 ### Patch Changes

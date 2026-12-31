@@ -1,5 +1,14 @@
 # @texivora/website
 
+## 0.3.2
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/base-ui-plugin@0.6.3
+  - @texivora/sidebar-ui-plugin@0.1.10
+
 ## 0.3.1
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @texivora/search-plugin
 
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/base-ui-plugin@0.6.3
+  - @texivora/define-plugin@0.0.2
+  - @texivora/home-plugin@0.1.5
+
 ## 0.1.4
 
 ### Patch Changes

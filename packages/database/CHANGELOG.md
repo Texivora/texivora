@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.47.0
+
+### Minor Changes
+
+- 80a152f: Projects keep files of any type. Upload, open, edit and replace them in Studio, go back to an older version, and put one on the site at an address that stays the same.
+
 ## 0.46.0
 
 ### Minor Changes

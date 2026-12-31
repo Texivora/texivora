@@ -1,5 +1,18 @@
 # @texivora/icons-plugin
 
+## 0.10.20
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/kernel@0.71.0
+
+## 0.10.19
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+
 ## 0.10.18
 
 ### Patch Changes

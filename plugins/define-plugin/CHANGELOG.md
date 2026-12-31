@@ -1,5 +1,11 @@
 # @texivora/define-plugin
 
+## 0.0.2
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+
 ## 0.0.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.142.0",
+    "changes": [
+      "You can now open PDFs in Studio, view every page, select text, and zoom in or out."
+    ]
+  },
+  {
+    "version": "0.141.0",
+    "changes": [
+      "Projects now store files of any type.",
+      "You can upload, open, edit, and replace files directly in Studio.",
+      "You can revert to an older version of a file.",
+      "Published files get a permanent address that stays the same."
+    ]
+  },
+  {
     "version": "0.140.0",
     "changes": [
       "Domains, Redirects, SEO, and Releases now open inside the Publish panel.",

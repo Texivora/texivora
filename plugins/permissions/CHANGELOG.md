@@ -1,5 +1,17 @@
 # @texivora/permissions-plugin
 
+## 0.3.19
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/action-row-ui-plugin@0.1.4
+  - @texivora/core-plugin@0.10.2
+  - @texivora/define-plugin@0.0.2
+  - @texivora/editor-plugin@0.9.5
+  - @texivora/workspace-plugin@0.6.3
+
 ## 0.3.18
 
 ### Patch Changes
