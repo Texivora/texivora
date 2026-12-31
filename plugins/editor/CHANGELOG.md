@@ -1,5 +1,11 @@
 # @texivora/editor-plugin
 
+## 0.9.8
+
+### Patch Changes
+
+- @texivora/workspace-plugin@0.6.6
+
 ## 0.9.7
 
 ### Patch Changes

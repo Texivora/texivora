@@ -1,5 +1,11 @@
 # @texivora/theme-toggle-plugin
 
+## 0.3.23
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.9.8
+
 ## 0.3.22
 
 ### Patch Changes

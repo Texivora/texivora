@@ -1,5 +1,12 @@
 # @texivora/button-ui-plugin
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [ac04d65]
+  - @texivora/base-ui-plugin@0.8.0
+
 ## 0.1.0
 
 ### Minor Changes

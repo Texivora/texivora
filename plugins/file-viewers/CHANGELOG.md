@@ -1,5 +1,18 @@
 # @texivora/file-viewers-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- ac04d65: Files of every type open much faster and in the same viewer, where images can be zoomed too, and text can be edited while it is saved
+
+### Patch Changes
+
+- Updated dependencies [ac04d65]
+  - @texivora/files-plugin@0.2.0
+  - @texivora/viewer-ui-plugin@0.1.0
+  - @texivora/button-ui-plugin@0.1.1
+
 ## 0.2.2
 
 ### Patch Changes

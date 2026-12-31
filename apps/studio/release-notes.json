@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.145.0",
+    "changes": [
+      "Files of every type open much faster.",
+      "All files open in the same viewer.",
+      "Images can be zoomed in the viewer.",
+      "Text can be edited while it is saved."
+    ]
+  },
+  {
     "version": "0.144.0",
     "changes": [
       "Notifications are now built as plugins.",

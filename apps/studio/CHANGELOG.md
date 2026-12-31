@@ -1,5 +1,29 @@
 # @texivora/studio
 
+## 0.145.0
+
+### Minor Changes
+
+- ac04d65: Files of every type open much faster and in the same viewer, where images can be zoomed too, and text can be edited while it is saved
+
+### Patch Changes
+
+- Updated dependencies [ac04d65]
+  - @texivora/backend@0.103.3
+  - @texivora/base-ui-plugin@0.8.0
+  - @texivora/tabs-plugin@0.4.0
+  - @texivora/viewer-ui-plugin@0.1.0
+  - @texivora/home-plugin@0.1.8
+  - @texivora/search-plugin@0.1.8
+  - @texivora/studio-plugin@0.4.1
+  - @texivora/button-ui-plugin@0.1.1
+  - @texivora/card-ui-plugin@0.1.8
+  - @texivora/sidebar-ui-plugin@0.1.13
+  - @texivora/workspace-plugin@0.6.6
+  - @texivora/tab-link-plugin@0.1.15
+  - @texivora/sidebar-plugin@0.4.8
+  - @texivora/editor-plugin@0.9.8
+
 ## 0.144.0
 
 ### Minor Changes

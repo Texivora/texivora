@@ -1,5 +1,12 @@
 # @texivora/tab-link-plugin
 
+## 0.1.15
+
+### Patch Changes
+
+- Updated dependencies [ac04d65]
+  - @texivora/tabs-plugin@0.4.0
+
 ## 0.1.14
 
 ### Patch Changes

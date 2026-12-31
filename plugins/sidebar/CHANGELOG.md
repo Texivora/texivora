@@ -1,5 +1,11 @@
 # @texivora/sidebar-plugin
 
+## 0.4.8
+
+### Patch Changes
+
+- @texivora/sidebar-ui-plugin@0.1.13
+
 ## 0.4.7
 
 ### Patch Changes
