@@ -1,5 +1,12 @@
 # @texivora/tab-link-plugin
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [20658d9]
+  - @texivora/ui@0.13.0
+
 ## 0.1.9
 
 ### Patch Changes

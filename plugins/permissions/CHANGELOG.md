@@ -1,5 +1,12 @@
 # @texivora/permissions-plugin
 
+## 0.3.18
+
+### Patch Changes
+
+- Updated dependencies [20658d9]
+  - @texivora/ui@0.13.0
+
 ## 0.3.17
 
 ### Patch Changes
