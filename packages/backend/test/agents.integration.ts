@@ -4166,6 +4166,16 @@ it('does what plugins offer in a draft, once the person accepts it', async () =>
     ).error,
   ).toContain('nothing with this name');
 
+  // Agents send an empty object where a query takes no input.
+  expect(
+    await useTool(tokens, 'ask_plugin', {
+      projectId,
+      pluginId: 'files',
+      query: 'list',
+      input: {},
+    }),
+  ).toMatchObject({ value: [] });
+
   const readSite = async () =>
     (
       await useTool(tokens, 'ask_plugin', {

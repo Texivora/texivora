@@ -70,6 +70,16 @@ export function isOutdated({ seen, writes }: DraftedAction) {
   return writes !== seen;
 }
 
+/**
+ * Agents send an empty object where there is nothing to say, which a plugin
+ * would refuse for something that takes no input.
+ */
+function givenInput(takesInput: boolean, input: unknown) {
+  return !takesInput && z.strictObject({}).safeParse(input).success
+    ? undefined
+    : input;
+}
+
 /** Why an action was not done, for the person who accepted it. */
 function reasonOf(error: unknown) {
   if (error instanceof AccessDeniedError) {
@@ -172,12 +182,12 @@ const makeDraftActions = Effect.gen(function* () {
       input?: unknown;
     },
   ) {
-    yield* find(projectId, 'query', { pluginId, name });
+    const offered = yield* find(projectId, 'query', { pluginId, name });
 
     return yield* pluginServers.run(projectId, pluginId, {
       kind: 'query',
       name,
-      input,
+      input: givenInput(offered.input !== undefined, input),
     });
   });
 
@@ -263,7 +273,7 @@ const makeDraftActions = Effect.gen(function* () {
           name: offered.label,
           pluginId,
           action,
-          input,
+          input: givenInput(offered.input !== undefined, input),
           seen: writesOf(pluginId),
         };
         yield* store.insertChange(
