@@ -111,7 +111,9 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
 
   for (const { width, stays } of [
     { width: 1440, stays: true },

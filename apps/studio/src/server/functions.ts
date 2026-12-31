@@ -252,6 +252,15 @@ export const getToolParts = createServerFn({ method: 'GET' })
     // Their schemas are plain JSON, which has no type for the way to Studio.
     return { address, plugins: z.json().parse(plugins) };
   });
+export const getWaitingCalls = createServerFn({ method: 'GET' })
+  .validator(getAgentToolInput('waiting'))
+  .handler(({ data }) => getOperations().agentTools.waiting(data));
+export const acceptWaitingCall = createServerFn({ method: 'POST' })
+  .validator(getAgentToolInput('accept'))
+  .handler(({ data }) => getOperations().agentTools.accept(data));
+export const discardWaitingCall = createServerFn({ method: 'POST' })
+  .validator(getAgentToolInput('discard'))
+  .handler(({ data }) => getOperations().agentTools.discard(data));
 export const runWorkspacePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('runForWorkspace'))
   .handler(async ({ data }) => {

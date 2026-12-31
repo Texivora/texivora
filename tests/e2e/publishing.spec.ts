@@ -108,7 +108,6 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(dialog.getByText('That address is reserved.')).toBeVisible();
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Live', { exact: true }).first()).toBeVisible();
   await expect(dialog.getByRole('link', { name: siteUrl })).toHaveAttribute(
     'href',
@@ -390,7 +389,9 @@ test('an owner chooses how a site shows in browsers, search and shared links', a
   const dialog = await openPublish(page);
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
   await dialog.getByRole('button', { name: /^SEO/ }).click();
 
   await page.getByLabel('Title', { exact: true }).fill('Fresh bread');

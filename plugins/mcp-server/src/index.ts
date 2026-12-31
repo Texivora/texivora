@@ -59,7 +59,11 @@ export const mcpServer = defineFeaturePlugin({
     loading: { props: { projectId: z.string() } },
   },
   contributes: ({ core, sidebar, sidebarItem, tabLink, tabs }, own) => [
-    core.agentTools.add({ key: 'project', lists: own.offered }),
+    core.agentTools.add({
+      key: 'project',
+      lists: own.offered,
+      screen: 'mcp',
+    }),
     tabs.screens.add({
       key: 'mcp',
       needs: own.list,

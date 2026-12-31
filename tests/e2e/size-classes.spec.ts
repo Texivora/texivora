@@ -111,7 +111,9 @@ test('an owner adapts a page for phones and publishes it', async ({
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
 
   // Phones get the adapted layout at their own width, desktops the design.
   const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;

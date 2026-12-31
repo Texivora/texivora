@@ -69,7 +69,9 @@ test('an owner links words in a sentence, edits around them and publishes', asyn
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
   // It is slower than the rest while other specs run.
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible({
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible({
     timeout: 15000,
   });
 

@@ -34,6 +34,15 @@ export type SavedNotification = Extract<
   { kind: 'saved' }
 >;
 
+/** What an agent wants to do with a tool that waits for someone. */
+export type CallNotification = Extract<Notifications[number], { kind: 'call' }>;
+/** What waits for a decision of the person. */
+export type DecisionNotification = DraftNotification | CallNotification;
+
+export function isDecision(item: Notification): item is DecisionNotification {
+  return item.kind === 'draft' || item.kind === 'call';
+}
+
 const empty: Notifications = [];
 
 /** Whether an item list on the collection's screen follows the job already. */
@@ -239,7 +248,7 @@ export type WorkNotification = Extract<
 
 /** Whether its work is still to be done, even if it is paused. */
 export function isUnfinished(item: Notification) {
-  if (item.kind === 'draft' || item.kind === 'saved') {
+  if (isDecision(item) || item.kind === 'saved') {
     return false;
   }
 
@@ -255,7 +264,7 @@ export function isRunning(item: Notification) {
     return item.working;
   }
 
-  if (item.kind === 'saved') {
+  if (item.kind === 'saved' || item.kind === 'call') {
     return false;
   }
 

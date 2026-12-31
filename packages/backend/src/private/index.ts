@@ -11,7 +11,11 @@ export {
   runSampleJobBatch,
   runSampleJobItem,
 } from './sample-jobs';
-export { clearDrafts, clearUploads } from './storage-upkeep';
+export {
+  clearDrafts,
+  clearUploads,
+  clearWaitingCalls,
+} from './storage-upkeep';
 
 import { Cause, Effect, Exit } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';

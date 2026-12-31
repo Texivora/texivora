@@ -5,10 +5,12 @@ import { Popover } from '@texivora/popover-ui-plugin';
 import { useClearNotification } from '../../routes/_studio/-hooks/clear-notification';
 import { useNotifications } from '../../routes/_studio/-hooks/notifications';
 import {
+  isDecision,
   isUnfinished,
   type Notification,
 } from '../../routes/_studio/-utils/notifications';
 import { Bell } from './bell';
+import { CallNotificationCard } from './call-card';
 import { DraftNotificationCard } from './draft-card';
 import { NotificationFilters } from './filters';
 import { PluginNotificationCard } from './plugin-card';
@@ -30,7 +32,7 @@ export function Notifications() {
       (!notificationProject || item.projectId === notificationProject),
   );
   const finished = shown
-    .filter((item) => item.kind !== 'draft')
+    .filter((item) => !isDecision(item))
     .filter((item) => !isUnfinished(item));
 
   return (
@@ -86,6 +88,8 @@ function NotificationCard({ item }: { item: Notification }) {
   switch (item.kind) {
     case 'draft':
       return <DraftNotificationCard item={item} />;
+    case 'call':
+      return <CallNotificationCard item={item} />;
     case 'plugin':
       return <PluginNotificationCard item={item} />;
     case 'sample':

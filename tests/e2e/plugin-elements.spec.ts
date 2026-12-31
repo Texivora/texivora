@@ -58,7 +58,9 @@ test('puts what a plugin draws on a page, changes it and publishes it', async ({
   const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
   const site = await context.newPage();
   await site.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
   await expect(

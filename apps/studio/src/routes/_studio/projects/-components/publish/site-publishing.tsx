@@ -10,6 +10,12 @@ import { PublishChanges } from './publish-changes';
 import { PublishForm } from './publish-form';
 import { SiteAddress } from './site-address';
 
+function liveStatus(changed: boolean) {
+  return changed
+    ? 'Saved changes are not published yet.'
+    : 'The live site matches your saved pages.';
+}
+
 /** The site's address, and publishing it for the first time or again. */
 export function SitePublishing({
   projectName,
@@ -57,6 +63,11 @@ export function SitePublishing({
           )}
         </SiteAddress>
       )}
+      {/* It is there before the site is live, as screen readers only tell what
+          changes in it. */}
+      <p role='status' className='text-xs text-muted-foreground empty:sr-only'>
+        {site.liveReleaseId && liveStatus(changed)}
+      </p>
       {site.liveReleaseId ? (
         <PublishChanges
           partId={partId}

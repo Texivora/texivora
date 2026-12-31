@@ -121,5 +121,8 @@ export default {
     context.waitUntil(
       backend.then(({ clearUploads }) => clearUploads(environment)),
     );
+    context.waitUntil(
+      backend.then(({ clearWaitingCalls }) => clearWaitingCalls(environment)),
+    );
   },
 };

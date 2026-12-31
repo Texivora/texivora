@@ -4442,7 +4442,7 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     await project(person.id, 'Menu'),
     await project(person.id, 'Other'),
   ];
-  const { plugins } = backend.operations({
+  const { plugins, agentTools, jobs } = backend.operations({
     executionId: crypto.randomUUID(),
     headers: new Headers({ cookie: person.cookie }),
   });
@@ -4479,6 +4479,7 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     title: 'Update the menu',
     description: 'Replaces both files of the menu.',
     steps: [source, copy],
+    waits: false,
   };
   await run('mcp-server', 'action', 'save', updating);
   const listing = {
@@ -4591,8 +4592,115 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     );
   expect(audit).toEqual([{ agentId: claudeCode }, { agentId: claudeCode }]);
 
-  // Someone who is not in the project gets nothing of it.
+  // With a tool that asks first, nothing changes until a person accepts it.
+  const [tool] = await run('mcp-server', 'query', 'list');
+  const { isOn: _, ...asking } = { ...tool!, isOn: true, waits: true };
+  await run('mcp-server', 'action', 'save', asking);
+  const wanted = { source: await upload('source', 'later'), copy: fresh };
+  expect((await use('update_the_menu', { source: 'none' })).isError).toBe(true);
+  expect((await use('update_the_menu', wanted)).text).toContain(
+    `/projects/${projectId}/mcp`,
+  );
+  expect(await run('files', 'query', 'list')).toEqual(now);
+  const [waiting] = await agentTools.waiting({ projectId });
+  expect(waiting).toMatchObject({
+    title: 'Update the menu',
+    steps: [
+      {
+        values: [
+          { label: 'File', value: 'menu.tex' },
+          {
+            label: 'Content',
+            value: 'menu.tex',
+            address: `/api/projects/${projectId}/plugin-files/files/${wanted.source}`,
+          },
+        ],
+      },
+      {},
+    ],
+  });
+  expect(await jobs.list()).toMatchObject([
+    { kind: 'call', id: waiting!.id, projectId },
+  ]);
+  const call = { projectId, id: waiting!.id, seen: waiting!.seen! };
+
   const stranger = await signUp();
+  const theirs = operationsOf(stranger.cookie);
+  await expect(theirs.agentTools.waiting({ projectId })).rejects.toThrow();
+  await expect(theirs.agentTools.accept(call)).rejects.toThrow();
+
+  await agentTools.accept(call);
+  const later = await run('files', 'query', 'list');
+  expect(later.map(({ content }) => content)).toEqual([wanted.source, fresh]);
+  await expect(agentTools.accept(call)).rejects.toThrow('already');
+
+  // Nobody accepts something else than what the tool did then.
+  await use('update_the_menu', wanted);
+  await run('mcp-server', 'action', 'save', { ...asking, steps: [source] });
+  const [outdated] = await agentTools.waiting({ projectId });
+  const old = { projectId, id: outdated!.id };
+  expect(outdated!.problem).toContain('changed or turned off');
+  await expect(agentTools.accept({ ...old, seen: call.seen })).rejects.toThrow(
+    'changed or turned off',
+  );
+  await agentTools.discard(old);
+
+  // What a step looks up is shown, and is what gets written.
+  await run('files', 'action', 'write', { name: 'menu.tex', text: 'seen' });
+  const { id: menu } = files.find(({ name }) => name === 'menu.tex')!;
+  const copying = {
+    ...asking,
+    steps: [
+      {
+        id: 'read',
+        pluginId: 'files',
+        kind: 'query' as const,
+        name: 'read',
+        values: { id: { from: 'fixed' as const, value: menu } },
+      },
+      {
+        id: 'write',
+        pluginId: 'files',
+        kind: 'action' as const,
+        name: 'write',
+        values: {
+          name: { from: 'fixed' as const, value: 'copy.txt' },
+          text: { from: 'step' as const, step: 'read', field: 'text' },
+        },
+      },
+    ],
+  };
+  await run('mcp-server', 'action', 'save', copying);
+  await use('update_the_menu', {});
+  const [before] = await agentTools.waiting({ projectId });
+  expect(before!.steps[1]!.values).toContainEqual({
+    label: 'Text',
+    value: 'seen',
+  });
+  await run('files', 'action', 'write', { name: 'menu.tex', text: 'unseen' });
+  const copied = { projectId, id: before!.id };
+  await expect(
+    agentTools.accept({ ...copied, seen: before!.seen! }),
+  ).rejects.toThrow('changed since you looked');
+  const [after] = await agentTools.waiting({ projectId });
+  await agentTools.accept({ ...copied, seen: after!.seen! });
+  const written = (await run('files', 'query', 'list')).find(
+    ({ name }) => name === 'copy.txt',
+  )!;
+  expect(await run('files', 'query', 'read', { id: written.id })).toMatchObject(
+    { text: 'unseen' },
+  );
+
+  // Its person can discard what waits for a tool that is off.
+  await use('update_the_menu', {});
+  await run('mcp-server', 'action', 'setOn', { id: asking.id, isOn: false });
+  const [stranded] = await agentTools.waiting({ projectId });
+  expect(stranded).toMatchObject({ title: 'Update the menu', steps: [] });
+  await agentTools.discard({ projectId, id: stranded!.id });
+  expect(await agentTools.waiting({ projectId })).toEqual([]);
+  await run('mcp-server', 'action', 'setOn', { id: asking.id, isOn: true });
+
+  // Someone who is not in the project gets nothing of it.
   const strange = await connectToTools(stranger.cookie);
   const nothing = await projectMessage(strange, projectId, 'tools/list');
   expect(nothing.status).toBe(403);
@@ -4608,17 +4716,16 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     await projectMessage(strange, projectId, 'tools/list'),
   );
   expect(shown.result.tools[0].name).toBe('update_the_menu');
-  const [tool] = await run('mcp-server', 'query', 'list');
-  const { plugins: theirs } = operationsOf(stranger.cookie);
+  const [last] = await run('mcp-server', 'query', 'list');
 
   for (const [name, input] of [
-    ['save', { ...updating, id: tool!.id }],
+    ['save', { ...updating, id: last!.id }],
     ['save', { ...updating, title: 'Mine' }],
-    ['setOn', { id: tool!.id, isOn: false }],
-    ['remove', { id: tool!.id }],
+    ['setOn', { id: last!.id, isOn: false }],
+    ['remove', { id: last!.id }],
   ]) {
     await expect(
-      theirs.run({
+      theirs.plugins.run({
         projectId,
         pluginId: 'mcp-server',
         request: { kind: 'action', name, input },
@@ -4626,5 +4733,5 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
     ).rejects.toThrow('do not have access');
   }
 
-  expect(await run('mcp-server', 'query', 'list')).toEqual([tool]);
+  expect(await run('mcp-server', 'query', 'list')).toEqual([last]);
 });

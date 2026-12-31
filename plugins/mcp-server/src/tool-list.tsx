@@ -29,20 +29,25 @@ import { Plus, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { mcpServer, type SavedTool } from './index';
 import { reasonOf, useSetOn, useToolParts, useTools } from './use-tools';
+import { WaitingCalls } from './waiting-calls';
 
 /** Where agents connect, and the tools below, also while those load. */
 function ToolsArea({
+  waiting,
   address,
   action,
   children,
 }: {
+  /** What waits for someone, above everything else. */
+  waiting?: ReactNode;
   address: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className='min-h-0 flex-1 overflow-y-auto p-4'>
+    <div className='min-h-0 flex-1 overflow-y-auto p-4 pb-24'>
       <div className='mx-auto max-w-3xl space-y-6'>
+        {waiting}
         <SettingsSection title='Connect'>
           <SettingsHeader title='Connect' />
           <SettingsGroup>
@@ -185,6 +190,7 @@ export function ToolList({
 
   return (
     <ToolsArea
+      waiting={<WaitingCalls projectId={projectId} />}
       address={<Address projectId={projectId} />}
       action={
         canSave && (

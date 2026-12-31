@@ -13,11 +13,12 @@ const gone = 'This tool is not there any more.';
 async function findAll(table: TableReader<typeof tables.tools>) {
   const found = await table.find({ orderBy: 'createdAt', limit: maximumTools });
 
-  return found.map(({ id, title, description, steps, isOn }) => ({
+  return found.map(({ id, title, description, steps, waits, isOn }) => ({
     id,
     title,
     description,
     steps,
+    waits,
     isOn,
   }));
 }

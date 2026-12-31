@@ -13,6 +13,7 @@ export const projectTools = sqliteTable(
     title: text().notNull(),
     description: text().notNull(),
     steps: text({ mode: 'json' }).$type<ToolStep[]>().notNull(),
+    waits: integer({ mode: 'boolean' }).notNull(),
     isOn: integer('is_on', { mode: 'boolean' }).notNull(),
     createdAt: integer('created_at').notNull(),
   },

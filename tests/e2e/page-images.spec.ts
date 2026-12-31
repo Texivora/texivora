@@ -74,7 +74,9 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
   const slug = `images-${crypto.randomUUID().slice(0, 8)}`;
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 

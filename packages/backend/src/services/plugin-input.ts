@@ -7,17 +7,21 @@ const described = z.looseObject({
   items: z.unknown().optional(),
 });
 
-/** The longest text of a value that is shown. */
+/** The longest text of a value that is shown, unless all of it has to be. */
 const maximumText = 300;
 
 /** `isListed` as `Is listed`, for what has no title. */
-function wordsOf(key: string) {
+export function wordsOf(key: string) {
   const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function textOf(value: unknown, names: ReadonlyMap<string, string>) {
+function textOf(
+  value: unknown,
+  names: ReadonlyMap<string, string>,
+  maximum: number,
+) {
   if (value === null || value === undefined || value === '') {
     return 'None';
   }
@@ -28,7 +32,7 @@ function textOf(value: unknown, names: ReadonlyMap<string, string>) {
 
   const text = names.get(String(value)) ?? String(value);
 
-  return text.length > maximumText ? `${text.slice(0, maximumText)}…` : text;
+  return text.length > maximum ? `${text.slice(0, maximum)}…` : text;
 }
 
 /**
@@ -40,6 +44,7 @@ export function shownInput(
   schema: unknown,
   names: ReadonlyMap<string, string>,
   label = 'Value',
+  maximum = maximumText,
 ): { label: string; value: string }[] {
   const {
     title = label,
@@ -50,17 +55,17 @@ export function shownInput(
   if (Array.isArray(input)) {
     return input.length === 0
       ? [{ label: title, value: 'None' }]
-      : input.flatMap((item) => shownInput(item, items, names, title));
+      : input.flatMap((item) => shownInput(item, items, names, title, maximum));
   }
 
   if (typeof input === 'object' && input !== null) {
     return Object.entries(input).flatMap(([key, value]) =>
-      shownInput(value, properties?.[key], names, wordsOf(key)),
+      shownInput(value, properties?.[key], names, wordsOf(key), maximum),
     );
   }
 
   // Without an input there is nothing to say.
   return input === undefined
     ? []
-    : [{ label: title, value: textOf(input, names) }];
+    : [{ label: title, value: textOf(input, names, maximum) }];
 }

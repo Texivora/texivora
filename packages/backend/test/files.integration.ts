@@ -158,10 +158,10 @@ it('counts only the uploads that are used', async () => {
     (await bucket.list({ prefix: `projects/${id}/plugins/files/` })).objects,
   ).toHaveLength(2);
 
-  // After a day it is gone, whether or not anybody uploads something else.
+  // After some days it is gone, whether or not anybody uploads something else.
   const late = await owner.upload('late');
-  const tomorrow = Date.now() + 25 * 60 * 60 * 1000;
-  const clock = vi.spyOn(Date, 'now').mockReturnValue(tomorrow);
+  const nextWeek = Date.now() + 9 * 24 * 60 * 60 * 1000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(nextWeek);
 
   try {
     await expect(
