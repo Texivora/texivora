@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-31 — A tool can wait until someone accepts it
+
+- **The owner chooses it for each tool.** Without it, what a tool changes is saved at once.
+- **Texivora keeps what waits, and not the plugin that has the tools.** So accepting is nothing that an agent or another plugin can ask for.
+- **Whoever accepts it does it.** It runs with their access, and only people who can use the tool see what waits.
+- **They see all that it will do,** with every text in full and the files to download.
+- **Nobody accepts something else than the agent asked for.** If the tool changed since, it can only be discarded.
+- **The bell tells the person whose agent it is.** What waits for others is on the screen of the tools.
+- **It waits for a week.** What an agent uploaded for it stays a day longer than that.
+
 ## 2026-12-31 — A project has an MCP server of its own
 
 - **A tool is a list of steps, each a query or an action of a plugin.** So whatever a plugin can do, a tool can do, and neither has to know the other.
@@ -7,7 +17,7 @@
 - **An agent can do what its person can.** A tool gives nobody more than their role does. Someone who can't do one of its steps doesn't get the tool.
 - **Only the owner makes and changes tools.** A tool runs with the access of whoever's agent uses it, so someone else could do through the owner's agent what they can't do themselves.
 - **All steps are saved together or not at all.** What each one writes is held until the last one is done. A step can't use what an earlier one gives only after saving, and says so. So a tool looks things up before it changes anything, and can't be saved the other way around.
-- **A tool saves at once.** The owner chose its steps, and the person who connects an agent is told. Waiting until someone accepts comes next.
+- **A tool saves at once.** The owner chose its steps, and the person who connects an agent is told.
 - **The bytes of a file don't go through the model.** The agent uploads them from its shell with a pass for that one action.
 
 ## 2026-12-31 — Every file opens fast, in the same viewer
@@ -17,7 +27,7 @@
 - **The browser keeps what is in a file, and still asks each time.** The answer to that is short, and someone who lost access gets nothing.
 - **Nothing that shows goes away while something new is made.** A page of a PDF stays, stretched, until it is there in the new size, and text can be edited while it is saved.
 - **The text of a PDF is put together outside the page.** PDF.js adds and measures it piece by piece, and the browser laid out all of Studio again for each one.
-- **An uploaded file takes room only once it is used.** It waits for up to a day apart from the others, so uploads that were refused can't fill a project. The schedule of Studio's Worker removes what is left after that.
+- **An uploaded file takes room only once it is used.** It waits for a while apart from the others, so uploads that were refused can't fill a project. The schedule of Studio's Worker removes what is left after that.
 
 ## 2026-12-30 — Notifications are plugins
 

@@ -224,6 +224,8 @@ export const agentTool = z.strictObject({
     .min(1, 'Say what it does, so that agents know when to use it.')
     .max(1000),
   steps: toolSteps,
+  /** Whether someone has to accept what an agent does with it first. */
+  waits: z.boolean(),
 });
 export type AgentTool = z.infer<typeof agentTool>;
 
@@ -253,6 +255,35 @@ export const toolParts = z.strictObject({
   ),
 });
 export type ToolParts = z.infer<typeof toolParts>;
+
+/** What an agent wants to do with a tool that waits for someone. */
+export const waitingCall = z.strictObject({
+  id: z.string(),
+  /** What the tool is called. */
+  title: z.string(),
+  agent: z.string(),
+  /** Whose agent it is. */
+  person: z.string(),
+  askedAt: z.number().int(),
+  /** Whether the tool does something else by now, so nobody can accept it. */
+  isOutdated: z.boolean(),
+  steps: z.array(
+    z.strictObject({
+      label: z.string(),
+      values: z.array(
+        z.strictObject({
+          label: z.string(),
+          value: z.string(),
+          /** Where to get it, for a file. */
+          address: z.string().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+export type WaitingCall = z.infer<typeof waitingCall>;
+
+const waitingCallId = waitingCall.pick({ id: true });
 
 /**
  * A field whose value someone chooses from what a query of its plugin gives,
@@ -367,6 +398,8 @@ export const core = defineFeaturePlugin({
       label: 'Tools for agents',
       accepts: z.strictObject({
         lists: answeredBy({ output: z.array(agentTool) }),
+        /** The screen that shows them, and what waits for someone. */
+        screen: z.string().min(1),
       }),
     },
   },
@@ -390,6 +423,11 @@ export const core = defineFeaturePlugin({
       input: toolChoicesInput,
       output: z.array(z.strictObject({ value: z.string(), label: z.string() })),
     },
+    /** What agents want to do in the project with tools that wait. */
+    waitingCalls: {
+      label: 'See what waits for someone',
+      output: z.array(waitingCall),
+    },
   },
   actions: {
     notify: {
@@ -397,6 +435,9 @@ export const core = defineFeaturePlugin({
       input: news,
       browser: true,
     },
+    /** Does what an agent asked for, as whoever accepts it. */
+    acceptCall: { label: 'Accept what waits', input: waitingCallId },
+    discardCall: { label: 'Discard what waits', input: waitingCallId },
     closeNotice: {
       label: 'Close what says what happened',
       input: closeNoticeInput,

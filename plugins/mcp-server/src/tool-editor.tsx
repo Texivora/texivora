@@ -15,6 +15,7 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
@@ -25,6 +26,7 @@ import {
 import { Input } from '@texivora/ui/components/input';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
@@ -204,6 +206,7 @@ function ToolForm({
     title: tool?.title ?? '',
     description: tool?.description ?? '',
     steps: tool?.steps ?? [],
+    waits: tool?.waits ?? false,
   };
   const form = useForm({
     defaultValues,
@@ -242,7 +245,7 @@ function ToolForm({
     >
       <form
         id={id}
-        className='min-h-0 flex-1 overflow-y-auto p-4'
+        className='min-h-0 flex-1 overflow-y-auto p-4 pb-24'
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
@@ -323,6 +326,26 @@ function ToolForm({
                 />
                 <FieldError errors={state.meta.errors} />
               </FieldSet>
+            )}
+          </form.Field>
+          <form.Field name='waits'>
+            {({ state, handleChange }) => (
+              <Field orientation='horizontal'>
+                <FieldContent>
+                  <FieldLabel htmlFor={`${id}-waits`}>
+                    Ask someone first
+                  </FieldLabel>
+                  <FieldDescription>
+                    What an agent does with it waits here until someone accepts
+                    it. Otherwise it is saved at once.
+                  </FieldDescription>
+                </FieldContent>
+                <Switch
+                  id={`${id}-waits`}
+                  checked={state.value}
+                  onCheckedChange={handleChange}
+                />
+              </Field>
             )}
           </form.Field>
         </div>

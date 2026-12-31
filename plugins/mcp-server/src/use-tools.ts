@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chosenFrom, core } from '@texivora/core-plugin';
+import { type chosenFrom, core } from '@texivora/core-plugin';
 import { isPluginError } from '@texivora/plugin-sdk';
 import { usePlugin } from '@texivora/plugin-sdk-react';
-import { type z } from 'zod';
+import type { z } from 'zod';
 import { mcpServer, type SavedTool, type ToolDraft } from './index';
 
 function toolsKey(projectId: string) {
@@ -76,6 +76,31 @@ export function useRemoveTool(projectId: string) {
   const { action } = usePlugin(mcpServer);
 
   return useToolChange(projectId, (id: string) => action('remove', { id }));
+}
+
+/** What agents want to do here, with tools that wait for someone. */
+export function useWaitingCalls(projectId: string) {
+  const { query } = usePlugin(core);
+
+  return useQuery({
+    queryKey: [...toolsKey(projectId), 'waiting'],
+    queryFn: () => query('waitingCalls'),
+    // Agents ask for it while someone looks at the screen.
+    refetchInterval: 5000,
+  });
+}
+
+/** Accepts or discards one of those. */
+export function useDecideCall() {
+  const { action } = usePlugin(core);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isAccepted }: { id: string; isAccepted: boolean }) =>
+      action(isAccepted ? 'acceptCall' : 'discardCall', { id }),
+    // What it did can show anywhere in the project.
+    onSettled: () => queryClient.invalidateQueries(),
+  });
 }
 
 /** Why something failed, in words for the person who did it. */

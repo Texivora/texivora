@@ -144,9 +144,11 @@ export const coverage = {
     'apps/studio/src/routes/_studio/-components/shell/plain-layout.tsx',
   ],
   'mcp-server.spec.ts': [
+    'apps/studio/src/plugins/notification-list/call-card.tsx',
     'plugins/mcp-server/**',
     'packages/backend/src/private/operations/agent-tools.ts',
     'packages/backend/src/services/agent-tools.ts',
+    'packages/backend/src/services/held-commits.ts',
   ],
   'sidebar.spec.ts': [
     'plugins/sidebar/src/entries.tsx',

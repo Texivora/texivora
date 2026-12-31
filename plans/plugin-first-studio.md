@@ -579,7 +579,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
     - A basic Files plugin has what every file needs, such as uploading, replacing, downloading and older versions, at an address that stays the same. Its actions are for people and agents alike.
     - Plugins for one kind of file, such as PDF and LaTeX, build on it and add only what is special about that kind.
     - An uploaded file never runs as a page on Studio's own address.
-12. **MCP servers that people make in Studio** (asked for on 2026-12-30), in the same plan:
+12. **MCP servers that people make in Studio** (asked for on 2026-12-30), in the same plan. **Built:**
     - A project can have a server of its own, with the tools that its owner chooses.
     - What a tool does comes from the actions of plugins, never from Studio. Its owner sets which ones, on what, and whether the result goes live at once, together or after someone accepts it.
 13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools.

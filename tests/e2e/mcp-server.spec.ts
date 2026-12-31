@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { connectAgent, projectTools, toolAnswer } from './agent';
 import {
   createAccount,
   createApplication,
   createWorkspace,
   dropFiles,
   projectResource,
+  waitForHydration,
 } from './helpers';
 
 test('an owner makes a tool for agents, changes it and turns it off', async ({
@@ -57,4 +59,60 @@ test('an owner makes a tool for agents, changes it and turns it off', async ({
   await expect(isOn).not.toBeChecked();
   await page.reload();
   await expect(isOn).not.toBeChecked();
+});
+
+test('someone accepts what their agent wants to do with a tool', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `waits-${crypto.randomUUID()}@example.test`,
+    'Tools owner',
+  );
+  const workspace = await createWorkspace(page, 'Waiting workspace');
+  await createApplication(page, workspace, 'Waiting app', 'website');
+  await (await projectResource(page, 'MCP server')).click();
+  const { pathname: tools } = new URL(
+    await page.getByText(/\/tools\/[\da-f-]{36}$/).innerText(),
+  );
+  await page.getByRole('link', { name: 'New tool' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Write the menu');
+  await page
+    .getByLabel('What it does', { exact: true })
+    .fill('Writes the menu of this week.');
+  await page.getByRole('combobox', { name: 'Add a step' }).click();
+  await page.getByRole('option', { name: 'Write text files' }).click();
+  await page.getByRole('switch', { name: 'Ask someone first' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByRole('link', { name: 'Write the menu' }),
+  ).toBeVisible();
+
+  const token = await connectAgent(page, request, projectTools);
+  const { waits } = await toolAnswer(
+    request,
+    token,
+    'write_the_menu',
+    { name: 'menu.md', text: 'Soup' },
+    tools,
+  );
+  expect(waits).toContain('Nothing is changed yet');
+
+  await page.goto('/');
+  await waitForHydration(page);
+  await page
+    .getByRole('button', { name: 'Notifications, 1 to review' })
+    .click();
+  await page
+    .getByRole('listitem', { name: 'Claude Code waits for you' })
+    .getByRole('link', { name: 'Review' })
+    .click();
+  const call = page.getByRole('article', { name: 'Write the menu' });
+  await expect(call.getByText('Soup')).toBeVisible();
+  await call.getByRole('button', { name: 'Accept' }).click();
+  await expect(call).toHaveCount(0);
+  await (await projectResource(page, 'Files')).click();
+  await expect(page.getByRole('link', { name: 'menu.md' })).toBeVisible();
 });

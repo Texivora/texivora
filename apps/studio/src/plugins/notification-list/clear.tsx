@@ -1,14 +1,14 @@
 import { Button } from '@texivora/button-ui-plugin';
 import { useClearNotification } from '../../routes/_studio/-hooks/clear-notification';
 import type {
-  DraftNotification,
+  DecisionNotification,
   Notification,
 } from '../../routes/_studio/-utils/notifications';
 
 export function ClearNotification({
   item,
 }: {
-  item: Exclude<Notification, DraftNotification>;
+  item: Exclude<Notification, DecisionNotification>;
 }) {
   const clear = useClearNotification();
 

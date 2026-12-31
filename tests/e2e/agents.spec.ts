@@ -1,11 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto';
-import {
-  type APIRequestContext,
-  expect,
-  type Page,
-  test,
-} from '@playwright/test';
+import { type APIRequestContext, expect, test } from '@playwright/test';
 import { studioOrigin } from '../../scripts/browser-config.mjs';
+import {
+  agentAccess,
+  agentSignIn,
+  answerAsAgent,
+  callTool,
+  connectAgent,
+  toolAnswer,
+} from './agent';
 import {
   createAccount,
   createApplication,
@@ -15,105 +17,8 @@ import {
   waitForHydration,
 } from './helpers';
 
-const agent = 'https://claude.ai/oauth/claude-code-client-metadata';
-const callback = 'http://localhost:6001/callback';
-
-/** The address an agent opens in the browser, and what it keeps to itself. */
-function agentSignIn() {
-  const verifier = randomBytes(32).toString('base64url');
-  const url = new URL('/api/auth/oauth2/authorize', studioOrigin);
-  url.search = new URLSearchParams({
-    response_type: 'code',
-    client_id: agent,
-    redirect_uri: callback,
-    scope: 'projects:read drafts:write offline_access',
-    // Studio must hand this back unchanged, whatever it looks like.
-    state: '1234567890123456789012',
-    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-    code_challenge_method: 'S256',
-    resource: `${studioOrigin}/mcp`,
-  }).toString();
-
-  return { url: url.href, verifier };
-}
-
-function callTool(
-  request: APIRequestContext,
-  token: string,
-  name: string,
-  input: object = {},
-) {
-  return request.post('/mcp', {
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-06-18',
-    },
-    data: {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name, arguments: input },
-    },
-  });
-}
-
 function listProjects(request: APIRequestContext, token: string) {
   return callTool(request, token, 'list_projects');
-}
-
-/** What a tool answers, once it worked. */
-async function toolAnswer(
-  request: APIRequestContext,
-  token: string,
-  name: string,
-  input: object,
-) {
-  const text = await (await callTool(request, token, name, input)).text();
-  const { result } = JSON.parse(/^data: (\{.*)$/m.exec(text)?.[1] ?? text);
-  expect(result.isError, text).toBeFalsy();
-
-  return JSON.parse(result.content[0].text);
-}
-
-/** Has the browser show a page of its own where the agent waits. */
-function answerAsAgent(page: Page) {
-  return page.route(`${callback}**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: 'Back in the agent' }),
-  );
-}
-
-/** Trades the code in the agent's address for its access. */
-async function agentAccess(
-  request: APIRequestContext,
-  address: string,
-  verifier: string,
-) {
-  const granted = await request.post('/api/auth/oauth2/token', {
-    form: {
-      grant_type: 'authorization_code',
-      client_id: agent,
-      redirect_uri: callback,
-      code: new URL(address).searchParams.get('code') ?? '',
-      code_verifier: verifier,
-      resource: `${studioOrigin}/mcp`,
-    },
-  });
-  const { access_token: token } = await granted.json();
-
-  return token as string;
-}
-
-/** Connects the agent to the account that is signed in. */
-async function connectAgent(page: Page, request: APIRequestContext) {
-  await answerAsAgent(page);
-  const { url, verifier } = agentSignIn();
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await waitForHydration(page);
-  await page.getByRole('button', { name: 'Allow', exact: true }).click();
-  await expect(page.getByText('Back in the agent')).toBeVisible();
-
-  return agentAccess(request, page.url(), verifier);
 }
 
 test('someone signs in to connect an agent, and disconnects it in Settings', async ({

@@ -6,6 +6,7 @@ import {
   refreshInput,
   toolChoicesInput,
   type versions,
+  waitingCall,
 } from '@texivora/core-plugin';
 import { views as notificationViews } from '@texivora/notifications-plugin/views';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
@@ -45,7 +46,10 @@ import { views as layoutViews } from '../../../../plugins/studio-layout/views';
 import { views as themeScreenViews } from '../../../../plugins/theme-screen/views';
 import { workspaces } from '../../../../plugins/workspaces';
 import {
+  acceptWaitingCall,
+  discardWaitingCall,
   getToolParts,
+  getWaitingCalls,
   runProjectPlugin,
   runWorkspacePlugin,
 } from '../../../../server/functions';
@@ -184,11 +188,41 @@ export function StudioPlugins({ children }: { children: ReactNode }) {
   );
 }
 
+const callId = waitingCall.pick({ id: true });
+
+/** What someone can choose for a value, from a query of its plugin. */
+async function readChoices(
+  projectId: string,
+  { pluginId, from }: z.infer<typeof toolChoicesInput>,
+) {
+  const { answer } = await runProjectPlugin({
+    data: {
+      projectId,
+      pluginId,
+      request: { kind: 'query', name: from.query },
+    },
+  });
+
+  return z
+    .array(z.record(z.string(), z.unknown()))
+    .parse(answer)
+    .map((item) => ({
+      value: String(item[from.value]),
+      label: String(item[from.label]),
+    }));
+}
+
 /** What only makes sense in a project, for the plugins that are drawn there. */
-const projectQueries = ['toolParts', 'toolChoices'];
+const projectCalls = [
+  'toolParts',
+  'toolChoices',
+  'waitingCalls',
+  'acceptCall',
+  'discardCall',
+];
 
 function isAboutProject(name: string) {
-  return projectQueries.includes(name);
+  return projectCalls.includes(name);
 }
 
 type ServerCall = {
@@ -309,26 +343,22 @@ export function ProjectPlugins({
   );
   const askProject = useCallback(
     async (name: string, input: unknown) => {
-      if (name === 'toolParts') {
-        return getToolParts({ data: { projectId } });
+      switch (name) {
+        case 'toolParts':
+          return getToolParts({ data: { projectId } });
+        case 'waitingCalls':
+          return getWaitingCalls({ data: { projectId } });
+        case 'acceptCall':
+          return acceptWaitingCall({
+            data: { projectId, ...callId.parse(input) },
+          });
+        case 'discardCall':
+          return discardWaitingCall({
+            data: { projectId, ...callId.parse(input) },
+          });
+        default:
+          return readChoices(projectId, toolChoicesInput.parse(input));
       }
-
-      const { pluginId, from } = toolChoicesInput.parse(input);
-      const { answer } = await runProjectPlugin({
-        data: {
-          projectId,
-          pluginId,
-          request: { kind: 'query', name: from.query },
-        },
-      });
-
-      return z
-        .array(z.record(z.string(), z.unknown()))
-        .parse(answer)
-        .map((item) => ({
-          value: String(item[from.value]),
-          label: String(item[from.label]),
-        }));
     },
     [projectId],
   );

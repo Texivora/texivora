@@ -29,9 +29,12 @@ import { Workspaces } from './workspaces';
 export const maximumPluginFileBytes = 25 * 1024 * 1024;
 /** How many files a plugin can keep in one project, with older versions. */
 const maximumPluginFiles = 1000;
-/** How many can wait in a project until an action uses them, and how long. */
+/**
+ * How many can wait in a project until an action uses them, and how long. That
+ * is longer than an agent's use of a tool waits for someone.
+ */
 const maximumUploads = 200;
-const uploadsStayFor = 24 * 60 * 60 * 1000;
+const uploadsStayFor = 8 * 24 * 60 * 60 * 1000;
 /** Someone gives a file for an action before that runs, so its type is open. */
 const uploadedType = 'application/octet-stream';
 
@@ -413,7 +416,8 @@ const makePluginServers = Effect.gen(function* () {
       if (waiting >= maximumUploads) {
         return yield* Effect.fail(
           new PluginRefusedError({
-            reason: 'Too many files were uploaded at once. Try again tomorrow.',
+            reason:
+              'Too many files were uploaded and not used. Try again in a few days.',
           }),
         );
       }
@@ -437,7 +441,11 @@ const makePluginServers = Effect.gen(function* () {
     const { plugin } = yield* requirePlugin(projectId, pluginId);
     yield* requireCapability(projectId, plugin, ['queries', plugin.filesNeed]);
 
-    return yield* files.get(pluginFileKey(projectId, plugin.name, file));
+    return (
+      (yield* files.get(pluginFileKey(projectId, plugin.name, file))) ??
+      // Someone can look at what an agent uploaded before they accept it.
+      (yield* files.get(uploadKey(projectId, plugin.name, file)))
+    );
   });
 
   /**

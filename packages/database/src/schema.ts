@@ -1493,6 +1493,41 @@ export const agentSaves = sqliteTable(
   ],
 );
 
+/**
+ * What agents want to do with a tool of a project that waits, until someone
+ * accepts it or a week has passed.
+ */
+export const waitingToolCalls = sqliteTable(
+  'waiting_tool_calls',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    /** The person whose agent it is. */
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id),
+    agentId: text('agent_id').notNull(),
+    toolId: text('tool_id').notNull(),
+    title: text().notNull(),
+    /** A digest of what the tool did when the agent used it. */
+    steps: text().notNull(),
+    /** What the agent gave it, as JSON. */
+    input: text().notNull(),
+    /** The screen of the project where someone accepts it. */
+    screen: text().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('waiting_tool_calls_project_idx').on(
+      table.applicationId,
+      table.createdAt,
+    ),
+    index('waiting_tool_calls_owner_idx').on(table.ownerId, table.createdAt),
+  ],
+);
+
 /** Each document a draft changes, as the draft would save it. */
 export const draftChanges = sqliteTable(
   'draft_changes',

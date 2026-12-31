@@ -70,35 +70,38 @@ export function holdCommits(database: Database['Service']) {
       return Effect.void;
     });
 
-  const save = Effect.suspend(() => {
-    isHolding = false;
+  /** Saves all of it, with what `also` has if that is still true. */
+  const save = (also?: Pick<Held, 'authorized' | 'after'>) =>
+    Effect.suspend(() => {
+      isHolding = false;
+      const all = [...held, ...(also ? [{ ...also, steps: [] }] : [])];
 
-    if (held.length === 0) {
-      return Effect.all(files, { discard: true });
-    }
+      if (all.length === 0) {
+        return Effect.all(files, { discard: true });
+      }
 
-    return Effect.all(files, { discard: true }).pipe(
-      Effect.andThen(
-        database.commitSteps(
-          sql.join(
-            held.map(({ authorized }) => sql`(${authorized})`),
-            sql` AND `,
+      return Effect.all(files, { discard: true }).pipe(
+        Effect.andThen(
+          database.commitSteps(
+            sql.join(
+              all.map(({ authorized }) => sql`(${authorized})`),
+              sql` AND `,
+            ),
+            all.flatMap(({ steps }) => steps),
+            all.flatMap(({ after }) => after),
           ),
-          held.flatMap(({ steps }) => steps),
-          held.flatMap(({ after }) => after),
         ),
-      ),
-      Effect.map((rows) => {
-        let start = 0;
+        Effect.map((rows) => {
+          let start = 0;
 
-        for (const { steps, resolve } of held) {
-          resolve(rows.slice(start, start + steps.length));
-          start += steps.length;
-        }
-      }),
-      Effect.tapError((error) => Effect.sync(() => drop(error))),
-    );
-  });
+          for (const { steps, resolve } of held) {
+            resolve(rows.slice(start, start + steps.length));
+            start += steps.length;
+          }
+        }),
+        Effect.tapError((error) => Effect.sync(() => drop(error))),
+      );
+    });
 
   return {
     commitSteps,

@@ -56,7 +56,7 @@ const permissionLabels = {
   'drafts:write':
     'Read the design of websites, add plugins to your projects, and draft new apps and changes to apps and themes. Your settings say when it can save a draft without your review',
   'tools:use':
-    'Use the tools of your projects’ MCP servers. What those change is saved at once',
+    'Use the tools of your projects’ MCP servers. What those change is saved at once, apart from tools that ask someone first',
 } satisfies Record<
   NonNullable<Awaited<ReturnType<typeof describeAgent>>>['permissions'][number],
   string
