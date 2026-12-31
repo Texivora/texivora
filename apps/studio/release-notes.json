@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.151.1",
+    "changes": [
+      "Agents can now ask plugins that take no input, including with an empty input."
+    ]
+  },
+  {
     "version": "0.151.0",
     "changes": [
       "Project tools can now add new items to a collection.",

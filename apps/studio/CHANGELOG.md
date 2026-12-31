@@ -1,5 +1,13 @@
 # @texivora/studio
 
+## 0.151.1
+
+### Patch Changes
+
+- be03bc6: Let agents ask plugins for what takes no input, also with an empty one
+- Updated dependencies [be03bc6]
+  - @texivora/backend@0.108.1
+
 ## 0.151.0
 
 ### Minor Changes
