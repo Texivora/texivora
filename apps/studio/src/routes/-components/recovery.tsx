@@ -1,3 +1,4 @@
+import { useDebouncer } from '@tanstack/react-pacer';
 import { getRouteApi } from '@tanstack/react-router';
 import { isSamePlugin } from '@texivora/plugin-sdk';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
@@ -58,13 +59,40 @@ function PluginRows({
   );
 }
 
+/** What someone looks for, sent to the address once typing pauses. */
+function PluginSearch() {
+  const { plugins = '' } = route.useSearch();
+  const navigate = route.useNavigate();
+  const [draft, setDraft] = useState({ source: plugins, value: plugins });
+  const sender = useDebouncer(
+    async (value: string) => {
+      await navigate({ search: { plugins: value }, replace: true });
+      setDraft((current) =>
+        current.value === value ? { source: value, value } : current,
+      );
+    },
+    { wait: 200 },
+  );
+
+  return (
+    <SearchInput
+      aria-label='Search plugins'
+      placeholder='Such as sidebar or theme'
+      // The address wins when it changes from elsewhere, such as going back.
+      value={draft.source === plugins ? draft.value : plugins}
+      onValueChange={(value) => {
+        setDraft({ source: plugins, value });
+        sender.maybeExecute(value);
+      }}
+    />
+  );
+}
+
 /** Every plugin that is on, for a problem that Studio did not notice. */
 function TurnOffYourself({ off }: { off: readonly string[] }) {
   const { plugins } = route.useSearch();
-  // The address is a moment later than what someone types.
-  const [search, setSearch] = useState(plugins);
   const navigate = route.useNavigate();
-  const wanted = (search ?? '').trim().toLowerCase();
+  const wanted = (plugins ?? '').trim().toLowerCase();
   const on = shownPlugins.filter(({ name }) => !off.includes(name));
   const found = on.filter(({ name }) =>
     `${name} ${descriptionOf(name) ?? ''}`.toLowerCase().includes(wanted),
@@ -72,15 +100,15 @@ function TurnOffYourself({ off }: { off: readonly string[] }) {
   // Without a layout, Studio has no menus.
   const others = on.filter((plugin) => !isSamePlugin(plugin, studioLayout));
 
-  function searchFor(plugins: string | undefined) {
-    setSearch(plugins);
-    void navigate({ search: { plugins }, replace: true });
-  }
-
   return (
     <Collapsible
-      open={search !== undefined}
-      onOpenChange={(open) => searchFor(open ? '' : undefined)}
+      open={plugins !== undefined}
+      onOpenChange={(open) =>
+        void navigate({
+          search: { plugins: open ? '' : undefined },
+          replace: true,
+        })
+      }
       className='grid gap-3'
     >
       <CollapsibleTrigger asChild>
@@ -90,12 +118,7 @@ function TurnOffYourself({ off }: { off: readonly string[] }) {
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className='grid gap-3'>
-        <SearchInput
-          aria-label='Search plugins'
-          placeholder='Such as sidebar or theme'
-          value={search ?? ''}
-          onValueChange={searchFor}
-        />
+        <PluginSearch />
         {found.length > 0 ? (
           <div className='max-h-80 overflow-y-auto rounded-lg'>
             <PluginRows label='Plugins that are on'>

@@ -13,8 +13,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@texivora/plugin-sdk": "0.26.0",
-    "@texivora/plugin-sdk-react": "0.14.0"
+    "@texivora/plugin-sdk": "0.26.1",
+    "@texivora/plugin-sdk-react": "0.14.2"
   },
   "peerDependencies": {
     "react": "^19.3.1"
