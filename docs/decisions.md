@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-31 — What a plugin does for a draft stays there until it is done
+
+An accepted action left the draft before it ran. When Studio was cut off meanwhile, nothing was done and nothing was left to accept again.
+
+- **It stays in the draft, marked as started,** and leaves once the plugin has answered.
+- **One that never answered can be accepted again** after five minutes. Before that it may still be running, and would be done twice.
+- **Only a person can do that.** Nobody but them can tell whether it was done already, so the draft asks them to look, and agents leave it alone.
+
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
 A push ran everything that CI runs, because CI cost money. The repository is public now, so its machines are free. The same checks take about four minutes there, beside each other, and a quarter of an hour or more on one computer, where each checkout also waits for the others.

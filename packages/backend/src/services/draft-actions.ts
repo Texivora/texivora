@@ -47,6 +47,8 @@ import { PluginServers } from './plugin-servers';
 const maximumActions = 20;
 /** The longest input that a draft keeps, as JSON. */
 const maximumInput = 100_000;
+/** How long an action can take. After that, it was cut off. */
+const longestRun = 5 * 60 * 1000;
 
 export const draftedAction = z.strictObject({
   /** What the action is called, as the plugin says it. */
@@ -56,6 +58,8 @@ export const draftedAction = z.strictObject({
   input: z.unknown(),
   /** How often the plugin had changed something in the project by then. */
   seen: z.int().nonnegative(),
+  /** When it was accepted, while nobody knows yet whether it was done. */
+  startedAt: z.int().optional(),
 });
 
 export type DraftedAction = z.infer<typeof draftedAction> & {
@@ -65,9 +69,12 @@ export type DraftedAction = z.infer<typeof draftedAction> & {
   writes: number;
 };
 
-/** Whether the plugin changed something since, which this could replace. */
-export function isOutdated({ seen, writes }: DraftedAction) {
-  return writes !== seen;
+/**
+ * Whether the plugin changed something since, which this could replace. One that
+ * was cut off can have changed something itself.
+ */
+export function isOutdated({ seen, writes, startedAt }: DraftedAction) {
+  return writes !== seen || startedAt !== undefined;
 }
 
 /**
@@ -363,7 +370,11 @@ const makeDraftActions = Effect.gen(function* () {
         plugin: server?.plugin.name ?? pluginId,
         /** No page of the draft shows what it does. */
         file: undefined,
-        before: { changedSince: isOutdated(drafted) },
+        before: {
+          changedSince: isOutdated(drafted),
+          /** Whether it was accepted before, and cut off. */
+          wasStarted: drafted.startedAt !== undefined,
+        },
         values: shownInput(
           input,
           schema && (describeSchema(schema.input, 'input') ?? {}),
@@ -391,9 +402,9 @@ const makeDraftActions = Effect.gen(function* () {
 
   /**
    * Does what was accepted, one after the other, the way the plugin does it
-   * for people. Each leaves the draft before it starts, so that nothing is
-   * done twice, and comes back with the reason when it can't be done. A draft
-   * that then has nothing left is deleted.
+   * for people. Each stays in the draft until it is done, so that one that is
+   * cut off is not lost. It says there that it started, so that nothing is done
+   * twice. A draft that then has nothing left is deleted.
    */
   const run = Effect.fnUntraced(function* (
     projectId: string,
@@ -404,13 +415,32 @@ const makeDraftActions = Effect.gen(function* () {
   ) {
     const failed: { id: string; name: string; why: string }[] = [];
 
-    for (const { id, revision, writes: _, ...document } of actions) {
-      const row = { id, revision };
+    for (const { id, revision, writes: _, startedAt, ...document } of actions) {
+      if (startedAt !== undefined && Date.now() - startedAt < longestRun) {
+        failed.push({
+          id,
+          name: document.name,
+          why: 'It was started a moment ago and may still be running. Try again in a few minutes.',
+        });
+        continue;
+      }
+
+      const ofAction = changeOf(draftId, 'action', id);
+      const started = { id, revision: revision + 1 };
+      const isStarted = changeUnchanged(draftId, 'action', started);
       yield* change(
         projectId,
         draftId,
-        sql`${changeUnchanged(draftId, 'action', row)} AND ${applying?.allowed ?? sql`TRUE`}`,
-        [db.delete(draftChanges).where(changeOf(draftId, 'action', id))],
+        sql`${changeUnchanged(draftId, 'action', { id, revision })} AND ${applying?.allowed ?? sql`TRUE`}`,
+        [
+          db
+            .update(draftChanges)
+            .set({
+              revision: started.revision,
+              document: JSON.stringify({ ...document, startedAt: Date.now() }),
+            })
+            .where(ofAction),
+        ],
       ).pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
@@ -437,16 +467,16 @@ const makeDraftActions = Effect.gen(function* () {
 
       if (why !== undefined) {
         failed.push({ id, name: document.name, why });
-        yield* change(projectId, draftId, sql`TRUE`, [
-          db.insert(draftChanges).values({
-            draftId,
-            kind: 'action',
-            resourceId: id,
-            revision,
-            document: JSON.stringify(document),
-          }),
-        ]);
       }
+
+      yield* change(projectId, draftId, isStarted, [
+        why === undefined
+          ? db.delete(draftChanges).where(ofAction)
+          : db
+              .update(draftChanges)
+              .set({ document: JSON.stringify(document) })
+              .where(ofAction),
+      ]);
     }
 
     const did = actions.filter(
