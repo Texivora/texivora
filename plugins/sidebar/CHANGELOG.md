@@ -1,5 +1,14 @@
 # @texivora/sidebar-plugin
 
+## 0.4.5
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/define-plugin@0.0.2
+  - @texivora/sidebar-ui-plugin@0.1.10
+
 ## 0.4.4
 
 ### Patch Changes

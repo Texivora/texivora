@@ -1,5 +1,21 @@
 # @texivora/tab-link-plugin
 
+## 0.1.12
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/tabs-plugin@0.3.0
+
+## 0.1.11
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/define-plugin@0.0.2
+  - @texivora/tabs-plugin@0.2.5
+
 ## 0.1.10
 
 ### Patch Changes

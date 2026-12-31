@@ -1,5 +1,31 @@
 # @texivora/backend
 
+## 0.103.0
+
+### Minor Changes
+
+- 80a152f: Projects keep files of any type. Upload, open, edit and replace them in Studio, go back to an older version, and put one on the site at an address that stays the same.
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/database@0.47.0
+  - @texivora/kernel@0.71.0
+  - @texivora/page-renderer@0.24.4
+  - @texivora/queries@0.10.36
+  - @texivora/theme-import@0.6.9
+  - @texivora/icons-plugin@0.10.20
+
+## 0.102.2
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/core-plugin@0.10.2
+  - @texivora/editor-plugin@0.9.5
+  - @texivora/icons-plugin@0.10.19
+  - @texivora/theme-plugin@0.4.2
+
 ## 0.102.1
 
 ### Patch Changes

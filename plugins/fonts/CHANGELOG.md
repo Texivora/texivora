@@ -1,5 +1,17 @@
 # @texivora/fonts-plugin
 
+## 0.2.14
+
+### Patch Changes
+
+- 80a152f: Use the plugin SDK that lets a plugin read its files
+- Updated dependencies [80a152f]
+  - @texivora/action-row-ui-plugin@0.1.4
+  - @texivora/core-plugin@0.10.2
+  - @texivora/define-plugin@0.0.2
+  - @texivora/settings-ui-plugin@0.2.4
+  - @texivora/theme-plugin@0.4.2
+
 ## 0.2.13
 
 ### Patch Changes

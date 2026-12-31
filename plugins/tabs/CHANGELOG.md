@@ -1,5 +1,19 @@
 # @texivora/tabs-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- 80a152f: Projects keep files of any type. Upload, open, edit and replace them in Studio, go back to an older version, and put one on the site at an address that stays the same.
+
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [80a152f]
+  - @texivora/base-ui-plugin@0.6.3
+  - @texivora/define-plugin@0.0.2
+
 ## 0.2.4
 
 ### Patch Changes
