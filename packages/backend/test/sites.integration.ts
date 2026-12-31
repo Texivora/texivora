@@ -1102,7 +1102,7 @@ it('shows what someone chose for one page, in place of what its site shows', asy
   );
   await expect(assets.deleteAsset(id, ofPage)).rejects.toMatchObject({
     code: 'asset_in_use',
-    details: { pages: ['Home'] },
+    details: { places: ['Home'] },
   });
 
   // An image of another project is left out, as if none was chosen.
@@ -1142,12 +1142,13 @@ it('keeps an image that a page shows only through a copy of a component', async 
   expect(made.page.nodes.some((node) => node.type === 'image')).toBe(false);
   await expect(assets.deleteAsset(project.id, image.id)).rejects.toMatchObject({
     code: 'asset_in_use',
-    details: { pages: ['Home'] },
+    details: { places: ['Home', 'Photo (component)'] },
   });
 });
 
 it('publishes a copy of each image the pages show, which outlives the library', async () => {
-  const { owner, assets, pages, project } = await fixture();
+  const { owner, ownerId, assets, pages, project } = await fixture();
+  const library = createAssets(db, ownerId, images, undefined, bucket);
   const image = await assets.uploadAsset(project.id, {
     name: 'Team',
     bytes: png,
@@ -1190,18 +1191,20 @@ it('publishes a copy of each image the pages show, which outlives the library', 
   // The library keeps an image a saved page shows.
   await expect(assets.deleteAsset(project.id, image.id)).rejects.toMatchObject({
     code: 'asset_in_use',
-    details: { pages: ['Home'] },
+    details: { places: ['Home'] },
   });
   // The library names the pages that show each image.
-  const usedOn = Object.fromEntries(
-    (await assets.listAssets(project.id)).map((asset) => [
-      asset.name,
-      asset.usedOn,
-    ]),
-  );
-  expect(usedOn).toEqual({
+  const usesByName = async () =>
+    Object.fromEntries(
+      (await library.listAssets(project.id)).map((asset) => [
+        asset.name,
+        asset.uses,
+      ]),
+    );
+  expect(await usesByName()).toEqual({
     Team: [
       expect.objectContaining({
+        kind: 'page',
         page: 'Home',
         partId: project.id,
         pageId: expect.any(String),
@@ -1211,16 +1214,26 @@ it('publishes a copy of each image the pages show, which outlives the library', 
     Unused: [],
   });
 
-  // Once no page shows it, it can go, and the release keeps its copy.
+  // Once no page shows it, only the live site does. It can go, and the release
+  // keeps its copy.
   await pages.savePage(project.id, project.id, project.id, 2, {
     name: 'Home',
     document: createPageDocument(),
   });
+  expect(await usesByName()).toEqual({
+    Team: [{ kind: 'release', partId: project.id, app: expect.any(String) }],
+    Unused: [],
+  });
+  // Without an answer about the site, nothing says that it is not used.
   expect(
-    (await assets.listAssets(project.id)).every(
-      (asset) => asset.usedOn.length === 0,
-    ),
-  ).toBe(true);
+    (await assets.listAssets(project.id)).map(({ uses, isFullyChecked }) => [
+      uses,
+      isFullyChecked,
+    ]),
+  ).toEqual([
+    [[], false],
+    [[], false],
+  ]);
   await assets.deleteAsset(project.id, image.id);
   expect(
     await bucket.head(releaseKey(project.id, release.id, path)),

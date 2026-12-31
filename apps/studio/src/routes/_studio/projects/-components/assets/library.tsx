@@ -52,6 +52,16 @@ export function AssetTileDetails({
   );
 }
 
+/** The line below the details that says where an image is used. */
+export function AssetTileUse(props: Omit<ComponentProps<'div'>, 'className'>) {
+  return (
+    <div
+      className='mx-2 mb-2 flex h-4 items-center text-xs text-muted-foreground'
+      {...props}
+    />
+  );
+}
+
 /** The square, checkered area an image's preview sits on. */
 export function AssetTileMedia({ className, ...props }: ComponentProps<'div'>) {
   return (
