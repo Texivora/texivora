@@ -1,5 +1,12 @@
 # @texivora/latex-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- @texivora/files-plugin@0.3.2
+  - @texivora/button-ui-plugin@0.1.3
+
 ## 0.1.1
 
 ### Patch Changes

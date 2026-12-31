@@ -1,7 +1,7 @@
 {
   "name": "@texivora/website",
   "private": true,
-  "version": "0.3.6",
+  "version": "0.3.7",
   "type": "module",
   "portless": "texivora",
   "scripts": {

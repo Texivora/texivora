@@ -1,5 +1,11 @@
 # @texivora/kernel
 
+## 0.72.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
 ## 0.71.0
 
 ### Minor Changes

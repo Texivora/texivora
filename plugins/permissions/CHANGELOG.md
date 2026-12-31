@@ -1,5 +1,18 @@
 # @texivora/permissions-plugin
 
+## 0.4.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/editor-plugin@0.10.0
+  - @texivora/action-row-ui-plugin@0.1.9
+  - @texivora/workspace-plugin@0.6.8
+
 ## 0.3.26
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @texivora/backend
 
+## 0.107.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/kernel@0.72.0
+  - @texivora/editor-plugin@0.10.0
+  - @texivora/page-renderer@0.24.5
+  - @texivora/queries@0.10.37
+  - @texivora/theme-import@0.6.10
+  - @texivora/icons-plugin@0.10.23
+  - @texivora/mcp-server-plugin@0.2.3
+
 ## 0.106.1
 
 ### Patch Changes

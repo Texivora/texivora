@@ -1,5 +1,13 @@
 # @texivora/file-viewers-plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- @texivora/files-plugin@0.3.2
+  - @texivora/button-ui-plugin@0.1.3
+  - @texivora/viewer-ui-plugin@0.1.2
+
 ## 0.4.1
 
 ### Patch Changes

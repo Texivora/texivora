@@ -1,5 +1,18 @@
 # @texivora/files-plugin
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/base-ui-plugin@0.9.0
+  - @texivora/tabs-plugin@0.4.2
+  - @texivora/action-row-ui-plugin@0.1.9
+  - @texivora/settings-ui-plugin@0.2.9
+  - @texivora/sidebar-ui-plugin@0.1.15
+  - @texivora/tab-link-plugin@0.1.17
+  - @texivora/sidebar-plugin@0.4.10
+
 ## 0.3.1
 
 ### Patch Changes

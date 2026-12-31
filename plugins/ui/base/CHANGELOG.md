@@ -1,5 +1,11 @@
 # @texivora/base-ui-plugin
 
+## 0.9.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
 ## 0.8.1
 
 ### Patch Changes

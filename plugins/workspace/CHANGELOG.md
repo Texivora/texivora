@@ -1,5 +1,12 @@
 # @texivora/workspace-plugin
 
+## 0.6.8
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/base-ui-plugin@0.9.0
+
 ## 0.6.7
 
 ### Patch Changes

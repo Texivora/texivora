@@ -1,5 +1,12 @@
 # @texivora/settings-ui-plugin
 
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/base-ui-plugin@0.9.0
+
 ## 0.2.8
 
 ### Patch Changes
