@@ -1,5 +1,11 @@
 # @texivora/sites
 
+## 0.14.2
+
+### Patch Changes
+
+- @texivora/backend@0.103.2
+
 ## 0.14.1
 
 ### Patch Changes

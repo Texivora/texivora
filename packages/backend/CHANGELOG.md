@@ -1,5 +1,13 @@
 # @texivora/backend
 
+## 0.103.2
+
+### Patch Changes
+
+- Updated dependencies [cb7a948]
+  - @texivora/core-plugin@0.11.0
+  - @texivora/editor-plugin@0.9.7
+
 ## 0.103.1
 
 ### Patch Changes

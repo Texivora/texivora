@@ -1,5 +1,11 @@
 # @texivora/file-viewers-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- @texivora/files-plugin@0.1.2
+
 ## 0.2.1
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @texivora/fonts-plugin
 
+## 0.2.16
+
+### Patch Changes
+
+- Updated dependencies [cb7a948]
+  - @texivora/core-plugin@0.11.0
+  - @texivora/action-row-ui-plugin@0.1.6
+  - @texivora/settings-ui-plugin@0.2.6
+
 ## 0.2.15
 
 ### Patch Changes
