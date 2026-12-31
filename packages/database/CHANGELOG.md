@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.49.0
+
+### Minor Changes
+
+- cc941a9: A tool for agents can ask first: what an agent wants to do with it waits until someone accepts it
+
 ## 0.48.0
 
 ### Minor Changes

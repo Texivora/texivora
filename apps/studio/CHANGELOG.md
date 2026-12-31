@@ -1,5 +1,25 @@
 # @texivora/studio
 
+## 0.147.1
+
+### Patch Changes
+
+- 6dc17cf: Keep the address of a site in view after publishing it, without a notice on top
+
+## 0.147.0
+
+### Minor Changes
+
+- cc941a9: A tool for agents can ask first: what an agent wants to do with it waits until someone accepts it
+
+### Patch Changes
+
+- Updated dependencies [cc941a9]
+  - @texivora/backend@0.105.0
+  - @texivora/core-plugin@0.13.0
+  - @texivora/editor-plugin@0.9.10
+  - @texivora/notifications-plugin@0.1.2
+
 ## 0.146.0
 
 ### Minor Changes
