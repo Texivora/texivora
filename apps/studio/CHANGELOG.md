@@ -1,5 +1,34 @@
 # @texivora/studio
 
+## 0.149.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/backend@0.107.0
+  - @texivora/kernel@0.72.0
+  - @texivora/base-ui-plugin@0.9.0
+  - @texivora/editor-plugin@0.10.0
+  - @texivora/page-renderer@0.24.5
+  - @texivora/queries@0.10.37
+  - @texivora/theme-import@0.6.10
+  - @texivora/icons-plugin@0.10.23
+  - @texivora/home-plugin@0.1.10
+  - @texivora/search-plugin@0.1.10
+  - @texivora/studio-plugin@0.4.3
+  - @texivora/tabs-plugin@0.4.2
+  - @texivora/button-ui-plugin@0.1.3
+  - @texivora/card-ui-plugin@0.1.10
+  - @texivora/sidebar-ui-plugin@0.1.15
+  - @texivora/viewer-ui-plugin@0.1.2
+  - @texivora/workspace-plugin@0.6.8
+  - @texivora/tab-link-plugin@0.1.17
+  - @texivora/sidebar-plugin@0.4.10
+
 ## 0.148.1
 
 ### Patch Changes

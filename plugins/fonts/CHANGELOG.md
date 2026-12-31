@@ -1,5 +1,12 @@
 # @texivora/fonts-plugin
 
+## 0.2.22
+
+### Patch Changes
+
+- @texivora/action-row-ui-plugin@0.1.9
+  - @texivora/settings-ui-plugin@0.2.9
+
 ## 0.2.21
 
 ### Patch Changes

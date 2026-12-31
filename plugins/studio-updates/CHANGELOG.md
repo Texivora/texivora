@@ -1,5 +1,11 @@
 # @texivora/studio-updates-plugin
 
+## 0.1.27
+
+### Patch Changes
+
+- @texivora/studio-plugin@0.4.3
+
 ## 0.1.26
 
 ### Patch Changes

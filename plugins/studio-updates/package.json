@@ -1,7 +1,7 @@
 {
   "name": "@texivora/studio-updates-plugin",
   "private": true,
-  "version": "0.1.26",
+  "version": "0.1.27",
   "type": "module",
   "sideEffects": false,
   "exports": {

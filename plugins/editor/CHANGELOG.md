@@ -1,5 +1,15 @@
 # @texivora/editor-plugin
 
+## 0.10.0
+
+### Minor Changes
+
+- f0556ec: Let clients change the words and images of pages in a form, without the design
+
+### Patch Changes
+
+- @texivora/workspace-plugin@0.6.8
+
 ## 0.9.12
 
 ### Patch Changes

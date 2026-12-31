@@ -1,5 +1,13 @@
 # @texivora/viewer-ui-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [f0556ec]
+  - @texivora/base-ui-plugin@0.9.0
+  - @texivora/button-ui-plugin@0.1.3
+
 ## 0.1.1
 
 ### Patch Changes
