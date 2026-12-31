@@ -1,5 +1,23 @@
 # @texivora/sites
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [7ed4c8c]
+  - @texivora/backend@0.102.1
+
+## 0.13.0
+
+### Minor Changes
+
+- 8140b2c: Change the address of a site from Publish. The old address stays yours and sends visitors to the new one
+
+### Patch Changes
+
+- Updated dependencies [8140b2c]
+  - @texivora/backend@0.102.0
+
 ## 0.12.23
 
 ### Patch Changes

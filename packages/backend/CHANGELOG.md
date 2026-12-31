@@ -1,5 +1,22 @@
 # @texivora/backend
 
+## 0.102.1
+
+### Patch Changes
+
+- 7ed4c8c: Show each page at its own address in Activity after two pages swapped theirs
+
+## 0.102.0
+
+### Minor Changes
+
+- 8140b2c: Change the address of a site from Publish. The old address stays yours and sends visitors to the new one
+
+### Patch Changes
+
+- Updated dependencies [8140b2c]
+  - @texivora/database@0.46.0
+
 ## 0.101.0
 
 ### Minor Changes
