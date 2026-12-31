@@ -1,5 +1,65 @@
 # @texivora/studio
 
+## 0.153.0
+
+### Minor Changes
+
+- 68b97f8: Fill elements of plugins, such as link cards, from collection fields and component props, and show a chosen image larger when you rest on it
+
+### Patch Changes
+
+- Updated dependencies [68b97f8]
+  - @texivora/backend@0.109.0
+  - @texivora/editor-plugin@0.12.0
+  - @texivora/kernel@0.73.0
+  - @texivora/page-renderer@0.24.8
+  - @texivora/queries@0.10.40
+  - @texivora/theme-import@0.6.13
+  - @texivora/icons-plugin@0.10.27
+
+## 0.152.1
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/base-ui-plugin@0.9.1
+  - @texivora/button-ui-plugin@0.1.4
+  - @texivora/card-ui-plugin@0.1.11
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+  - @texivora/home-plugin@0.1.11
+  - @texivora/icons-plugin@0.10.26
+  - @texivora/notifications-plugin@0.1.6
+  - @texivora/popover-ui-plugin@0.1.2
+  - @texivora/sidebar-plugin@0.5.1
+  - @texivora/sidebar-ui-plugin@0.1.16
+  - @texivora/studio-plugin@0.4.4
+  - @texivora/tab-link-plugin@0.1.18
+  - @texivora/tabs-plugin@0.4.3
+  - @texivora/theme-plugin@0.4.5
+  - @texivora/viewer-ui-plugin@0.1.3
+  - @texivora/workspace-plugin@0.6.9
+  - @texivora/search-plugin@0.1.11
+  - @texivora/backend@0.108.4
+  - @texivora/editor-plugin@0.11.1
+
+## 0.152.0
+
+### Minor Changes
+
+- 332eb49: Put a link with a title, a description and your own picture on a page, and let elements of plugins show images of the library
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/backend@0.108.3
+  - @texivora/editor-plugin@0.11.0
+  - @texivora/kernel@0.72.2
+  - @texivora/page-renderer@0.24.7
+  - @texivora/queries@0.10.39
+  - @texivora/theme-import@0.6.12
+  - @texivora/icons-plugin@0.10.25
+
 ## 0.151.2
 
 ### Patch Changes

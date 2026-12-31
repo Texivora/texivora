@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.153.0",
+    "changes": [
+      "Fill plugin elements, such as link cards, from collection fields and component props.",
+      "Rest on a chosen image to show it larger."
+    ]
+  },
+  {
+    "version": "0.152.0",
+    "changes": [
+      "Put a link with a title, a description and your own picture on a page.",
+      "Let elements of plugins show images of the library."
+    ]
+  },
+  {
     "version": "0.151.2",
     "changes": [
       "When editing a component, display the whole component—including its images and the copied words—so users can see everything on the page."

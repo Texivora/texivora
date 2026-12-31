@@ -1,5 +1,45 @@
 # @texivora/backend
 
+## 0.109.0
+
+### Minor Changes
+
+- 68b97f8: Fill elements of plugins, such as link cards, from collection fields and component props, and show a chosen image larger when you rest on it
+
+### Patch Changes
+
+- Updated dependencies [68b97f8]
+  - @texivora/editor-plugin@0.12.0
+  - @texivora/kernel@0.73.0
+  - @texivora/page-renderer@0.24.8
+  - @texivora/queries@0.10.40
+  - @texivora/theme-import@0.6.13
+  - @texivora/icons-plugin@0.10.27
+
+## 0.108.4
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/core-plugin@0.15.1
+  - @texivora/icons-plugin@0.10.26
+  - @texivora/mcp-server-plugin@0.2.6
+  - @texivora/theme-plugin@0.4.5
+  - @texivora/editor-plugin@0.11.1
+
+## 0.108.3
+
+### Patch Changes
+
+- 332eb49: Put a link with a title, a description and your own picture on a page, and let elements of plugins show images of the library
+- Updated dependencies [332eb49]
+  - @texivora/editor-plugin@0.11.0
+  - @texivora/kernel@0.72.2
+  - @texivora/page-renderer@0.24.7
+  - @texivora/queries@0.10.39
+  - @texivora/theme-import@0.6.12
+  - @texivora/icons-plugin@0.10.25
+
 ## 0.108.2
 
 ### Patch Changes

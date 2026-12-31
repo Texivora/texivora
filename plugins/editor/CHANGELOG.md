@@ -1,5 +1,26 @@
 # @texivora/editor-plugin
 
+## 0.12.0
+
+### Minor Changes
+
+- 68b97f8: Fill elements of plugins, such as link cards, from collection fields and component props, and show a chosen image larger when you rest on it
+
+## 0.11.1
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+  - @texivora/workspace-plugin@0.6.9
+
+## 0.11.0
+
+### Minor Changes
+
+- 332eb49: Put a link with a title, a description and your own picture on a page, and let elements of plugins show images of the library
+
 ## 0.10.1
 
 ### Patch Changes

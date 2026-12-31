@@ -1,5 +1,17 @@
 # @texivora/fonts-plugin
 
+## 0.2.24
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/action-row-ui-plugin@0.1.10
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+  - @texivora/settings-ui-plugin@0.2.10
+  - @texivora/theme-plugin@0.4.5
+
 ## 0.2.23
 
 ### Patch Changes

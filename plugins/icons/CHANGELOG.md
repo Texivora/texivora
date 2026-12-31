@@ -1,5 +1,25 @@
 # @texivora/icons-plugin
 
+## 0.10.27
+
+### Patch Changes
+
+- Updated dependencies [68b97f8]
+  - @texivora/kernel@0.73.0
+
+## 0.10.26
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+
+## 0.10.25
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/kernel@0.72.2
+
 ## 0.10.24
 
 ### Patch Changes

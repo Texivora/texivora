@@ -1,5 +1,21 @@
 # @texivora/mcp-server-plugin
 
+## 0.2.6
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/action-row-ui-plugin@0.1.10
+  - @texivora/base-ui-plugin@0.9.1
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+  - @texivora/settings-ui-plugin@0.2.10
+  - @texivora/sidebar-plugin@0.5.1
+  - @texivora/sidebar-ui-plugin@0.1.16
+  - @texivora/tab-link-plugin@0.1.18
+  - @texivora/tabs-plugin@0.4.3
+
 ## 0.2.5
 
 ### Patch Changes

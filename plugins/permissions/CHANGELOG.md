@@ -1,5 +1,31 @@
 # @texivora/permissions-plugin
 
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [68b97f8]
+  - @texivora/editor-plugin@0.12.0
+
+## 0.5.2
+
+### Patch Changes
+
+- 332eb49: Use the plugin SDK that lets a UI plugin draw an image
+- Updated dependencies [332eb49]
+  - @texivora/action-row-ui-plugin@0.1.10
+  - @texivora/core-plugin@0.15.1
+  - @texivora/define-plugin@0.0.5
+  - @texivora/workspace-plugin@0.6.9
+  - @texivora/editor-plugin@0.11.1
+
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [332eb49]
+  - @texivora/editor-plugin@0.11.0
+
 ## 0.5.0
 
 ### Minor Changes
