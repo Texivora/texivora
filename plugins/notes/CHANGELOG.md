@@ -1,5 +1,13 @@
 # @texivora/notes-plugin
 
+## 0.4.9
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+
 ## 0.4.8
 
 ### Patch Changes

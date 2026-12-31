@@ -1,5 +1,28 @@
 # @texivora/mcp-server-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/sidebar-plugin@0.4.9
+  - @texivora/tab-link-plugin@0.1.16
+  - @texivora/tabs-plugin@0.4.1
+  - @texivora/action-row-ui-plugin@0.1.8
+  - @texivora/base-ui-plugin@0.8.1
+  - @texivora/settings-ui-plugin@0.2.8
+  - @texivora/sidebar-ui-plugin@0.1.14
+  - @texivora/core-plugin@0.14.1
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/core-plugin@0.14.0
+
 ## 0.2.0
 
 ### Minor Changes

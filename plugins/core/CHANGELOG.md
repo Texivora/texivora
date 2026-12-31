@@ -1,5 +1,18 @@
 # @texivora/core-plugin
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+
+## 0.14.0
+
+### Minor Changes
+
+- 7c1b6b0: Make a PDF of a LaTeX document with a button beside it, or as a step of a tool for agents
+
 ## 0.13.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @texivora/icons-plugin
 
+## 0.10.22
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+
 ## 0.10.21
 
 ### Patch Changes

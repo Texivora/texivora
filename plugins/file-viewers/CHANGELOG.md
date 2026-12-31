@@ -1,5 +1,26 @@
 # @texivora/file-viewers-plugin
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/button-ui-plugin@0.1.2
+  - @texivora/viewer-ui-plugin@0.1.1
+  - @texivora/files-plugin@0.3.1
+
+## 0.4.0
+
+### Minor Changes
+
+- 7c1b6b0: Make a PDF of a LaTeX document with a button beside it, or as a step of a tool for agents
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/files-plugin@0.3.0
+
 ## 0.3.2
 
 ### Patch Changes
