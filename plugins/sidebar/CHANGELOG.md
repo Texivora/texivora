@@ -1,5 +1,11 @@
 # @texivora/sidebar-plugin
 
+## 0.5.0
+
+### Minor Changes
+
+- 883e6eb: Show pages, collections and files in the sidebar of people who only change content
+
 ## 0.4.10
 
 ### Patch Changes

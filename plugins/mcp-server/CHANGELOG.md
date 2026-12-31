@@ -1,5 +1,12 @@
 # @texivora/mcp-server-plugin
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [883e6eb]
+  - @texivora/sidebar-plugin@0.5.0
+
 ## 0.2.3
 
 ### Patch Changes

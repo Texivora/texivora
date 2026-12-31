@@ -1,5 +1,17 @@
 # @texivora/studio
 
+## 0.150.0
+
+### Minor Changes
+
+- 883e6eb: Show pages, collections and files in the sidebar of people who only change content
+
+### Patch Changes
+
+- Updated dependencies [883e6eb]
+  - @texivora/sidebar-plugin@0.5.0
+  - @texivora/backend@0.107.1
+
 ## 0.149.0
 
 ### Minor Changes
