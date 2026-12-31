@@ -13,6 +13,9 @@ export const operations = [
     'save',
     'delete',
     'photograph',
+    'read_contents',
+    'preview_contents',
+    'save_contents',
   ),
   ...registerOperations('projects', 'list'),
   ...registerOperations(

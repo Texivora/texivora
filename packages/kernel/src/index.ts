@@ -20,6 +20,7 @@ export {
   agentChangeActions,
   allowsActions,
   canDo,
+  contentEditors,
   draftActions,
   type NeededActions,
   ownerActions,
@@ -241,6 +242,14 @@ export {
   type PageChanges,
   pageChanges,
 } from './page-changes';
+export {
+  type ContentChange,
+  type ContentPiece,
+  contentChange,
+  type PageContent,
+  pageContents,
+  withPageContents,
+} from './page-contents';
 export {
   editPage,
   type NewElement,

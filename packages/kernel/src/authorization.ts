@@ -12,6 +12,8 @@ export const projectAction = z.enum([
   /** Invite people, and choose their roles. */
   'workspace.shareProject',
   'editor.editPages',
+  /** Change what pages say and show, and not how they look. */
+  'editor.editContent',
   'editor.editComponents',
   'theme.edit',
   'editor.editImages',
@@ -62,10 +64,15 @@ export const agentChangeActions = {
   plugin: 'workspace.installPlugins',
 } as const satisfies Record<string, RequiredActions>;
 
+/** Who can change the words and images of pages, as whoever designs them can. */
+export const contentEditors = {
+  anyOf: ['editor.editPages', 'editor.editContent'],
+} as const satisfies RequiredActions;
+
 /** Who needs to know which pages an app has. */
 export const pageReaders = {
   anyOf: [
-    'editor.editPages',
+    ...contentEditors.anyOf,
     'workspace.publishSite',
     'workspace.editRedirects',
   ],

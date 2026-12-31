@@ -93,6 +93,8 @@ export const editor = defineFeaturePlugin({
   name: 'Editor',
   actions: {
     editPages: { label: 'Change pages' },
+    /** For people who don't design, such as clients. */
+    editContent: { label: 'Change the words and images of pages' },
     // Components are opened from a page, which shows them in use.
     editComponents: { label: 'Change components, along with pages' },
     editImages: { label: 'Add and change images' },

@@ -42,6 +42,7 @@ import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { type LatexBinding, LatexPdfs } from '../services/latex-pdfs';
 import { Members } from '../services/members';
 import { OpenPacks, type PackWorkflow } from '../services/open-packs';
+import { PageContents } from '../services/page-contents';
 import { Pages } from '../services/pages';
 import { PluginActions } from '../services/plugin-actions';
 import { PluginServers } from '../services/plugin-servers';
@@ -106,6 +107,7 @@ export function createServices(
     AgentTools.layer,
     Projects.layer,
     AppEdits.layer,
+    PageContents.layer,
     Sites.layer,
     Domains.layer,
     Redirects.layer,
