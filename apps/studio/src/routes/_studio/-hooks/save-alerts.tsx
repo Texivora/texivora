@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { SavedDetails } from '../-components/agent-saves/details';
 import { refreshSaved, savedLink, savedTitle } from '../-utils/agent-saves';
 import type { SavedNotification } from '../-utils/notifications';
@@ -55,11 +55,11 @@ export function useSaveAlerts(saves: SavedNotification[]) {
     }
   }, [client, saves]);
 
-  return () => {
+  return useCallback(() => {
     for (const id of alerted.current) {
       notify.dismiss(id);
     }
 
     alerted.current.clear();
-  };
+  }, []);
 }

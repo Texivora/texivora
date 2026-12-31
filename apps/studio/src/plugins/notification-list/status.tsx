@@ -13,7 +13,7 @@ import {
   Clock3,
   LoaderCircle,
 } from 'lucide-react';
-import type { WorkNotification } from '../../-utils/notifications';
+import type { WorkNotification } from '../../routes/_studio/-utils/notifications';
 
 export const notificationStates = {
   completed: {

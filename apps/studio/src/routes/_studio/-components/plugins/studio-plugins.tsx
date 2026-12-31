@@ -1,5 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { core, refreshInput, type versions } from '@texivora/core-plugin';
+import {
+  closeNoticeInput,
+  core,
+  news,
+  refreshInput,
+  type versions,
+} from '@texivora/core-plugin';
+import { views as notificationViews } from '@texivora/notifications-plugin/views';
 import { isSamePlugin, UnknownCapabilityError } from '@texivora/plugin-sdk';
 import {
   type AskedCapability,
@@ -28,6 +35,7 @@ import { views as brandingViews } from '../../../../plugins/branding/views';
 import { views as canvasToolViews } from '../../../../plugins/canvas-tools/views';
 import { views as dataScreenViews } from '../../../../plugins/data-screen/views';
 import { views as inspectorSectionViews } from '../../../../plugins/inspector-sections/views';
+import { views as notificationListViews } from '../../../../plugins/notification-list/views';
 import { views as projectScreenViews } from '../../../../plugins/project-screens/views';
 import { views as projectViews } from '../../../../plugins/projects/views';
 import { views as recentViews } from '../../../../plugins/recent/views';
@@ -40,6 +48,8 @@ import {
   runWorkspacePlugin,
 } from '../../../../server/functions';
 import { hasUnsavedForms } from '../../-hooks/unsaved-form';
+import { addNotice, closeNotice } from '../../-utils/notices';
+import { noticeSeconds } from '../../-utils/notify';
 import { pluginFiles } from '../../-utils/plugin-files';
 import { draftKeys } from '../../-utils/studio-session';
 import { flushAutosave } from '../../projects/-components/editor/autosave';
@@ -65,6 +75,9 @@ const ownPlugins: readonly HostedPlugin[] = [
   activityScreenViews,
   inspectorSectionViews,
   layoutViews,
+  notificationListViews,
+  // It says why others can't be drawn.
+  notificationViews,
   projectScreenViews,
   projectViews,
   { plugin: workspaces },
@@ -135,6 +148,15 @@ function useStudioRun() {
 
           return 'refreshing';
         }
+
+        case 'action notify': {
+          const told = news.parse(input);
+
+          return addNotice({ ...told, stays: noticeSeconds[told.type] });
+        }
+
+        case 'action closeNotice':
+          return closeNotice(closeNoticeInput.parse(input).id);
 
         default:
           throw new UnknownCapabilityError();

@@ -6,7 +6,6 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router';
-import { Toaster } from '@texivora/ui/components/sonner';
 import { faviconLinks } from '@texivora/ui/lib/favicon';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import stylesheet from '../styles/app.css?url';
@@ -47,9 +46,6 @@ function Root() {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
-          {/* Below the 48px Studio header, so toasts never cover its actions. */}
-          {/* Below both header bars, clear of the project's Publish button. */}
-          <Toaster closeButton position='top-right' offset={{ top: 104 }} />
           <Outlet />
           {Devtools ? (
             <ClientOnly>

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { useWorkspace } from '../../-hooks/workspace';
-import type { Notification } from '../../-utils/notifications';
-import { WorkspaceAvatar } from '../navigation/workspace-avatar';
-import { ApplicationIcon } from '../projects/icon';
+import { WorkspaceAvatar } from '../../routes/_studio/-components/navigation/workspace-avatar';
+import { ApplicationIcon } from '../../routes/_studio/-components/projects/icon';
+import { useWorkspace } from '../../routes/_studio/-hooks/workspace';
+import type { Notification } from '../../routes/_studio/-utils/notifications';
 
 /** The project a notification is from, and a link to what it is about. */
 export function NotificationPlace({

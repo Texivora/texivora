@@ -135,6 +135,27 @@ export const refreshInput = z.strictObject({
   evenUnsaved: z.boolean(),
 });
 
+/** Something that happened, for whoever did it. */
+export const news = z.strictObject({
+  /** Another one with the same ID takes its place. */
+  id: z.string().min(1).optional(),
+  type: z.enum(['info', 'success', 'warning', 'error']),
+  title: z.string().min(1),
+  description: z.string().optional(),
+});
+
+/** News while it shows. */
+export const notice = news.extend({
+  id: z.string().min(1),
+  /** For how many seconds, unless someone closes it before. */
+  stays: z.union([z.number().positive(), z.literal('until-closed')]),
+  /** Whether `content` has more than its description. */
+  hasContent: z.boolean(),
+});
+export type Notice = z.infer<typeof notice>;
+
+export const closeNoticeInput = notice.pick({ id: true });
+
 /** What every app has, for the plugins that decide how it works. */
 export const core = defineFeaturePlugin({
   name: 'Core',
@@ -150,6 +171,21 @@ export const core = defineFeaturePlugin({
     screen: {
       label: 'The empty screen',
       accepts: z.strictObject({ view: view() }),
+    },
+    /**
+     * Where someone sees what happened, over every page. Of several, the first
+     * one does it. It has to say when it closes one, with `closeNotice`.
+     */
+    notices: {
+      label: 'What happened',
+      accepts: z.strictObject({
+        view: view({
+          /** Oldest first. */
+          notices: z.array(notice),
+          /** What is in the one with this ID, such as buttons. */
+          content: view({ id: z.string() }),
+        }),
+      }),
     },
     /**
      * Asked before everything that someone does, apart from the workspace's
@@ -198,6 +234,16 @@ export const core = defineFeaturePlugin({
     },
   },
   actions: {
+    notify: {
+      label: 'Say what happened',
+      input: news,
+      browser: true,
+    },
+    closeNotice: {
+      label: 'Close what says what happened',
+      input: closeNoticeInput,
+      browser: true,
+    },
     /**
      * Saves what it can first. It does not refresh when that leaves something,
      * and says whether a refresh would keep it.

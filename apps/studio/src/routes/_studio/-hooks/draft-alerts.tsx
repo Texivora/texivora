@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { DiscardDraft } from '../-components/agent-drafts/discard';
 import { DraftSummary } from '../-components/agent-drafts/summary';
 import { draftLink, draftTitle } from '../-utils/agent-drafts';
@@ -75,11 +75,11 @@ export function useDraftAlerts(drafts: DraftNotification[]) {
     }
   }, [client, drafts, href]);
 
-  return () => {
+  return useCallback(() => {
     for (const id of alerted.current) {
       notify.dismiss(id);
     }
 
     alerted.current.clear();
-  };
+  }, []);
 }

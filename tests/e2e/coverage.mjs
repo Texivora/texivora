@@ -19,6 +19,13 @@ const contentDrop = [
   'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts',
 ];
 
+// With the plugin that draws them, and without it.
+const notices = [
+  'apps/studio/src/routes/_studio/-components/shell/notices.tsx',
+  'apps/studio/src/routes/_studio/-utils/notices.ts',
+  'plugins/notifications/**',
+];
+
 export const coverage = {
   'access.spec.ts': [
     'plugins/permissions/**',
@@ -118,12 +125,20 @@ export const coverage = {
     'packages/backend/src/screenshots/**',
     'packages/backend/src/services/screenshots.ts',
   ],
+  'notifications.spec.ts': [
+    ...notices,
+    'apps/studio/src/plugins/notification-list/**',
+    'plugins/ui/button/**',
+    'plugins/ui/popover/**',
+  ],
   'recovery.spec.ts': [
+    ...notices,
     'apps/studio/src/lib/plugins-off.ts',
     'apps/studio/src/plugins/branding/**',
     'apps/studio/src/routes/recovery.tsx',
     'apps/studio/src/routes/-components/plugin-problem.tsx',
     'apps/studio/src/routes/-components/recovery.tsx',
+    'apps/studio/src/routes/_studio/-components/plugins/plugin-failure.tsx',
     'apps/studio/src/routes/_studio/-components/shell/plain-layout.tsx',
   ],
   'sidebar.spec.ts': [

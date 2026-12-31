@@ -358,3 +358,22 @@ export async function chooseDataEnvironment(
     page.getByRole('button', { name: `Data environment: ${name}` }),
   ).toBeVisible();
 }
+
+/** Makes the plugin that draws Studio's name on the home screen fail. */
+export async function breakBranding(page: Page) {
+  await page.addInitScript(() => {
+    Object.assign(window, { brandingFails: true });
+  });
+  await page.route('**/assets/studio-plugins-*.js', async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+
+    await route.fulfill({
+      response,
+      body: code.replace(
+        /(["`'])Texivora Studio\1/,
+        '(()=>{if(window.brandingFails)throw new Error("The name is missing");return "Texivora Studio"})()',
+      ),
+    });
+  });
+}

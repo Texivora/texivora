@@ -93,6 +93,7 @@ export const Text = defineUiPlugin({
 
 /** The icons that there are. `views.tsx` has the drawing of each. */
 export const iconName = z.enum([
+  'bell',
   'bot',
   'boxes',
   'chevron-right',
@@ -100,6 +101,7 @@ export const iconName = z.enum([
   'component',
   'database',
   'file',
+  'filter',
   'folder',
   'globe',
   'grid',
@@ -107,15 +109,20 @@ export const iconName = z.enum([
   'image',
   'keyboard',
   'layers',
+  'list-x',
   'palette',
+  'pause',
   'phone',
+  'play',
   'plus',
   'puzzle',
   'redirect',
   'search',
   'server',
+  'square',
   'table',
   'window',
+  'x',
 ]);
 export type IconName = z.infer<typeof iconName>;
 

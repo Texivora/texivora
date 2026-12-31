@@ -14,6 +14,7 @@ import {
   type HostedPlugin,
   lazyView,
 } from '@texivora/plugin-sdk-react';
+import { views as popoverViews } from '@texivora/popover-ui-plugin/views';
 import { views as sidebarViews } from '@texivora/sidebar-ui-plugin/views';
 
 const features = featuresIn(
@@ -52,6 +53,7 @@ export const includedFeatures: readonly (HostedPlugin & {
 export const hostedPlugins: readonly HostedPlugin[] = [
   ...includedFeatures,
   ...baseViews,
+  ...popoverViews,
   ...sidebarViews,
 ];
 

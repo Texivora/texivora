@@ -71,6 +71,10 @@ function parse(text: string): readonly PluginOff[] {
   }
 }
 
+export function readPluginsOff() {
+  return parse(read());
+}
+
 /** The plugins that Studio does not show in this browser. */
 export function usePluginsOff() {
   // The server can't know, so a page starts with all of them.
@@ -95,7 +99,7 @@ function keep(off: readonly PluginOff[]) {
 
 /** Whether this browser leaves out a plugin now. */
 export function isPluginOff(plugin: FeaturePlugin) {
-  return parse(read()).some(({ name }) => name === plugin.name);
+  return readPluginsOff().some(({ name }) => name === plugin.name);
 }
 
 /** Leaves these out from now on, until someone turns them on again. */
@@ -110,13 +114,13 @@ export function turnPluginsOff(
   };
 
   keep([
-    ...parse(read()).filter(({ name }) => !names.includes(name)),
+    ...readPluginsOff().filter(({ name }) => !names.includes(name)),
     ...names.map((name) => ({ name, ...(problem && { problem }) })),
   ]);
 }
 
 export function turnPluginsOn(names: readonly string[]) {
-  keep(parse(read()).filter(({ name }) => !names.includes(name)));
+  keep(readPluginsOff().filter(({ name }) => !names.includes(name)));
 }
 
 /** Those that show something in Studio. */

@@ -1,20 +1,20 @@
 import { Link } from '@tanstack/react-router';
+import { Button } from '@texivora/button-ui-plugin';
 import { cn } from '@texivora/ui/lib/utils';
-import { Pause, Play, Square, Table2 } from 'lucide-react';
-import { useNotificationControl } from '../../-hooks/notification-control';
+import { Table2 } from 'lucide-react';
+import { useNotificationControl } from '../../routes/_studio/-hooks/notification-control';
 import {
   isUnfinished,
   type SampleNotification,
-} from '../../-utils/notifications';
-import { ClearNotification } from './clear-notification';
-import { NotificationAction } from './notification-action';
-import { NotificationPlace } from './notification-place';
+} from '../../routes/_studio/-utils/notifications';
+import { ClearNotification } from './clear';
+import { NotificationPlace } from './place';
 import {
   type NotificationState,
   NotificationStatus,
   notificationState,
   notificationStates,
-} from './notification-status';
+} from './status';
 
 /** How each of the job's items is shown. */
 const itemStates: Record<
@@ -51,14 +51,18 @@ export function SampleNotificationCard({ item }: { item: SampleNotification }) {
         <div className='flex items-center gap-0.5 text-muted-foreground'>
           {active && (
             <>
-              <NotificationAction
+              <Button
+                isIconOnly
+                look='ghost'
+                size='tiny'
+                icon={item.command === 'paused' ? 'play' : 'pause'}
                 label={
                   item.command === 'paused'
                     ? 'Resume generation'
                     : 'Pause generation'
                 }
-                disabled={action.isPending}
-                onClick={() =>
+                isDisabled={action.isPending}
+                onPress={() =>
                   action.mutate({
                     data: {
                       id: item.id,
@@ -66,18 +70,18 @@ export function SampleNotificationCard({ item }: { item: SampleNotification }) {
                     },
                   })
                 }
-              >
-                {item.command === 'paused' ? <Play /> : <Pause />}
-              </NotificationAction>
-              <NotificationAction
+              />
+              <Button
+                isIconOnly
+                look='ghost'
+                size='tiny'
+                icon='square'
                 label='Stop generation'
-                disabled={action.isPending}
-                onClick={() =>
+                isDisabled={action.isPending}
+                onPress={() =>
                   action.mutate({ data: { id: item.id, action: 'stop' } })
                 }
-              >
-                <Square />
-              </NotificationAction>
+              />
             </>
           )}
           {!active && <ClearNotification item={item} />}
