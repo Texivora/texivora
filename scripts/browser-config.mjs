@@ -16,8 +16,8 @@ export function browserWorkers() {
 }
 
 /**
- * The first server's port. pnpm test:e2e, also in CI, and the push hook pick
- * a free one and set BROWSER_PORT.
+ * The first server's port. pnpm test:e2e, also in CI, picks a free one and sets
+ * BROWSER_PORT.
  */
 function browserPort() {
   const port = Number(process.env.BROWSER_PORT ?? 3100);
