@@ -6,8 +6,11 @@ import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Textarea } from '@texivora/ui/components/textarea';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { fileViewers } from './index';
+
+// It is large and only works in a browser, so it loads once a PDF is there.
+const PdfPages = lazy(() => import('./pdf-pages'));
 
 function Unreadable() {
   return (
@@ -49,6 +52,28 @@ function ImageViewer({ file, load }: OpenFileProps) {
     </div>
   ) : (
     <Skeleton className='m-4 flex-1' />
+  );
+}
+
+function PdfViewer({ file, load }: OpenFileProps) {
+  const pdf = useQuery({
+    queryKey: ['file-viewers', 'pdf', file.content],
+    queryFn: load,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  if (pdf.isError) {
+    return <Unreadable />;
+  }
+
+  const loading = <Skeleton className='m-4 flex-1' />;
+
+  return pdf.data ? (
+    <Suspense fallback={loading}>
+      <PdfPages name={file.name} content={pdf.data} />
+    </Suspense>
+  ) : (
+    loading
   );
 }
 
@@ -115,5 +140,6 @@ function TextViewer({ file, load, save }: OpenFileProps) {
 
 export const views = defineViews(fileViewers, {
   image: ImageViewer,
+  pdf: PdfViewer,
   text: TextViewer,
 });

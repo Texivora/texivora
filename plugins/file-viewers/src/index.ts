@@ -8,10 +8,13 @@ import { files, openFile } from '@texivora/files-plugin';
 export const fileViewers = definePlugin({
   type: 'feature',
   name: 'File viewers',
-  about: { description: 'Shows images, and shows and edits text files.' },
+  about: {
+    description: 'Shows images and PDFs, and shows and edits text files.',
+  },
   uses: { files },
   components: {
     image: { props: openFile },
+    pdf: { props: openFile },
     text: { props: openFile },
   },
   contributes: ({ files }, own) => [
@@ -28,6 +31,13 @@ export const fileViewers = definePlugin({
         'image/avif',
       ],
       view: own.image,
+    }),
+    files.openers.add({
+      key: 'pdf',
+      title: 'PDF',
+      icon: 'file',
+      contentTypes: ['application/pdf'],
+      view: own.pdf,
     }),
     files.openers.add({
       key: 'text',

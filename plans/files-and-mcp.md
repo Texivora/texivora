@@ -56,4 +56,4 @@ An editor for PDFs comes later.
 
 ## Status
 
-- **Step 1 is built.**
+- **Steps 1 and 2 are built.** The viewer for PDFs is in the plugin that shows images and text.
