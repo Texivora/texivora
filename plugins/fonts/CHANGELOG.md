@@ -1,5 +1,24 @@
 # @texivora/fonts-plugin
 
+## 0.2.21
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/theme-plugin@0.4.4
+  - @texivora/action-row-ui-plugin@0.1.8
+  - @texivora/settings-ui-plugin@0.2.8
+  - @texivora/core-plugin@0.14.1
+
+## 0.2.20
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/core-plugin@0.14.0
+
 ## 0.2.19
 
 ### Patch Changes

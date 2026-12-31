@@ -1,5 +1,11 @@
 # @texivora/define-plugin
 
+## 0.0.4
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+
 ## 0.0.3
 
 ### Patch Changes

@@ -1,5 +1,29 @@
 # @texivora/backend
 
+## 0.106.1
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/editor-plugin@0.9.12
+  - @texivora/icons-plugin@0.10.22
+  - @texivora/mcp-server-plugin@0.2.2
+  - @texivora/theme-plugin@0.4.4
+  - @texivora/core-plugin@0.14.1
+
+## 0.106.0
+
+### Minor Changes
+
+- 7c1b6b0: Make a PDF of a LaTeX document with a button beside it, or as a step of a tool for agents
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/core-plugin@0.14.0
+  - @texivora/editor-plugin@0.9.11
+  - @texivora/mcp-server-plugin@0.2.1
+
 ## 0.105.0
 
 ### Minor Changes

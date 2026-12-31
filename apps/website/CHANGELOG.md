@@ -1,5 +1,14 @@
 # @texivora/website
 
+## 0.3.6
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/base-ui-plugin@0.8.1
+  - @texivora/sidebar-ui-plugin@0.1.14
+
 ## 0.3.5
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @texivora/editor-plugin
 
+## 0.9.12
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/workspace-plugin@0.6.7
+  - @texivora/core-plugin@0.14.1
+
+## 0.9.11
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/core-plugin@0.14.0
+
 ## 0.9.10
 
 ### Patch Changes

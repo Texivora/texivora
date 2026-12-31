@@ -1,5 +1,45 @@
 # @texivora/studio
 
+## 0.148.1
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/editor-plugin@0.9.12
+  - @texivora/home-plugin@0.1.9
+  - @texivora/icons-plugin@0.10.22
+  - @texivora/notifications-plugin@0.1.4
+  - @texivora/sidebar-plugin@0.4.9
+  - @texivora/studio-plugin@0.4.2
+  - @texivora/tab-link-plugin@0.1.16
+  - @texivora/tabs-plugin@0.4.1
+  - @texivora/theme-plugin@0.4.4
+  - @texivora/base-ui-plugin@0.8.1
+  - @texivora/button-ui-plugin@0.1.2
+  - @texivora/card-ui-plugin@0.1.9
+  - @texivora/popover-ui-plugin@0.1.1
+  - @texivora/sidebar-ui-plugin@0.1.14
+  - @texivora/viewer-ui-plugin@0.1.1
+  - @texivora/workspace-plugin@0.6.7
+  - @texivora/core-plugin@0.14.1
+  - @texivora/search-plugin@0.1.9
+  - @texivora/backend@0.106.1
+
+## 0.148.0
+
+### Minor Changes
+
+- 7c1b6b0: Make a PDF of a LaTeX document with a button beside it, or as a step of a tool for agents
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/backend@0.106.0
+  - @texivora/core-plugin@0.14.0
+  - @texivora/editor-plugin@0.9.11
+  - @texivora/notifications-plugin@0.1.3
+
 ## 0.147.1
 
 ### Patch Changes

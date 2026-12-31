@@ -1,5 +1,20 @@
 # @texivora/studio-updates-plugin
 
+## 0.1.26
+
+### Patch Changes
+
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/studio-plugin@0.4.2
+  - @texivora/updates-plugin@0.1.20
+
+## 0.1.25
+
+### Patch Changes
+
+- @texivora/updates-plugin@0.1.19
+
 ## 0.1.24
 
 ### Patch Changes

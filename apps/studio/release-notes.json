@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.148.0",
+    "changes": [
+      "PDF export for LaTeX documents is now possible.",
+      "A button can appear beside the PDF, or the feature can be used as a step in an agent tool."
+    ]
+  },
+  {
     "version": "0.147.1",
     "changes": [
       "After publishing a site, its address stays visible on the page.",

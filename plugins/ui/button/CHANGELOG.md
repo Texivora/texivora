@@ -1,5 +1,14 @@
 # @texivora/button-ui-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- 7c1b6b0: Use the plugin SDK 0.27, in which plugins use each other on the server
+- Updated dependencies [7c1b6b0]
+  - @texivora/define-plugin@0.0.4
+  - @texivora/base-ui-plugin@0.8.1
+
 ## 0.1.1
 
 ### Patch Changes

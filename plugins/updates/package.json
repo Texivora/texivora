@@ -1,7 +1,7 @@
 {
   "name": "@texivora/updates-plugin",
   "private": true,
-  "version": "0.1.18",
+  "version": "0.1.20",
   "type": "module",
   "sideEffects": false,
   "exports": {
