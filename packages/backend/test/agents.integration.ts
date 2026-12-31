@@ -4847,6 +4847,14 @@ it('lets the tools of a project add and change items, with everything else', asy
       fields: [
         { id: title, name: 'Title', type: 'text', required: true },
         { id: crypto.randomUUID(), name: 'Body', type: 'long-text' },
+        {
+          id: crypto.randomUUID(),
+          name: 'Date',
+          type: 'date',
+          // Publishing fills it in, so agents don't have to.
+          required: true,
+          autofill: 'published',
+        },
       ],
     },
   );
@@ -4940,20 +4948,23 @@ it('lets the tools of a project add and change items, with everything else', asy
   expect(await use('add_a_post', { post, text: 'one' })).toMatchObject({
     isError: false,
   });
-  const [hello] = (await items()) as { id: string }[];
+  const {
+    items: [hello],
+  } = (await items()) as { items: { id: string }[] };
+  const values = { ...post, Date: expect.any(String) };
   expect(hello).toEqual({
     id: hello!.id,
     title: 'Hello',
     address: 'hello',
     isPublished: true,
-    values: post,
+    values,
   });
   const files = await owner('files', 'query', 'list');
   expect(files).toMatchObject([{ name: 'last.txt' }]);
 
   // The agent can correct what it got wrong, and nothing of it is saved.
   for (const [wrong, reason] of [
-    [{ Titel: 'Hi' }, 'There are: Title, Body'],
+    [{ Titel: 'Hi' }, 'There are: Title, Body, Date'],
     [{ Body: 'Without a title' }, 'Title'],
   ] as const) {
     const answer = await use('add_a_post', { post: wrong, text: 'two' });
@@ -4961,15 +4972,16 @@ it('lets the tools of a project add and change items, with everything else', asy
     expect(answer.text).toContain(reason);
   }
 
-  expect(await items()).toEqual([hello]);
+  expect(await items()).toEqual({ items: [hello], total: 1 });
   expect(await owner('files', 'query', 'list')).toEqual(files);
 
   expect(
     await use('change_a_post', { post: { Body: 'Better' }, address: 'hello' }),
   ).toMatchObject({ isError: false });
-  expect(await items()).toEqual([
-    { ...hello, values: { ...post, Body: 'Better' } },
-  ]);
+  expect(await items()).toEqual({
+    items: [{ ...hello, values: { ...values, Body: 'Better' } }],
+    total: 1,
+  });
   expect(
     (await use('change_a_post', { post, address: 'gone' })).text,
   ).toContain('Posts has no item');
@@ -4998,6 +5010,15 @@ it('lets the tools of a project add and change items, with everything else', asy
   expect(
     await as(client.id)('collections', 'action', 'add', added),
   ).toMatchObject({ isPublished: false });
+
+  // An address can look like the ID of another item.
+  await owner('collections', 'action', 'add', {
+    ...added,
+    values: { Title: hello!.id },
+  });
+  await expect(
+    owner('collections', 'action', 'change', { ...added, item: hello!.id }),
+  ).rejects.toThrow('the address of another');
 
   for (const id of [viewer.id, stranger.id]) {
     const run = as(id);

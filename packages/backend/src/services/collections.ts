@@ -1507,12 +1507,14 @@ const makeCollections = Effect.gen(function* () {
     return presentItem(collection.fields, record, withDrafts);
   });
 
-  /** A live item for someone who can change it. */
-  const findLiveItem = Effect.fnUntraced(function* (
+  /**
+   * The live items that go by an ID or an address, for someone who can change
+   * them. An address can look like the ID of another item, so there can be two.
+   */
+  const findLiveItems = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     collectionId: string,
-    /** Its ID or its address. */
     wanted: string,
   ) {
     const { collection, authorized } = yield* itemScope(
@@ -1522,7 +1524,7 @@ const makeCollections = Effect.gen(function* () {
       'live',
       'editor.editItems',
     );
-    const [record] = yield* database.query(() =>
+    const records = yield* database.query(() =>
       db
         .select()
         .from(collectionItems)
@@ -1538,10 +1540,12 @@ const makeCollections = Effect.gen(function* () {
             authorized,
           ),
         )
-        .limit(1),
+        .limit(2),
     );
 
-    return record && presentItem(collection.fields, record, true);
+    return records.map((record) =>
+      presentItem(collection.fields, record, true),
+    );
   });
 
   // Checks values against the collection's fields and the project's library.
@@ -2467,7 +2471,7 @@ const makeCollections = Effect.gen(function* () {
     getItem,
     createItem,
     saveItem,
-    findLiveItem,
+    findLiveItems,
     publishItem,
     unpublishItem,
     deleteItem,

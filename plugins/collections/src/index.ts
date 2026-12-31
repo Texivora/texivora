@@ -3,6 +3,7 @@ import {
   type chosenFrom,
   collectionItem,
   core,
+  itemsAtOnce,
   itemsInput,
   newItemInput,
   projectCollection,
@@ -44,6 +45,10 @@ export const collections = defineFeaturePlugin({
         search: itemsInput.shape.search.meta({
           title: 'Search',
           description: 'Only items with this in one of their texts.',
+        }),
+        page: itemsInput.shape.page.meta({
+          title: 'Page',
+          description: `Each page has up to ${itemsAtOnce} items. The total says whether there are more.`,
         }),
       }),
       output: core.queries.items.output,

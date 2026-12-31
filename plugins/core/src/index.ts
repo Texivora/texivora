@@ -373,10 +373,18 @@ export const collectionItem = z.strictObject({
 /** The most items that come at once. */
 export const itemsAtOnce = 100;
 
+export const itemsPage = z.strictObject({
+  items: z.array(collectionItem),
+  /** How many there are on all pages. */
+  total: z.int(),
+});
+
 export const itemsInput = z.strictObject({
   collection: projectCollection.shape.id,
   /** Only those that have this in one of their texts. */
   search: z.string().max(200).optional(),
+  /** The first one without it. Each has up to `itemsAtOnce`. */
+  page: z.int().min(1).optional(),
 });
 
 export const newItemInput = z.strictObject({
@@ -497,7 +505,7 @@ export const core = defineFeaturePlugin({
     items: {
       label: 'See the items of collections',
       input: itemsInput,
-      output: z.array(collectionItem),
+      output: itemsPage,
     },
     /** Only for the project that a plugin is drawn in. */
     toolParts: {

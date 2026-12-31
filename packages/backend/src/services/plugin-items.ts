@@ -4,6 +4,7 @@ import {
   core,
   itemsAtOnce,
   type itemsInput,
+  type itemsPage,
   type newItemInput,
   type projectCollection,
 } from '@texivora/core-plugin';
@@ -48,6 +49,18 @@ function shownItem(fields: CollectionFields, item: Item) {
       ),
     ),
   } satisfies z.infer<typeof collectionItem>;
+}
+
+/** Whether saving an item can fill a field in, so that nobody has to. */
+function isFilledIn(field: CollectionFields[number]) {
+  return field.type === 'date' && field.autofill !== undefined;
+}
+
+/** What is checked before saving, which asks again for what is still missing. */
+function fieldsToWrite(fields: CollectionFields): CollectionFields {
+  return fields.map((field) =>
+    isFilledIn(field) ? { ...field, required: false } : field,
+  );
 }
 
 /** Saves an item together with everything else that a tool changes. */
@@ -102,7 +115,7 @@ const makePluginItems = Effect.gen(function* () {
               fields: fields.map((field) => ({
                 name: field.name,
                 type: field.type,
-                isRequired: field.required,
+                isRequired: field.required && !isFilledIn(field),
                 ...(field.type === 'choice' && { options: field.options }),
               })),
             }) satisfies z.infer<typeof projectCollection>,
@@ -112,18 +125,21 @@ const makePluginItems = Effect.gen(function* () {
 
   const listItems = Effect.fnUntraced(function* (
     projectId: string,
-    { collection: id, search }: z.infer<typeof itemsInput>,
+    { collection: id, search, page }: z.infer<typeof itemsInput>,
   ) {
     const { backendId, collection } = yield* find(projectId, id);
-    const { items } = yield* collections.listItems(
+    const { items, total } = yield* collections.listItems(
       projectId,
       backendId,
       id,
       'live',
-      { search, pageSize: itemsAtOnce },
+      { search, page, pageSize: itemsAtOnce },
     );
 
-    return items.map((item) => shownItem(collection.fields, item));
+    return {
+      items: items.map((item) => shownItem(collection.fields, item)),
+      total,
+    } satisfies z.infer<typeof itemsPage>;
   });
 
   /** Sites read published items, so they are rendered once it is saved. */
@@ -155,7 +171,7 @@ const makePluginItems = Effect.gen(function* () {
           'live',
           {
             values: yield* writtenValues(
-              collection.fields,
+              fieldsToWrite(collection.fields),
               {},
               values,
               isPublished,
@@ -182,7 +198,7 @@ const makePluginItems = Effect.gen(function* () {
     withReason(
       Effect.gen(function* () {
         const { backendId, collection } = yield* find(projectId, id);
-        const current = yield* collections.findLiveItem(
+        const [current, another] = yield* collections.findLiveItems(
           projectId,
           backendId,
           id,
@@ -197,6 +213,14 @@ const makePluginItems = Effect.gen(function* () {
           );
         }
 
+        if (another) {
+          return yield* Effect.fail(
+            new PluginRefusedError({
+              reason: `“${wanted}” is the ID of one item of ${collection.name} and the address of another. Change that address first.`,
+            }),
+          );
+        }
+
         const item = yield* collections.saveItem(
           projectId,
           backendId,
@@ -206,7 +230,7 @@ const makePluginItems = Effect.gen(function* () {
           current.revision,
           {
             values: yield* writtenValues(
-              collection.fields,
+              fieldsToWrite(collection.fields),
               current.draft ?? {},
               values,
               isPublished,
