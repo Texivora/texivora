@@ -602,6 +602,20 @@ export class PluginElementMissingError extends createPlatformError({
       `A page has an element of a plugin that can’t be drawn: ${pageList(pages)}. Change or remove the element, then publish.`,
   ) {}
 
+/**
+ * An element of a plugin shows data on a page that is made when it is visited.
+ * Sites run no plugins, so what it draws has to be known before.
+ */
+export class PluginElementVisitError extends createPlatformError({
+  code: 'plugin_element_visit',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `An element of a plugin can’t show data on a page that depends on its address or on the time: ${pageList(pages)}. Give the element values of its own, then publish.`,
+  ) {}
+
 /** A page shows or checks a value its variable does not return. */
 export class PageDataBrokenError extends createPlatformError({
   code: 'page_data_broken',

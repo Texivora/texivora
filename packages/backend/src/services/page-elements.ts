@@ -6,6 +6,7 @@ import {
 } from '@texivora/editor-plugin/elements';
 import {
   type ElementDrawing,
+  elementImageAddress,
   type PageDocument,
   PageEditError,
   type PluginNode,
@@ -22,23 +23,54 @@ export const includedElements = elementsOf(
   includedFeatures.map(({ plugin }) => plugin),
 );
 
+/** Whether there is a plugin for each element, which takes its values. */
+export function canDrawElements(page: Page) {
+  return pluginNodes(page).every((node) => {
+    const element = findElement(includedElements, node);
+
+    return element && !elementProblem(element, node);
+  });
+}
+
 /**
  * What the elements of plugins on these pages draw, by their key. One that its
  * plugin can't draw is left out.
  */
-export function drawnElements(pages: readonly Page[]) {
-  const drawn = new Map<string, ElementDrawing>();
+export function drawnElements(
+  pages: readonly Page[],
+  /** What is drawn already, which stays as it is. */
+  known: Readonly<Record<string, ElementDrawing>> = {},
+) {
+  const drawn = new Map(Object.entries(known));
 
   for (const node of pages.flatMap(pluginNodes)) {
     const key = pluginElementKey(node);
     const element = findElement(includedElements, node);
 
     if (element && !drawn.has(key) && !elementProblem(element, node)) {
-      drawn.set(key, drawElement(element, node));
+      drawn.set(key, drawElement(element, node, elementImageAddress));
     }
   }
 
   return drawn;
+}
+
+/**
+ * A site that also has what its elements draw with the data of now. What it
+ * had already stays, so that later versions of plugins don't change it.
+ */
+export function withDrawings<Site extends object>(
+  site: Site & { elements?: Record<string, ElementDrawing> | undefined },
+  pages: readonly { document: Page }[],
+): Site & { elements?: Record<string, ElementDrawing> | undefined } {
+  const elements = drawnElements(
+    pages.map(({ document }) => document),
+    site.elements,
+  );
+
+  return elements.size > 0
+    ? { ...site, elements: Object.fromEntries(elements) }
+    : site;
 }
 
 /**

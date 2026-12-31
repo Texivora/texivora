@@ -9,6 +9,7 @@ import {
   type PageElement,
 } from '@texivora/editor-plugin/elements';
 import type { PluginNode } from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -20,8 +21,11 @@ import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { type ReactNode, useState } from 'react';
 import { usePageElement } from '../../-hooks/page-elements';
+import { AssetPicker } from '../assets/picker';
+import { AssetThumbnail } from '../assets/thumbnail';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
+import { ElementValue } from './links/element-value';
 
 type Value = NonNullable<PluginNode['props']>[string];
 
@@ -38,6 +42,56 @@ function valueOf(field: ElementField, text: string): Value | undefined {
   return text.trim() === '' || Number.isNaN(number) ? undefined : number;
 }
 
+/** An image of the library, chosen there. */
+function ImageControl({
+  field,
+  value,
+  isDisabled,
+  onChange,
+}: {
+  field: ElementField;
+  value: Value | undefined;
+  isDisabled: boolean;
+  onChange: (value: Value | undefined) => void;
+}) {
+  const [isPicking, setIsPicking] = useState(false);
+  const chosen = typeof value === 'object' ? value : undefined;
+
+  return (
+    <div className='flex items-center justify-end gap-1.5'>
+      {chosen && (
+        <AssetThumbnail
+          assetId={chosen.assetId}
+          label={field.label}
+          onRemove={
+            field.isOptional && !isDisabled
+              ? () => onChange(undefined)
+              : undefined
+          }
+        />
+      )}
+      <AssetPicker
+        open={isPicking}
+        onOpenChange={setIsPicking}
+        onPick={({ assetId }) => {
+          setIsPicking(false);
+          onChange({ type: 'asset', assetId });
+        }}
+      >
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          aria-label={`${chosen ? 'Replace' : 'Choose'} ${field.label}`}
+          disabled={isDisabled}
+        >
+          {chosen ? 'Replace' : 'Choose'}
+        </Button>
+      </AssetPicker>
+    </div>
+  );
+}
+
 /** One value of an element. The plugin says which there are. */
 function FieldControl({
   field,
@@ -51,6 +105,15 @@ function FieldControl({
   onChange: (value: Value | undefined) => void;
 }) {
   switch (field.type) {
+    case 'image':
+      return (
+        <ImageControl
+          field={field}
+          value={value}
+          isDisabled={isDisabled}
+          onChange={onChange}
+        />
+      );
     case 'switch':
       return (
         <Switch
@@ -201,6 +264,29 @@ function ElementSettings({
     }
   }
 
+  /**
+   * Its own value stays, for rows without one. Only the words that a new
+   * element starts with go, as nobody chose those.
+   */
+  function changeLink(
+    { name, isOptional }: ElementField,
+    link: NonNullable<PluginNode['data']>[string] | undefined,
+  ) {
+    const { data = {}, ...rest } = node;
+    const { [name]: _, ...links } = data;
+    const { [name]: own, ...props } = node.props ?? {};
+    const next = link ? { ...links, [name]: link } : links;
+    setProblem(undefined);
+    onChange({
+      ...rest,
+      props:
+        link && isOptional && own === element.starts.props[name]
+          ? props
+          : { ...props, ...(own !== undefined && { [name]: own }) },
+      ...(Object.keys(next).length > 0 && { data: next }),
+    });
+  }
+
   return (
     <>
       <ElementSection title={element.label}>
@@ -208,12 +294,19 @@ function ElementSettings({
           <ActionRow isSmall key={field.name}>
             <ActionRowTitle>{field.label}</ActionRowTitle>
             <ActionRowAction>
-              <FieldControl
+              <ElementValue
                 field={field}
-                value={node.props?.[field.name]}
+                link={node.data?.[field.name]}
                 isDisabled={isDisabled}
-                onChange={(value) => changeProp(field, value)}
-              />
+                onChange={(link) => changeLink(field, link)}
+              >
+                <FieldControl
+                  field={field}
+                  value={node.props?.[field.name]}
+                  isDisabled={isDisabled}
+                  onChange={(value) => changeProp(field, value)}
+                />
+              </ElementValue>
             </ActionRowAction>
           </ActionRow>
         ))}

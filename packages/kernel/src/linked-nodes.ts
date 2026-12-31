@@ -10,13 +10,17 @@ import {
   type WordLink,
 } from './page-links';
 import {
+  elementLinks,
   type FilledPart,
   filledValues,
   linkAction,
+  maximumElementText,
+  outsideAddress,
   type PageAction,
   type PageNode,
   pageAction,
 } from './pages';
+import { elementPageAddress, type PluginNode } from './plugin-elements';
 import { formatValue, type LinkedValue } from './value-format';
 
 /** A linked value as its data holds it, with its column's type. */
@@ -242,6 +246,64 @@ export function nodeArticle(node: PageNode) {
 }
 
 /**
+ * An element of a plugin with its values from data in place. Empty ones are
+ * its own again, so that a row without a picture can still show one.
+ */
+function withElementData(node: PluginNode, read: ReadLink): PageNode {
+  const { data = {}, ...rest } = node;
+  const links = elementLinks(node);
+  const values = links.flatMap(([name, link]) => {
+    const value = elementData(link, read);
+
+    return value === undefined ? [] : [[name, value] as const];
+  });
+  const filled = Object.fromEntries(values);
+  // What has no value stays, for an element that can't do without it.
+  const empty = Object.entries(data).filter(([name]) => !(name in filled));
+
+  return links.length > 0
+    ? {
+        ...rest,
+        props: { ...rest.props, ...filled },
+        ...(empty.length > 0 && { data: Object.fromEntries(empty) }),
+      }
+    : node;
+}
+
+/** What a linked value is to an element of a plugin, if there is one. */
+function elementData(link: ValueLink, read: ReadLink) {
+  const cell = read(link);
+
+  if (!cell || cell.value === null || cell.value === '') {
+    return undefined;
+  }
+
+  const { value, type } = cell;
+
+  if (type === 'image') {
+    const image = assetId.safeParse(value);
+
+    return image.success
+      ? { type: 'asset' as const, assetId: image.data }
+      : undefined;
+  }
+
+  if (type === 'link') {
+    const action = linkedAction(value);
+
+    return action?.type === 'navigate'
+      ? elementPageAddress(action.pageId, action.item)
+      : action && outsideAddress(action);
+  }
+
+  if (typeof value !== 'string' && !link.display) {
+    return value;
+  }
+
+  return linkedText(link, read)?.slice(0, maximumElementText) || undefined;
+}
+
+/**
  * An element as its data shows it: linked text, image and description, and
  * in a filled copy, where it goes and whether it shows. Anything whose data
  * cannot be read keeps the element's own value.
@@ -266,6 +328,10 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
       ...withLinkedText(shown, read),
       ...(article !== undefined && { article }),
     };
+  }
+
+  if (shown.type === 'plugin') {
+    shown = withElementData(shown, read);
   }
 
   const filled = filledValues(node);

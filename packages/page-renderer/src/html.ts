@@ -10,6 +10,7 @@ import {
   nodeActions,
   nodeArticle,
   nodeText,
+  outsideAddress,
   type PageAction,
   type PageDocument,
   type PageNode,
@@ -27,6 +28,8 @@ import {
   textPieces,
   treeOrder,
   widens,
+  withElementImages,
+  withElementPages,
 } from '@texivora/kernel';
 import { articleCss, articleHtml, headingAnchors } from './article';
 import { declarations, type Style } from './css';
@@ -265,12 +268,6 @@ export function actionHref(
   switch (action.type) {
     case 'navigate':
       return pageHref?.(action.pageId, action.item);
-    case 'openUrl':
-      return action.url;
-    case 'email':
-      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
-    case 'call':
-      return `tel:${action.phone}`;
 
     case 'scrollTo': {
       const anchor = anchors.get(action.nodeId);
@@ -278,8 +275,8 @@ export function actionHref(
       return anchor ? `#${anchor}` : undefined;
     }
 
-    case 'plugin':
-      return undefined;
+    default:
+      return outsideAddress(action);
   }
 }
 
@@ -487,9 +484,20 @@ export function renderPage(
 
   /** What an element of a plugin draws, if the page knows it. */
   function drawingOf(node: PageNode) {
-    return node.type === 'plugin'
-      ? options.elements?.get(pluginElementKey(node))
-      : undefined;
+    const drawing =
+      node.type === 'plugin'
+        ? options.elements?.get(pluginElementKey(node))
+        : undefined;
+
+    return (
+      drawing && {
+        ...drawing,
+        html: withElementPages(
+          withElementImages(drawing.html, (id) => options.imageSrc?.(id)),
+          (pageId, item) => options.pageHref?.(pageId, item),
+        ),
+      }
+    );
   }
 
   /** An element's words, those that open something as links. */

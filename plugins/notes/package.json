@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@texivora/define-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.27.0",
-    "@texivora/plugin-sdk-drizzle": "0.2.10",
+    "@texivora/plugin-sdk": "0.28.0",
+    "@texivora/plugin-sdk-drizzle": "0.2.11",
     "drizzle-orm": "^0.45.1",
     "zod": "^4.6.7"
   },

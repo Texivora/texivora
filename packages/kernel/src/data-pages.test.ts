@@ -16,6 +16,7 @@ import {
   type PageDocument,
   type PageNode,
 } from './pages';
+import { elementPageAddress } from './plugin-elements';
 
 type ListFill = NonNullable<ComponentFill['list']>;
 
@@ -281,6 +282,70 @@ describe('pages drawn with data', () => {
       undefined,
       { type: 'navigate', pageId: itemPage, item: 'one' },
       { type: 'navigate', pageId: itemPage, item: 'two' },
+    ]);
+  });
+
+  it('gives an element of a plugin the page that a link of its row opens', () => {
+    const [itemPage, other] = [
+      '00000000-0000-4000-8000-0000000000a1',
+      '00000000-0000-4000-8000-0000000000a2',
+    ];
+    const to = (pageId: string) => JSON.stringify({ type: 'navigate', pageId });
+    const drawn = dataPage(
+      page(
+        {
+          id: 'posts',
+          parentId: 'root',
+          type: 'rectangle',
+          text: '',
+          layout: emptyLayout,
+          ...hug,
+          list: { variable: posts },
+        },
+        {
+          id: 'card',
+          parentId: 'posts',
+          type: 'plugin',
+          plugin: { name: 'Card', author: 'Someone' },
+          data: { url: { variable: posts, column: 'link' } },
+          ...hug,
+        },
+      ),
+      new Map([
+        [
+          posts,
+          {
+            status: 'ready',
+            shape: 'list',
+            columns: [
+              { key: 'slug', type: 'text' },
+              { key: 'link', type: 'link' },
+            ],
+            rows: [
+              ['one', to(itemPage)],
+              ['two', to(other)],
+              ['three', JSON.stringify({ type: 'call', phone: '+1 23' })],
+            ],
+          },
+        ],
+      ]),
+      undefined,
+      {
+        pages: new Map([[itemPage, 'collection']]),
+        variables: new Map([
+          [posts, { collection: 'collection', column: 'slug' }],
+        ]),
+      },
+    );
+
+    expect(
+      drawn.document.nodes.flatMap((node) =>
+        node.type === 'plugin' ? node.props?.['url'] : [],
+      ),
+    ).toEqual([
+      elementPageAddress(itemPage, 'one'),
+      elementPageAddress(other),
+      'tel:+1 23',
     ]);
   });
 

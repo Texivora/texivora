@@ -3,6 +3,7 @@ import {
   type DrawnNode,
   drawUi,
   type FeaturePlugin,
+  isVoidTag,
   type ResolvedView,
   resolveComponent,
   resolveView,
@@ -11,12 +12,17 @@ import {
 import { z } from 'zod';
 import { type ElementPlace, editor } from './index';
 
-type Values = Readonly<Record<string, string | number | boolean>>;
+/** An image of the project's library. */
+type LibraryImage = { type: 'asset'; assetId: string };
+type Value = string | number | boolean | LibraryImage;
+type Values = Readonly<Record<string, Value>>;
 
 /** What a page keeps of an element that a plugin draws. */
 export type PlacedElement = {
   plugin: { name: string; author: string };
   props?: Values | undefined;
+  /** What gives some of them another value, by their name. */
+  data?: Readonly<Record<string, object>> | undefined;
   /** CSS of its own for each part. */
   css?: Readonly<Record<string, string>> | undefined;
 };
@@ -27,7 +33,7 @@ export type ElementField = {
   label: string;
   isOptional: boolean;
 } & (
-  | { type: 'text' | 'number' | 'switch' }
+  | { type: 'text' | 'number' | 'switch' | 'image' }
   | { type: 'choice'; options: readonly string[] }
 );
 
@@ -46,7 +52,9 @@ function typeOf(schema: object) {
   }
 
   if (schema instanceof z.ZodString) {
-    return { type: 'text' as const };
+    return {
+      type: schema.meta()?.['isPageImage'] ? ('image' as const) : 'text',
+    } as const;
   }
 
   if (schema instanceof z.ZodNumber) {
@@ -206,10 +214,41 @@ function drawView(
     const { tag, attributes, className } = node;
     const start = `<${tag}${attributesHtml({ ...attributes, ...(className && { class: className }) })}>`;
 
-    return tag === 'hr' ? start : `${start}${children}</${tag}>`;
+    return isVoidTag(tag) ? start : `${start}${children}</${tag}>`;
   }
 
   return { html: nodes.map(toHtml).join(''), styles: [...new Set(all)] };
+}
+
+/** A value that a field takes, for one that only data has. */
+function standIn(field: ElementField): Value {
+  switch (field.type) {
+    case 'image':
+      return { type: 'asset', assetId: '' };
+    case 'choice':
+      return field.options[0] ?? '';
+    case 'number':
+      return 0;
+    case 'switch':
+      return false;
+    default:
+      return '';
+  }
+}
+
+/** An element's values, with one for each it needs that data doesn't have yet. */
+function valuesOf(
+  { fields }: Pick<PageElement, 'fields'>,
+  { props, data = {} }: Pick<PlacedElement, 'props' | 'data'>,
+): Values {
+  return {
+    ...Object.fromEntries(
+      fields
+        .filter(({ name, isOptional }) => !isOptional && name in data)
+        .map((field) => [field.name, standIn(field)]),
+    ),
+    ...props,
+  };
 }
 
 /**
@@ -217,15 +256,38 @@ function drawView(
  * only reaches its own parts. It throws for values that the plugin refuses.
  */
 export function drawElement(
-  { ui }: Pick<PageElement, 'ui'>,
-  { props, css }: Pick<PlacedElement, 'props' | 'css'>,
+  { ui, fields }: Pick<PageElement, 'ui' | 'fields'>,
+  { css, ...placed }: Pick<PlacedElement, 'props' | 'data' | 'css'>,
+  /** Where an image of the library is shown from. */
+  addressOf: (assetId: string) => string,
 ) {
-  return drawView(resolveComponent(ui, uiPart, { ...props, css }));
+  const texts = new Set(
+    fields.filter(({ type }) => type === 'text').map(({ name }) => name),
+  );
+
+  function given(name: string, value: Value) {
+    if (typeof value === 'object') {
+      return addressOf(value.assetId);
+    }
+
+    // Data can have a number where the element shows words.
+    return texts.has(name) ? String(value) : value;
+  }
+
+  const values = Object.fromEntries(
+    Object.entries(valuesOf({ fields }, placed)).map(([name, value]) => [
+      name,
+      given(name, value),
+    ]),
+  );
+
+  return drawView(resolveComponent(ui, uiPart, { ...values, css }));
 }
 
 /** What is wrong with an element, for whoever changed it. */
 export function elementProblem(element: PageElement, placed: PlacedElement) {
-  const unknown = Object.keys(placed.props ?? {}).find(
+  const props = valuesOf(element, placed);
+  const unknown = Object.keys({ ...props, ...placed.data }).find(
     (name) => !element.fields.some((field) => field.name === name),
   );
 
@@ -233,8 +295,23 @@ export function elementProblem(element: PageElement, placed: PlacedElement) {
     return `${element.label} has no value called ${unknown}.`;
   }
 
+  // An address would have visitors load it from another site.
+  const mistaken = element.fields.find(({ name, type }) => {
+    const value = props[name];
+
+    return (
+      value !== undefined && (type === 'image') !== (typeof value === 'object')
+    );
+  });
+
+  if (mistaken) {
+    return mistaken.type === 'image'
+      ? `${mistaken.label} takes an image of the library.`
+      : `${mistaken.label} takes no image.`;
+  }
+
   try {
-    drawElement(element, placed);
+    drawElement(element, placed, (assetId) => `/${assetId}`);
 
     return undefined;
   } catch (error) {

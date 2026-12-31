@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@texivora/define-plugin": "workspace:*",
-    "@texivora/plugin-sdk": "0.27.0",
+    "@texivora/plugin-sdk": "0.28.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

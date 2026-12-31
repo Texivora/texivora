@@ -528,6 +528,83 @@ describe('a filled copy', () => {
   });
 });
 
+describe('an element of a plugin in a component', () => {
+  const posts = '00000000-0000-4000-8000-0000000000d1';
+  const card: Component = {
+    id: cardId,
+    name: 'Card',
+    scope: { apps: [app] },
+    props: [
+      { id: 'title', name: 'Title', kind: 'text', default: '' },
+      { id: 'image', name: 'Image', kind: 'link', default: null },
+      { id: 'link', name: 'Link', kind: 'link', default: null },
+    ],
+    design: page({
+      id: 'preview',
+      parentId: 'root',
+      type: 'plugin',
+      plugin: { name: 'Card', author: 'Someone' },
+      props: { title: 'Own' },
+      data: {
+        title: { prop: 'title' },
+        image: { prop: 'image' },
+        url: { prop: 'link' },
+      },
+      width: { mode: 'hug' },
+      height: { mode: 'hug' },
+    }),
+  };
+  const copy: CopyNode = {
+    id: 'copy',
+    parentId: 'root',
+    type: 'component',
+    component: cardId,
+    width: { mode: 'hug' },
+    height: { mode: 'hug' },
+  };
+  const drawn = (node: CopyNode) =>
+    expandCopies(page(node), [card]).nodes.find(
+      ({ type }) => type === 'plugin',
+    );
+
+  it('takes the values of its copy, or keeps its own', () => {
+    expect(
+      drawn({
+        ...copy,
+        props: {
+          image: { type: 'asset', assetId: asset },
+          link: { type: 'url', url: 'https://example.com/' },
+        },
+      }),
+    ).toMatchObject({
+      props: {
+        title: 'Own',
+        image: { type: 'asset', assetId: asset },
+        url: 'https://example.com/',
+      },
+    });
+  });
+
+  it('takes the values of the row that fills its copy', () => {
+    const node = drawn({
+      ...copy,
+      fill: {
+        variable: posts,
+        props: { title: { column: 'title' }, image: { column: 'photo' } },
+      },
+    })!;
+    const row: Record<string, ReturnType<ReadLink>> = {
+      title: { value: 4, type: 'number' },
+      photo: { value: otherAsset, type: 'image' },
+    };
+
+    expect(nodeVariables(node)).toEqual([posts]);
+    expect(linkedNode(node, ({ column }) => row[column])).toMatchObject({
+      props: { title: 4, image: { type: 'asset', assetId: otherAsset } },
+    });
+  });
+});
+
 describe('components document', () => {
   it('refuses a link default that is not an http address', () => {
     const { component } = cardComponent();

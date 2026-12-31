@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { editor } from '@texivora/editor-plugin';
 import {
   drawElement,
@@ -8,6 +9,9 @@ import {
 import { type PluginNode, pluginElementKey } from '@texivora/kernel';
 import { useContributions } from '@texivora/plugin-sdk-react';
 import { useMemo } from 'react';
+import { assetUrl } from '../-utils/asset-files';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** Everything that plugins bring for pages. */
 export function usePageElements() {
@@ -33,16 +37,18 @@ export function usePageElement(node: PluginNode) {
 
 /** What an element puts on the page, or nothing if its plugin can't draw it. */
 export function useElementDrawing(node: PluginNode) {
+  const { projectId } = projectRoute.useParams();
   const element = usePageElement(node);
   const key = pluginElementKey(node);
+  const unread = Object.keys(node.data ?? {}).join();
 
-  // The key says all that the drawing is made of.
+  // These say all that the drawing is made of.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
   return useMemo(
     () =>
       element && !elementProblem(element, node)
-        ? drawElement(element, node)
+        ? drawElement(element, node, (assetId) => assetUrl(projectId, assetId))
         : undefined,
-    [element, key],
+    [element, key, unread, projectId],
   );
 }

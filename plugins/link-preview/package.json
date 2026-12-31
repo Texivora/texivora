@@ -1,0 +1,22 @@
+{
+  "name": "@texivora/link-preview-plugin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@texivora/define-plugin": "workspace:*",
+    "@texivora/editor-plugin": "workspace:*",
+    "@texivora/link-card-ui-plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

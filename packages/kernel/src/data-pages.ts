@@ -14,6 +14,7 @@ import {
   type StateData,
 } from './page-states';
 import {
+  elementLinks,
   filledValues,
   nodeVariables,
   type PageAction,
@@ -22,6 +23,11 @@ import {
   repeatedVariable,
   shownRows,
 } from './pages';
+import {
+  elementPage,
+  elementPageAddress,
+  type PluginNode,
+} from './plugin-elements';
 import { conditionReferences } from './state-condition';
 
 /**
@@ -81,6 +87,7 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
     filled?.visible,
+    ...elementLinks(node).map(([, link]) => link),
   ];
 
   return [
@@ -331,6 +338,24 @@ export function dataPage(
       const item = collection && shownItem(node, collection, drawn.rows);
 
       return item ? { ...piece, action: { ...piece.action, item } } : piece;
+    }
+
+    /** The same for what an element of a plugin opens. */
+    function withItems(props: NonNullable<PluginNode['props']>) {
+      return Object.fromEntries(
+        Object.entries(props).map(([name, value]) => {
+          const page =
+            typeof value === 'string' ? elementPage(value) : undefined;
+          const collection = page && itemLinks?.pages.get(page.pageId);
+          const item = collection && shownItem(node, collection, drawn.rows);
+
+          return [name, item ? elementPageAddress(page.pageId, item) : value];
+        }),
+      );
+    }
+
+    if (shown.type === 'plugin' && shown.props) {
+      shown.props = withItems(shown.props);
     }
 
     const list = repeatedVariable(node);

@@ -70,6 +70,14 @@ export const canvasToolProps = {
 };
 export type CanvasToolProps = z.infer<z.ZodObject<typeof canvasToolProps>>;
 
+/**
+ * A value of an element that is an image of the project's library. People
+ * choose it there, and `render` gets its address.
+ */
+export function pageImage() {
+  return z.string().meta({ isPageImage: true });
+}
+
 const pageElement = z.strictObject({
   /** What people choose it by, such as `Badge`. */
   label: z.string().trim().min(1).max(30),

@@ -66,3 +66,17 @@ export const pageAction = z.discriminatedUnion('type', [
 ]);
 
 export type PageAction = z.infer<typeof pageAction>;
+
+/** The address of what opens outside the project, if the action does that. */
+export function outsideAddress(action: PageAction) {
+  switch (action.type) {
+    case 'openUrl':
+      return action.url;
+    case 'email':
+      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
+    case 'call':
+      return `tel:${action.phone}`;
+    default:
+      return undefined;
+  }
+}

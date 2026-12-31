@@ -191,9 +191,9 @@ function groupedValues(node: PageNode) {
 
   if (fields.type === 'plugin') {
     // Only the plugin knows what a value or its CSS changes, so all of it can.
-    const { props, css, ...others } = fields;
+    const { props, data, css, ...others } = fields;
     sort(others, element, '');
-    add(propertyGroup.options, '/plugin', { props, css });
+    add(propertyGroup.options, '/plugin', { props, data, css });
   } else if (fields.type === 'component') {
     const { props = {}, ...others } = fields;
     sort(others, element, '');

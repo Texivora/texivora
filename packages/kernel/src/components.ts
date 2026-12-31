@@ -11,6 +11,7 @@ import {
 import {
   type ComponentFill,
   type CopyNode,
+  elementLinks,
   emptyLayout,
   type FilledPart,
   type FilledValues,
@@ -131,6 +132,15 @@ export function nodeTemplate(node: PageNode): TextTemplate | undefined {
     : undefined;
 }
 
+/** The values that a component's props give an element, by their name. */
+export function elementProps(node: PageNode) {
+  return node.type === 'plugin'
+    ? Object.entries(node.data ?? {}).filter(
+        (entry): entry is [string, PropLink] => isPropLink(entry[1]),
+      )
+    : [];
+}
+
 /** The props an element's text shows. */
 export function textProps(node: PageNode): PropLink[] {
   return (nodeTemplate(node) ?? []).filter(isPropLink);
@@ -169,6 +179,10 @@ function bindingIssue(item: Component) {
 
     if (link !== undefined && !accepts(link, 'link')) {
       return `Images and actions in ${item.name} must use a valid prop for the link placement.`;
+    }
+
+    if (elementProps(node).some(([, { prop }]) => !props.has(prop))) {
+      return `What plugins draw in ${item.name} must use a prop that it has.`;
     }
 
     if (
@@ -455,6 +469,53 @@ function withPropText(
   );
 }
 
+/** What a prop's value is to an element of a plugin, if it can use it. */
+function elementValueOf(value: PropValue | null | undefined) {
+  if (value === null || value === '') {
+    return undefined;
+  }
+
+  return isLink(value) && value.type === 'url' ? value.url : value;
+}
+
+/**
+ * An element of a plugin with its props' values in place: those of the copy,
+ * or the columns that fill them. One without a value keeps the element's own.
+ */
+function withElementProps(
+  node: PageNode,
+  values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
+): PageNode {
+  const bound = elementProps(node);
+
+  if (node.type !== 'plugin' || bound.length === 0) {
+    return node;
+  }
+
+  const props = { ...node.props };
+  const data = Object.fromEntries(elementLinks(node));
+
+  for (const [name, { prop }] of bound) {
+    const column = fill?.props[prop];
+    const value = elementValueOf(values.get(prop));
+
+    if (column) {
+      data[name] = { variable: fill.variable, ...column };
+    } else if (value !== undefined) {
+      props[name] = value;
+    }
+  }
+
+  const { data: _, ...rest } = node;
+
+  return {
+    ...rest,
+    props,
+    ...(Object.keys(data).length > 0 && { data }),
+  };
+}
+
 /**
  * A component's main design with a copy's prop values: texts read the
  * values, bound images and actions use the links, and bound elements show or
@@ -469,7 +530,11 @@ export function applyProps(
     ...item.design,
     nodes: item.design.nodes.map((node) => {
       const { link, visible } = node.bind ?? {};
-      let next = withPropText(node, item, values, fill);
+      let next = withElementProps(
+        withPropText(node, item, values, fill),
+        values,
+        fill,
+      );
 
       if (link !== undefined) {
         const value = values.get(link);
