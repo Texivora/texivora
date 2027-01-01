@@ -176,6 +176,7 @@ export const operations = [
     'list_actions',
     'ask',
   ),
+  ...registerOperations('value_source', 'ask'),
   ...registerOperations('invitation', 'read', 'create', 'accept'),
   ...registerOperations('application_access', 'list', 'revoke', 'role'),
   ...registerOperations('workspace_image', 'read', 'upload', 'remove'),

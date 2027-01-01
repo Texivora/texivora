@@ -58,6 +58,7 @@ import { SiteHeads } from '../services/site-heads';
 import { SitePages } from '../services/site-pages';
 import { SiteStorage } from '../services/site-storage';
 import { Sites } from '../services/sites';
+import { SourceAnswers } from '../services/source-answers';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
 import { Themes } from '../services/themes';
@@ -147,7 +148,7 @@ export function createServices(
       ),
     ),
     Layer.provideMerge(SiteData.layer),
-    Layer.provideMerge(SitePages.layer),
+    Layer.provideMerge(Layer.mergeAll(SitePages.layer, SourceAnswers.layer)),
     Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     // Pages and publishing read the components their copies name.

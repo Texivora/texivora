@@ -37,6 +37,7 @@ import { shownPageName } from './saved-pages';
 import { SiteData } from './site-data';
 import { SiteHeads } from './site-heads';
 import { visitedPages } from './site-pages';
+import { answerAges } from './source-answers';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
@@ -269,7 +270,13 @@ const makeDrawnSites = Effect.gen(function* () {
       siteVariables,
       dataPages,
     );
-    const drawn = yield* siteData.drawPages(dataPages, siteVariables, content);
+    const drawn = yield* siteData.drawPages(
+      project.id,
+      dataPages,
+      siteVariables,
+      content,
+      answerAges.recent,
+    );
     const {
       answer,
       pages: heads,

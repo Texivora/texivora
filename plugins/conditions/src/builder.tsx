@@ -98,6 +98,7 @@ function PickedValue({
   onPick: (value: NonNullable<DraftCheck['of']>) => void;
 }) {
   return valuePicker({
+    value,
     isResult,
     onPick,
     children: (

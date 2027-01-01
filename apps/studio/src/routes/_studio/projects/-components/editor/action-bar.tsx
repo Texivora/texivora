@@ -132,7 +132,7 @@ export function ElementActionBar({
     },
   };
   const dock = useQueryDock();
-  const words = useValueWords();
+  const words = useValueWords(node);
   const value = textValue(node);
   const { column } = useLinkedValue(value);
   const stated = usePageSource() !== null;

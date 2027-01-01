@@ -304,7 +304,7 @@ const makeDraftImages = Effect.gen(function* () {
       return { guard: sql`TRUE`, statements: [] };
     }
 
-    const library = sql`(SELECT count(*) FROM ${projectAssets} WHERE application_id = ${projectId} AND deleted_at IS NULL)`;
+    const library = sql`(SELECT count(*) FROM ${projectAssets} WHERE application_id = ${projectId} AND deleted_at IS NULL AND digest IS NULL)`;
     const [state] = yield* query(() =>
       db
         .select({ total: sql<number>`${library}`.as('total') })
@@ -340,6 +340,7 @@ const makeDraftImages = Effect.gen(function* () {
               width: sql<number>`${field('width')}`.as('width'),
               height: sql<number>`${field('height')}`.as('height'),
               actorId: sql<string>`${actorId}`.as('actor_id'),
+              digest: sql<null>`NULL`.as('digest'),
               deletedAt: sql<null>`NULL`.as('deleted_at'),
               // The library shows the newest first.
               createdAt:

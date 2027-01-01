@@ -21,7 +21,7 @@ import { useValueSources } from '../../../-hooks/value-sources';
 import type { ValuePlace } from '../../../-utils/element-places';
 import { useInspector } from '../inspector-context';
 import { fitting, useValueName } from './element-fields';
-import { PluginValues } from './plugin-values';
+import { SourceGroup } from './source-group';
 import { VariableList } from './variable-list';
 
 /** What a plugin or data gives, by its name, which opens what sets it up. */
@@ -172,7 +172,8 @@ export function ElementValue({
               choose(picked);
             }}
           >
-            <PluginValues
+            <SourceGroup
+              offers={sources}
               onChoose={(offer) => {
                 setIsOpen(false);
                 chooseSource(offer);

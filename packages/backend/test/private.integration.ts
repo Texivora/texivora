@@ -415,6 +415,14 @@ const memberCalls = {
     list: () => operations.assets.list({ projectId: id }),
     delete: () => operations.assets.delete({ projectId: id, assetId: id }),
   },
+  sources: {
+    ask: () =>
+      operations.sources.ask({
+        projectId: id,
+        source: { plugin: 'Link preview', author: 'Texivora', key: 'preview' },
+        question: 'https://example.com/',
+      }),
+  },
   feedback: { getAccess: () => operations.feedback.getAccess() },
   invitations: {
     create: () =>

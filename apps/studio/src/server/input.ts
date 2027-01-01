@@ -48,6 +48,7 @@ export const getIconInput = createInput('icons');
 export const getCollectionInput = createInput('collections');
 export const getItemInput = createInput('items');
 export const getQueryInput = createInput('queries');
+export const getSourceInput = createInput('sources');
 export const getVariablesInput = createInput('variables');
 export const getComponentsInput = createInput('components');
 export const getJobInput = createInput('jobs');

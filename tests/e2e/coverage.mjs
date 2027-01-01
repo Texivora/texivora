@@ -147,6 +147,7 @@ export const coverage = {
     'plugins/ui/page/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/plugin-element.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/links/element-value.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/links/source-group.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/links/plugin-values.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/links/placed-value.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/links/value-dock.tsx',

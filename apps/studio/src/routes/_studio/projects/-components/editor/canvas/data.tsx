@@ -8,6 +8,7 @@ import {
   isValueSource,
   linkedNode,
   linkedText,
+  nodeSources,
   nodeVariables,
   type PageDocument,
   type PageNode,
@@ -29,7 +30,7 @@ import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import { useCollections } from '../../../-hooks/collections';
-import { useGiveValue } from '../../../-hooks/value-sources';
+import { useGiven } from '../../../-hooks/value-sources';
 import { useVariables } from '../../../-hooks/variables';
 import {
   queryPreviewOptions,
@@ -444,11 +445,10 @@ function readRows(data: CanvasData, rows: CanvasRows): ReadLink {
 export function useShownNode(node: PageNode): PageNode {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
-  const give = useGiveValue();
 
-  return data.placeholders
-    ? node
-    : linkedNode(node, readRows(data, rows), give);
+  return useGiven((give) =>
+    data.placeholders ? node : linkedNode(node, readRows(data, rows), give),
+  );
 }
 
 /**
@@ -503,9 +503,8 @@ export function useLinkedValue(link: ValueLink | undefined) {
 export function useGivenText(source: ValueSource) {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
-  const give = useGiveValue();
 
-  return givenText(source, readRows(data, rows), give);
+  return useGiven((give) => givenText(source, readRows(data, rows), give));
 }
 
 /** Whether the current element is already inside a repeated design. */
@@ -532,20 +531,28 @@ export function usePlaceholders() {
  * Reads linked values as the canvas shows them now, so unlinking keeps
  * what the builder sees. Nothing is read in the Placeholders view.
  */
-export function useValueWords() {
+export function useValueWords(node: PageNode) {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
-  const give = useGiveValue();
+  const read = readRows(data, rows);
+  const sources = useGiven(
+    (give) =>
+      new Map(
+        data.placeholders
+          ? []
+          : nodeSources(node)
+              .filter(isValueSource)
+              .map(
+                (source) => [source, givenText(source, read, give)] as const,
+              ),
+      ),
+  );
 
   return (link: ValueLink | ValueSource) => {
     if (data.placeholders) {
       return undefined;
     }
 
-    const read = readRows(data, rows);
-
-    return isValueSource(link)
-      ? givenText(link, read, give)
-      : linkedText(link, read);
+    return isValueSource(link) ? sources.get(link) : linkedText(link, read);
   };
 }

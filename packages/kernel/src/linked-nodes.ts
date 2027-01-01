@@ -75,7 +75,7 @@ export function givenValue(
   return give?.(source, (name) => {
     const input = source.inputs[name];
 
-    return input && readSource(input, read, give);
+    return input && plainAddress(readSource(input, read, give));
   });
 }
 
@@ -330,6 +330,14 @@ function plainCell(value: ElementValue): LinkedCell {
   return typeof value === 'object'
     ? { value: value.assetId, type: 'image' }
     : { value, type: typeof value === 'string' ? 'text' : typeof value };
+}
+
+/** A link with its address, for plugins, which don't know how data holds it. */
+function plainAddress(cell: LinkedCell | undefined) {
+  const action = cell?.type === 'link' ? linkedAction(cell.value) : undefined;
+  const address = action && outsideAddress(action);
+
+  return cell && address ? { ...cell, value: address } : cell;
 }
 
 /** Reads what gives a value, also when that depends on others. */
