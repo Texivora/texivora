@@ -60,14 +60,41 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   await createApplication(page, workspace, 'Plugins test');
   await (await projectResource(page, 'Plugins')).click();
   await expect(page).toHaveURL(/\/plugins$/);
+  await expect(
+    page.getByRole('navigation', { name: 'Plugin categories' }),
+  ).toBeVisible();
 
   const harbor = page.getByRole('listitem', { name: 'Harbor', exact: true });
   const river = page.getByRole('listitem', { name: 'River', exact: true });
+  const theme = page.getByRole('listitem', {
+    name: 'Theme toggle',
+    exact: true,
+  });
   const search = page.getByLabel('Search plugins');
+  await expect(harbor).toBeVisible();
+  await expect(theme).toBeVisible();
   await search.fill('river');
   await expect(harbor).toBeHidden();
   await expect(river).toBeVisible();
   await search.fill('');
+  await expect(page).toHaveURL(/\/plugins$/);
+  await page.getByRole('link', { name: 'Icon packs', exact: true }).click();
+  await expect(page).toHaveURL(/\/plugins\/categories\/icons\/?$/);
+  await expect(theme).toBeHidden();
+  await expect(harbor).toBeVisible();
+  await page.getByRole('combobox', { name: 'Filter by author' }).click();
+  await page.getByRole('option', { name: 'Open drawers', exact: true }).click();
+  await expect(page).toHaveURL(/author=Open/);
+  await page.getByRole('link', { name: 'Upload icons', exact: true }).click();
+  await expect(page).toHaveURL(/\/plugins\/upload\?/);
+  await page.getByRole('link', { name: 'Close plugin' }).click();
+  await expect(page).toHaveURL(/\/plugins\/categories\/icons\/?\?author=Open/);
+  await page.getByRole('combobox', { name: 'Filter by plugin source' }).click();
+  await page.getByRole('option', { name: 'Built-in', exact: true }).click();
+  await expect(harbor).toBeHidden();
+  await page.getByRole('combobox', { name: 'Filter by plugin source' }).click();
+  await page.getByRole('option', { name: 'All sources', exact: true }).click();
+  await expect(harbor).toBeVisible();
 
   // One that is canceled can be installed again.
   let release = () => {};
@@ -117,4 +144,11 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
 
     await expect(install).toBeVisible({ timeout: 5000 });
   }).toPass();
+
+  await page.getByRole('link', { name: 'Close plugin' }).click();
+  await expect(page).toHaveURL(/\/plugins\/categories\/icons/);
+  await expect(search).toHaveValue('harbor');
+  await page.getByRole('link', { name: 'All plugins', exact: true }).click();
+  await expect(page).toHaveURL(/\/plugins\?/);
+  await expect(search).toHaveValue('harbor');
 });

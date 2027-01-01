@@ -10,7 +10,12 @@ import { useProjectPermission } from '../../../-hooks/project-access';
 import type { PluginView } from '../../../-utils/plugins';
 import { usePluginSearch } from '../-hooks/plugin-search';
 
-const filters = { all: 'All', installed: 'Installed', available: 'Available' };
+const filters = {
+  all: 'All',
+  installed: 'Installed',
+  available: 'Available',
+  updates: 'Update available',
+};
 const sorts = {
   installed: 'Installed first',
   name: 'A to Z',
@@ -49,7 +54,9 @@ export function PluginViewOptions({
         onValueChange={(value) =>
           change({
             show:
-              value === 'installed' || value === 'available'
+              value === 'installed' ||
+              value === 'available' ||
+              value === 'updates'
                 ? value
                 : undefined,
           })

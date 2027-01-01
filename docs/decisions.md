@@ -1,5 +1,10 @@
 # Decision register
 
+## 2027-01-01 — Project Plugins opens with categories
+
+- **Categories filter one catalog.** The project shows all available plugins below the category cards. Each group has a route and narrows the same list. All plugins clears the category while keeping the other filters and search.
+- **Filters describe the catalog.** Built-in is a source filter. Author, installation and available updates are filters too. The project keeps the same visibility and installation permissions.
+
 ## 2026-12-31 — All tests run once, right before a release
 
 Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.

@@ -65,6 +65,7 @@ import { Route as ApiProjectsProjectIdPluginFilesPluginFileRouteImport } from '.
 import { Route as StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/pages/$pageId/route'
 import { Route as StudioProjectsProjectIdAppsPartIdSiteScreenRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/site/$screen'
 import { Route as StudioProjectsProjectIdDataFirstVariablesVariableIdRouteImport } from './routes/_studio/projects/$projectId/data/_first/variables/$variableId'
+import { Route as StudioProjectsProjectIdPluginsCategoriesCategoryIndexRouteImport } from './routes/_studio/projects/$projectId/plugins/categories/$category/index'
 import { Route as ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRouteImport } from './routes/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
 import { Route as ApiProjectsProjectIdAppsPartIdReleasesReleaseIdFilesFileRouteImport } from './routes/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file'
 
@@ -378,6 +379,12 @@ const StudioProjectsProjectIdDataFirstVariablesVariableIdRoute =
     path: '/variables/$variableId',
     getParentRoute: () => StudioProjectsProjectIdDataFirstRouteRoute,
   } as any)
+const StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute =
+  StudioProjectsProjectIdPluginsCategoriesCategoryIndexRouteImport.update({
+    id: '/categories/$category/',
+    path: '/categories/$category/',
+    getParentRoute: () => StudioProjectsProjectIdPluginsRouteRoute,
+  } as any)
 const ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute =
   ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRouteImport.update({
     id: '/api/projects/$projectId/apps/$partId/releases/$releaseId/export',
@@ -445,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/projects/$projectId/apps/$partId/site/$screen': typeof StudioProjectsProjectIdAppsPartIdSiteScreenRoute
   '/projects/$projectId/data/variables/$variableId': typeof StudioProjectsProjectIdDataFirstVariablesVariableIdRoute
+  '/projects/$projectId/plugins/categories/$category/': typeof StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdFilesFileRoute
 }
@@ -501,6 +509,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/projects/$projectId/apps/$partId/site/$screen': typeof StudioProjectsProjectIdAppsPartIdSiteScreenRoute
   '/projects/$projectId/data/variables/$variableId': typeof StudioProjectsProjectIdDataFirstVariablesVariableIdRoute
+  '/projects/$projectId/plugins/categories/$category': typeof StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdFilesFileRoute
 }
@@ -562,6 +571,7 @@ export interface FileRoutesById {
   '/_studio/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/_studio/projects/$projectId/apps/$partId/site/$screen': typeof StudioProjectsProjectIdAppsPartIdSiteScreenRoute
   '/_studio/projects/$projectId/data/_first/variables/$variableId': typeof StudioProjectsProjectIdDataFirstVariablesVariableIdRoute
+  '/_studio/projects/$projectId/plugins/categories/$category/': typeof StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdFilesFileRoute
 }
@@ -621,6 +631,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/apps/$partId/pages/$pageId'
     | '/projects/$projectId/apps/$partId/site/$screen'
     | '/projects/$projectId/data/variables/$variableId'
+    | '/projects/$projectId/plugins/categories/$category/'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file'
   fileRoutesByTo: FileRoutesByTo
@@ -677,6 +688,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/apps/$partId/pages/$pageId'
     | '/projects/$projectId/apps/$partId/site/$screen'
     | '/projects/$projectId/data/variables/$variableId'
+    | '/projects/$projectId/plugins/categories/$category'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file'
   id:
@@ -737,6 +749,7 @@ export interface FileRouteTypes {
     | '/_studio/projects/$projectId/apps/$partId/pages/$pageId'
     | '/_studio/projects/$projectId/apps/$partId/site/$screen'
     | '/_studio/projects/$projectId/data/_first/variables/$variableId'
+    | '/_studio/projects/$projectId/plugins/categories/$category/'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/files/$file'
   fileRoutesById: FileRoutesById
@@ -1162,6 +1175,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioProjectsProjectIdDataFirstVariablesVariableIdRouteImport
       parentRoute: typeof StudioProjectsProjectIdDataFirstRouteRoute
     }
+    '/_studio/projects/$projectId/plugins/categories/$category/': {
+      id: '/_studio/projects/$projectId/plugins/categories/$category/'
+      path: '/categories/$category'
+      fullPath: '/projects/$projectId/plugins/categories/$category/'
+      preLoaderRoute: typeof StudioProjectsProjectIdPluginsCategoriesCategoryIndexRouteImport
+      parentRoute: typeof StudioProjectsProjectIdPluginsRouteRoute
+    }
     '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': {
       id: '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
       path: '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
@@ -1258,6 +1278,7 @@ const StudioProjectsProjectIdDataRouteRouteWithChildren =
 interface StudioProjectsProjectIdPluginsRouteRouteChildren {
   StudioProjectsProjectIdPluginsPluginIdRoute: typeof StudioProjectsProjectIdPluginsPluginIdRoute
   StudioProjectsProjectIdPluginsUploadRoute: typeof StudioProjectsProjectIdPluginsUploadRoute
+  StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute: typeof StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute
 }
 
 const StudioProjectsProjectIdPluginsRouteRouteChildren: StudioProjectsProjectIdPluginsRouteRouteChildren =
@@ -1266,6 +1287,8 @@ const StudioProjectsProjectIdPluginsRouteRouteChildren: StudioProjectsProjectIdP
       StudioProjectsProjectIdPluginsPluginIdRoute,
     StudioProjectsProjectIdPluginsUploadRoute:
       StudioProjectsProjectIdPluginsUploadRoute,
+    StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute:
+      StudioProjectsProjectIdPluginsCategoriesCategoryIndexRoute,
   }
 
 const StudioProjectsProjectIdPluginsRouteRouteWithChildren =

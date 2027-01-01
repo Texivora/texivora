@@ -5,6 +5,8 @@ import { ScreenHeaderLoading } from '../../../-components/header-loading';
 import { ProjectPane, ProjectPaneContent } from '../../../-components/pane';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import { usePluginPanelOpen } from '../-hooks/project-plugins';
+import { CatalogHeading } from './catalog-heading';
+import { PluginCategories } from './categories';
 import { PluginCloseButton } from './close-button';
 import {
   PluginDetail,
@@ -128,6 +130,16 @@ export function PluginsSkeleton() {
         className='overflow-y-hidden'
       >
         <PluginsColumn>
+          {!open && (
+            <>
+              <CatalogHeading />
+              <PluginCategories />
+            </>
+          )}
+          <div aria-hidden='true' className='flex flex-wrap gap-2'>
+            <Skeleton className='h-8 w-27' />
+            <Skeleton className='h-8 w-25' />
+          </div>
           <PluginGrid>
             <PluginCardSkeletons count={24} />
           </PluginGrid>

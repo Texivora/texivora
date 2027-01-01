@@ -9,6 +9,7 @@ import {
   uploadedPack,
   uploadPackMutationOptions,
 } from '../../../../-utils/icon-packs';
+import { usePluginSearch } from '../../-hooks/plugin-search';
 import { PluginTextField } from '../text-field';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
@@ -71,6 +72,7 @@ function PackForm({
   onDiscard: () => void;
 }) {
   const { projectId } = projectRoute.useParams();
+  const search = usePluginSearch();
   const navigate = useNavigate();
   const [progress, setProgress] = useState<number | null>(null);
   const upload = useMutation({
@@ -94,6 +96,7 @@ function PackForm({
           void navigate({
             to: '/projects/$projectId/plugins/$pluginId',
             params: { projectId, pluginId },
+            search,
           });
         },
       });

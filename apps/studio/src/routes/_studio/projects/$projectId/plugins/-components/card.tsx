@@ -7,6 +7,7 @@ import {
   type ListedPlugin,
   pluginAddress,
 } from '../../../-utils/plugins';
+import { useCatalogView } from '../-hooks/catalog-view';
 import {
   usePluginPanelOpen,
   useSampleDrawings,
@@ -31,6 +32,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
+  const { category: selected } = useCatalogView();
   const row = usePluginPanelOpen();
   const listed = { ...plugin, ...useSampleDrawings(plugin) };
   const { name, description, category, installation, offered, sections } =
@@ -58,7 +60,7 @@ export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
               from='/projects/$projectId/plugins'
               to='/projects/$projectId/plugins/$pluginId'
               params={{ projectId, pluginId: pluginAddress(plugin) }}
-              search={(previous) => previous}
+              search={(previous) => ({ ...previous, browse: selected })}
               // The whole card opens the plugin.
               className='min-w-0 truncate rounded-sm text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50'
             >

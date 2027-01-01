@@ -59,5 +59,12 @@ export function useSampleDrawings(plugin: ListedPlugin | undefined) {
 
 /** Whether something is open beside the list, which is narrow then. */
 export function usePluginPanelOpen() {
-  return useChildMatches({ select: (matches) => matches.length > 0 });
+  return useChildMatches({
+    select: (matches) =>
+      matches.some(
+        ({ routeId }) =>
+          routeId.endsWith('/plugins/$pluginId') ||
+          routeId.endsWith('/plugins/upload'),
+      ),
+  });
 }

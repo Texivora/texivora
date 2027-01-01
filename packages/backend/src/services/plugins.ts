@@ -136,6 +136,7 @@ const makePlugins = Effect.gen(function* () {
             editable,
             drawings,
             elementActions,
+            isIncluded,
             plugin,
           }) => {
             const installation = installed.find(
@@ -146,6 +147,7 @@ const makePlugins = Effect.gen(function* () {
               ...plugin.describe(),
               id,
               version,
+              isIncluded,
               /** Where its content comes from, if it was copied from somewhere. */
               origin,
               /** Whether this project can install it. */
