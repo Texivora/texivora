@@ -8,7 +8,8 @@
 //   configs   apps whose Worker config changed only for production, to try out
 //             with a dry run instead of the checks above
 //   deploy    apps to deploy
-// BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
+// BASE_SHA scopes branch validation; otherwise validated/main is the baseline.
+// RELEASE_RUN marks jobs that can deploy from main.
 // A PR runs only what its changes affect. Whatever is about to be deployed runs
 // everything once, on main, before the release.
 // Deployments independently compare each app with its deployed/<app> tag.
@@ -107,7 +108,9 @@ export function resolveAffected(files, workspace) {
     } else if (/^tests\/e2e\//.test(file)) {
       e2e.add('studio');
     } else if (/^playwright\.config\.ts$/.test(file)) {
-      apps.forEach((app) => e2e.add(app));
+      for (const app of apps) {
+        e2e.add(app);
+      }
     } else if (/^scripts\/(setup-local|test-integration)\.mjs$/.test(file)) {
       addWithDependents(checked, '@texivora/backend');
     } else if (
@@ -116,7 +119,9 @@ export function resolveAffected(files, workspace) {
       )
     ) {
       // They start the browser tests, so some have to run.
-      apps.forEach((app) => e2e.add(app));
+      for (const app of apps) {
+        e2e.add(app);
+      }
     } else if (/^(scripts|\.github|\.githooks)\//.test(file)) {
       // They have tests of their own, which always run.
     } else {
@@ -156,20 +161,19 @@ const inertFile =
 /**
  * Whether unit and integration tests can be chosen from their imports. Tests
  * read migrations, their own configs and root files in other ways, so any of
- * those runs every test. A manifest or style changes nothing by itself: what
- * uses it is a module, which changes too.
+ * those runs every test in the affected packages. Manifests and TypeScript
+ * configs can change how modules resolve without any module changing.
  */
 export function runsRelatedTests(files, workspace) {
   return (
-    files !== undefined &&
-    files.every(
+    files?.every(
       (file) =>
         inertFile.test(file) ||
         /^(tests\/e2e|scripts|\.github|\.githooks)\//.test(file) ||
-        (/\.([cm]?[jt]sx?|css)$|\/(package|tsconfig[^/]*)\.json$/.test(file) &&
+        (/\.[cm]?[jt]sx?$/.test(file) &&
           !/(^|\/)(vite|vitest)\.[^/]*config\.ts$/.test(file) &&
           workspace.some(({ directory }) => file.startsWith(`${directory}/`))),
-    )
+    ) ?? false
   );
 }
 
@@ -305,24 +309,6 @@ export function withoutConfigs(files, configs) {
   );
 }
 
-/**
- * Whether the lockfile gives a package other dependencies than before. The rest
- * of it repeats the manifests, which say themselves whom they affect.
- */
-export function changesDependencies(before, after) {
-  const [old, now] = [before, after].map((text) => {
-    const lines = text.replaceAll('\r\n', '\n');
-    const start = lines.indexOf('\nimporters:');
-    const end = lines.indexOf('\npackages:');
-
-    return start < 0 || end < start
-      ? undefined
-      : lines.slice(0, start) + lines.slice(end).trimEnd();
-  });
-
-  return old === undefined || old !== now;
-}
-
 // Apps that a pending version PR redeploys are announced after it merges.
 export function announcedApps(deployed, pending) {
   return deployed.filter((app) => !pending.includes(app));
@@ -395,17 +381,6 @@ export function readGitFile(ref, file) {
   });
 }
 
-function readGit(...args) {
-  try {
-    return execFileSync('git', args, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return '';
-  }
-}
-
 // Where a branch left its base; empty when it cannot be read, so every test runs.
 function readMergeBase(base) {
   try {
@@ -467,18 +442,6 @@ export function addsOnlyMetadata(from, to) {
   );
 }
 
-/** Fails closed: a lockfile that can't be read has other dependencies. */
-function readsOtherDependencies(base) {
-  try {
-    return changesDependencies(
-      readGitFile(base, 'pnpm-lock.yaml'),
-      readFileSync('pnpm-lock.yaml', 'utf8'),
-    );
-  } catch {
-    return true;
-  }
-}
-
 function main() {
   if (process.argv[2] === 'deploy') {
     console.log(`deploy=${JSON.stringify(readDeploys(readWorkspace()))}`);
@@ -505,9 +468,7 @@ function main() {
         (file) => readFileSync(file, 'utf8'),
       )
     : [];
-  const checked = withoutConfigs(files, configs)?.filter(
-    (file) => file !== 'pnpm-lock.yaml' || readsOtherDependencies(compared),
-  );
+  const checked = withoutConfigs(files, configs);
   const suites = readSuites();
   // The current tree must match a successful main validation except for metadata.
   // This does not trust a release branch name or an unvalidated parent commit.
@@ -525,10 +486,11 @@ function main() {
       (file) => readFileSync(file, 'utf8'),
     );
   const affected = resolveAffected(checked, workspace);
-  // Nobody can tell what changed, or it is about to be deployed.
+  // Production-only configs are excluded from targeted checks but still deploy.
   const isWhole =
-    checked === undefined ||
-    (!process.env.BASE_SHA && affected.deploy.length > 0);
+    files === undefined ||
+    (process.env.RELEASE_RUN === 'true' &&
+      resolveAffected(files, workspace).deploy.length > 0);
   const result = {
     ...(isWhole ? resolveAffected(undefined, workspace) : affected),
     configs,

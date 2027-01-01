@@ -19,7 +19,6 @@ import { basics, coverage } from '../tests/e2e/coverage.mjs';
 import { durations } from '../tests/e2e/durations.mjs';
 import {
   announcedApps,
-  changesDependencies,
   isReleaseMetadataOnly,
   readWorkspace,
   resolveAffected,
@@ -268,6 +267,20 @@ test('a plugin that comes with Texivora ships with Studio', () => {
 test('real Git baselines preserve validation and independent failed-deploy retries', () => {
   const directory = mkdtempSync(join(tmpdir(), 'texivora-ci-'));
 
+  if (
+    dirname(resolve(directory)) !== resolve(tmpdir()) ||
+    !basename(directory).startsWith('texivora-ci-')
+  ) {
+    throw new Error('Unexpected temporary repository path.');
+  }
+
+  if (
+    dirname(resolve(directory)) !== resolve(tmpdir()) ||
+    !basename(directory).startsWith('texivora-ci-')
+  ) {
+    throw new Error('Unexpected temporary repository path.');
+  }
+
   function git(...args) {
     return execFileSync('git', args, {
       cwd: directory,
@@ -287,14 +300,14 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     git('commit', '-qm', message);
   }
 
-  function plan() {
+  function plan({ base = '', releases = true } = {}) {
     const output = execFileSync(
       process.execPath,
       [fileURLToPath(new URL('./affected.mjs', import.meta.url))],
       {
         cwd: directory,
         encoding: 'utf8',
-        env: { ...process.env, BASE_SHA: '' },
+        env: { ...process.env, BASE_SHA: base, RELEASE_RUN: String(releases) },
       },
     );
 
@@ -358,6 +371,8 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     write('apps/studio/src/runtime.ts', 'export const changed = true;');
     commit('Runtime change');
     const specs = ['editor.spec.ts', 'website.spec.ts'];
+    assert.deepEqual(plan({ releases: false }).packages, ['@texivora/studio']);
+    assert.deepEqual(plan({ releases: false }).e2e, ['studio']);
     // It is about to be deployed, so everything runs once.
     assert.deepEqual(plan(), {
       packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
@@ -395,26 +410,28 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       '{ "main": "a.ts", "env": { "production": { "routes": [] } } }',
     );
     commit('Production config');
-    // No test reads it, but it still has to be deployed.
-    assert.deepEqual(plan(), {
+    const base = git('rev-parse', 'validated/main');
+    assert.deepEqual(plan({ base, releases: false }), {
       packages: [],
       e2e: [],
       configs: ['studio'],
       deploy: ['studio'],
       specs: [],
       shards: [],
-      since: git('rev-parse', 'validated/main'),
+      since: base,
+    });
+    assert.deepEqual(plan(), {
+      packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
+      e2e: ['studio', 'website'],
+      configs: ['studio'],
+      deploy: ['studio'],
+      specs,
+      shards: [{ apps: ['studio', 'website'], part: '1 of 1', specs }],
+      since: '',
     });
     git('tag', '--delete', 'validated/main');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
   } finally {
-    if (
-      dirname(resolve(directory)) !== resolve(tmpdir()) ||
-      !basename(directory).startsWith('texivora-ci-')
-    ) {
-      throw new Error('Unexpected temporary repository path.');
-    }
-
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -548,13 +565,6 @@ test('deploys are announced now unless the pending version PR redeploys them', (
     // An unreadable version PR defers nothing rather than dropping announcements.
     assert.deepEqual(pending(feature, 'missing-branch'), []);
   } finally {
-    if (
-      dirname(resolve(directory)) !== resolve(tmpdir()) ||
-      !basename(directory).startsWith('texivora-ci-')
-    ) {
-      throw new Error('Unexpected temporary repository path.');
-    }
-
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -667,22 +677,6 @@ test('every spec that coverage names exists', () => {
   );
 });
 
-test('a lockfile counts only when packages get other dependencies', () => {
-  const lock = (importers, packages) =>
-    `lockfileVersion: 9\n\nimporters:\n${importers}\npackages:\n${packages}`;
-  const before = lock('  a: 1\n', '  zod@4\n');
-
-  assert.equal(
-    changesDependencies(before, lock('  a: 1\n  b: 1\n', '  zod@4\n')),
-    false,
-  );
-  assert.equal(
-    changesDependencies(before, lock('  a: 1\n', '  zod@5\n')),
-    true,
-  );
-  assert.equal(changesDependencies('', ''), true);
-});
-
 test('only a change under env.production of a Worker config skips the tests', () => {
   const file = 'apps/sites/wrangler.jsonc';
   const before = `{
@@ -726,7 +720,6 @@ test('unit and integration tests are chosen by imports only for modules', () => 
         'apps/studio/src/a.tsx',
         'packages/database/src/b.ts',
         'docs/c.md',
-        'apps/studio/package.json',
         'scripts/ci.mjs',
       ],
       workspace,
@@ -737,6 +730,8 @@ test('unit and integration tests are chosen by imports only for modules', () => 
   for (const file of [
     'packages/database/d1-migrations/0036_change.sql',
     'apps/studio/vitest.config.ts',
+    'apps/studio/package.json',
+    'apps/studio/tsconfig.json',
     'pnpm-lock.yaml',
   ]) {
     assert.equal(runsRelatedTests([file], workspace), false, file);

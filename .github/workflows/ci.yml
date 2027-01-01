@@ -49,9 +49,10 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"ref=\(.base.ref)\nsha=\(.base.sha)"' | tee -a "$GITHUB_OUTPUT"
       - id: affected
         env:
-          # Main and dispatch runs compare validation with validated/main.
-          # Deployments retain their separate deployed/<app> retry baselines.
-          BASE_SHA: ${{ steps.base.outputs.sha }}
+          # A branch dispatched by hand compares with main. Release runs use
+          # validated/main, and deployments keep separate deployed/<app> tags.
+          BASE_SHA: ${{ steps.base.outputs.sha || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/changeset-release/main' && 'origin/main') || '' }}
+          RELEASE_RUN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   checks:
