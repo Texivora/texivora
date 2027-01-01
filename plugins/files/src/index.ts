@@ -5,7 +5,7 @@ import { file, view } from '@texivora/plugin-sdk';
 import { contentProps, sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
-import { screenProps, tabs } from '@texivora/tabs-plugin';
+import { screenLoadingProps, screenProps, tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
 
 /** What a file is called, which is also the end of its address. */
@@ -255,8 +255,8 @@ export const files = defineFeaturePlugin({
   },
   components: {
     screen: { props: screenProps },
-    loading: { props: { projectId: z.string() } },
-    loadingActions: { props: { projectId: z.string() } },
+    loading: { props: screenLoadingProps },
+    loadingActions: { props: screenLoadingProps },
     /** The files in the sidebar of someone who only changes content. */
     links: { props: contentProps },
   },

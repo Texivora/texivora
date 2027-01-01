@@ -1,11 +1,7 @@
 import { DomainsView } from '../../-components/domains/domains-view';
 import { DomainsSkeleton } from '../../-components/domains/skeleton';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+import { defineResourceLayout, paneState } from '../../-components/pane-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 const domainsState = paneState.createRenderState({
   state: 'default',

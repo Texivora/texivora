@@ -1,4 +1,4 @@
-import { createRenderState } from '../../../../../-layout';
+import { createRenderState } from '../../../../../../-components/pane-layout';
 import { PluginDetailSkeleton } from '../../../../-components/skeletons';
 
 export const detailLoadingState = createRenderState({

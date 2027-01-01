@@ -249,9 +249,9 @@ function FileMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {remove.isError && (
-        <p role='alert' className='px-3.5 pb-3.5 text-xs text-destructive'>
-          {reasonOf(remove.error)}
-        </p>
+        <Alert variant='destructive' className='mx-3.5 mb-3.5 w-auto'>
+          <AlertDescription>{reasonOf(remove.error)}</AlertDescription>
+        </Alert>
       )}
       {isRenaming && (
         <RenameDialog
@@ -359,9 +359,9 @@ function RecoverButton({
         Recover
       </Button>
       {recover.isError && (
-        <p role='alert' className='text-xs text-destructive'>
-          {reasonOf(recover.error)}
-        </p>
+        <Alert variant='destructive'>
+          <AlertDescription>{reasonOf(recover.error)}</AlertDescription>
+        </Alert>
       )}
     </div>
   );

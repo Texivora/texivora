@@ -1,4 +1,4 @@
-import { defineResourceLayout } from '../../../-layout';
+import { defineResourceLayout } from '../../../../-components/pane-layout';
 import { defaultState } from './states/default';
 import { errorState } from './states/error';
 import { loadingState } from './states/loading';

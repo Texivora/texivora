@@ -1,4 +1,5 @@
-import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
+import { createRenderState } from '../../../../../-components/pages/layout';
+import { WorkspacesLayout } from '../../../../../-layout';
 
 export const detailErrorState = createRenderState({
   state: 'DetailError',

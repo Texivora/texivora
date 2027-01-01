@@ -8,7 +8,11 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
-import { type ScreenProps, tabs } from '@texivora/tabs-plugin';
+import {
+  type ScreenLoadingProps,
+  type ScreenProps,
+  tabs,
+} from '@texivora/tabs-plugin';
 import {
   ScreenActions,
   ScreenActionsContext,
@@ -67,13 +71,14 @@ function LoadingActions({
   screen: PluginScreen;
 }) {
   const { projectId = '' } = useParams({ strict: false });
+  const location = useScreenLocation();
 
   return (
     value.loadingActions && (
       <PluginView
         plugin={plugin}
         view={value.loadingActions}
-        props={{ projectId }}
+        props={{ projectId, ...location }}
       />
     )
   );
@@ -106,6 +111,7 @@ export function PluginScreenHeaderLoading({
 /** What is below its title until the plugin has drawn it. */
 export function PluginScreenLoading() {
   const { projectId, screen } = useOpenScreen();
+  const location = useScreenLocation();
 
   if (!screen) {
     return null;
@@ -127,7 +133,7 @@ export function PluginScreenLoading() {
           <PluginView
             plugin={plugin}
             view={value.loading}
-            props={{ projectId }}
+            props={{ projectId, ...location }}
           />
         )}
       </div>
@@ -176,25 +182,11 @@ export function PluginScreenSkeleton() {
   );
 }
 
-/** What Studio gives a screen. What is open in one is in the address. */
-function useScreenProps(): ScreenProps {
-  const { projectId, partId } = useSiteApp();
-  const site = useSiteOrigin(projectId, partId) ?? undefined;
+function useScreenLocation(): Omit<ScreenLoadingProps, 'projectId'> {
   const opened = useSearch({
     strict: false,
     select: (search) => search.opened,
   });
-  const navigate = useNavigate();
-  const onOpen = useCallback(
-    (next?: string) => {
-      void navigate({
-        to: '.',
-        search: (previous) => ({ ...previous, opened: next }),
-      });
-    },
-    [navigate],
-  );
-
   const router = useRouter();
   // Another one after each step, as the rest of the address can have changed.
   const { search, pathname } = useLocation();
@@ -207,7 +199,26 @@ function useScreenProps(): ScreenProps {
     [router, pathname, search],
   );
 
-  return { projectId, site, opened, onOpen, addressOf };
+  return { opened, addressOf };
+}
+
+/** What Studio gives a screen. What is open in one is in the address. */
+function useScreenProps(): ScreenProps {
+  const { projectId, partId } = useSiteApp();
+  const site = useSiteOrigin(projectId, partId) ?? undefined;
+  const location = useScreenLocation();
+  const navigate = useNavigate();
+  const onOpen = useCallback(
+    (next?: string) => {
+      void navigate({
+        to: '.',
+        search: (previous) => ({ ...previous, opened: next }),
+      });
+    },
+    [navigate],
+  );
+
+  return { projectId, site, onOpen, ...location };
 }
 
 export function PluginScreenPage() {

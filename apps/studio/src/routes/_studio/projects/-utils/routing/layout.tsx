@@ -11,10 +11,10 @@ import {
   CardTitle,
 } from '@texivora/ui/components/card';
 import { ArrowUpRight } from 'lucide-react';
+import { defineResourceLayout } from '../../../-components/pages/layout';
 import { NewProjectLink } from '../../../-components/projects/creation/link';
 import { ApplicationIcon } from '../../../-components/projects/icon';
 import {
-  defineResourceLayout,
   errorRenderState,
   layoutRenderState,
   loadingRenderState,

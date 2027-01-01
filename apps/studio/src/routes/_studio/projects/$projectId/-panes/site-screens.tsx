@@ -1,15 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { defineResourceLayout, paneState } from '../../-components/pane-layout';
 import {
   SiteScreen,
   SiteScreenSkeleton,
 } from '../../-components/publish/site-screen';
 import { SiteTitle } from '../../-components/publish/site-title';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 const screenRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/site/$screen',

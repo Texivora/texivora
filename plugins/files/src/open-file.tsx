@@ -52,35 +52,93 @@ const time = new Intl.DateTimeFormat('en', {
   timeStyle: 'short',
 });
 
-/** The bar with its name, and the file below, also while it loads. */
-function FileArea({
-  title,
-  actions,
-  list,
-  children,
-}: {
+type FileHeaderProps = {
   title: ReactNode;
   actions?: ReactNode;
-  /** Where all files are. */
   list: string;
+};
+
+function FileHeader({ title, actions, list }: FileHeaderProps) {
+  return (
+    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm'>
+      <Button variant='ghost' size='icon-sm' asChild>
+        <a href={list} aria-label='All files'>
+          <ArrowLeft />
+        </a>
+      </Button>
+      <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
+      {actions}
+    </div>
+  );
+}
+
+/** The bar with its name, and the file below. */
+function FileArea({
+  children,
+  ...header
+}: FileHeaderProps & {
   children: ReactNode;
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
       <ScreenActions>
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm'>
-          <Button variant='ghost' size='icon-sm' asChild>
-            <a href={list} aria-label='All files'>
-              <ArrowLeft />
-            </a>
-          </Button>
-          <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
-          {actions}
-        </div>
+        <FileHeader {...header} />
       </ScreenActions>
       {children}
     </div>
   );
+}
+
+export function FileLoadingHeader({
+  list,
+  isOlder,
+}: {
+  list: string;
+  isOlder: boolean;
+}) {
+  const canSetPublic = useAllowed(files, 'setPublic');
+  const canSeeVersions = useAllowed(files, 'versions');
+  const canReplace = useAllowed(files, 'replace');
+  const switchId = useId();
+
+  return (
+    <FileHeader
+      title={<Skeleton className='h-4 w-40' />}
+      list={list}
+      actions={
+        <>
+          {canSetPublic && (
+            <>
+              <label htmlFor={switchId}>On the site</label>
+              <Switch id={switchId} disabled />
+            </>
+          )}
+          {canSeeVersions && (
+            <Button size='sm' variant='outline' disabled>
+              <Clock /> Versions
+            </Button>
+          )}
+          {canReplace && !isOlder && (
+            <Button size='sm' variant='outline' disabled>
+              <Replace /> Replace
+            </Button>
+          )}
+          <Button
+            size='icon-sm'
+            variant='outline'
+            aria-label='Download'
+            disabled
+          >
+            <Download />
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+export function FileLoadingContent() {
+  return <Skeleton className='m-4 flex-1' />;
 }
 
 /** Whether everybody can open it, and where. */
@@ -434,7 +492,7 @@ function Opened({
           plugin={opener.plugin}
           view={opener.value.view}
           props={{ ...props, onEdited: setIsEdited }}
-          loading={<Skeleton className='m-4 flex-1' />}
+          loading={<FileLoadingContent />}
           failed={
             <p role='alert' className='p-4'>
               This file can’t be shown right now. You can still download it.
@@ -471,9 +529,12 @@ export function FileView({
 
   if (found.isPending || (version && older.isPending)) {
     return (
-      <FileArea title={<Skeleton className='h-4 w-40' />} list={addressOf()}>
-        <Skeleton className='m-4 flex-1' />
-      </FileArea>
+      <>
+        <ScreenActions>
+          <FileLoadingHeader list={addressOf()} isOlder={Boolean(version)} />
+        </ScreenActions>
+        <FileLoadingContent />
+      </>
     );
   }
 

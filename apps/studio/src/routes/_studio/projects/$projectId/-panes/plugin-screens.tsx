@@ -1,13 +1,12 @@
 import {
+  createRenderState,
+  defineResourceLayout,
+} from '../../-components/pane-layout';
+import {
   PluginScreenPage,
   PluginScreenSkeleton,
 } from '../../-components/plugin-screen';
-import {
-  createRenderState,
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-} from '../-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 const { createResourceLayout } = defineResourceLayout({
   render: {

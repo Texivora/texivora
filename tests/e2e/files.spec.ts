@@ -81,7 +81,7 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await expect(file).toBeVisible();
 });
 
-test('someone reads a PDF in Studio', async ({ page }) => {
+test('someone reads a PDF in Studio', async ({ browser, page }) => {
   test.setTimeout(60000);
   await createAccount(
     page,
@@ -109,6 +109,28 @@ test('someone reads a PDF in Studio', async ({ page }) => {
   const pdf = page.getByRole('document', { name: 'chapters.pdf' });
   await expect(pdf.getByText('Chapter one')).toBeVisible();
   await expect(page.getByText('Page 1 of 12')).toBeVisible();
+
+  // A direct link has the viewer controls even before the screen hydrates.
+  const initial = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+
+  try {
+    const beforeHydration = await initial.newPage();
+    await beforeHydration.goto(page.url());
+    const toolbar = beforeHydration.getByRole('toolbar', {
+      name: 'Project bar',
+    });
+    await expect(
+      toolbar.getByRole('link', { name: 'All files' }),
+    ).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'Upload' })).toHaveCount(
+      0,
+    );
+  } finally {
+    await initial.close();
+  }
 
   // Every page is there with the keyboard alone, at another size too.
   await page.getByRole('button', { name: 'Zoom out' }).click();

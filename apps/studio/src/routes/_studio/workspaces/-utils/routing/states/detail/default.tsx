@@ -18,9 +18,10 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { ArrowUpRight, Plus, Settings2, Trash2 } from 'lucide-react';
+import { createRenderState } from '../../../../../-components/pages/layout';
 import { NewProjectLink } from '../../../../../-components/projects/creation/link';
 import { ApplicationIcon } from '../../../../../-components/projects/icon';
-import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
+import { WorkspacesLayout } from '../../../../../-layout';
 import { SettingsLink } from '../../../../../-settings/link';
 import {
   applicationQueryOptions,

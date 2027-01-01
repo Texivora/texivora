@@ -42,73 +42,93 @@ import {
   useTools,
 } from './use-tools';
 
-/** The bar with the way back, and what is open below, also while it loads. */
-function EditorArea({
-  title,
-  list,
-  actions,
-  children,
-}: {
+type ToolHeaderProps = {
   title: ReactNode;
-  /** Where all tools are. */
   list: string;
   actions?: ReactNode;
+};
+
+function ToolHeader({ title, list, actions }: ToolHeaderProps) {
+  return (
+    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+      <Button variant='ghost' size='icon-sm' asChild>
+        <a href={list} aria-label='All tools'>
+          <ArrowLeft />
+        </a>
+      </Button>
+      <h2 className='min-w-0 flex-1 truncate font-medium'>{title}</h2>
+      {actions}
+    </div>
+  );
+}
+
+/** The bar with the way back, and what is open below. */
+function EditorArea({
+  children,
+  ...header
+}: ToolHeaderProps & {
   children: ReactNode;
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
       <ScreenActions>
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-          <Button variant='ghost' size='icon-sm' asChild>
-            <a href={list} aria-label='All tools'>
-              <ArrowLeft />
-            </a>
-          </Button>
-          <h2 className='min-w-0 flex-1 truncate font-medium'>{title}</h2>
-          {actions}
-        </div>
+        <ToolHeader {...header} />
       </ScreenActions>
       {children}
     </div>
   );
 }
 
-function EditorLoading({ isNew, list }: { isNew: boolean; list: string }) {
+export function ToolLoadingHeader({
+  isNew,
+  list,
+}: {
+  isNew: boolean;
+  list: string;
+}) {
+  const canSave = useAllowed(mcpServer, 'save');
+
   return (
-    <EditorArea
+    <ToolHeader
       title={isNew ? 'New tool' : <Skeleton className='h-4 w-32' />}
       list={list}
       actions={
-        <Button size='sm' disabled>
-          Save
-        </Button>
+        canSave && (
+          <Button size='sm' disabled>
+            Save
+          </Button>
+        )
       }
+    />
+  );
+}
+
+export function ToolLoadingContent() {
+  return (
+    <div
+      role='status'
+      aria-label='Loading the tool'
+      className='mx-auto w-full max-w-3xl space-y-6 p-4'
     >
-      <div
-        role='status'
-        aria-label='Loading the tool'
-        className='mx-auto w-full max-w-3xl space-y-6 p-4'
-      >
-        <Field>
-          <FieldTitle>Name</FieldTitle>
-          <Skeleton className='h-9 w-full' />
-        </Field>
-        <Field>
-          <FieldTitle>What it does</FieldTitle>
-          <Skeleton className='h-16 w-full' />
-          <FieldDescription>
-            Agents read this to know when to use it.
-          </FieldDescription>
-        </Field>
-        <Field>
-          <FieldTitle>Steps</FieldTitle>
-          <FieldDescription>
-            They run in this order. If one fails, nothing is changed.
-          </FieldDescription>
-          <Skeleton className='h-9 w-full' />
-        </Field>
-      </div>
-    </EditorArea>
+      <Field>
+        <FieldTitle>Name</FieldTitle>
+        <Skeleton className='h-9 w-full' />
+      </Field>
+      <Field>
+        <FieldTitle>What it does</FieldTitle>
+        <Skeleton className='h-16 w-full' />
+        <FieldDescription>
+          Agents read this to know when to use it.
+        </FieldDescription>
+      </Field>
+      <Field>
+        <FieldTitle>Steps</FieldTitle>
+        <FieldDescription>
+          They run in this order. If one fails, nothing is changed.
+        </FieldDescription>
+        <Skeleton className='h-9 w-full' />
+      </Field>
+    </div>
   );
 }
 
@@ -375,7 +395,14 @@ export function ToolEditor({
   const problem = tools.error ?? parts.error;
 
   if (!problem && (tools.isPending || parts.isPending)) {
-    return <EditorLoading isNew={!id} list={list} />;
+    return (
+      <>
+        <ScreenActions>
+          <ToolLoadingHeader isNew={!id} list={list} />
+        </ScreenActions>
+        <ToolLoadingContent />
+      </>
+    );
   }
 
   const tool = tools.data?.find((other) => other.id === id);

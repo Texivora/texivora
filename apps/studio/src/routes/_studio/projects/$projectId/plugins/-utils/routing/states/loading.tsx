@@ -1,4 +1,4 @@
-import { createRenderState } from '../../../../-layout';
+import { createRenderState } from '../../../../../-components/pane-layout';
 import { PluginsPaneSkeleton } from '../../../-components/skeletons';
 
 /** The screen's own shape while the plugins load. */

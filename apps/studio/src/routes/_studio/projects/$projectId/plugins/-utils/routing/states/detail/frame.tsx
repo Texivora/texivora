@@ -1,6 +1,6 @@
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
 import { z } from 'zod';
-import { createRenderState } from '../../../../../-layout';
+import { createRenderState } from '../../../../../../-components/pane-layout';
 import { PluginCloseButton } from '../../../../-components/close-button';
 import {
   PluginDetail,

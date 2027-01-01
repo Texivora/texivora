@@ -1,8 +1,9 @@
+import { createRenderState } from '../../../../-components/pages/layout';
 import {
   CardGridSkeleton,
   WorkspaceCardSkeleton,
 } from '../../../../-components/pages/skeleton';
-import { createRenderState, WorkspacesLayout } from '../../../../-layout';
+import { WorkspacesLayout } from '../../../../-layout';
 
 export const loadingState = createRenderState({
   state: 'Loading',
