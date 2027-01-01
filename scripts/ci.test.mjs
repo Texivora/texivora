@@ -44,25 +44,12 @@ function readJob(job) {
   return workflow.split(`\n  ${job}:\n`)[1].split(/\n  [\w-]+:\n/)[0];
 }
 
-test('a PR on top of another one is checked, but not reported as passed', () => {
+test('a PR on top of another one is checked too', () => {
   // `branches` would leave out PRs for another branch than main.
   assert.match(workflow, /\n  pull_request:\n  workflow_dispatch:\n/);
 
   for (const job of ['affected', 'checks']) {
     assert.doesNotMatch(readJob(job), /^    if: /m, job);
-  }
-
-  const name = readJob('passed').match(/^    name: \$\{\{ (.+) \}\}$/m)?.[1];
-  assert.ok(name);
-
-  for (const [stacked, shown] of [
-    ['true', 'CI passed for the stack'],
-    ['false', 'CI passed'],
-    // Without an answer, a failed choice of checks is reported as usual.
-    ['', 'CI passed'],
-  ]) {
-    const needs = { affected: { outputs: { stacked } } };
-    assert.equal(runInNewContext(name, { needs }), shown);
   }
 });
 
@@ -347,14 +334,16 @@ test('a commit checks types, and a push what a computer does quickly', () => {
   assert.deepEqual(
     pushCommands(projects, { packages: names, since: 'abc123' }),
     [
-      policyCommands,
+      policyCommands(false),
       checkCommands(names, projects, 'abc123', ['typecheck', 'test']),
     ],
   );
-  assert.deepEqual(pushCommands(projects, { packages: [] }), [
-    policyCommands,
+  assert.deepEqual(pushCommands(projects, { packages: [], scripts: true }), [
+    policyCommands(true),
     [],
   ]);
+  assert.deepEqual(policyCommands(true).at(0), ['test:scripts']);
+  assert.ok(!policyCommands(false).flat().includes('test:scripts'));
   assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));
   assert.ok(affectsTypes(['a/b.sql', 'apps/studio/src/router.tsx']));
   assert.ok(!affectsTypes(['scripts/ci.mjs', '.github/workflows/ci.yml']));

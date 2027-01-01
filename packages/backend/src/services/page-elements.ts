@@ -6,14 +6,14 @@ import {
 } from '@texivora/editor-plugin/elements';
 import { sourceProblem, sourcesOf } from '@texivora/editor-plugin/sources';
 import {
-  type ElementData,
   type ElementDrawing,
   elementImageAddress,
   elementSources,
   isValueSource,
+  nodeSources,
   type PageDocument,
   PageEditError,
-  type PluginNode,
+  type PageNode,
   pluginElementKey,
   pluginNodes,
   type SourceInput,
@@ -33,9 +33,9 @@ export const includedSources = sourcesOf(
   includedFeatures.map(({ plugin }) => plugin),
 );
 
-/** What is wrong with what an element takes from plugins. */
-function dataProblem(node: PluginNode) {
-  function problemOf(from: ElementData | SourceInput): string | undefined {
+/** What is wrong with the values that an element takes from plugins. */
+function sourcesProblem(node: PageNode) {
+  function problemOf(from: SourceInput): string | undefined {
     if (!isValueSource(from)) {
       return undefined;
     }
@@ -46,18 +46,25 @@ function dataProblem(node: PluginNode) {
     );
   }
 
-  return elementSources(node)
-    .map(([, from]) => problemOf(from))
-    .find(Boolean);
+  return nodeSources(node).map(problemOf).find(Boolean);
 }
 
-/** Whether there is a plugin for each element, which takes its values. */
-export function canDrawElements(page: Page) {
-  return pluginNodes(page).every((node) => {
-    const element = findElement(includedElements, node);
+/** What is wrong with what an element takes from plugins, if anything. */
+function nodeProblem(node: PageNode) {
+  if (node.type !== 'plugin') {
+    return sourcesProblem(node);
+  }
 
-    return element && !elementProblem(element, node) && !dataProblem(node);
-  });
+  const element = findElement(includedElements, node);
+
+  return element
+    ? (elementProblem(element, node) ?? sourcesProblem(node))
+    : `No plugin has an element called ${node.plugin.name}.`;
+}
+
+/** Whether plugins can draw and give all that a page has of them. */
+export function canDrawElements(page: Page) {
+  return !page.nodes.some(nodeProblem);
 }
 
 /**
@@ -113,30 +120,23 @@ export function withDrawings<Site extends object>(
 }
 
 /**
- * What is wrong with the elements of plugins on a page. Those it had before can
+ * What is wrong with what a page has of plugins. Elements it had before can
  * stay as they are, also when their plugin is gone.
  */
 export function elementProblems(page: Page, previous?: Page) {
   // Only the same element, as a copy of one that can't be drawn is a new one.
-  const keyOf = (node: PluginNode) =>
-    `${node.id} ${pluginElementKey(node)} ${JSON.stringify(node.data)}`;
-  const before = new Set(pluginNodes(previous ?? { nodes: [] }).map(keyOf));
+  const keyOf = (node: PageNode) =>
+    `${node.id} ${node.type === 'plugin' ? pluginElementKey(node) : ''} ${JSON.stringify(nodeSources(node))}`;
+  const before = new Set(previous?.nodes.map(keyOf));
 
-  return pluginNodes(page).flatMap((node) => {
-    if (before.has(keyOf(node))) {
-      return [];
-    }
-
-    const element = findElement(includedElements, node);
-    const problem = element
-      ? (elementProblem(element, node) ?? dataProblem(node))
-      : `No plugin has an element called ${node.plugin.name}.`;
+  return page.nodes.flatMap((node) => {
+    const problem = before.has(keyOf(node)) ? undefined : nodeProblem(node);
 
     return problem ? [`Element "${node.id}": ${problem}`] : [];
   });
 }
 
-/** Refuses pages with elements that no plugin can draw, and says why. */
+/** Refuses pages with what no plugin can draw or give, and says why. */
 export function checkElements(
   pages: readonly { document: Page; previous?: Page | undefined }[],
 ) {

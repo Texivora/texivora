@@ -5,6 +5,8 @@ import {
   createWorkspace,
   dropFiles,
   projectResource,
+  startCollection,
+  waitForHydration,
 } from './helpers';
 
 // A 2×1 PNG: one red pixel and one transparent one.
@@ -74,4 +76,63 @@ test('an owner uploads images to the project library and deletes one', async ({
   await confirm.click();
   await expect(images.getByRole('listitem')).toHaveCount(1);
   await expect(images.getByText('Logo', { exact: true })).toBeVisible();
+});
+
+test('an owner finds the images of a collection and opens the item with one', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `asset-uses-${crypto.randomUUID()}@example.test`,
+    'Assets owner',
+  );
+  const workspace = await createWorkspace(page, 'Asset uses workspace');
+  await createApplication(page, workspace, 'Asset uses app');
+  await (await projectResource(page, 'Assets')).click();
+  await dropFiles(page.getByText('No images yet', { exact: true }), [
+    { name: 'Cover.png', mimeType: 'image/png', buffer: png },
+    { name: 'Spare.gif', mimeType: 'image/gif', buffer: gif },
+  ]);
+  const images = page.getByRole('list', { name: 'Images' }).getByRole('img');
+  await expect(images).toHaveCount(2);
+
+  await startCollection(page);
+  await page
+    .getByRole('dialog', { name: 'New collection' })
+    .getByRole('button', { name: 'Create collection' })
+    .click();
+  await page.getByRole('link', { name: 'New item' }).click();
+  const form = page.getByRole('complementary', { name: 'New Posts item' });
+  await form.getByLabel('Title (required)').fill('Launch day');
+  await form.getByRole('button', { name: 'Cover' }).click();
+  // The picker filters by itself, and leaves the address of the item alone.
+  const address = page.url();
+  const picker = page.getByRole('dialog', { name: 'Image library' });
+  await picker.getByRole('combobox', { name: 'Show images' }).click();
+  await page.getByRole('option', { name: 'Used on pages' }).click();
+  await expect(picker.getByText('No page shows an image.')).toBeVisible();
+  await picker.getByRole('combobox', { name: 'Show images' }).click();
+  await page.getByRole('option', { name: 'All images' }).click();
+  await picker.getByRole('button', { name: 'Cover', exact: true }).click();
+  expect(page.url()).toBe(address);
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  const item = page.getByRole('complementary', { name: 'Launch day' });
+  await expect(item).toBeVisible();
+
+  await (await projectResource(page, 'Assets')).click();
+  const filter = page.getByRole('combobox', { name: 'Show images' });
+  await filter.click();
+  await page.getByRole('option', { name: 'Not used' }).click();
+  await expect(images).toHaveCount(1);
+  await expect(images).toHaveAccessibleName('Spare');
+  await filter.click();
+  await page.getByRole('option', { name: 'Posts' }).click();
+  await expect(images).toHaveAccessibleName('Cover');
+  await page.reload();
+  await waitForHydration(page);
+  await expect(images).toHaveCount(1);
+  await expect(images).toHaveAccessibleName('Cover');
+  await page.getByRole('link', { name: 'Posts · Launch day' }).click();
+  await expect(item).toBeVisible();
 });

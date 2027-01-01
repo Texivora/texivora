@@ -90,28 +90,20 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
 
   // The library keeps an image a saved page shows.
   await (await projectResource(page, 'Assets')).click();
-  // A used image wears a link badge that names its pages on hover.
-  const usage = page.getByRole('button', { name: 'Used on 1 page' });
-  await usage.hover();
-  const usedOn = page.getByRole('list', { name: 'Pages using this image' });
-  await expect(usedOn.getByRole('link', { name: 'Home' })).toHaveAttribute(
+  // Its card and its preview lead to the page.
+  const pageAddress = /\/apps\/[^/]+\/pages\/[^/]+$/;
+  const listed = page.getByRole('list', { name: 'Images' });
+  await expect(listed.getByRole('link', { name: 'Home' })).toHaveAttribute(
     'href',
-    /\/apps\/[^/]+\/pages\/[^/]+$/,
+    pageAddress,
   );
-  await page.mouse.move(0, 0);
-  await expect(usedOn).toHaveCount(0);
-
-  // The preview names them too.
   await page.getByRole('link', { name: 'Preview Logo' }).click();
-  const preview = page.getByRole('dialog', { name: 'Logo' });
   await expect(
-    preview.getByText('Used on 1 page', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    preview
-      .getByRole('list', { name: 'Pages using this image' })
+    page
+      .getByRole('dialog', { name: 'Logo' })
+      .getByRole('list', { name: 'Where this image is used' })
       .getByRole('link', { name: 'Home' }),
-  ).toBeVisible();
+  ).toHaveAttribute('href', pageAddress);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Delete Logo' }).click();
@@ -121,7 +113,7 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
     page.getByText('Unable to delete Logo', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText('A page still shows this image: Home.', { exact: false }),
+    page.getByText('This image is still used: Home.', { exact: false }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Delete Logo', exact: true }),

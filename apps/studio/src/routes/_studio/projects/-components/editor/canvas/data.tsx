@@ -4,8 +4,11 @@ import {
   type ActiveState,
   conditionReferences,
   createPageDocument,
+  givenText,
+  isValueSource,
   linkedNode,
   linkedText,
+  nodeSources,
   nodeVariables,
   type PageDocument,
   type PageNode,
@@ -20,6 +23,7 @@ import {
   type StatePreview,
   shownRows,
   type ValueLink,
+  type ValueSource,
 } from '@texivora/kernel';
 import { describeQuery, parseQuery } from '@texivora/queries';
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
@@ -492,6 +496,17 @@ export function useLinkedValue(link: ValueLink | undefined) {
   };
 }
 
+/**
+ * What a plugin gives a text, as the canvas shows it, or undefined when the
+ * plugin has no answer.
+ */
+export function useGivenText(source: ValueSource) {
+  const data = use(CanvasDataContext);
+  const rows = use(CanvasRowsContext);
+
+  return useGiven((give) => givenText(source, readRows(data, rows), give));
+}
+
 /** Whether the current element is already inside a repeated design. */
 export function useInsideList() {
   return use(CanvasDepthContext) > 0;
@@ -516,10 +531,28 @@ export function usePlaceholders() {
  * Reads linked values as the canvas shows them now, so unlinking keeps
  * what the builder sees. Nothing is read in the Placeholders view.
  */
-export function useValueWords() {
+export function useValueWords(node: PageNode) {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
+  const read = readRows(data, rows);
+  const sources = useGiven(
+    (give) =>
+      new Map(
+        data.placeholders
+          ? []
+          : nodeSources(node)
+              .filter(isValueSource)
+              .map(
+                (source) => [source, givenText(source, read, give)] as const,
+              ),
+      ),
+  );
 
-  return (link: ValueLink) =>
-    data.placeholders ? undefined : linkedText(link, readRows(data, rows));
+  return (link: ValueLink | ValueSource) => {
+    if (data.placeholders) {
+      return undefined;
+    }
+
+    return isValueSource(link) ? sources.get(link) : linkedText(link, read);
+  };
 }

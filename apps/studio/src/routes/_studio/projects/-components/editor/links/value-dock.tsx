@@ -5,7 +5,9 @@ import {
 } from '@texivora/editor-plugin/elements';
 import { findSource } from '@texivora/editor-plugin/sources';
 import {
+  type ElementData,
   isValueSource,
+  type PageNode,
   type PluginNode,
   type SourceInput,
   type ValueSource,
@@ -32,6 +34,15 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { usePageElements } from '../../../-hooks/page-elements';
 import { useQueryDock } from '../../../-hooks/query-dock';
 import { useValueSources } from '../../../-hooks/value-sources';
+import {
+  isWorded,
+  placedValue,
+  placeFields,
+  textSources,
+  withPlacedValue,
+  withTextSource,
+} from '../../../-utils/element-places';
+import { layerLabel } from '../../../-utils/layer-label';
 import { resizeCombinedShape } from '../../../-utils/shapes';
 import {
   CollectionActions,
@@ -221,19 +232,19 @@ function SettingsSkeleton() {
 
 /** What a plugin has to set up the value of one field, which it draws. */
 function SourceSettings({
-  node,
   field,
+  link,
   offer,
   onChange,
 }: {
-  node: PluginNode;
   field: ElementField;
+  /** What gives the value now, which can be something else. */
+  link: ElementData | undefined;
   offer: Offer;
   onChange: (value: ValueSource) => void;
 }) {
   const sources = useValueSources();
   const valueName = useValueName();
-  const link = node.data?.[field.name];
   const isOwn =
     link && isValueSource(link) && findSource([offer], link) !== undefined;
   const value = isOwn ? link : undefined;
@@ -323,6 +334,60 @@ function SourceSettings({
   );
 }
 
+/** The value that the dock is about: what gives it, and how that changes. */
+function useDockedField() {
+  const { value } = useQueryDock();
+  const { document } = useEditor();
+  const elements = usePageElements();
+  const node = document.nodes.find(({ id }) => id === value?.element);
+
+  if (!node || !value) {
+    return undefined;
+  }
+
+  const { place } = value;
+
+  if (place === 'text') {
+    const sources = textSources(node);
+    const index = Number(value.field);
+
+    // The one after the last is new, and the page has it once it is set up.
+    return isWorded(node) && index <= sources.length
+      ? {
+          field: placeFields.text,
+          link: sources[index],
+          owner: node.name ?? layerLabel(node),
+          withValue: (next: ValueSource) => withTextSource(node, index, next),
+        }
+      : undefined;
+  }
+
+  if (place) {
+    return place === 'visible' || node.type === 'image'
+      ? {
+          field: placeFields[place],
+          link: placedValue(node, place),
+          owner: node.name ?? layerLabel(node),
+          withValue: (next: ValueSource) => withPlacedValue(node, place, next),
+        }
+      : undefined;
+  }
+
+  const plugin = node.type === 'plugin' ? node : undefined;
+  const element = plugin && findElement(elements, plugin);
+  const field = element?.fields.find(({ name }) => name === value.field);
+
+  return plugin && element && field
+    ? {
+        field,
+        link: plugin.data?.[field.name],
+        owner: element.label,
+        withValue: (next: ValueSource): PageNode =>
+          withLinkedField(plugin, element, field, next),
+      }
+    : undefined;
+}
+
 /**
  * The dock below the page with the value of an element that a plugin gives.
  * The page follows each change, so there is nothing to save here.
@@ -330,25 +395,23 @@ function SourceSettings({
 export function ValueDock() {
   const { value } = useQueryDock();
   const { document, edits, state } = useEditor();
-  const elements = usePageElements();
   const sources = useValueSources();
-  const node = document.nodes.find(({ id }) => id === value?.element);
-  const plugin = node?.type === 'plugin' ? node : undefined;
-  const element = plugin && findElement(elements, plugin);
-  const field = element?.fields.find(({ name }) => name === value?.field);
+  const docked = useDockedField();
   const offer = sources.find(({ id }) => id === value?.source);
-  const isThere = plugin && element && field && offer && !state.disabled;
+  const isThere = docked && offer && !state.disabled;
 
   return (
     <CollectionView
       className='min-h-0 flex-1'
-      aria-label={isThere ? `${offer.label} for ${field.label}` : 'Value'}
+      aria-label={
+        isThere ? `${offer.label} for ${docked.field.label}` : 'Value'
+      }
     >
       <CollectionHeader>
         <CollectionTitle>{offer?.label ?? 'Value'}</CollectionTitle>
         {isThere && (
           <CollectionAddress className='font-sans'>
-            {field.label} of {element.label}
+            {docked.field.label} of {docked.owner}
           </CollectionAddress>
         )}
         <CollectionActions>
@@ -359,16 +422,13 @@ export function ValueDock() {
         <div className='min-h-0 flex-1 space-y-3 overflow-y-auto p-4 pb-24'>
           <p className='text-xs text-muted-foreground'>{offer.description}</p>
           <SourceSettings
-            key={`${plugin.id}/${field.name}/${offer.id}`}
-            node={plugin}
-            field={field}
+            key={`${value?.element}/${value?.place}/${value?.field}/${offer.id}`}
+            field={docked.field}
+            link={docked.link}
             offer={offer}
             onChange={(next) =>
               edits.updateStep(
-                resizeCombinedShape(
-                  document,
-                  withLinkedField(plugin, element, field, next),
-                ),
+                resizeCombinedShape(document, docked.withValue(next)),
               )
             }
           />
@@ -378,8 +438,7 @@ export function ValueDock() {
           <EmptyHeader>
             <EmptyTitle>Nothing to set up</EmptyTitle>
             <EmptyDescription>
-              This element is not on the page any more, or not for you to
-              change.
+              This value is not on the page any more, or not for you to change.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

@@ -2,6 +2,7 @@ import {
   type ComponentProp,
   type CopyNode,
   type ElementData,
+  elementProps,
   filledDesign,
   isPropLink,
   isValueSource,
@@ -11,6 +12,7 @@ import {
   type PropValue,
   type SourceInput,
   textProps,
+  type ValueSource,
 } from '@texivora/kernel';
 import { withoutProp } from './text-template';
 
@@ -87,19 +89,70 @@ function withoutGoneProps<From extends ElementData | SourceInput>(
   isGone: (id: string) => boolean,
 ): From | undefined {
   if (isValueSource(from)) {
-    return {
-      ...from,
-      inputs: Object.fromEntries(
-        Object.entries(from.inputs).flatMap(([name, input]) => {
-          const next = withoutGoneProps(input, isGone);
-
-          return next ? [[name, next]] : [];
-        }),
-      ),
-    };
+    return sourceWithoutProps(from, isGone);
   }
 
   return 'prop' in from && isGone(from.prop) ? undefined : from;
+}
+
+function sourceWithoutProps<Source extends ValueSource>(
+  source: Source,
+  isGone: (id: string) => boolean,
+): Source {
+  return {
+    ...source,
+    inputs: Object.fromEntries(
+      Object.entries(source.inputs).flatMap(([name, input]) => {
+        const next = withoutGoneProps(input, isGone);
+
+        return next ? [[name, next]] : [];
+      }),
+    ),
+  };
+}
+
+/** An element whose plugins no longer look at props that are gone. */
+function withoutSourceProps(
+  node: PageNode,
+  isGone: (id: string) => boolean,
+): PageNode {
+  if (!elementProps(node).some(({ prop }) => isGone(prop))) {
+    return node;
+  }
+
+  const kept = <Value>(value: Value) =>
+    isValueSource(value) ? sourceWithoutProps(value, isGone) : value;
+  const next = { ...node, visible: kept(node.visible) };
+
+  if (next.type === 'image') {
+    return {
+      ...next,
+      links: { ...next.links, image: kept(next.links?.image) },
+    };
+  }
+
+  if (next.type === 'text' || next.type === 'rectangle') {
+    return {
+      ...next,
+      links: { ...next.links, text: next.links?.text?.map(kept) },
+    } as PageNode;
+  }
+
+  if (next.type !== 'plugin') {
+    return next;
+  }
+
+  const { data = {}, ...rest } = next;
+  const links = Object.entries(data).flatMap(([name, from]) => {
+    const link = withoutGoneProps(from, isGone);
+
+    return link ? [[name, link] as const] : [];
+  });
+
+  return {
+    ...rest,
+    ...(links.length > 0 && { data: Object.fromEntries(links) }),
+  };
 }
 
 /**
@@ -111,22 +164,12 @@ export function withoutProps(
   isGone: (id: string) => boolean,
 ): PageDocument {
   const nodes = design.nodes.flatMap((stored): PageNode[] => {
-    let node = textProps(stored)
-      .filter((part) => isGone(part.prop))
-      .reduce((next, part) => withoutProp(next, part.prop), stored);
-
-    if (node.type === 'plugin' && node.data) {
-      const { data, ...rest } = node;
-      const kept = Object.entries(data).flatMap(([name, from]) => {
-        const next = withoutGoneProps(from, isGone);
-
-        return next ? [[name, next] as const] : [];
-      });
-      node = {
-        ...rest,
-        ...(kept.length > 0 && { data: Object.fromEntries(kept) }),
-      };
-    }
+    const node = withoutSourceProps(
+      textProps(stored)
+        .filter((part) => isGone(part.prop))
+        .reduce((next, part) => withoutProp(next, part.prop), stored),
+      isGone,
+    );
 
     if (!node.bind) {
       return [node];

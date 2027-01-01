@@ -82,6 +82,10 @@ A new way to read pages for someone has to do the same.
 
 Hiding counts in Studio only. Whoever can publish a site publishes all its pages, and then everyone can visit them. An address that a hidden page has is still taken. Components and data that a hidden element uses are not hidden with it. Someone who can delete a page deletes what is hidden on it too, unless that is locked.
 
+## Where images are used
+
+`project_assets.list` needs `workspace.viewProject`, and looks through all of the project to say where each image is used. It names a place only to those who can open it: hidden pages, development data, unpublished items and drafts of others are left out, and the image then only says that it is used somewhere they can't see. The title of an item comes from what is published for those who can't read drafts. Images are matched within the project, so a document that names an image of another one tells nobody about it. Refusing to delete an image names such places without saying which they are.
+
 ## Agents
 
 Someone can let an approved agent, which is Claude, Claude Code or Codex, work in Texivora for them. The agent calls tools at `/mcp`, and each tool calls an operation Studio uses.

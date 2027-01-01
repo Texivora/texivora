@@ -104,6 +104,11 @@ async function openCard(
     name: 'Stock',
     source: { type: 'value', value: title },
   });
+  await call('create_variable', {
+    draftId,
+    name: 'Price',
+    source: { type: 'value', value: 5 },
+  });
   const hug = { mode: 'hug' };
   await call('edit_page', {
     draftId,
@@ -124,6 +129,15 @@ async function openCard(
                 column: stock.columns[0].key,
               },
             },
+            width: hug,
+            height: hug,
+          },
+          {
+            id: 'note',
+            parentId: 'root',
+            type: 'text',
+            variant: 'paragraph',
+            text: 'Note: ',
             width: hug,
             height: hug,
           },
@@ -163,8 +177,11 @@ test('shows what the first true rule about the data says', async ({
 
   // The page follows each change, and waits while something is missing.
   const compare = rules.getByLabel('Compare with');
-  await rules.getByRole('combobox', { name: 'Comparison' }).click();
+  const comparison = rules.getByRole('combobox', { name: 'Comparison' });
+  await comparison.click();
   await page.getByRole('option', { name: 'contains', exact: true }).click();
+  // The list gives the focus back as it closes, which would take the Enter.
+  await expect(comparison).toBeFocused();
   await expect(
     rules.getByText('Enter what each rule compares with.'),
   ).toBeVisible();
@@ -186,6 +203,38 @@ test('shows what the first true rule about the data says', async ({
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(compare).toHaveValue('sold');
   await expect(card).toContainText('Back in May');
+
+  // Rules also decide whether any element shows.
+  const note = page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id="note"]');
+  await note.click();
+  await page.getByRole('button', { name: 'Take Visible from data' }).click();
+  await page.getByRole('option', { name: 'Conditions…' }).click();
+  const shows = page.getByRole('region', { name: 'Conditions for Visible' });
+  const limit = shows.getByLabel('Compare with');
+  await shows.getByRole('button', { name: 'Value to look at: Yes' }).click();
+  await page.getByRole('option', { name: 'Price', exact: true }).click();
+  const compared = shows.getByRole('combobox', { name: 'Comparison' });
+  await compared.click();
+  await page.getByRole('option', { name: 'is more than', exact: true }).click();
+  await expect(compared).toBeFocused();
+  await limit.fill('9');
+  await limit.press('Enter');
+  await expect(note).toBeHidden();
+  await limit.fill('0');
+  await limit.press('Enter');
+  await expect(note).toBeVisible();
+
+  // And what a part of a text says.
+  await page.getByRole('tab', { name: 'Insert value', exact: true }).click();
+  await page.getByRole('option', { name: 'Conditions…' }).click();
+  const says = page.getByRole('region', { name: 'Conditions for Text' });
+  await says.getByRole('button', { name: 'Value to look at: No text' }).click();
+  await page.getByRole('option', { name: 'Stock', exact: true }).click();
+  await says.getByLabel('Text', { exact: true }).fill('ask us');
+  await says.getByLabel('Text', { exact: true }).press('Tab');
+  await expect(note).toContainText('Note: ask us');
 });
 
 test('takes what a link says about itself, also in a rule', async ({

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { valuePlace } from './element-places';
 
 /**
  * How a query editor is viewed, on the Data screen's query and on each
@@ -18,8 +19,13 @@ export type QuerySearch = z.infer<typeof querySearch>;
 /** The value of an element that the dock sets up, and which plugin gives it. */
 export const dockedValue = z.object({
   element: z.string().max(200),
-  /** The name that the element's plugin gave it. */
+  /**
+   * The name that the element's plugin gave it. In a text it says which of
+   * the values from plugins it is, counted from 0.
+   */
   field: z.string().max(100),
+  /** Where it is in an element that no plugin draws. */
+  place: valuePlace.optional(),
   source: z.string().max(300),
 });
 

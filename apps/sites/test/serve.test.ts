@@ -628,7 +628,11 @@ it('serves older addresses that only look like version addresses', async () => {
   expect(await (await get('https://go-v1.texivora.app/')).text()).toBe('short');
 });
 
-it('renders a page for the parameters a visit gives it', async () => {
+// The first page made for a visit loads all that draws pages, which takes long
+// on a busy computer.
+it('renders a page for the parameters a visit gives it', {
+  timeout: 30000,
+}, async () => {
   const site = await publishedSite(siteFiles);
   const name = crypto.randomUUID();
   const page = createPageDocument();

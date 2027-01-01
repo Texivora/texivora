@@ -3,6 +3,7 @@ import {
   filledValues,
   isPropLink,
   isValueLink,
+  isValueSource,
   isWordLink,
   type LoaderIcon,
   nodeArticle,
@@ -353,7 +354,9 @@ function CanvasShape({
       ? textPieces(shown.links?.text)
       : undefined;
   // Links on words are the element's own; Placeholders only hides values.
-  const ownWords = !placeholders || !drawn?.some(isValueLink);
+  const ownWords =
+    !placeholders ||
+    !drawn?.some((part) => isValueLink(part) || isValueSource(part));
   // Props always show as props. Linked values are words until their text is
   // selected or one shows its name; the Placeholders view has the element's
   // own words instead.

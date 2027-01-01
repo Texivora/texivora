@@ -527,13 +527,14 @@ export function createAssets(
   actorId: string,
   images: R2Bucket,
   executionId = crypto.randomUUID(),
+  sites?: R2Bucket,
 ) {
   return promised(
     Assets.use(Effect.succeed),
     db,
     { id: actorId },
     executionId,
-    undefined,
+    sites,
     images,
   );
 }

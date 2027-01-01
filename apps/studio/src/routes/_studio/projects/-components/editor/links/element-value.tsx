@@ -1,6 +1,11 @@
 import type { ElementField } from '@texivora/editor-plugin/elements';
 import { findSource } from '@texivora/editor-plugin/sources';
-import { type ElementData, isValueSource, valueSource } from '@texivora/kernel';
+import {
+  type ElementData,
+  isValueSource,
+  type SourceInput,
+  valueSource,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -13,6 +18,7 @@ import { Braces, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useQueryDock } from '../../../-hooks/query-dock';
 import { useValueSources } from '../../../-hooks/value-sources';
+import type { ValuePlace } from '../../../-utils/element-places';
 import { useInspector } from '../inspector-context';
 import { fitting, useValueName } from './element-fields';
 import { SourceGroup } from './source-group';
@@ -31,7 +37,8 @@ function LinkedChip({
   isDisabled: boolean;
   /** Nothing for a field or a prop, which has nothing to set up. */
   onOpen: (() => void) | undefined;
-  onUnlink: () => void;
+  /** Nothing for an element that has nothing else to show. */
+  onUnlink: (() => void) | undefined;
 }) {
   return (
     <div className='flex h-8 min-w-0 flex-1 items-center rounded-md border bg-muted text-xs'>
@@ -50,16 +57,18 @@ function LinkedChip({
       ) : (
         <span className='min-w-0 flex-1 truncate pl-2'>{name}</span>
       )}
-      <Button
-        type='button'
-        size='icon-xs'
-        variant='ghost'
-        aria-label={`Unlink ${label}`}
-        disabled={isDisabled}
-        onClick={onUnlink}
-      >
-        <X />
-      </Button>
+      {onUnlink && (
+        <Button
+          type='button'
+          size='icon-xs'
+          variant='ghost'
+          aria-label={`Unlink ${label}`}
+          disabled={isDisabled}
+          onClick={onUnlink}
+        >
+          <X />
+        </Button>
+      )}
     </div>
   );
 }
@@ -71,14 +80,22 @@ function LinkedChip({
  */
 export function ElementValue({
   field,
+  place,
   link,
+  current = link,
   isDisabled,
+  canUnlink = true,
   onChange,
   children,
 }: {
   field: ElementField;
+  /** Where it is in an element that no plugin draws. */
+  place?: ValuePlace;
   link: ElementData | undefined;
+  /** What a plugin can start with. Left out, what gives it now. */
+  current?: SourceInput | undefined;
   isDisabled: boolean;
+  canUnlink?: boolean;
   onChange: (link: ElementData | undefined) => void;
   /** What sets it here. */
   children: ReactNode;
@@ -93,12 +110,12 @@ export function ElementValue({
     link && isValueSource(link) ? findSource(sources, link) : undefined;
 
   function openSource(id: string) {
-    dock.openValue({ element: node.id, field: field.name, source: id });
+    dock.openValue({ element: node.id, field: field.name, source: id, place });
   }
 
   /** Has one as soon as it is chosen, if it can start with what showed. */
   function chooseSource({ id, source, start }: (typeof sources)[number]) {
-    const started = own?.id !== id && link && start?.(link);
+    const started = own?.id !== id && current && start?.(current);
 
     if (started) {
       onChange(valueSource.parse({ source, ...started }));
@@ -123,7 +140,7 @@ export function ElementValue({
           name={valueName(link)}
           isDisabled={isDisabled}
           onOpen={own ? () => openSource(own.id) : undefined}
-          onUnlink={() => choose(undefined)}
+          onUnlink={canUnlink ? () => choose(undefined) : undefined}
         />
       ) : (
         <div className='flex min-w-0 flex-1 justify-end'>{children}</div>

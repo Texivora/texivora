@@ -2,10 +2,15 @@ import { Link, useSearch } from '@tanstack/react-router';
 import {
   isPropLink,
   isValueLink,
+  isValueSource,
   nodeTemplate,
   type PageNode,
+  type PropLink,
   repeatedVariable,
   textProps,
+  type ValueLink,
+  type ValueSource,
+  valueSource,
 } from '@texivora/kernel';
 import {
   Popover,
@@ -29,6 +34,9 @@ import {
 import { type ReactNode, useRef } from 'react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
+import { useQueryDock } from '../../-hooks/query-dock';
+import type { useValueSources } from '../../-hooks/value-sources';
+import { isWorded, textSources } from '../../-utils/element-places';
 import {
   insertValue,
   templateParts,
@@ -44,6 +52,7 @@ import { useCanvasViewport } from './canvas/overlay';
 import { ComponentActions } from './components/bar';
 import { CopyFill } from './components/fill';
 import { ValueDisplayInput } from './links/display';
+import { PluginValues } from './links/plugin-values';
 import { VariableList } from './links/variable-list';
 import { ElementStatesMenu } from './states/menu';
 import { usePageSource } from './states/source';
@@ -122,7 +131,8 @@ export function ElementActionBar({
       return new DOMRect(right, top, 0, 0);
     },
   };
-  const words = useValueWords();
+  const dock = useQueryDock();
+  const words = useValueWords(node);
   const value = textValue(node);
   const { column } = useLinkedValue(value);
   const stated = usePageSource() !== null;
@@ -140,6 +150,54 @@ export function ElementActionBar({
 
   function close() {
     onPanel?.(undefined);
+  }
+
+  /** Whether the text has it now, which is not so when it is full. */
+  function insert(link: ValueLink | PropLink | ValueSource) {
+    const next = isWorded(written)
+      ? insertValue(written, link, caret.current)
+      : undefined;
+
+    if (next) {
+      onChange(next);
+    } else {
+      notify.error(
+        'Value not added',
+        `A text holds at most ${templateParts} words and values.`,
+      );
+    }
+
+    return next;
+  }
+
+  /** Puts what a plugin gives in the text and opens where it is set up. */
+  function insertSource({
+    id,
+    source,
+    start,
+  }: ReturnType<typeof useValueSources>[number]) {
+    close();
+
+    const started = start?.({ value: '' });
+    const placed = started && insert(valueSource.parse({ source, ...started }));
+
+    if (started && !placed) {
+      return;
+    }
+
+    // Among others it is the one that was not there. Without a start, it is
+    // a new one, which the text gets once it is set up.
+    const before = textSources(written);
+    const index = placed
+      ? textSources(placed).findIndex((item, at) => item !== before[at])
+      : before.length;
+
+    dock.openValue({
+      element: written.id,
+      place: 'text',
+      field: String(index),
+      source: id,
+    });
   }
 
   const tabs: BarPanel[] = [];
@@ -162,18 +220,11 @@ export function ElementActionBar({
               return;
             }
 
-            const next = insertValue(written, link, caret.current);
-
-            if (next) {
-              onChange(next);
-            } else {
-              notify.error(
-                'Value not added',
-                `A text holds at most ${templateParts} words and values.`,
-              );
-            }
+            insert(link);
           }}
-        />
+        >
+          <PluginValues onChoose={insertSource} />
+        </VariableList>
       ),
     });
   }
@@ -209,7 +260,9 @@ export function ElementActionBar({
         content: (
           <VariableList
             types={['image']}
-            value={node.links?.image}
+            value={
+              isValueLink(node.links?.image) ? node.links.image : undefined
+            }
             onClose={close}
             onPick={(image) => {
               close();
@@ -325,7 +378,9 @@ export function ElementActionBar({
             </TabsList>
             {worded &&
               !inner &&
-              nodeTemplate(node)?.some(isValueLink) &&
+              nodeTemplate(node)?.some(
+                (part) => isValueLink(part) || isValueSource(part),
+              ) &&
               'links' in node &&
               textProps(node).length === 0 && (
                 <BarButton
@@ -347,7 +402,9 @@ export function ElementActionBar({
                   label='Unlink image'
                   onClick={() => {
                     const { image, alt, ...links } = node.links ?? {};
-                    const asset = assetId.safeParse(image && words(image));
+                    const asset = assetId.safeParse(
+                      isValueLink(image) && words(image),
+                    );
                     const description = alt && words(alt);
                     // An image with no library image of its own, and no row to
                     // take one from, stays linked so it still has one to show.

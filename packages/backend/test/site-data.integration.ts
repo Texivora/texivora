@@ -18,6 +18,7 @@ import {
   releaseSourceKey,
   requestPages,
   requestPagesFile,
+  type ValueSource,
   type Variable,
   type VariableInput,
 } from '@texivora/kernel';
@@ -640,6 +641,19 @@ describe('published pages with live data', () => {
     await site.publishPost(await site.add('A photo', 'live', photo));
     await site.publishPost(await site.add('Nothing'));
     const title = { variable: site.variable.id, column: titleField };
+    const conditions = (
+      settings: NonNullable<ValueSource['settings']>,
+    ): ValueSource => ({
+      source: { plugin: 'Conditions', author: 'Texivora', key: 'conditions' },
+      inputs: {
+        title,
+        photo: { variable: site.variable.id, column: photoField },
+        usual: { value: { type: 'asset', assetId: usual } },
+        none: { value: 'none' },
+        yes: { value: true },
+      },
+      settings,
+    });
     const card = (settings: object): PageNode => ({
       id: 'card',
       parentId: 'list',
@@ -648,19 +662,7 @@ describe('published pages with live data', () => {
       props: { look: 'image' },
       data: {
         title,
-        image: {
-          source: {
-            plugin: 'Conditions',
-            author: 'Texivora',
-            key: 'conditions',
-          },
-          inputs: {
-            title,
-            photo: { variable: site.variable.id, column: photoField },
-            usual: { value: { type: 'asset', assetId: usual } },
-          },
-          settings: { ...settings, otherwise: null },
-        },
+        image: conditions({ ...settings, otherwise: null }),
       },
       ...hug,
     });
@@ -695,12 +697,51 @@ describe('published pages with live data', () => {
           },
         ],
       }),
+      {
+        id: 'note',
+        parentId: 'list',
+        type: 'text',
+        variant: 'paragraph',
+        text: 'Own words',
+        links: {
+          text: [
+            'Item: ',
+            conditions({
+              rules: [
+                {
+                  join: 'and',
+                  checks: [{ input: 'photo', is: 'notEmpty' }],
+                  gives: 'title',
+                },
+              ],
+              otherwise: 'none',
+            }),
+          ],
+        },
+        visible: conditions({
+          rules: [
+            {
+              join: 'and',
+              checks: [{ input: 'title', is: 'contains', than: 'world' }],
+              gives: null,
+            },
+          ],
+          otherwise: 'yes',
+        }),
+        ...hug,
+      },
     );
     const release = await site.publish();
     const page = await bucket.get(
       releaseKey(site.project.id, release.id, 'index.html'),
     );
-    const cards = (await page!.text())
+    const html = await page!.text();
+    // It is left out of the file, not only out of sight.
+    expect([...html.matchAll(/Item: [^<]*/g)].map(([words]) => words)).toEqual([
+      'Item: A photo',
+      'Item: none',
+    ]);
+    const cards = html
       .split('<strong')
       .slice(0, -1)
       .map((html) => /<img[^>]* src="[^"]*\/([^/"]+)\.png"/.exec(html)?.[1]);
@@ -911,8 +952,9 @@ describe('published pages with live data', () => {
     expect(asked).toEqual([page]);
   });
 
-  it('refuse elements of plugins whose data only a visit knows', async () => {
+  it('refuse what plugins do with data that only a visit knows', async () => {
     const site = await fixture('SELECT title FROM posts WHERE title = :title');
+    const title = { variable: site.variable.id, column: titleField };
     await site.savePage(2, {
       id: 'badge',
       parentId: 'root',
@@ -925,6 +967,60 @@ describe('published pages with live data', () => {
 
     await expect(site.publish()).rejects.toMatchObject({
       code: 'plugin_element_visit',
+    });
+
+    await site.savePage(3, {
+      id: 'secret',
+      parentId: 'root',
+      type: 'text',
+      variant: 'paragraph',
+      text: 'Only for some',
+      visible: {
+        source: { plugin: 'Conditions', author: 'Texivora', key: 'conditions' },
+        inputs: { title, yes: { value: true } },
+        settings: {
+          rules: [
+            {
+              join: 'and',
+              checks: [{ input: 'title', is: 'notEmpty' }],
+              gives: 'yes',
+            },
+          ],
+          otherwise: null,
+        },
+      },
+      ...hug,
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'plugin_element_visit',
+    });
+  });
+
+  it('refuse a page when nothing can tell whether an element shows', async () => {
+    const site = await fixture();
+    const address: Variable = {
+      ...site.variable,
+      id: crypto.randomUUID(),
+      name: 'Address',
+      source: { type: 'parameter', from: 'path', name: 'slug', sample: '' },
+    };
+    await site.variables.saveVariables(site.project.id, 1, {
+      ...createVariablesDocument(),
+      variables: [site.variable, address],
+    });
+    await site.savePage(2, {
+      id: 'secret',
+      parentId: 'root',
+      type: 'text',
+      variant: 'paragraph',
+      text: 'Only for some',
+      visible: { variable: address.id, column: 'value' },
+      ...hug,
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'visibility_unknown',
     });
   });
 

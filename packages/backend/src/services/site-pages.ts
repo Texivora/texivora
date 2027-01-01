@@ -10,12 +10,12 @@ import {
   conditionReadsClock,
   dataPage,
   elementDrawing,
-  elementSources,
   expandCopies,
   fontFiles,
   type GiveSource,
   type ItemLinks,
   iconDrawing,
+  nodeSources,
   type PageData,
   PageDataLimitError,
   type PageDocument,
@@ -38,6 +38,7 @@ import {
   rolePages,
   type Variable,
   type VariableInput,
+  VisibilityUnknownError,
   variablesDocument,
   visitImagesDirectory,
 } from '@texivora/kernel';
@@ -193,6 +194,9 @@ export type DrawnPage = {
   missing: boolean;
 };
 
+/** A page as it was drawn, before it is known that it can be served. */
+type UncheckedPage = DrawnPage & { tooLarge: boolean; undecided: boolean };
+
 export type LibraryImage = { id: string; contentType: string };
 
 /** The variables and fields a site's pages show data with. */
@@ -212,7 +216,7 @@ function changesWithData(document: PageDocument) {
     pageDataVariables(document).length > 0 ||
     document.nodes.some(
       (node) =>
-        elementSources(node).length > 0 ||
+        nodeSources(node).length > 0 ||
         node.states?.some((state) => state.kind === 'custom'),
     )
   );
@@ -903,51 +907,50 @@ const makeSitePages = Effect.gen(function* () {
     // What item pages hold together, since they are all rendered at once.
     let elements = 0;
     let characters = 0;
-    const drawn = pages.flatMap(
-      ({ id: pageId, document }): (DrawnPage & { tooLarge: boolean })[] => {
-        const { itemsOf } = document;
+    const drawn = pages.flatMap(({ id: pageId, document }): UncheckedPage[] => {
+      const { itemsOf } = document;
 
-        if (itemsOf) {
-          const itemPages: (DrawnPage & { tooLarge: boolean })[] = [];
+      if (itemsOf) {
+        const itemPages: UncheckedPage[] = [];
 
-          for (const item of items.get(itemsOf) ?? []) {
-            const page = dataPage(
-              document,
-              new Map([...data, ...item.data]),
-              undefined,
-              { ...links, item: { collection: itemsOf, slug: item.slug } },
-              give,
-            );
-            elements += page.document.nodes.length;
-            characters += JSON.stringify(page.document).length;
-            const tooLarge =
-              page.tooLarge ||
-              elements > maximumItemElements ||
-              characters > maximumItemCharacters;
-            itemPages.push({ pageId, item, ...page, tooLarge });
+        for (const item of items.get(itemsOf) ?? []) {
+          const page = dataPage(
+            document,
+            new Map([...data, ...item.data]),
+            undefined,
+            { ...links, item: { collection: itemsOf, slug: item.slug } },
+            give,
+          );
+          elements += page.document.nodes.length;
+          characters += JSON.stringify(page.document).length;
+          const tooLarge =
+            page.tooLarge ||
+            elements > maximumItemElements ||
+            characters > maximumItemCharacters;
+          itemPages.push({ pageId, item, ...page, tooLarge });
 
-            // Publishing is refused, so the rest are not drawn.
-            if (tooLarge) {
-              break;
-            }
+          // Publishing is refused, so the rest are not drawn.
+          if (tooLarge) {
+            break;
           }
-
-          return itemPages;
         }
 
-        return [
-          changesWithData(document)
-            ? { pageId, ...dataPage(document, data, undefined, links, give) }
-            : {
-                pageId,
-                document,
-                states: undefined,
-                missing: false,
-                tooLarge: false,
-              },
-        ];
-      },
-    );
+        return itemPages;
+      }
+
+      return [
+        changesWithData(document)
+          ? { pageId, ...dataPage(document, data, undefined, links, give) }
+          : {
+              pageId,
+              document,
+              states: undefined,
+              missing: false,
+              tooLarge: false,
+              undecided: false,
+            },
+      ];
+    });
     const large = pages.filter(({ id }) =>
       drawn.some((page) => page.pageId === id && page.tooLarge),
     );
@@ -955,6 +958,18 @@ const makeSitePages = Effect.gen(function* () {
     if (large.length > 0) {
       return yield* Effect.fail(
         new PageDataLimitError({ pages: large.map((page) => page.name) }),
+      );
+    }
+
+    const undecided = pages.filter(({ id }) =>
+      drawn.some((page) => page.pageId === id && page.undecided),
+    );
+
+    if (undecided.length > 0) {
+      return yield* Effect.fail(
+        new VisibilityUnknownError({
+          pages: undecided.map((page) => page.name),
+        }),
       );
     }
 
