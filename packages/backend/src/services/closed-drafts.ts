@@ -172,13 +172,15 @@ export function closeActions(
   return [
     insertClosed(db, closing).onConflictDoNothing(),
     db.insert(closedDraftChanges).values(
-      actions.map(({ id, revision: _, writes: __, ...document }) => ({
-        closedId: closing.id,
-        kind,
-        resourceId: id,
-        name: document.name,
-        document: JSON.stringify(document),
-      })),
+      actions.map(
+        ({ id, revision: _, writes: __, startedAt: ___, ...document }) => ({
+          closedId: closing.id,
+          kind,
+          resourceId: id,
+          name: document.name,
+          document: JSON.stringify(document),
+        }),
+      ),
     ),
   ];
 }

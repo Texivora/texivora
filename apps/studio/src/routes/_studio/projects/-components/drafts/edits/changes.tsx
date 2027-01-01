@@ -174,7 +174,7 @@ export function PluginActs({ acts }: { acts: readonly PluginAct[] }) {
             <Badge variant='secondary'>{act.plugin}</Badge>
           </EditBar>
           <PluginValues act={act} />
-          {act.before.changedSince && <PluginChangedSince />}
+          <PluginWarning act={act} />
         </EditItem>
       ))}
     </EditGroup>
@@ -191,13 +191,28 @@ export function ChangedSince({
 }
 
 /** The same for a plugin, of which only it knows what it replaces. */
-export function PluginChangedSince() {
-  return (
+export function PluginWarning({
+  act: {
+    before: { changedSince, wasStarted },
+  },
+}: {
+  act: PluginAct;
+}) {
+  if (wasStarted) {
+    return (
+      <ChangedSince>
+        This was accepted before, but never said that it finished. Look whether
+        it is done already. If not, accept it again.
+      </ChangedSince>
+    );
+  }
+
+  return changedSince ? (
     <ChangedSince>
       Something was saved with this plugin after the agent prepared this.
       Accepting can replace it.
     </ChangedSince>
-  );
+  ) : null;
 }
 
 /** Only what changed in a text, with a few words around it. */

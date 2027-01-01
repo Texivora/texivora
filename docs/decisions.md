@@ -97,6 +97,14 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **Cloudflare runs the command in the container.** The image has a script and no server.
 - **It is deployed only when it changes,** as its image takes minutes to make.
 
+## 2026-12-31 — What a plugin does for a draft stays there until it is done
+
+An accepted action left the draft before it ran. When Studio was cut off meanwhile, nothing was done and nothing was left to accept again.
+
+- **It stays in the draft, marked as started,** and leaves once the plugin has answered.
+- **A person can retry an unanswered action** after five minutes. The previous attempt loses permission to save changes when the retry starts. A successful action is recorded in review history in the same database commit that removes it from the draft.
+- **Only a person can do that.** Nobody but them can tell whether it was done already, so the draft asks them to look, and agents leave it alone.
+
 ## 2026-12-31 — A tool can wait until someone accepts it
 
 - **The owner chooses it for each tool.** Without it, what a tool changes is saved at once.
