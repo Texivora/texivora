@@ -85,6 +85,10 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   await page.getByRole('combobox', { name: 'Filter by author' }).click();
   await page.getByRole('option', { name: 'Open drawers', exact: true }).click();
   await expect(page).toHaveURL(/author=Open/);
+  await page.getByRole('link', { name: 'Upload icons', exact: true }).click();
+  await expect(page).toHaveURL(/\/plugins\/upload\?/);
+  await page.getByRole('link', { name: 'Close plugin' }).click();
+  await expect(page).toHaveURL(/\/plugins\/categories\/icons\/?\?author=Open/);
   await page.getByRole('combobox', { name: 'Filter by plugin source' }).click();
   await page.getByRole('option', { name: 'Built-in', exact: true }).click();
   await expect(harbor).toBeHidden();
