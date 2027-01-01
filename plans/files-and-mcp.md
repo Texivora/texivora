@@ -59,5 +59,6 @@ An editor for PDFs comes later.
 
 - **Steps 1 and 2 are built.** The viewer for PDFs is in the plugin that shows images and text.
 - **Every type opens in one viewer, made of the UI plugin Viewer.** A file and what shows it load once someone is about to open it. Of older versions, all can be seen.
+- **Files and removed files appear in a grid.** Each card shows the file name, type, size and an icon from its opener. The card opens the file, and its menu offers the actions available to that person. Preloading a viewer does not require an edit callback.
 - **Step 3 is built.** A project has its tools at `/tools/<project>`. What they change is saved at once, or waits until someone accepts it.
 - **Step 4 is built.** The container is a Worker of its own, `apps/latex`. The plugin LaTeX has a button beside a `.tex` file, and a step for tools that gives the PDF to a later one.

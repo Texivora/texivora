@@ -65,7 +65,7 @@ export const fileViewers = defineFeaturePlugin({
     files.openers.add({
       key: 'text',
       title: 'Text',
-      icon: 'file',
+      icon: 'text',
       contentTypes: [
         'text/*',
         'application/json',

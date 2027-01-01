@@ -37,8 +37,8 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await dropFiles(page.getByText('No files yet', { exact: true }), [
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('First') },
   ]);
-  const row = page.getByRole('link', { name: 'notes.txt', exact: true });
-  await row.click();
+  const file = page.getByRole('link', { name: 'notes.txt', exact: true });
+  await file.click();
   const text = page.getByRole('textbox', { name: 'notes.txt' });
   await expect(text).toHaveValue('First');
   await text.fill('Second');
@@ -68,11 +68,12 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await page.getByRole('link', { name: 'All files' }).click();
   await page.getByRole('button', { name: 'More for notes.txt' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
-  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(file).toHaveCount(0);
   expect((await site.goto(address))?.status()).toBe(404);
   await page.getByRole('button', { name: 'Show removed files' }).click();
   await page.getByRole('button', { name: 'Recover notes.txt' }).click();
-  await expect(row).toBeVisible();
+  await expect(file).toBeVisible();
 });
 
 test('someone reads a PDF in Studio', async ({ page }) => {
@@ -92,7 +93,13 @@ test('someone reads a PDF in Studio', async ({ page }) => {
       buffer: await readFile(new URL('fixtures/chapters.pdf', import.meta.url)),
     },
   ]);
-  await page.getByRole('link', { name: 'chapters.pdf', exact: true }).click();
+  const file = page.getByRole('link', { name: 'chapters.pdf', exact: true });
+  await page.clock.install();
+  await file.hover();
+  // Give the viewer enough time to exhaust its retries if preload props fail.
+  await page.clock.runFor(2000);
+  await expect(page.getByText('File viewers was turned off')).toHaveCount(0);
+  await file.press('Enter');
 
   const pdf = page.getByRole('document', { name: 'chapters.pdf' });
   await expect(pdf.getByText('Chapter one')).toBeVisible();

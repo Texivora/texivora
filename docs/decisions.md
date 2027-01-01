@@ -1,5 +1,10 @@
 # Decision register
 
+## 2026-12-31 — Files are shown as cards
+
+- **An opener supplies the file icon.** Files draws it through the Icon plugin and uses a generic file icon when there is no opener.
+- **Preloading does not report unsaved edits.** The viewer receives an optional `onEdited` callback, which Files supplies when the file is open. This fixes the preload error for PDFs and other file types without a data migration.
+
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
 A push ran everything that CI runs, because CI cost money. The repository is public now, so its machines are free. The same checks take about four minutes there, beside each other, and a quarter of an hour or more on one computer, where each checkout also waits for the others.
