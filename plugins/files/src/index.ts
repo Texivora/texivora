@@ -256,6 +256,7 @@ export const files = defineFeaturePlugin({
   components: {
     screen: { props: screenProps },
     loading: { props: { projectId: z.string() } },
+    loadingActions: { props: { projectId: z.string() } },
     /** The files in the sidebar of someone who only changes content. */
     links: { props: contentProps },
   },
@@ -268,6 +269,7 @@ export const files = defineFeaturePlugin({
       icon: 'file',
       view: own.screen,
       loading: own.loading,
+      loadingActions: own.loadingActions,
     }),
     sidebar.project.add({
       key: 'files',

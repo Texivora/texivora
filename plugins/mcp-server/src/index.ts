@@ -58,6 +58,7 @@ export const mcpServer = defineFeaturePlugin({
   components: {
     screen: { props: screenProps },
     loading: { props: { projectId: z.string() } },
+    loadingActions: { props: { projectId: z.string() } },
   },
   contributes: ({ core, sidebar, sidebarItem, tabLink, tabs }, own) => [
     core.agentTools.add({
@@ -73,6 +74,7 @@ export const mcpServer = defineFeaturePlugin({
       icon: 'bot',
       view: own.screen,
       loading: own.loading,
+      loadingActions: own.loadingActions,
     }),
     sidebar.project.add({
       key: 'mcp',

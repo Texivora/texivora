@@ -1,5 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -40,7 +41,6 @@ import {
   X,
 } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { StudioHeaderSlot } from '../../routes/_studio/-components/shell/header-slot';
 import { notify } from '../../routes/_studio/-utils/notify';
 import {
   AssetGrid,
@@ -52,7 +52,6 @@ import {
   useAssetUpload,
   usePendingUploads,
 } from '../../routes/_studio/projects/-components/assets/library';
-import { ProjectPaneActions } from '../../routes/_studio/projects/-components/pane';
 import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import { useProjectPermission } from '../../routes/_studio/projects/-hooks/project-access';
 import {
@@ -689,14 +688,12 @@ function Library() {
   return (
     <>
       {canEditImages && (
-        <StudioHeaderSlot name='page'>
-          <ProjectPaneActions>
-            <AssetUploadButton
-              pending={pending}
-              onFiles={(files) => void uploadFiles(files)}
-            />
-          </ProjectPaneActions>
-        </StudioHeaderSlot>
+        <ScreenActions>
+          <AssetUploadButton
+            pending={pending}
+            onFiles={(files) => void uploadFiles(files)}
+          />
+        </ScreenActions>
       )}
       <AssetLibraryArea
         disabled={!canEditImages}

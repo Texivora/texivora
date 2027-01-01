@@ -4,6 +4,7 @@
 
 - **An opener supplies the file icon.** Files draws it through the Icon plugin and uses a generic file icon when there is no opener.
 - **Preloading does not report unsaved edits.** The viewer receives an optional `onEdited` callback, which Files supplies when the file is open. This fixes the preload error for PDFs and other file types without a data migration.
+- **Plugin screens use the shared React Layout project pane.** The host renders the header and content in both the loaded and loading states. A plugin places controls in the header through `ScreenActions` and can contribute their disabled loading versions through `loadingActions`.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 

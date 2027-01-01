@@ -34,9 +34,14 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await page.keyboard.press('Escape');
 
   await (await projectResource(page, 'Files')).click();
-  await dropFiles(page.getByText('No files yet', { exact: true }), [
-    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('First') },
-  ]);
+  const toolbar = page.getByRole('toolbar', { name: 'Project bar' });
+  const chooser = page.waitForEvent('filechooser');
+  await toolbar.getByRole('button', { name: 'Upload' }).click();
+  await (await chooser).setFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('First'),
+  });
   const file = page.getByRole('link', { name: 'notes.txt', exact: true });
   await file.click();
   const text = page.getByRole('textbox', { name: 'notes.txt' });
@@ -65,7 +70,7 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await site.goto(address);
   await expect(site.getByText('First', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'All files' }).click();
+  await toolbar.getByRole('link', { name: 'All files' }).click();
   await page.getByRole('button', { name: 'More for notes.txt' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
   await expect(page.getByRole('menu')).toBeHidden();

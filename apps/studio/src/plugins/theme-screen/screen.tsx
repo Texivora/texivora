@@ -1,11 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Save, Shuffle } from 'lucide-react';
 import { ThemeProposalNotices } from '../../routes/_studio/-components/agent-drafts/theme-notice';
-import { StudioHeaderSlot } from '../../routes/_studio/-components/shell/header-slot';
-import { ProjectPaneActions } from '../../routes/_studio/projects/-components/pane';
 import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import {
   ColorTokens,
@@ -139,11 +138,9 @@ function ThemeForm() {
     // again. Projects can share a revision number, so both make the key.
     <ThemeFormProvider key={`${projectId}/${saved.revision}`}>
       {canEdit && (
-        <StudioHeaderSlot name='page'>
-          <ProjectPaneActions>
-            <ThemeActions />
-          </ProjectPaneActions>
-        </StudioHeaderSlot>
+        <ScreenActions>
+          <ThemeActions />
+        </ScreenActions>
       )}
       <ThemeFields />
     </ThemeFormProvider>

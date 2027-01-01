@@ -4,6 +4,7 @@ import {
   useContributions,
 } from '@texivora/plugin-sdk-react';
 import type { ScreenProps } from '@texivora/tabs-plugin';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { CopyButton } from '@texivora/ui/components/copy-button';
@@ -66,15 +67,17 @@ function FileArea({
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
-      <div className='flex flex-wrap items-center gap-2 border-b px-2 py-1.5'>
-        <Button variant='ghost' size='icon-sm' asChild>
-          <a href={list} aria-label='All files'>
-            <ArrowLeft />
-          </a>
-        </Button>
-        <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
-        {actions}
-      </div>
+      <ScreenActions>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm'>
+          <Button variant='ghost' size='icon-sm' asChild>
+            <a href={list} aria-label='All files'>
+              <ArrowLeft />
+            </a>
+          </Button>
+          <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
+          {actions}
+        </div>
+      </ScreenActions>
       {children}
     </div>
   );

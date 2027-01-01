@@ -1,4 +1,3 @@
-import { createDefinedResourceLayout } from '@jfdevelops/react-layout';
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
 import { Link } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
@@ -11,18 +10,15 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@texivora/ui/components/empty';
-import {
-  PageActions,
-  PageDescription,
-  PageHeading,
-  PageTitle,
-} from '@texivora/ui/components/page';
 import { Plus } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { StudioPageContent } from './-components/pages/content';
-import { StudioPageMenu } from './-components/pages/menu';
-import { StudioPage } from './-components/pages/page';
+import {
+  createRenderState,
+  createReusable,
+  defineLazyDefaults,
+  defineResourceLayout,
+} from './-components/pages/layout';
 import { RetryPage } from './-components/pages/retry';
 import {
   ApplicationCardSkeleton,
@@ -52,56 +48,14 @@ function LoadingStatus({
   );
 }
 
-export const {
-  defineResourceLayout,
-  defineResourceSurface,
-  defineLazyDefaults,
-  resources,
+export {
   createRenderState,
   createReusable,
-} = createDefinedResourceLayout({
-  resources: ['workspaces', 'projects'],
-  options: {
-    title: reactNode(),
-    description: reactNode().optional(),
-    actions: reactNode().optional(),
-    menu: reactNode().optional(),
-  },
-  composables: (create) => ({
-    Layout: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Page`,
-      wrapWith: StudioPage,
-    }),
-    Header: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Header`,
-      wrapWith: Fragment,
-    }),
-    Heading: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Heading`,
-      wrapWith: PageHeading,
-    }),
-    Title: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Title`,
-      wrapWith: PageTitle,
-    }),
-    Description: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Description`,
-      wrapWith: PageDescription,
-    }),
-    Actions: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Actions`,
-      wrapWith: PageActions,
-    }),
-    Menu: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Menu`,
-      wrapWith: StudioPageMenu,
-    }),
-    Content: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Content`,
-      wrapWith: StudioPageContent,
-    }),
-  }),
-});
+  defineLazyDefaults,
+  defineResourceLayout,
+  defineResourceSurface,
+  resources,
+} from './-components/pages/layout';
 
 const ReusableLoading = createReusable({
   props: {

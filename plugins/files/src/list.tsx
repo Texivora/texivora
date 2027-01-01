@@ -1,6 +1,7 @@
 import { Icon } from '@texivora/base-ui-plugin';
 import { useAllowed } from '@texivora/plugin-sdk-react';
 import type { ScreenProps } from '@texivora/tabs-plugin';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
@@ -47,19 +48,17 @@ import { kindOf, publicAddressOf, reasonOf, sizeOf } from './utils';
 
 type Failed = { name: string; error: unknown }[];
 
-/** The grid with what is above it, also while it loads. */
+/** The drop area for the file cards, also while they load. */
 function FilesArea({
-  action,
   onFiles,
   children,
 }: {
-  action?: ReactNode;
   onFiles?: ((chosen: readonly File[]) => void) | undefined;
   children: ReactNode;
 }) {
   return (
     <div
-      className='min-h-0 flex-1 overflow-y-auto p-4'
+      className='min-h-0 flex-1 space-y-4 overflow-y-auto p-4'
       {...(onFiles && {
         onDragOver: (event) => event.preventDefault(),
         onDrop: (event) => {
@@ -68,16 +67,11 @@ function FilesArea({
         },
       })}
     >
-      <div className='mx-auto max-w-3xl space-y-4'>
-        <div className='flex items-center justify-between gap-4'>
-          <p className='text-sm text-muted-foreground'>
-            These are private to the project, apart from those that you put on
-            the site.
-          </p>
-          {action}
-        </div>
-        {children}
-      </div>
+      <p className='text-sm text-muted-foreground'>
+        These are private to the project, apart from those that you put on the
+        site.
+      </p>
+      {children}
     </div>
   );
 }
@@ -167,11 +161,15 @@ function CardsLoading({ removed = false }: { removed?: boolean }) {
   );
 }
 
-export function FilesLoading() {
+export function FilesLoadingActions() {
   const canUpload = useAllowed(files, 'upload');
 
+  return canUpload ? <UploadButton /> : null;
+}
+
+export function FilesLoading() {
   return (
-    <FilesArea action={canUpload && <UploadButton />}>
+    <FilesArea>
       <CardsLoading />
     </FilesArea>
   );
@@ -449,18 +447,23 @@ export function FileList({
   const canRecover = useAllowed(files, 'recover');
 
   if (found.isPending) {
-    return <FilesLoading />;
+    return (
+      <>
+        <ScreenActions>
+          <FilesLoadingActions />
+        </ScreenActions>
+        <FilesLoading />
+      </>
+    );
   }
 
   return (
-    <FilesArea
-      action={
-        canUpload && (
+    <FilesArea onFiles={canUpload ? upload.mutate : undefined}>
+      {canUpload && (
+        <ScreenActions>
           <UploadButton isPending={upload.isPending} onFiles={upload.mutate} />
-        )
-      }
-      onFiles={canUpload ? upload.mutate : undefined}
-    >
+        </ScreenActions>
+      )}
       {found.isError && (
         <Alert variant='destructive'>
           <AlertDescription>{reasonOf(found.error)}</AlertDescription>

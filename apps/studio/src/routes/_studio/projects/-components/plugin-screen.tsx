@@ -9,11 +9,28 @@ import {
 } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
 import { type ScreenProps, tabs } from '@texivora/tabs-plugin';
-import { type ReactNode, useCallback } from 'react';
-import { StudioHeaderSlot } from '../../-components/shell/header-slot';
+import {
+  ScreenActions,
+  ScreenActionsContext,
+} from '@texivora/tabs-plugin/react';
+import { type ReactNode, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSiteOrigin } from '../-hooks/site-address';
 import { useSiteApp } from '../-hooks/site-app';
-import { ProjectPane, ProjectPaneActions, ProjectPaneTitle } from './pane';
+import { ProjectPaneActions, ProjectPaneTitle } from './pane';
+import { defaultState, defineResourceLayout } from './pane-layout';
+
+const { createResourceLayout } = defineResourceLayout({
+  render: { ...defaultState },
+});
+
+const PluginScreenFrame = createResourceLayout({
+  hostedBy: 'projects',
+  resource: 'screens',
+  name: 'PluginScreenFrame',
+  title: 'Screen',
+  subject: 'this screen',
+});
 
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
@@ -53,13 +70,11 @@ function LoadingActions({
 
   return (
     value.loadingActions && (
-      <ProjectPaneActions>
-        <PluginView
-          plugin={plugin}
-          view={value.loadingActions}
-          props={{ projectId }}
-        />
-      </ProjectPaneActions>
+      <PluginView
+        plugin={plugin}
+        view={value.loadingActions}
+        props={{ projectId }}
+      />
     )
   );
 }
@@ -79,7 +94,11 @@ export function PluginScreenHeaderLoading({
   return (
     <>
       <Title screen={screen} />
-      <LoadingActions screen={screen} />
+      {screen.value.loadingActions && (
+        <ProjectPaneActions>
+          <LoadingActions screen={screen} />
+        </ProjectPaneActions>
+      )}
     </>
   );
 }
@@ -96,9 +115,9 @@ export function PluginScreenLoading() {
 
   return (
     <>
-      <StudioHeaderSlot name='page'>
+      <ScreenActions>
         <LoadingActions screen={screen} />
-      </StudioHeaderSlot>
+      </ScreenActions>
       <div
         role='status'
         aria-label={`Loading ${value.title}`}
@@ -118,16 +137,21 @@ export function PluginScreenLoading() {
 
 function ScreenPane({ children }: { children: ReactNode }) {
   const { screen } = useOpenScreen();
+  const [actionTarget, setActionTarget] = useState<HTMLDivElement | null>(null);
+  const renderActions = useCallback(
+    (actions: ReactNode) => actionTarget && createPortal(actions, actionTarget),
+    [actionTarget],
+  );
 
   return (
-    <ProjectPane>
-      {screen && (
-        <StudioHeaderSlot name='page'>
-          <Title screen={screen} />
-        </StudioHeaderSlot>
-      )}
-      {children}
-    </ProjectPane>
+    <PluginScreenFrame
+      title={screen?.value.title ?? 'Screen'}
+      actions={<div ref={setActionTarget} className='contents' />}
+    >
+      <ScreenActionsContext value={renderActions}>
+        {children}
+      </ScreenActionsContext>
+    </PluginScreenFrame>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useForm } from '@tanstack/react-form';
 import { agentTool, type ToolStep, toolSteps } from '@texivora/core-plugin';
 import { useAllowed } from '@texivora/plugin-sdk-react';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
@@ -56,15 +57,17 @@ function EditorArea({
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
-      <div className='flex items-center gap-2 border-b px-2 py-1.5'>
-        <Button variant='ghost' size='icon-sm' asChild>
-          <a href={list} aria-label='All tools'>
-            <ArrowLeft />
-          </a>
-        </Button>
-        <h2 className='min-w-0 flex-1 truncate font-medium'>{title}</h2>
-        {actions}
-      </div>
+      <ScreenActions>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+          <Button variant='ghost' size='icon-sm' asChild>
+            <a href={list} aria-label='All tools'>
+              <ArrowLeft />
+            </a>
+          </Button>
+          <h2 className='min-w-0 flex-1 truncate font-medium'>{title}</h2>
+          {actions}
+        </div>
+      </ScreenActions>
       {children}
     </div>
   );
