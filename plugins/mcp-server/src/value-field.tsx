@@ -19,10 +19,12 @@ import {
 } from '@texivora/ui/components/select';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useId } from 'react';
+import { AllowedFiles } from './allowed-files';
 import {
   askedValue,
   canBeFixed,
   fieldsOf,
+  isFile,
   type Part,
   type PartField,
 } from './fields';
@@ -306,6 +308,15 @@ export function ValueField({
             onChange(
               target.value ? { ...rest, description: target.value } : rest,
             );
+          }}
+        />
+      )}
+      {value?.from === 'agent' && isFile(field) && (
+        <AllowedFiles
+          value={value.allowedFiles ?? ''}
+          onChange={(allowedFiles) => {
+            const { allowedFiles: _, ...rest } = value;
+            onChange(allowedFiles ? { ...rest, allowedFiles } : rest);
           }}
         />
       )}

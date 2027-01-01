@@ -139,7 +139,9 @@ function stepsProblem(steps: readonly ToolStep[], parts: readonly Part[]) {
   if (!checked.success) {
     const [issue] = checked.error.issues;
 
-    return issue?.path.length === 0 || issue?.path.at(-1) === 'name'
+    return issue?.path.length === 0 ||
+      issue?.path.at(-1) === 'name' ||
+      issue?.path.at(-1) === 'allowedFiles'
       ? issue.message
       : 'Fill in every value.';
   }

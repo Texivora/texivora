@@ -4907,6 +4907,147 @@ it('gives agents the tools of a project, which save everything or nothing', asyn
   expect(await run('mcp-server', 'query', 'list')).toEqual([last]);
 });
 
+it('checks allowed files when uploading and when using each tool input', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Documents');
+  const { plugins } = backend.operations({
+    executionId: crypto.randomUUID(),
+    headers: new Headers({ cookie: person.cookie }),
+  });
+
+  function run(
+    pluginId: string,
+    kind: 'query' | 'action',
+    name: string,
+    input?: unknown,
+  ) {
+    return plugins.run({ projectId, pluginId, request: { kind, name, input } });
+  }
+
+  await run('files', 'action', 'write', { name: 'source.tex', text: 'old' });
+  await run('files', 'action', 'write', { name: 'copy.txt', text: 'old' });
+  const { answer } = await run('files', 'query', 'list');
+  const files = answer as { id: string; name: string }[];
+  const tool = {
+    title: 'Update documents',
+    description: 'Replace the two files.',
+    waits: false,
+    steps: ['source.tex', 'copy.txt'].map((name, index) => ({
+      id: name,
+      pluginId: 'files',
+      kind: 'action' as const,
+      name: 'replace',
+      values: {
+        id: {
+          from: 'fixed',
+          value: files.find((file) => file.name === name)!.id,
+        },
+        content: index
+          ? { from: 'agent', name: 'copy' }
+          : {
+              from: 'agent',
+              name: 'source',
+              allowedFiles: '.tex, application/pdf',
+            },
+      },
+    })),
+  };
+  await run('mcp-server', 'action', 'save', tool);
+  const tokens = await connectToTools(person.cookie);
+  const { result } = await readMessage(
+    await projectMessage(tokens, projectId, 'tools/list'),
+  );
+  expect(result.tools[0].inputSchema.properties.source.description).toContain(
+    'Allowed files: .tex, application/pdf',
+  );
+
+  async function call(name: string, input: object) {
+    const { result } = await readMessage(
+      await projectMessage(tokens, projectId, 'tools/call', {
+        name,
+        arguments: input,
+      }),
+    );
+
+    return { isError: result.isError, text: result.content[0].text as string };
+  }
+
+  async function prepare(value: string) {
+    const result = await call('prepare_upload', {
+      tool: 'update_documents',
+      value,
+    });
+    expect(result.isError, result.text).toBeFalsy();
+
+    return JSON.parse(result.text) as {
+      address: string;
+      pass: string;
+      allowedFiles?: string[];
+    };
+  }
+
+  function upload(
+    prepared: Awaited<ReturnType<typeof prepare>>,
+    name: string,
+    text: string,
+  ) {
+    const address = new URL(prepared.address);
+    address.searchParams.set('name', name);
+
+    return backend.handlePluginFileUpload(
+      new Request(address, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${prepared.pass}`,
+          'content-type': 'application/pdf',
+        },
+        body: text,
+      }),
+      projectId,
+      'files',
+    );
+  }
+
+  const source = await prepare('source');
+  const copy = await prepare('copy');
+  expect(source.allowedFiles).toEqual(['.tex', 'application/pdf']);
+  expect(copy.allowedFiles).toBeUndefined();
+  const wrongType = await upload(source, 'source.pdf', 'new');
+  expect(wrongType.status).toBe(422);
+  expect(await wrongType.json()).toMatchObject({
+    message: expect.stringContaining('.tex, application/pdf'),
+  });
+  expect((await upload(source, 'source.pdf', '%PDF-1.7\n')).status).toBe(201);
+
+  const unchecked = await upload(copy, 'copy.txt', 'new');
+  expect(unchecked.status).toBe(201);
+  const { id: uncheckedId } = (await unchecked.json()) as { id: string };
+  expect(
+    await call('update_documents', { source: uncheckedId, copy: uncheckedId }),
+  ).toMatchObject({
+    isError: true,
+    text: expect.stringContaining('Upload “source” again'),
+  });
+
+  const checked = await upload(source, 'SOURCE.TEX', 'new');
+  expect(checked.status).toBe(201);
+  expect(await checked.json()).toMatchObject({ id: uncheckedId });
+  expect(
+    (await call('update_documents', { source: uncheckedId, copy: uncheckedId }))
+      .isError,
+  ).toBeFalsy();
+
+  const { answer: saved } = await run('mcp-server', 'query', 'list');
+  const { id } = (saved as { id: string }[])[0]!;
+  tool.steps[0]!.values.content.allowedFiles = '.md';
+  await run('mcp-server', 'action', 'save', { ...tool, id });
+  expect((await upload(source, 'source.tex', 'new')).status).toBe(401);
+  expect(
+    (await call('update_documents', { source: uncheckedId, copy: uncheckedId }))
+      .isError,
+  ).toBe(true);
+});
+
 it('lets the tools of a project add and change items, with everything else', async () => {
   const [person, client, viewer, stranger] = await Promise.all([
     signUp(),

@@ -147,6 +147,7 @@ An accepted action left the draft before it ran. When Studio was cut off meanwhi
 - **All steps are saved together or not at all.** What each one writes is held until the last one is done. A step can't use what an earlier one gives only after saving, and says so. So a tool looks things up before it changes anything, and can't be saved the other way around.
 - **A tool saves at once.** The owner chose its steps, and the person who connects an agent is told.
 - **The bytes of a file don't go through the model.** The agent uploads them from its shell with a pass for that one action.
+- **Each file input can have allowed files.** Its owner can choose PDFs, images or text files, or enter filename extensions such as `.tex`. Leaving the choice blank keeps the same upload behavior for existing tools. The agent sees the selection before it uploads. The server checks the file at upload and only accepts an upload checked for that project, tool, input and current selection when the tool runs.
 
 ## 2026-12-31 — Every file opens fast, in the same viewer
 

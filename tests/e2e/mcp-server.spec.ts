@@ -43,6 +43,8 @@ test('an owner makes a tool for agents, changes it and turns it off', async ({
   await expect(page.getByText('Fill in every value.')).toBeVisible();
   await step.getByRole('combobox', { name: 'File', exact: true }).click();
   await page.getByRole('option', { name: 'menu.txt' }).click();
+  await step.getByRole('button', { name: 'PDFs', exact: true }).click();
+  await step.getByLabel('Allowed files').fill('application/pdf, .tex');
   await save.click();
 
   const tool = page.getByRole('link', { name: 'Update the menu' });
@@ -50,6 +52,9 @@ test('an owner makes a tool for agents, changes it and turns it off', async ({
   await expect(
     step.getByRole('combobox', { name: 'File', exact: true }),
   ).toHaveText('menu.txt');
+  await expect(step.getByLabel('Allowed files')).toHaveValue(
+    'application/pdf, .tex',
+  );
   await page.getByLabel('Name', { exact: true }).fill('Replace the menu');
   await save.click();
   const isOn = page.getByRole('switch', {

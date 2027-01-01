@@ -27,6 +27,7 @@ A project keeps files of any type, and people open them in Studio. The owner of 
 - **A step that fails changes nothing,** and the agent hears why.
 - **The agent sees those tools and nothing else.**
 - **An agent gets an address to upload a file to,** as the bytes of a file don't fit in what it says.
+- **The project owner chooses what each file input accepts.** Pick PDFs, images or text files under **Allowed files**, or enter filename extensions separated by commas, such as `.tex, .md`. Leave it blank to accept any type. One match is enough. PDFs are checked by their header, PNG, JPEG, WebP and GIF images by their headers and dimensions, and text by its UTF-8 content. Extensions are checked against the filename in the upload address's `name` query parameter.
 
 ### LaTeX
 
@@ -61,4 +62,5 @@ An editor for PDFs comes later.
 - **Every type opens in one viewer, made of the UI plugin Viewer.** A file and what shows it load once someone is about to open it. Of older versions, all can be seen.
 - **Files and removed files appear in a grid.** Each card shows the file name, type, size and an icon from its opener. The card opens the file, and its menu offers the actions available to that person. Upload and open-file actions appear in Studio's shared project header. Preloading a viewer does not require an edit callback.
 - **Step 3 is built.** A project has its tools at `/tools/<project>`. What they change is saved at once, or waits until someone accepts it. New tool and the editor actions use the shared project header.
+- **Allowed files is built.** The agent sees each input's rules in the tool schema and in the response from `prepare_upload`. The server checks the rules at upload and checks that the file was uploaded for those rules when the tool runs. An agent prepares a new upload after the choice changes.
 - **Step 4 is built.** The container is a Worker of its own, `apps/latex`. The plugin LaTeX has a button beside a `.tex` file, and a step for tools that gives the PDF to a later one.
