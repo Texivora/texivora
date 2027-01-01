@@ -8,7 +8,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 /** Goes back to all the plugins, searched and sorted as they were. */
 export function PluginCloseButton() {
   const { projectId } = projectRoute.useParams();
-  const { selected } = useCatalogView();
+  const { category: selected } = useCatalogView();
   const destination = selected
     ? {
         to: '/projects/$projectId/plugins/categories/$category' as const,
@@ -25,7 +25,6 @@ export function PluginCloseButton() {
           ...previous,
           browse: undefined,
           edit: undefined,
-          listing: 'all',
         })}
         aria-label='Close plugin'
       >

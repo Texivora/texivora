@@ -61,7 +61,6 @@ export const pluginsSearch = z.object({
     .catch(undefined),
   author: z.string().trim().min(1).max(200).optional().catch(undefined),
   source: z.enum(['built-in', 'other']).optional().catch(undefined),
-  listing: z.literal('all').optional().catch(undefined),
   /** The category to return to after opening a plugin. */
   browse: pluginCategory.optional().catch(undefined),
   /** The installed ones first, unless it says otherwise. */

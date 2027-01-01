@@ -66,7 +66,13 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
 
   const harbor = page.getByRole('listitem', { name: 'Harbor', exact: true });
   const river = page.getByRole('listitem', { name: 'River', exact: true });
+  const theme = page.getByRole('listitem', {
+    name: 'Theme toggle',
+    exact: true,
+  });
   const search = page.getByLabel('Search plugins');
+  await expect(harbor).toBeVisible();
+  await expect(theme).toBeVisible();
   await search.fill('river');
   await expect(harbor).toBeHidden();
   await expect(river).toBeVisible();
@@ -74,6 +80,8 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
   await expect(page).toHaveURL(/\/plugins$/);
   await page.getByRole('link', { name: 'Icon packs', exact: true }).click();
   await expect(page).toHaveURL(/\/plugins\/categories\/icons\/?$/);
+  await expect(theme).toBeHidden();
+  await expect(harbor).toBeVisible();
   await page.getByRole('combobox', { name: 'Filter by author' }).click();
   await page.getByRole('option', { name: 'Open drawers', exact: true }).click();
   await expect(page).toHaveURL(/author=Open/);
@@ -135,5 +143,8 @@ test('an owner finds an open icon pack, installs it and removes it', async ({
 
   await page.getByRole('link', { name: 'Close plugin' }).click();
   await expect(page).toHaveURL(/\/plugins\/categories\/icons/);
+  await expect(search).toHaveValue('harbor');
+  await page.getByRole('link', { name: 'All plugins', exact: true }).click();
+  await expect(page).toHaveURL(/\/plugins\?/);
   await expect(search).toHaveValue('harbor');
 });

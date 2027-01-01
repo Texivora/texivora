@@ -71,7 +71,7 @@ function PluginLink({
   children: ReactNode;
 }) {
   const { projectId } = projectRoute.useParams();
-  const { selected } = useCatalogView();
+  const { category: selected } = useCatalogView();
 
   return (
     <Link

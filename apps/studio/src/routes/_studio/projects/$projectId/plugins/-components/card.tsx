@@ -32,7 +32,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 export function PluginCard({ plugin }: { plugin: ListedPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
-  const { selected } = useCatalogView();
+  const { category: selected } = useCatalogView();
   const row = usePluginPanelOpen();
   const listed = { ...plugin, ...useSampleDrawings(plugin) };
   const { name, description, category, installation, offered, sections } =

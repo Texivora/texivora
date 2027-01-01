@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — Project Plugins opens with categories
 
-- **Categories help people browse.** The project has fixed groups for icon packs, files, utilities, interface plugins and assets. Each group has a route, and search from any group covers the project catalog.
+- **Categories filter one catalog.** The project shows all available plugins below the category cards. Each group has a route and narrows the same list. All plugins clears the category while keeping the other filters and search.
 - **Filters describe the catalog.** Built-in is a source filter; author, installation and available updates are filters too. The project keeps the same visibility and installation permissions.
 
 ## 2026-12-31 — All tests run once, right before a release

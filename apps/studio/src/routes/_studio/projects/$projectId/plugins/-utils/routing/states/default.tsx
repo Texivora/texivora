@@ -15,7 +15,6 @@ import { PluginList } from '../../../-components/list';
 import { PluginSearch } from '../../../-components/search';
 import { UploadIconsLink } from '../../../-components/upload-link';
 import { PluginViewOptions } from '../../../-components/view-options';
-import { useCatalogView } from '../../../-hooks/catalog-view';
 import { usePluginPanelOpen } from '../../../-hooks/project-plugins';
 
 /** In the project bar: what finds and adds plugins. */
@@ -35,7 +34,6 @@ function PluginActions() {
  */
 function Plugins() {
   const scroller = useRef<HTMLDivElement>(null);
-  const { isListing } = useCatalogView();
   const open = usePluginPanelOpen();
   // The list keeps the whole width until the page is in place, so that cards
   // are not cut off on their way.
@@ -53,13 +51,14 @@ function Plugins() {
       <PluginsArea>
         <PluginsScroller ref={scroller} layoutScroll beside={open && settled}>
           <PluginsColumn>
-            <CatalogHeading />
-            <CatalogFilters />
-            {isListing ? (
-              <PluginList scroller={scroller} />
-            ) : (
-              <PluginCategories />
+            {!open && (
+              <>
+                <CatalogHeading />
+                <PluginCategories />
+              </>
             )}
+            <CatalogFilters />
+            <PluginList scroller={scroller} />
           </PluginsColumn>
         </PluginsScroller>
         {open && (

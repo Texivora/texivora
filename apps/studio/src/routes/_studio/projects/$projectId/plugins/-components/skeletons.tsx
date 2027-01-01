@@ -4,7 +4,6 @@ import { cn } from '@texivora/ui/lib/utils';
 import { ScreenHeaderLoading } from '../../../-components/header-loading';
 import { ProjectPane, ProjectPaneContent } from '../../../-components/pane';
 import { useProjectPermission } from '../../../-hooks/project-access';
-import { useCatalogView } from '../-hooks/catalog-view';
 import { usePluginPanelOpen } from '../-hooks/project-plugins';
 import { CatalogHeading } from './catalog-heading';
 import { PluginCategories } from './categories';
@@ -121,7 +120,6 @@ export function PluginDetailSkeleton() {
 export function PluginsSkeleton() {
   const open = usePluginPanelOpen();
   const { pluginId } = useParams({ strict: false });
-  const { isListing } = useCatalogView();
 
   return (
     <PluginsArea>
@@ -132,18 +130,19 @@ export function PluginsSkeleton() {
         className='overflow-y-hidden'
       >
         <PluginsColumn>
-          <CatalogHeading />
+          {!open && (
+            <>
+              <CatalogHeading />
+              <PluginCategories />
+            </>
+          )}
           <div aria-hidden='true' className='flex flex-wrap gap-2'>
             <Skeleton className='h-8 w-27' />
             <Skeleton className='h-8 w-25' />
           </div>
-          {isListing ? (
-            <PluginGrid>
-              <PluginCardSkeletons count={24} />
-            </PluginGrid>
-          ) : (
-            <PluginCategories />
-          )}
+          <PluginGrid>
+            <PluginCardSkeletons count={24} />
+          </PluginGrid>
         </PluginsColumn>
       </PluginsScroller>
       {open && (

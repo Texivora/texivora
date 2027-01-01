@@ -583,7 +583,7 @@ Each step is one or more stacked pull requests, and each leaves `main` deployabl
     - A project can have a server of its own, with the tools that its owner chooses.
     - What a tool does comes from the actions of plugins, never from Studio. Its owner sets which ones, on what, and whether the result goes live at once, together or after someone accepts it.
 13. **Content for clients:** a CMS in Studio for people who only change content, on top of collections, files and those tools. It has a [plan of its own](content-for-clients.md). **The words and images of pages are built,** and so are a sidebar with only content and items in the tools for agents.
-14. **Browse project plugins by category.** The project Plugins page has category cards, dedicated category URLs, and search across categories. Author, built-in source, installation and update filters use the catalog the project already has access to. Opening details from a category preserves the browse context.
+14. **Browse project plugins by category.** The project Plugins page shows the whole list below the category cards. Choosing a card filters the list at a dedicated category URL. Author, built-in source, installation and update filters use the catalog the project already has access to. Opening details from a category preserves the browse context.
 
 Steps 1 to 4 give the client example. Step 7 is the largest and has a [plan of its own](published-apps.md).
 
