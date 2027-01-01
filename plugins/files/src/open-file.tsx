@@ -137,7 +137,11 @@ export function FileLoadingHeader({
   );
 }
 
-export function FileLoadingContent({ newest }: { newest?: string | undefined }) {
+export function FileLoadingContent({
+  newest,
+}: {
+  newest?: string | undefined;
+}) {
   const canRestore = useAllowed(files, 'restore');
 
   return (
