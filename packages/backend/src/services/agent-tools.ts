@@ -7,6 +7,7 @@ import {
   type ToolParts,
   type ToolStep,
   type ToolValue,
+  toolFileTypes,
   toolNameOf,
   toolSteps,
   type WaitingCall,
@@ -28,9 +29,9 @@ import { Cause, Context, Effect, Exit, Layer, Result } from 'effect';
 import { z } from 'zod';
 import { findApprovedAgent } from '../agents/approved';
 import { findConnected, findConnection } from '../agents/connections';
-import type { ConnectedAgent } from '../auth/agent-auth';
 import { Config } from '../config/config';
 import { DatabaseError } from '../errors';
+import { allowsToolFile } from '../media/tool-files';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Checkpoint } from './checkpoint';
@@ -48,6 +49,7 @@ import {
 } from './plugin-offers';
 import { askPlugin, installedIn } from './plugin-questions';
 import { PluginServers } from './plugin-servers';
+import { Storage } from './storage';
 
 /** How long an agent can upload files with one pass, in seconds. */
 const passLifetime = 15 * 60;
@@ -62,13 +64,21 @@ const maximumInput = 100_000;
 const outdated =
   'This tool was changed or turned off since. Discard this, and ask the agent again.';
 
-/** What an upload pass is for: one connection's files for one action. */
+const uploadSelection = z.object({
+  toolId: z.string(),
+  value: z.string(),
+  allowedFiles: z.array(z.string()),
+});
+type UploadSelection = z.infer<typeof uploadSelection>;
+
+/** What an upload pass is for: one connection's files for one tool input. */
 const passClaims = z.object({
   projectId: z.string(),
   plugin: z.string(),
   action: z.string(),
   userId: z.string(),
   connection: z.string(),
+  selection: uploadSelection.optional(),
 });
 
 const objectSchema = z.object({
@@ -96,7 +106,9 @@ type DescribedStep = ToolStep & {
   /** The JSON Schema of each value that it can take. */
   schema: Record<string, JsonSchema>;
 };
-type FileInput = Pick<ToolStep, 'pluginId' | 'name'>;
+type FileInput = Pick<ToolStep, 'pluginId' | 'name'> & {
+  allowedFiles: string[];
+};
 type DescribedTool = {
   id: string;
   /** What agents call it. */
@@ -200,11 +212,25 @@ function describeTool(
       }
 
       if (!kinds.has(value.name)) {
-        kinds.set(value.name, kind);
-        properties.set(value.name, shownToAgents(schema, value.description));
+        const allowedFiles = toolFileTypes(value.allowedFiles);
+        const isFile = isFileSchema(schema);
 
-        if (isFileSchema(schema)) {
-          files.set(value.name, { pluginId: step.pluginId, name: step.name });
+        if (!isFile && allowedFiles.length > 0) {
+          return undefined;
+        }
+
+        kinds.set(value.name, kind);
+        const description = allowedFiles.length
+          ? `${value.description ?? ''} Allowed files: ${allowedFiles.join(', ')}. Upload through prepare_upload for this input.`.trim()
+          : value.description;
+        properties.set(value.name, shownToAgents(schema, description));
+
+        if (isFile) {
+          files.set(value.name, {
+            pluginId: step.pluginId,
+            name: step.name,
+            allowedFiles,
+          });
         }
       }
 
@@ -321,6 +347,21 @@ function digestOf(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
+/** Upload evidence expires with the temporary upload it came from. */
+function toolFileKey(
+  projectId: string,
+  selection: UploadSelection,
+  file: string,
+) {
+  const scope = digestOf([
+    selection.toolId,
+    selection.value,
+    selection.allowedFiles,
+  ]);
+
+  return `uploads/tool-files/${projectId}/${scope}/${file}`;
+}
+
 /** Why a step was not done, for the agent and whoever it works for. */
 function reasonOf(error: unknown) {
   if (error instanceof AccessDeniedError) {
@@ -343,6 +384,7 @@ const makeAgentTools = Effect.gen(function* () {
   const database = yield* Database;
   const execution = yield* Execution;
   const pluginServers = yield* PluginServers;
+  const storage = yield* Storage;
   const { BETTER_AUTH_SECRET, BETTER_AUTH_URL } = yield* Config;
   const all = yield* IncludedServers;
   const giving = all.filter(({ plugin }) => givesTools(plugin));
@@ -444,6 +486,33 @@ const makeAgentTools = Effect.gen(function* () {
     const tool = (yield* list(projectId)).find((item) => item.name === name);
 
     return tool ?? (yield* refuse('The project has no such tool.'));
+  });
+
+  /** A restricted input takes only uploads checked for its current rules. */
+  const requireAllowedFiles = Effect.fnUntraced(function* (
+    projectId: string,
+    tool: DescribedTool,
+    input: Record<string, unknown>,
+  ) {
+    for (const [value, { allowedFiles }] of Object.entries(tool.files)) {
+      const given = givenFor(input, value);
+
+      if (allowedFiles.length === 0 || given === undefined) {
+        continue;
+      }
+
+      const file = fileIn(given);
+      const selection = { toolId: tool.id, value, allowedFiles };
+
+      if (
+        !file ||
+        !(yield* storage.exists(toolFileKey(projectId, selection, file)))
+      ) {
+        return yield* refuse(
+          `Upload “${value}” again with prepare_upload for this tool. Allowed files: ${allowedFiles.join(', ')}.`,
+        );
+      }
+    }
   });
 
   /**
@@ -763,6 +832,8 @@ const makeAgentTools = Effect.gen(function* () {
   ) {
     const tool = yield* find(projectId, name);
 
+    yield* requireAllowedFiles(projectId, tool, input);
+
     return yield* tool.waits
       ? hold(projectId, tool, input)
       : run(projectId, tool, input);
@@ -978,6 +1049,7 @@ const makeAgentTools = Effect.gen(function* () {
       return yield* refuse(outdated);
     }
 
+    yield* requireAllowedFiles(projectId, tool, input);
     const found = yield* lookUp(projectId, tool, input);
 
     if (found.seen !== seen) {
@@ -1049,7 +1121,7 @@ const makeAgentTools = Effect.gen(function* () {
     input: string,
   ) {
     const actor = yield* Actor;
-    const { files } = yield* find(projectId, name);
+    const { id: toolId, files } = yield* find(projectId, name);
     const target = Object.hasOwn(files, input) ? files[input] : undefined;
 
     if (!target) {
@@ -1073,6 +1145,7 @@ const makeAgentTools = Effect.gen(function* () {
       action: target.name,
       userId: actor.id,
       connection: connection.id,
+      selection: { toolId, value: input, allowedFiles: target.allowedFiles },
     };
     const pass = yield* Effect.promise(() =>
       signJWT(claims, passSecret, passLifetime),
@@ -1082,6 +1155,9 @@ const makeAgentTools = Effect.gen(function* () {
       address: `${origin}/api/projects/${projectId}/plugin-files/${target.pluginId}?for=${target.name}`,
       pass,
       expiresAt: new Date(Date.now() + passLifetime * 1000).toISOString(),
+      ...(target.allowedFiles.length > 0 && {
+        allowedFiles: target.allowedFiles,
+      }),
     };
   });
 
@@ -1110,13 +1186,62 @@ const makeAgentTools = Effect.gen(function* () {
       return undefined;
     }
 
-    const { agentId, ...person } = found;
+    const { agentId: _, ...user } = found;
+    const { selection } = claims;
 
-    return {
-      id: agentId,
-      user: person,
-      permissions: ['tools:use'],
-    } satisfies ConnectedAgent;
+    if (selection) {
+      const tools = yield* list(wanted.projectId).pipe(
+        Effect.provideService(Actor, user),
+      );
+      const tool = tools.find(({ id }) => id === selection.toolId);
+      const file =
+        tool && Object.hasOwn(tool.files, selection.value)
+          ? tool.files[selection.value]
+          : undefined;
+
+      if (
+        !file ||
+        file.pluginId !== wanted.plugin ||
+        file.name !== wanted.action ||
+        file.allowedFiles.join(',') !== selection.allowedFiles.join(',')
+      ) {
+        return undefined;
+      }
+    }
+
+    return { user, selection };
+  });
+
+  const upload = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    action: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    name: string | null,
+    selection: UploadSelection | undefined,
+  ) {
+    const restricted = selection && selection.allowedFiles.length > 0;
+
+    if (restricted && !allowsToolFile(selection.allowedFiles, bytes, name)) {
+      return yield* refuse(
+        `This input accepts ${selection.allowedFiles.join(', ')}. For an extension, include the filename in the name query parameter.`,
+      );
+    }
+
+    const file = yield* pluginServers.uploadFile(projectId, pluginId, {
+      action,
+      bytes,
+    });
+
+    if (restricted) {
+      yield* storage.put(
+        toolFileKey(projectId, selection, file.id),
+        new Uint8Array(),
+        'application/octet-stream',
+      );
+    }
+
+    return file;
   });
 
   /** Deletes what waited for too long, which nobody sees any more. */
@@ -1140,6 +1265,7 @@ const makeAgentTools = Effect.gen(function* () {
     listWaiting,
     prepareUpload,
     readPass,
+    upload,
   };
 });
 

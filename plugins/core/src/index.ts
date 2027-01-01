@@ -136,6 +136,37 @@ export const toolInput = z
   .regex(/^[a-z][a-z\d_]*$/i, 'Use letters, digits and underscores.')
   .max(40, 'Use up to 40 characters.');
 
+/** File groups and filename extensions accepted by one tool input. */
+export const allowedToolFiles = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200, 'Use up to 200 characters for allowed files.')
+  .refine(
+    (value) =>
+      value === '' ||
+      value
+        .split(',')
+        .every((part) =>
+          /^(?:application\/pdf|image\/\*|text\/\*|\.[a-z\d][a-z\d._+-]*)$/.test(
+            part.trim(),
+          ),
+        ),
+    'Separate file types or extensions with commas, for example application/pdf, image/*, text/*, .tex.',
+  );
+
+/** The same selection has the same rules in any order. */
+export function toolFileTypes(allowedFiles: string | undefined) {
+  return [
+    ...new Set(
+      allowedFiles
+        ?.split(',')
+        .map((type) => type.trim())
+        .filter(Boolean),
+    ),
+  ].sort();
+}
+
 /** Where a step of a tool gets one of its values from. */
 export const toolValue = z.discriminatedUnion('from', [
   z.strictObject({
@@ -147,6 +178,7 @@ export const toolValue = z.discriminatedUnion('from', [
     from: z.literal('agent'),
     name: toolInput,
     description: z.string().trim().max(300).optional(),
+    allowedFiles: allowedToolFiles.optional(),
   }),
   /** What an earlier step gave, or one field of that. */
   z.strictObject({
@@ -178,6 +210,7 @@ export const toolSteps = z
   .max(10)
   .superRefine((steps, { addIssue }) => {
     const firstChange = steps.findIndex(({ kind }) => kind === 'action');
+    const inputFiles = new Map<string, string>();
 
     // Later steps find what an earlier one gave by its ID.
     if (new Set(steps.map(({ id }) => id)).size < steps.length) {
@@ -185,6 +218,25 @@ export const toolSteps = z
     }
 
     for (const [index, { kind, values }] of steps.entries()) {
+      for (const value of Object.values(values)) {
+        if (value.from !== 'agent') {
+          continue;
+        }
+
+        const allowed = toolFileTypes(value.allowedFiles).join(',');
+        const previous = inputFiles.get(value.name);
+
+        if (previous !== undefined && previous !== allowed) {
+          addIssue({
+            code: 'custom',
+            message: `Use the same allowed files everywhere “${value.name}” is used, or give each input its own name.`,
+          });
+          break;
+        }
+
+        inputFiles.set(value.name, allowed);
+      }
+
       if (kind === 'query' && firstChange >= 0 && firstChange < index) {
         addIssue({
           code: 'custom',

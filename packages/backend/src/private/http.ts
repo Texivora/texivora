@@ -430,7 +430,8 @@ export const handlePluginFileUpload = Effect.fnUntraced(function* (
     return notFound();
   }
 
-  const action = new URL(request.url).searchParams.get('for') ?? '';
+  const { searchParams } = new URL(request.url);
+  const action = searchParams.get('for') ?? '';
   const pass = bearerOf(request);
   const agent =
     pass === undefined
@@ -456,9 +457,20 @@ export const handlePluginFileUpload = Effect.fnUntraced(function* (
   const auth = yield* Auth;
   const actor = agent?.user ?? (yield* auth.requireUser);
   const bytes = yield* readUploaded(request, maximumPluginFileBytes);
-  const file = yield* PluginServers.use((plugins) =>
-    plugins.uploadFile(projectId, plugin, { action, bytes }),
-  ).pipe(Effect.provideService(Actor, actor));
+  const file = agent
+    ? yield* AgentTools.use((tools) =>
+        tools.upload(
+          projectId,
+          plugin,
+          action,
+          bytes,
+          searchParams.get('name'),
+          agent.selection,
+        ),
+      ).pipe(Effect.provideService(Actor, actor))
+    : yield* PluginServers.use((plugins) =>
+        plugins.uploadFile(projectId, plugin, { action, bytes }),
+      ).pipe(Effect.provideService(Actor, actor));
 
   return Response.json(file, {
     status: 201,

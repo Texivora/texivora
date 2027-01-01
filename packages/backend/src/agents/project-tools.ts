@@ -76,7 +76,7 @@ export async function answerProjectAgent(
       'prepare_upload',
       {
         title: 'Prepare a file for a tool',
-        description: `Gets an address and a pass to upload a file with, for a value of a tool that takes one: ${names.join('; ')}. Send the file’s bytes as the body of a POST request to the address, with the header “Authorization: Bearer” and the pass, such as with curl --data-binary @file. The answer has the id of the file, which the tool takes. A pass works for 15 minutes, for any number of files up to 25 MB each. The tool only uses a file once you call it.`,
+        description: `Gets an address and a pass to upload a file with, for a value of a tool that takes one: ${names.join('; ')}. Send the file’s bytes as the body of a POST request to the address, with the header “Authorization: Bearer” and the pass, such as with curl --data-binary @file. If allowedFiles contains a filename extension, append the URL-encoded filename in the name query parameter, for example &name=resume.tex. The answer has the id of the file, which the tool takes. A pass works for 15 minutes, for any number of files up to 25 MB each. The tool only uses a file once you call it.`,
         inputSchema: z.strictObject({
           tool: z.enum(withFiles.map(({ name }) => name)),
           value: z.string().describe('The name of the value that is a file.'),
