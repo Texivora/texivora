@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.157.4",
+    "changes": [
+      "You can now browse project plugins by category.",
+      "You can search across the plugin catalog.",
+      "You can filter plugins by author, built-in source, installation status, or available updates."
+    ]
+  },
+  {
     "version": "0.157.3",
     "changes": [
       "You can now set allowed file types or extensions for each upload input in a project MCP tool.",

@@ -1,5 +1,13 @@
 # @texivora/studio
 
+## 0.157.4
+
+### Patch Changes
+
+- 8611133: Browse project plugins by category, search across the catalog, and filter by author, built-in source, installation, or available updates.
+- Updated dependencies [8611133]
+  - @texivora/backend@0.113.4
+
 ## 0.157.3
 
 ### Patch Changes
