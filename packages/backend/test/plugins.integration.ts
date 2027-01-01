@@ -760,9 +760,28 @@ it('publishes an action of a plugin while the project has it', async () => {
   });
 
   const { id } = await install(owner, project.id, toggle);
+  const [installation] = await db
+    .select({ digest: pluginInstallations.artifactDigest })
+    .from(pluginInstallations)
+    .where(eq(pluginInstallations.id, id));
+  expect(installation?.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+  await publish();
+
   await db
     .update(pluginInstallations)
-    .set({ releaseVersion: savedVersion })
+    .set({ artifactDigest: `sha256:${'0'.repeat(64)}` })
+    .where(eq(pluginInstallations.id, id));
+  await expect(publish()).rejects.toMatchObject({
+    code: 'plugin_action_missing',
+  });
+
+  // Installations created before content digests still use their pinned version.
+  await db
+    .update(pluginInstallations)
+    .set({
+      releaseVersion: savedVersion,
+      artifactDigest: `texivora:${savedVersion}`,
+    })
     .where(eq(pluginInstallations.id, id));
   const { release } = await publish();
   const html = await (await sites.get(
@@ -777,7 +796,7 @@ it('publishes an action of a plugin while the project has it', async () => {
   // It does what the installed version did, never what another one does.
   await db
     .update(pluginInstallations)
-    .set({ releaseVersion: '0.0.1' })
+    .set({ releaseVersion: '0.0.1', artifactDigest: 'texivora:0.0.1' })
     .where(eq(pluginInstallations.id, id));
   await expect(publish()).rejects.toMatchObject({
     code: 'plugin_action_missing',

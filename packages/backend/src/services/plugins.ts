@@ -69,6 +69,7 @@ const makePlugins = Effect.gen(function* () {
           id: projectPlugins.id,
           pluginId: projectPlugins.pluginId,
           version: projectPlugins.releaseVersion,
+          digest: projectPlugins.artifactDigest,
           forWorkspace: projectPlugins.forWorkspace,
         })
         .from(projectPlugins)
@@ -103,7 +104,6 @@ const makePlugins = Effect.gen(function* () {
       ...includedPlugins.map(({ icons, releases: _, ...plugin }) => ({
         ...plugin,
         isIncluded: true,
-        digest: `texivora:${plugin.version}`,
         origin: null,
         offered: true,
         offeredToAll: true,
@@ -160,8 +160,13 @@ const makePlugins = Effect.gen(function* () {
               drawings,
               /** What elements of its pages can do with it. */
               elementActions:
-                installedRelease(id, installation?.version)?.elementActions ??
-                elementActions,
+                isIncluded && installation
+                  ? (installedRelease(
+                      id,
+                      installation.version,
+                      installation.digest,
+                    )?.elementActions ?? [])
+                  : elementActions,
               installation: installation && {
                 id: installation.id,
                 version: installation.version,

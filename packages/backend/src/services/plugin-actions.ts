@@ -33,6 +33,7 @@ const makePluginActions = Effect.gen(function* () {
         .select({
           id: projectPlugins.pluginId,
           version: projectPlugins.releaseVersion,
+          digest: projectPlugins.artifactDigest,
         })
         .from(projectPlugins)
         .where(
@@ -46,10 +47,11 @@ const makePluginActions = Effect.gen(function* () {
         ),
     );
 
-    for (const { id, version } of installed) {
+    for (const { id, version, digest } of installed) {
       for (const { name, description: _, ...action } of installedRelease(
         id,
         version,
+        digest,
       )?.elementActions ?? []) {
         const key = pluginActionKey({ plugin: id, action: name });
 

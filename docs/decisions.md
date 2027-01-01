@@ -1,5 +1,10 @@
 # Decision register
 
+## 2027-01-01 — Bundled plugin installations pin release contents
+
+- **New installs record the digest of their release snapshot.** The pin covers the plugin ID, release contract and saved element actions. Studio and site publishing look up the installed version and digest together, so a different snapshot cannot supply its actions.
+- **Existing installations keep their version-only pins.** The saved release history still resolves those pins, with no data migration or automatic upgrade.
+
 ## 2027-01-01 — Project Plugins opens with categories
 
 - **Categories filter one catalog.** The project shows all available plugins below the category cards. Each group has a route and narrows the same list. All plugins clears the category while keeping the other filters and search.
