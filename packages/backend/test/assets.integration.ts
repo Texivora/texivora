@@ -3,14 +3,23 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  collectionItems,
+  draftChanges,
+  drafts,
   projectAssets,
+  projectParts,
   user,
 } from '@texivora/database/schema';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { maximumAssets } from '../src/services/assets';
-import { createAssets, createManagement, createProjects } from './helpers';
+import {
+  createAssets,
+  createCollections,
+  createManagement,
+  createProjects,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -69,6 +78,7 @@ async function fixture() {
   return {
     project,
     ownerId,
+    clientId,
     executionId,
     owner: createAssets(db, ownerId, bucket, executionId),
     client: createAssets(db, clientId, bucket),
@@ -180,6 +190,236 @@ it('deletes for owners only, keeping the record and freeing the bytes', async ()
     .where(eq(projectAssets.id, asset.id));
   expect(record?.deletedAt).toBeInstanceOf(Date);
   expect(await bucket.get(record?.key ?? '')).toBeNull();
+});
+
+/** A collection with an image field, and the images of its items by name. */
+async function withItems({
+  owner,
+  ownerId,
+  project,
+}: Awaited<ReturnType<typeof fixture>>) {
+  const [backend] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, project.id),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const collections = createCollections(db, ownerId);
+  const [title, cover] = [crypto.randomUUID(), crypto.randomUUID()];
+  const titleField = { id: title, name: 'Title', type: 'text' };
+  const { id, revision } = await collections.createCollection(
+    project.id,
+    backend!.id,
+    {
+      name: 'Projects',
+      fields: [titleField, { id: cover, name: 'Cover', type: 'image' }],
+    },
+  );
+
+  /** Adds an item, and its image to the library, both under one name. */
+  async function add(
+    name: string,
+    environment: 'live' | 'development',
+    publish = false,
+  ) {
+    const image = await owner.uploadAsset(project.id, upload(name));
+    const item = await collections.createItem(
+      project.id,
+      backend!.id,
+      id,
+      environment,
+      { values: { [title]: name, [cover]: image.id }, publish },
+    );
+
+    return { image, item };
+  }
+
+  return {
+    add,
+    saveCover: (
+      item: { id: string; revision: number },
+      name: string,
+      assetId: string,
+    ) =>
+      collections.saveItem(
+        project.id,
+        backend!.id,
+        id,
+        'live',
+        item.id,
+        item.revision,
+        { values: { [title]: name, [cover]: assetId } },
+      ),
+    clearCover: (item: { id: string; revision: number }, name: string) =>
+      collections.saveItem(
+        project.id,
+        backend!.id,
+        id,
+        'live',
+        item.id,
+        item.revision,
+        { values: { [title]: name } },
+      ),
+    removeCoverField: () =>
+      collections.saveCollection(project.id, backend!.id, id, revision, {
+        name: 'Projects',
+        fields: [titleField],
+      }),
+  };
+}
+
+async function usesByName(
+  library: ReturnType<typeof createAssets>,
+  id: string,
+) {
+  return Object.fromEntries(
+    (await library.listAssets(id)).map(
+      ({ name, uses, hasHiddenUses, isFullyChecked }) => [
+        name,
+        {
+          uses: uses.map((use) =>
+            use.kind === 'item'
+              ? `${use.collection} · ${use.item} (${use.heldBy})`
+              : use.kind,
+          ),
+          hasHiddenUses,
+          isFullyChecked,
+        },
+      ],
+    ),
+  );
+}
+
+it('finds images in every version of an item, and names only what someone can see', async () => {
+  const project = await fixture();
+  const { owner, client } = project;
+  const { id } = project.project;
+  const { add, clearCover, removeCoverField } = await withItems(project);
+  await add('Sample', 'development');
+  await add('Draft', 'live');
+  const published = await add('Published', 'live', true);
+  // Sites still show what the draft does not have any more.
+  await clearCover(published.item, 'Published');
+  await owner.uploadAsset(id, upload('Unused'));
+
+  function known(...uses: string[]) {
+    return { uses, hasHiddenUses: false, isFullyChecked: true };
+  }
+
+  const hidden = { ...known(), hasHiddenUses: true };
+
+  expect(await usesByName(owner, id)).toEqual({
+    Sample: known('Projects · Sample (values)'),
+    Draft: known('Projects · Draft (values)'),
+    Published: known('Projects · Published (published)'),
+    Unused: known(),
+  });
+  expect(await usesByName(client, id)).toEqual({
+    Sample: hidden,
+    Draft: hidden,
+    Published: known('Projects · Published (published)'),
+    Unused: known(),
+  });
+  await expect(owner.deleteAsset(id, published.image.id)).rejects.toMatchObject(
+    {
+      code: 'asset_in_use',
+      details: { places: ['Projects · Published'] },
+    },
+  );
+
+  // A removed field can come back with its values, but shows nowhere.
+  await removeCoverField();
+  expect(await usesByName(owner, id)).toMatchObject({
+    Published: known('Projects · Published (removed-field)'),
+  });
+  await owner.deleteAsset(id, published.image.id);
+});
+
+it('keeps an image when a collection item saves it between the usage scan and deletion', async () => {
+  const fixtureData = await fixture();
+  const { owner, project } = fixtureData;
+  const image = await owner.uploadAsset(project.id, upload());
+  const { add, saveCover } = await withItems(fixtureData);
+  const { item } = await add('Existing', 'live');
+  const withConcurrentSave = new Proxy(binding, {
+    get(target, property) {
+      if (property === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          await saveCover(item, 'Existing', image.id);
+
+          return target.batch(statements);
+        };
+      }
+
+      const value = Reflect.get(target, property);
+
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const deleting = createAssets(
+    createDatabase(withConcurrentSave).db,
+    fixtureData.ownerId,
+    bucket,
+  );
+
+  await expect(
+    deleting.deleteAsset(project.id, image.id),
+  ).rejects.toMatchObject({ code: 'asset_in_use' });
+  expect(await owner.readAsset(project.id, image.id)).not.toBeNull();
+  expect(await auditCount(project.id, 'project_asset.deleted')).toBe(0);
+});
+
+it('counts the drafts of others as uses, without saying what is in them', async () => {
+  const { owner, client, clientId, project } = await fixture();
+  const image = await owner.uploadAsset(project.id, upload());
+  const draftId = crypto.randomUUID();
+  await db.insert(drafts).values({
+    id: draftId,
+    applicationId: project.id,
+    ownerId: clientId,
+    agentId: 'agent',
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  await db.insert(draftChanges).values({
+    draftId,
+    kind: 'item',
+    resourceId: crypto.randomUUID(),
+    revision: 1,
+    document: JSON.stringify({ values: { cover: image.id } }),
+  });
+
+  expect(await usesByName(owner, project.id)).toMatchObject({
+    Hero: { uses: [], hasHiddenUses: true },
+  });
+  expect(await usesByName(client, project.id)).toMatchObject({
+    Hero: { uses: ['draft'], hasHiddenUses: false },
+  });
+  await expect(owner.deleteAsset(project.id, image.id)).rejects.toMatchObject({
+    code: 'asset_in_use',
+    details: { places: ['Someone else’s draft'] },
+  });
+});
+
+it('tells nobody about an item of another project that names their image', async () => {
+  const mine = await fixture();
+  const other = await fixture();
+  const image = await mine.owner.uploadAsset(mine.project.id, upload());
+  const { item } = await (await withItems(other)).add('Theirs', 'live');
+  const values = JSON.stringify({ [crypto.randomUUID()]: image.id });
+  await db
+    .update(collectionItems)
+    .set({ draft: values })
+    .where(eq(collectionItems.id, item.id));
+
+  expect(await usesByName(mine.owner, mine.project.id)).toEqual({
+    Hero: { uses: [], hasHiddenUses: false, isFullyChecked: true },
+  });
+  await expect(mine.owner.listAssets(other.project.id)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
 });
 
 async function fillLibrary(projectId: string, actorId: string, count: number) {

@@ -10,23 +10,29 @@ import {
   AccessDeniedError,
   AssetInUseError,
   AssetLimitError,
-  expandCopies,
-  pageAssetIds,
   SiteImageInUseError,
 } from '@texivora/kernel';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import {
+  type AssetUse,
+  type FoundUse,
+  itemUsesAsset,
+  namesOfUses,
+  releaseUses,
+  savedAssetUses,
+  withSiteUses,
+} from './asset-uses';
 import { Checkpoint } from './checkpoint';
 import { Database } from './database';
 import { openDrafts } from './draft-records';
 import { Execution } from './execution';
+import { IncludedServers } from './included-servers';
 import { isInProject } from './ownership';
-import { settingImages } from './page-settings';
-import { savedComponents } from './saved-components';
-import { mentions, pageNames, savedPages } from './saved-pages';
 import { SiteHeads } from './site-heads';
+import { SiteStorage } from './site-storage';
 import { assetKey, Storage } from './storage';
 
 /** The most images one project keeps in its library. */
@@ -60,14 +66,15 @@ function activeAsset(projectId: string, assetId: string) {
 
 const makeAssets = Effect.gen(function* () {
   const database = yield* Database;
-  const checkpoint = yield* Checkpoint;
   const reads = Context.make(Database, database).pipe(
-    Context.add(Checkpoint, checkpoint),
+    Context.add(Checkpoint, yield* Checkpoint),
+    Context.add(SiteHeads, yield* SiteHeads),
+    Context.add(SiteStorage, yield* SiteStorage),
+    Context.add(IncludedServers, yield* IncludedServers),
   );
   const applications = yield* Applications;
   const storage = yield* Storage;
   const execution = yield* Execution;
-  const siteHeads = yield* SiteHeads;
   const { db } = database;
 
   // How many images the project's library holds now.
@@ -101,51 +108,13 @@ const makeAssets = Effect.gen(function* () {
   }
 
   /**
-   * The saved pages of the project, in any of its apps, with the images each
-   * shows. Only pages that mention an image, or `assetId` when given, are
-   * read.
-   */
-  const pageImages = Effect.fnUntraced(function* (
-    projectId: string,
-    assetId?: string,
-  ) {
-    const pages = yield* savedPages(
-      projectId,
-      // Copies show the images of their components' designs too.
-      sql`(${mentions(assetId ?? '"assetId"')} OR ${mentions('"type":"component"')} OR ${mentions('"settings"')})`,
-    ).pipe(Effect.provide(reads));
-    const saved = yield* savedComponents(projectId).pipe(
-      Effect.provideService(Database, database),
-    );
-
-    return pages.map(({ document, ...page }) => ({
-      ...page,
-      assetIds: [
-        ...pageAssetIds(expandCopies(document, saved.components.components)),
-        ...settingImages(document),
-      ],
-    }));
-  });
-
-  // The names of the saved pages that show an image, for refusing its delete.
-  const pagesShowing = Effect.fnUntraced(function* (
-    projectId: string,
-    assetId: string,
-  ) {
-    const pages = (yield* pageImages(projectId, assetId)).filter((page) =>
-      page.assetIds.includes(assetId),
-    );
-
-    return pageNames(pages);
-  });
-
-  /**
-   * The project's images, newest first, each with the saved pages that show
-   * it, for anyone who can read the project.
+   * The project's images, newest first, each with where it is used, for anyone
+   * who can read the project. They only learn that it is also used somewhere
+   * they can't see, and whether everything that can use it was looked at.
    */
   const listAssets = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'workspace.viewProject');
-    const [assets, pages] = yield* Effect.all([
+    const [assets, saved] = yield* Effect.all([
       database.query(() =>
         db
           .select(assetColumns)
@@ -158,17 +127,45 @@ const makeAssets = Effect.gen(function* () {
           )
           .orderBy(desc(projectAssets.createdAt), desc(projectAssets.id)),
       ),
-      pageImages(projectId),
+      savedAssetUses(projectId),
     ]);
 
-    // Each image with the saved pages that show it, as far as they see those.
-    return assets.map((asset) => ({
-      ...asset,
-      usedOn: pages.flatMap(({ assetIds, hidden, ...page }) =>
-        !hidden && assetIds.includes(asset.id) ? [page] : [],
-      ),
-    }));
-  });
+    // A plugin or the storage of sites that can't answer keeps nobody from the
+    // library, as long as it says so.
+    function unlessUnknown<E, R>(uses: Effect.Effect<FoundUse[], E, R>) {
+      return uses.pipe(
+        Effect.catchCause(() =>
+          Effect.sync(() => {
+            execution.logger.diagnostic('project_asset.uses_unknown');
+
+            return null;
+          }),
+        ),
+      );
+    }
+
+    const [withSites, released] = yield* Effect.all([
+      unlessUnknown(withSiteUses(projectId, saved)),
+      unlessUnknown(releaseUses(projectId)),
+    ]);
+    const isFullyChecked = withSites !== null && released !== null;
+    const usesOf = Map.groupBy(withSites ?? saved, ({ assetId }) => assetId);
+    const releasesOf = Map.groupBy(released ?? [], ({ assetId }) => assetId);
+
+    return assets.map((asset) => {
+      // A site shows what is saved too, so it only counts by itself.
+      const found = usesOf.get(asset.id) ?? releasesOf.get(asset.id) ?? [];
+
+      return {
+        ...asset,
+        uses: found.flatMap(({ assetId: _, hidden, ...use }): AssetUse[] =>
+          hidden ? [] : [use],
+        ),
+        hasHiddenUses: found.some(({ hidden }) => hidden),
+        isFullyChecked,
+      };
+    });
+  }, Effect.provide(reads));
 
   /**
    * An image's stored bytes, for anyone who can read the project. One in a
@@ -288,7 +285,7 @@ const makeAssets = Effect.gen(function* () {
   });
 
   /**
-   * Removes an image from the library. An image a saved page shows cannot
+   * Removes an image from the library. One that something still uses cannot
    * be removed. The record stays for audit; the bytes are removed after the
    * change commits, because published sites carry their own copies.
    */
@@ -312,25 +309,30 @@ const makeAssets = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const pages = yield* pagesShowing(projectId, assetId);
+    const uses = (yield* savedAssetUses(projectId, {
+      includeAllItemUses: true,
+    }).pipe(
+      Effect.flatMap((saved) => withSiteUses(projectId, saved)),
+      Effect.provide(reads),
+    )).filter((use) => use.assetId === assetId);
+    const places = namesOfUses(uses);
 
-    if (pages.length > 0) {
-      return yield* Effect.fail(new AssetInUseError({ pages }));
+    if (places.length > 0) {
+      return yield* Effect.fail(new AssetInUseError({ places }));
     }
 
-    const user = (yield* siteHeads.imageUsers(projectId)).find(({ assetIds }) =>
-      assetIds.includes(assetId),
-    );
+    const site = uses.find((use) => use.kind === 'site');
 
-    if (user) {
+    if (site) {
       return yield* Effect.fail(
-        new SiteImageInUseError({ plugin: user.plugin }),
+        new SiteImageInUseError({ plugin: site.plugin }),
       );
     }
 
-    yield* database.commit(
-      sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
-      [
+    const canRemove = sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`;
+    const inUse = itemUsesAsset(projectId, assetId);
+    yield* database
+      .commit(sql`${canRemove} AND NOT ${inUse}`, [
         db
           .update(projectAssets)
           .set({ deletedAt: new Date() })
@@ -343,8 +345,26 @@ const makeAssets = Effect.gen(function* () {
           operation: 'project_asset.deleted',
           executionId: execution.id,
         }),
-      ],
-    );
+      ])
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            Effect.flatMap(
+              database.query(() =>
+                db.all<{ inUse: number }>(
+                  sql`SELECT ${inUse} AS inUse WHERE ${database.stillAllowed(canRemove)}`,
+                ),
+              ),
+              ([current]) =>
+                Effect.fail(
+                  current?.inUse
+                    ? new AssetInUseError({ places: ['A collection item'] })
+                    : error,
+                ),
+            ),
+        ),
+      );
     yield* removeBytes(asset.key);
 
     return { deleted: true };

@@ -63,6 +63,13 @@ export const coverage = {
     'packages/backend/src/services/page-contents.ts',
     'packages/kernel/src/page-contents.ts',
   ],
+  'assets.spec.ts': [
+    'apps/studio/src/plugins/assets-screen/**',
+    'apps/studio/src/routes/_studio/projects/-components/assets/uses.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/assets/view-options.tsx',
+    'apps/studio/src/routes/_studio/projects/-utils/asset-view.ts',
+    'packages/backend/src/services/asset-uses.ts',
+  ],
   // Every save checks these rules, so what checks them is not claimed here.
   'locks.spec.ts': [
     'plugins/permissions/**',
@@ -115,6 +122,9 @@ export const coverage = {
     ...contentDrop,
     'apps/studio/src/routes/_studio/projects/-components/editor/image-inspector.tsx',
     'packages/backend/src/services/assets.ts',
+    'apps/studio/src/plugins/assets-screen/**',
+    'apps/studio/src/routes/_studio/projects/-components/assets/uses.tsx',
+    'packages/backend/src/services/asset-uses.ts',
   ],
   'text-links.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',

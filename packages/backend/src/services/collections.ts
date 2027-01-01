@@ -70,6 +70,7 @@ import {
   ne,
   or,
   type SQL,
+  type SQLWrapper,
   sql,
 } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
@@ -152,6 +153,18 @@ function itemExists(
     revision === undefined ? sql`` : sql` AND revision = ${revision}`;
 
   return sql`EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND environment = ${environment}${atRevision} AND deleted_at IS NULL)`;
+}
+
+/**
+ * The title in an item's stored `values`, joined with its collection: its
+ * first text field, as `itemTitle` reads it.
+ */
+export function storedTitle(values: SQLWrapper) {
+  const path = sql`('$."' || (field.value ->> '$.id') || '"')`;
+
+  return sql<
+    string | null
+  >`(SELECT CASE WHEN json_type(${values}, ${path}) = 'text' AND length(${values} ->> ${path}) <= 500 THEN ${values} ->> ${path} END FROM json_each(${projectCollections.fields}) AS field WHERE field.value ->> '$.type' = 'text' ORDER BY field.key LIMIT 1)`;
 }
 
 /**
@@ -1445,14 +1458,13 @@ const makeCollections = Effect.gen(function* () {
     }
 
     const listed = JSON.stringify(targets);
-    // The target collection's first text field, as `itemTitle` reads it.
-    const path = sql`('$."' || (field.value ->> '$.id') || '"')`;
-    const title = sql<
-      string | null
-    >`(SELECT CASE WHEN json_type(${values}, ${path}) = 'text' AND length(${values} ->> ${path}) <= 500 THEN ${values} ->> ${path} END FROM json_each(${projectCollections.fields}) AS field WHERE field.value ->> '$.type' = 'text' ORDER BY field.key LIMIT 1)`;
     const rows = yield* database.query(() =>
       db
-        .select({ id: collectionItems.id, slug: collectionItems.slug, title })
+        .select({
+          id: collectionItems.id,
+          slug: collectionItems.slug,
+          title: storedTitle(values),
+        })
         .from(collectionItems)
         .innerJoin(
           projectCollections,

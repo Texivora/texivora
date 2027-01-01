@@ -1,6 +1,11 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ScreenActions } from '@texivora/tabs-plugin/react';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -9,11 +14,6 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from '@texivora/ui/components/hover-card';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -26,7 +26,6 @@ import {
 } from '@texivora/ui/components/responsive-dialog';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   Check,
@@ -34,10 +33,9 @@ import {
   ChevronRight,
   Download,
   Expand,
-  FileText,
   ImageIcon,
-  Link2,
   Trash2,
+  TriangleAlert,
   X,
 } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
@@ -48,10 +46,16 @@ import {
   AssetTile,
   AssetTileDetails,
   AssetTileMedia,
+  AssetTileUse,
   AssetUploadButton,
   useAssetUpload,
   usePendingUploads,
 } from '../../routes/_studio/projects/-components/assets/library';
+import {
+  AssetUseSummary,
+  AssetUses,
+  usesTitle,
+} from '../../routes/_studio/projects/-components/assets/uses';
 import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import { useProjectPermission } from '../../routes/_studio/projects/-hooks/project-access';
 import {
@@ -60,11 +64,17 @@ import {
   formatBytes,
 } from '../../routes/_studio/projects/-utils/asset-files';
 import {
+  assetStatus,
+  noMatchText,
+  viewAssets,
+} from '../../routes/_studio/projects/-utils/asset-view';
+import {
   assetsQueryOptions,
   deleteAssetMutationOptions,
   type ProjectAsset,
 } from '../../routes/_studio/projects/-utils/assets';
 import { PaneEmpty } from '../../routes/_studio/projects/$projectId/-layout';
+import { AssetsViewOptions, useAssetView } from './view-options';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const screenRoute = getRouteApi('/_studio/projects/$projectId/$screen');
@@ -79,104 +89,6 @@ function emptyDescription(canEditImages: boolean) {
 
 function assetDetails(asset: ProjectAsset) {
   return `${asset.width} × ${asset.height} · ${formatBytes(asset.size)}`;
-}
-
-function usageLabel(count: number) {
-  if (count === 1) {
-    return 'Used on 1 page';
-  }
-
-  return `Used on ${count} pages`;
-}
-
-/** The saved pages that show an image, each opening that page. */
-function AssetUsage({ asset }: { asset: ProjectAsset }) {
-  const { projectId } = projectRoute.useParams();
-  // The editor is for owners on wider screens, and closed for archived apps;
-  // anyone else sees where the image is used without a link there.
-  const canEditImages = useProjectPermission('editor.editImages');
-  const isMobile = useIsMobile();
-  const canEdit = canEditImages && !isMobile;
-  // Pages of different apps can share a name, so name the app when the
-  // image is used in more than one.
-  const apps = new Set(asset.usedOn.map((usage) => usage.partId));
-
-  if (asset.usedOn.length === 0) {
-    return (
-      <p className='text-sm text-muted-foreground'>
-        No saved page shows this image.
-      </p>
-    );
-  }
-
-  return (
-    <ul aria-label='Pages using this image' className='space-y-1'>
-      {asset.usedOn.map((usage) => (
-        <li key={usage.pageId}>
-          {canEdit && !usage.archived ? (
-            <Link
-              to='/projects/$projectId/apps/$partId/pages/$pageId'
-              params={{ projectId, partId: usage.partId, pageId: usage.pageId }}
-              className='flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
-            >
-              <AssetUsageName usage={usage} withApp={apps.size > 1} />
-            </Link>
-          ) : (
-            <span className='flex items-center gap-2 px-2 py-1.5 text-sm'>
-              <AssetUsageName usage={usage} withApp={apps.size > 1} />
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A page that shows an image, with its app when that tells pages apart. */
-function AssetUsageName({
-  usage,
-  withApp,
-}: {
-  usage: ProjectAsset['usedOn'][number];
-  withApp: boolean;
-}) {
-  return (
-    <>
-      <FileText className='size-4 shrink-0 text-muted-foreground' />
-      <span className='truncate'>
-        {withApp && usage.app ? `${usage.app} / ` : ''}
-        {usage.page}
-        {usage.archived ? ' (archived)' : ''}
-      </span>
-    </>
-  );
-}
-
-/** A link badge on an image some page shows; hover it to see which. */
-function AssetUsageBadge({ asset }: { asset: ProjectAsset }) {
-  const label = usageLabel(asset.usedOn.length);
-
-  return (
-    <HoverCard openDelay={150} closeDelay={100}>
-      <HoverCardTrigger asChild>
-        <Button
-          type='button'
-          variant='secondary'
-          size='icon'
-          aria-label={label}
-          className='absolute top-2 right-2 size-7 cursor-default shadow-sm'
-        >
-          <Link2 />
-        </Button>
-      </HoverCardTrigger>
-      <HoverCardContent align='end' className='w-64 space-y-2 p-2'>
-        <p className='px-2 pt-1 text-xs font-medium text-muted-foreground'>
-          {label}
-        </p>
-        <AssetUsage asset={asset} />
-      </HoverCardContent>
-    </HoverCard>
-  );
 }
 
 /** A file on its way to the library: its own preview over a skeleton. */
@@ -312,6 +224,7 @@ function AssetDeleteControl({
 
 /** One image: click to preview it, right-click for its actions. */
 function AssetCard({ asset }: { asset: ProjectAsset }) {
+  const view = useAssetView();
   const { projectId } = projectRoute.useParams();
   const canEditImages = useProjectPermission('editor.editImages');
   const [confirming, setConfirming] = useState(false);
@@ -345,9 +258,8 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
                 />
               </Link>
             </Button>
-            {asset.usedOn.length > 0 && <AssetUsageBadge asset={asset} />}
           </AssetTileMedia>
-          <AssetTileDetails>
+          <AssetTileDetails className='pb-1'>
             <div className='min-w-0 flex-1'>
               <p className='truncate text-sm font-medium'>{asset.name}</p>
               <p className='truncate text-xs text-muted-foreground'>
@@ -363,6 +275,9 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
               />
             )}
           </AssetTileDetails>
+          <AssetTileUse>
+            <AssetUseSummary asset={asset} view={view} />
+          </AssetTileUse>
         </AssetTile>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -538,17 +453,18 @@ function AssetPreviewActions({
 }
 
 /**
- * The image named by the `preview` search param at full size, with the
- * pages that show it. Arrow keys and the side buttons step through the
- * library.
+ * The image named by the `preview` search param at full size, with where it is
+ * used. Arrow keys and the side buttons step through the images listed.
  */
 function AssetPreview() {
   const { projectId } = projectRoute.useParams();
   const { preview } = screenRoute.useSearch();
-  const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
+  const { data: library } = useSuspenseQuery(assetsQueryOptions(projectId));
+  const assets = viewAssets(library, useAssetView());
   const show = usePreviewNavigation();
   const index = assets.findIndex((asset) => asset.id === preview);
-  const asset = assets[index];
+  // A link can name one that the filter leaves out.
+  const asset = library.find(({ id }) => id === preview);
   const previous = index > 0 ? assets[index - 1] : undefined;
   const next = index >= 0 ? assets[index + 1] : undefined;
 
@@ -597,7 +513,8 @@ function AssetPreview() {
             {asset.name}
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            {assetDetails(asset)} · {index + 1} of {assets.length}
+            {assetDetails(asset)}
+            {index >= 0 && ` · ${index + 1} of ${assets.length}`}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className='space-y-4'>
@@ -632,11 +549,9 @@ function AssetPreview() {
           </div>
           <section aria-labelledby='asset-usage-title' className='space-y-1'>
             <h3 id='asset-usage-title' className='text-sm font-medium'>
-              {asset.usedOn.length > 0
-                ? usageLabel(asset.usedOn.length)
-                : 'Not used yet'}
+              {usesTitle(asset)}
             </h3>
-            <AssetUsage asset={asset} />
+            <AssetUses asset={asset} />
           </section>
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className='sm:justify-start'>
@@ -652,10 +567,45 @@ function AssetPreview() {
   );
 }
 
+/** Says that some images look unused because something could not be checked. */
+function UsesUnknown() {
+  const { projectId } = projectRoute.useParams();
+  const { data: assets, refetch } = useSuspenseQuery(
+    assetsQueryOptions(projectId),
+  );
+
+  if (!assets.some((asset) => assetStatus(asset) === 'unknown')) {
+    return null;
+  }
+
+  return (
+    <Alert variant='warning' className='mb-4'>
+      <TriangleAlert />
+      <AlertTitle>Unable to check everything that can use images</AlertTitle>
+      <AlertDescription>
+        <p>
+          An image without a place may still be used, so none is listed as not
+          used.
+        </p>
+        <Button
+          variant='outline'
+          size='sm'
+          className='mt-1 cursor-pointer'
+          onClick={() => void refetch()}
+        >
+          Try again
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /** The images, the ones uploading, or what to do while there are none. */
 function AssetLibrary() {
   const { projectId } = projectRoute.useParams();
   const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
+  const view = useAssetView();
+  const shown = viewAssets(assets, view);
   const pending = usePendingUploads();
   const canEditImages = useProjectPermission('editor.editImages');
 
@@ -670,35 +620,62 @@ function AssetLibrary() {
   }
 
   return (
-    <AssetGrid aria-label='Images' data-asset-grid tabIndex={-1}>
-      {pending.map((upload) => (
-        <PendingAssetTile key={upload.id} file={upload.file} />
-      ))}
-      {assets.map((asset) => (
-        <AssetCard key={asset.id} asset={asset} />
-      ))}
-    </AssetGrid>
+    <>
+      <UsesUnknown />
+      {shown.length === 0 && pending.length === 0 ? (
+        <PaneEmpty
+          icon={<ImageIcon />}
+          title='No matching images'
+          description={noMatchText(view)}
+        >
+          <Button variant='outline' size='sm' asChild>
+            <Link
+              to='.'
+              replace
+              search={(previous) => ({ ...previous, used: undefined })}
+            >
+              Show all images
+            </Link>
+          </Button>
+        </PaneEmpty>
+      ) : (
+        <AssetGrid aria-label='Images' data-asset-grid tabIndex={-1}>
+          {pending.map((upload) => (
+            <PendingAssetTile key={upload.id} file={upload.file} />
+          ))}
+          {shown.map((asset) => (
+            <AssetCard key={asset.id} asset={asset} />
+          ))}
+        </AssetGrid>
+      )}
+    </>
   );
 }
 
 function Library() {
   const canEditImages = useProjectPermission('editor.editImages');
   const { uploadFiles, pending } = useAssetUpload();
+  const navigate = screenRoute.useNavigate();
+
+  function upload(files: File[]) {
+    // New images are not used yet, so a filter would hide them.
+    void navigate({
+      search: (previous) => ({ ...previous, used: undefined }),
+      replace: true,
+      resetScroll: false,
+    });
+    void uploadFiles(files);
+  }
 
   return (
     <>
-      {canEditImages && (
-        <ScreenActions>
-          <AssetUploadButton
-            pending={pending}
-            onFiles={(files) => void uploadFiles(files)}
-          />
-        </ScreenActions>
-      )}
-      <AssetLibraryArea
-        disabled={!canEditImages}
-        onFiles={(files) => void uploadFiles(files)}
-      >
+      <ScreenActions>
+        <AssetsViewOptions />
+        {canEditImages && (
+          <AssetUploadButton pending={pending} onFiles={upload} />
+        )}
+      </ScreenActions>
+      <AssetLibraryArea disabled={!canEditImages} onFiles={upload}>
         <AssetLibrary />
       </AssetLibraryArea>
       <AssetPreview />
