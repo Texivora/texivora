@@ -68,7 +68,8 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await page.getByRole('link', { name: 'All files' }).click();
   await page.getByRole('button', { name: 'More for notes.txt' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
-  await expect(page.getByRole('menu')).toBeHidden();
+  // While the menu is open, the row behind it is hidden and not gone.
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(row).toHaveCount(0);
   expect((await site.goto(address))?.status()).toBe(404);
   await page.getByRole('button', { name: 'Show removed files' }).click();

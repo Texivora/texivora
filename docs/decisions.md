@@ -1,13 +1,12 @@
 # Decision register
 
-## 2026-12-31 — Plugins can give texts and images, and decide what shows
+## 2026-12-31 — All tests run once, right before a release
 
-- **Every element takes values the way that elements of plugins do,** with the same list to choose from and the same dock. A rule about a text is set up like a rule about a link card.
-- **In a text, such a value is a piece among the words,** as a field is. It can also be the whole text.
-- **Only the value yes shows an element.** Nothing, an empty field and any other value hide it, and one that is hidden by hand stays hidden.
-- **When nothing can tell whether an element shows, the page can't be published.** Leaving it out could break a page without a word, and showing it could show what someone meant to hide.
-- **Hiding is not a permission.** What is hidden is not in the site's files, but anyone who can read the data still can. What people may see is decided elsewhere.
-- **The page format got only new optional fields,** so it kept its version.
+Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.
+
+- **A pull request runs only the tests that its changes affect.** A file that no browser test claims runs a few basics: signing in, editing and publishing.
+- **`main` runs all tests before it releases,** and stops there when one fails. The catch is that such a fault shows after the merge instead of before it. It still never reaches anyone.
+- **Results of a pull request are no longer reused,** so there is one rule instead of several about when they count.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
@@ -24,6 +23,15 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **One checkout runs heavy checks at a time.** The others wait and start by themselves. This covers type checks in the commit hook, the push hook and browser tests.
 - **The scripts decide, not the agents.** An agent can forget to ask, and two can ask at the same moment.
 - **The turn is a port, not a file.** The system frees it however a check ends, so a crash never blocks the others.
+
+## 2026-12-31 — Plugins can give texts and images, and decide what shows
+
+- **Every element takes values the way that elements of plugins do,** with the same list to choose from and the same dock. A rule about a text is set up like a rule about a link card.
+- **In a text, such a value is a piece among the words,** as a field is. It can also be the whole text.
+- **Only the value yes shows an element.** Nothing, an empty field and any other value hide it, and one that is hidden by hand stays hidden.
+- **When nothing can tell whether an element shows, the page can't be published.** Leaving it out could break a page without a word, and showing it could show what someone meant to hide.
+- **Hiding is not a permission.** What is hidden is not in the site's files, but anyone who can read the data still can. What people may see is decided elsewhere.
+- **The page format got only new optional fields,** so it kept its version.
 
 ## 2026-12-31 — Plugins can give values, and conditions are one of them
 
