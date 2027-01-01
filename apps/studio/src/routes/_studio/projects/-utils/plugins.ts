@@ -24,11 +24,46 @@ export type ListedPlugin = ProjectPlugin & {
   drawingsLoading?: boolean;
 };
 
+export const pluginCategory = z.enum([
+  'icons',
+  'files',
+  'utilities',
+  'interface',
+  'assets',
+]);
+export type PluginCategory = z.infer<typeof pluginCategory>;
+
+export function categoryOf({ category, type }: ListedPlugin): PluginCategory {
+  switch (category.toLowerCase()) {
+    case 'icons':
+    case 'icon packs':
+      return 'icons';
+    case 'file':
+    case 'files':
+    case 'file plugins':
+      return 'files';
+    default:
+      return type === 'ui'
+        ? 'interface'
+        : type === 'assets'
+          ? 'assets'
+          : 'utilities';
+  }
+}
+
 /** How the plugins are listed; the one shown in full is named by the path. */
 export const pluginsSearch = z.object({
   /** A search through the plugins' names and descriptions. */
   q: z.string().max(200).optional().catch(undefined),
-  show: z.enum(['installed', 'available']).optional().catch(undefined),
+  show: z
+    .enum(['installed', 'available', 'updates'])
+    .optional()
+    .catch(undefined),
+  author: z.string().trim().min(1).max(200).optional().catch(undefined),
+  source: z.enum(['built-in', 'other']).optional().catch(undefined),
+  listing: z.literal('all').optional().catch(undefined),
+  /** The category to return to after opening a plugin. */
+  browse: pluginCategory.optional().catch(undefined),
   /** The installed ones first, unless it says otherwise. */
   sort: z.enum(['name', 'name-desc']).optional().catch(undefined),
 });
@@ -86,16 +121,25 @@ export function offeredPlugins(plugins: ProjectPlugin[], canDesign: boolean) {
 /** The plugins that match the search and filter, in the chosen order. */
 export function viewPlugins(
   plugins: readonly ListedPlugin[],
-  { q = '', show, sort }: PluginView,
+  { q = '', show, sort, author, source }: PluginView,
+  category?: PluginCategory,
 ) {
   const matching = plugins.filter((plugin) => {
     // An open pack is often known by its short name, such as "mdi".
-    const others = plugin.origin ? [plugin.origin] : [];
+    const authors = plugin.authors.map(({ name }) => name);
+    const others = [...authors, ...(plugin.origin ? [plugin.origin] : [])];
     const installed = plugin.installation !== undefined;
 
     return (
       matchesSearch(plugin, q, others) &&
-      (show === undefined || installed === (show === 'installed'))
+      (!category || categoryOf(plugin) === category) &&
+      (!author || authors.includes(author)) &&
+      (!source || plugin.isIncluded === (source === 'built-in')) &&
+      (show === 'updates'
+        ? installed &&
+          plugin.version !== '' &&
+          plugin.version !== plugin.installation?.version
+        : show === undefined || installed === (show === 'installed'))
     );
   });
 

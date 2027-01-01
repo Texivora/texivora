@@ -29,6 +29,7 @@ import {
   type PluginEdit,
   pluginAddress,
 } from '../../../-utils/plugins';
+import { useCatalogView } from '../-hooks/catalog-view';
 import {
   useCanRemove,
   useDeletePlugin,
@@ -70,13 +71,14 @@ function PluginLink({
   children: ReactNode;
 }) {
   const { projectId } = projectRoute.useParams();
+  const { selected } = useCatalogView();
 
   return (
     <Link
       from='/projects/$projectId/plugins'
       to='/projects/$projectId/plugins/$pluginId'
       params={{ projectId, pluginId: pluginAddress(plugin) }}
-      search={(previous) => ({ ...previous, edit })}
+      search={(previous) => ({ ...previous, browse: selected, edit })}
       {...props}
     />
   );

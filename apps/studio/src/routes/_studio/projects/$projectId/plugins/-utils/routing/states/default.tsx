@@ -1,9 +1,10 @@
 import { Outlet } from '@tanstack/react-router';
-import { Puzzle } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { useRef, useState } from 'react';
 import { paneState } from '../../../../../-components/pane-layout';
-import { PaneEmpty } from '../../../../-layout';
+import { CatalogFilters } from '../../../-components/catalog-filters';
+import { CatalogHeading } from '../../../-components/catalog-heading';
+import { PluginCategories } from '../../../-components/categories';
 import {
   PluginPanel,
   PluginsArea,
@@ -14,11 +15,8 @@ import { PluginList } from '../../../-components/list';
 import { PluginSearch } from '../../../-components/search';
 import { UploadIconsLink } from '../../../-components/upload-link';
 import { PluginViewOptions } from '../../../-components/view-options';
-import {
-  useOpenPacks,
-  usePluginPanelOpen,
-  useProjectPlugins,
-} from '../../../-hooks/project-plugins';
+import { useCatalogView } from '../../../-hooks/catalog-view';
+import { usePluginPanelOpen } from '../../../-hooks/project-plugins';
 
 /** In the project bar: what finds and adds plugins. */
 function PluginActions() {
@@ -37,8 +35,7 @@ function PluginActions() {
  */
 function Plugins() {
   const scroller = useRef<HTMLDivElement>(null);
-  const plugins = useProjectPlugins();
-  const openPacks = useOpenPacks();
+  const { isListing } = useCatalogView();
   const open = usePluginPanelOpen();
   // The list keeps the whole width until the page is in place, so that cards
   // are not cut off on their way.
@@ -46,21 +43,6 @@ function Plugins() {
 
   if (settled && !open) {
     setSettled(false);
-  }
-
-  if (
-    plugins.length === 0 &&
-    !open &&
-    !openPacks.isLoading &&
-    !openPacks.isError
-  ) {
-    return (
-      <PaneEmpty
-        icon={<Puzzle />}
-        title='No plugins'
-        description='Nothing was added to this project or its workspace yet.'
-      />
-    );
   }
 
   return (
@@ -71,7 +53,13 @@ function Plugins() {
       <PluginsArea>
         <PluginsScroller ref={scroller} layoutScroll beside={open && settled}>
           <PluginsColumn>
-            <PluginList scroller={scroller} />
+            <CatalogHeading />
+            <CatalogFilters />
+            {isListing ? (
+              <PluginList scroller={scroller} />
+            ) : (
+              <PluginCategories />
+            )}
           </PluginsColumn>
         </PluginsScroller>
         {open && (

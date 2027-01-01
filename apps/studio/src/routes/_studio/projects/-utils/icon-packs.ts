@@ -116,6 +116,7 @@ function listOpenPack(openPack: OpenPack): ListedPlugin {
     ...plugin.describe(),
     id: origin,
     version: '',
+    isIncluded: false,
     origin,
     offered: true,
     // The workspace has to have it first.

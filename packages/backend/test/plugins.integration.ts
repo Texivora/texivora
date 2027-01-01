@@ -170,6 +170,12 @@ async function listOwn(
 it('installs a pinned version once and removes it', async () => {
   const { ownerId, owner, viewer, project } = await fixture();
   const { pluginId, installationId } = await addPack(ownerId, project.id);
+  expect(await owner.listPlugins(project.id)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Theme toggle', isIncluded: true }),
+      expect.objectContaining({ id: pluginId, isIncluded: false }),
+    ]),
+  );
 
   await owner.removePlugin(project.id, installationId);
   expect((await listOwn(owner, project.id))[0]!.installation).toBe(undefined);

@@ -163,6 +163,7 @@ export const coverage = {
     'plugins/icons/**',
     'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',
     'apps/studio/src/routes/_studio/projects/-utils/plugin-installs.ts',
+    'apps/studio/src/routes/_studio/projects/-utils/plugins.ts',
     'apps/studio/src/routes/_studio/-hooks/plugin-installs.ts',
     'packages/backend/src/services/{icon-packs,icons,open-packs,plugins,workspace-plugins}.ts',
     'apps/studio/src/routes/_studio/projects/-components/icons/**',
