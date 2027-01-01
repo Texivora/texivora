@@ -1,5 +1,11 @@
 # @texivora/link-card-ui-plugin
 
+## 0.1.5
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.14.1
+
 ## 0.1.4
 
 ### Patch Changes

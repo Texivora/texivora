@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.157.3",
+    "changes": [
+      "You can now set allowed file types or extensions for each upload input in a project MCP tool.",
+      "Agents see the rules before they upload, and Texivora checks them at upload and when the tool runs."
+    ]
+  },
+  {
     "version": "0.157.2",
     "changes": [
       "Project files now appear as cards with icons from their viewers.",
