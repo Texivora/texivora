@@ -63,8 +63,16 @@ test('a keyboard goes through what the product does', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Pages' })).toBeFocused();
   await page.getByRole('button', { name: 'Theme' }).press('Enter');
-  await page.getByRole('radio', { name: 'Midnight' }).press('Space');
-  await expect(page.getByRole('radio', { name: 'Midnight' })).toBeChecked();
+  const theme = page.getByRole('radiogroup', { name: 'Theme' });
+  await expect(theme).toHaveAttribute('tabindex', '0');
+  await theme.focus();
+  await expect(theme.getByRole('radio', { name: 'Kiln' })).toBeFocused();
+  const midnight = theme.getByRole('radio', { name: 'Midnight' });
+  // The radio group moves focus asynchronously while the arrow key is held.
+  await page.keyboard.down('ArrowLeft');
+  await expect(midnight).toBeFocused();
+  await page.keyboard.up('ArrowLeft');
+  await expect(midnight).toBeChecked();
 });
 
 test('the website has no Studio routes or sessions', async ({ request }) => {
