@@ -1,4 +1,20 @@
+import { imageSize } from 'image-size';
 import { describeImage } from './image-validation';
+
+function isAvif(bytes: Uint8Array) {
+  // AVIF is also supported by the file viewer. The asset library has its own types.
+  if (String.fromCharCode(...bytes.subarray(4, 8)) !== 'ftyp') {
+    return false;
+  }
+
+  try {
+    const { type, width, height } = imageSize(bytes);
+
+    return type === 'avif' && width > 0 && height > 0;
+  } catch {
+    return false;
+  }
+}
 
 function isText(bytes: Uint8Array) {
   try {
@@ -36,7 +52,7 @@ export function allowsToolFile(
     return types.includes('application/pdf');
   }
 
-  if (describeImage(bytes)) {
+  if (describeImage(bytes) || isAvif(bytes)) {
     return types.includes('image/*');
   }
 

@@ -27,7 +27,7 @@ A project keeps files of any type, and people open them in Studio. The owner of 
 - **A step that fails changes nothing,** and the agent hears why.
 - **The agent sees those tools and nothing else.**
 - **An agent gets an address to upload a file to,** as the bytes of a file don't fit in what it says.
-- **The project owner chooses what each file input accepts.** Pick PDFs, images or text files under **Allowed files**, or enter filename extensions separated by commas, such as `.tex, .md`. Leave it blank to accept any type. One match is enough. PDFs are checked by their header, PNG, JPEG, WebP and GIF images by their headers and dimensions, and text by its UTF-8 content. Extensions are checked against the filename in the upload address's `name` query parameter.
+- **The project owner chooses what each file input accepts.** Pick PDFs, images or text files under **Allowed files**, or enter filename extensions separated by commas, such as `.tex, .md`. Leave it blank to accept any type. One match is enough. PDFs are checked by their header, PNG, JPEG, WebP, GIF and AVIF images by their headers and dimensions, and text by its UTF-8 content. Extensions are checked against the filename in the upload address's `name` query parameter.
 
 ### LaTeX
 

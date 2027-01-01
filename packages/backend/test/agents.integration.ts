@@ -4920,8 +4920,13 @@ it('checks allowed files when uploading and when using each tool input', async (
     kind: 'query' | 'action',
     name: string,
     input?: unknown,
+    within = projectId,
   ) {
-    return plugins.run({ projectId, pluginId, request: { kind, name, input } });
+    return plugins.run({
+      projectId: within,
+      pluginId,
+      request: { kind, name, input },
+    });
   }
 
   await run('files', 'action', 'write', { name: 'source.tex', text: 'old' });
@@ -4961,9 +4966,9 @@ it('checks allowed files when uploading and when using each tool input', async (
     'Allowed files: .tex, application/pdf',
   );
 
-  async function call(name: string, input: object) {
+  async function call(name: string, input: object, within = projectId) {
     const { result } = await readMessage(
-      await projectMessage(tokens, projectId, 'tools/call', {
+      await projectMessage(tokens, within, 'tools/call', {
         name,
         arguments: input,
       }),
@@ -4972,11 +4977,12 @@ it('checks allowed files when uploading and when using each tool input', async (
     return { isError: result.isError, text: result.content[0].text as string };
   }
 
-  async function prepare(value: string) {
-    const result = await call('prepare_upload', {
-      tool: 'update_documents',
-      value,
-    });
+  async function prepare(value: string, within = projectId) {
+    const result = await call(
+      'prepare_upload',
+      { tool: 'update_documents', value },
+      within,
+    );
     expect(result.isError, result.text).toBeFalsy();
 
     return JSON.parse(result.text) as {
@@ -4990,6 +4996,7 @@ it('checks allowed files when uploading and when using each tool input', async (
     prepared: Awaited<ReturnType<typeof prepare>>,
     name: string,
     text: string,
+    within = projectId,
   ) {
     const address = new URL(prepared.address);
     address.searchParams.set('name', name);
@@ -5003,7 +5010,7 @@ it('checks allowed files when uploading and when using each tool input', async (
         },
         body: text,
       }),
-      projectId,
+      within,
       'files',
     );
   }
@@ -5035,6 +5042,79 @@ it('checks allowed files when uploading and when using each tool input', async (
   expect(
     (await call('update_documents', { source: uncheckedId, copy: uncheckedId }))
       .isError,
+  ).toBeFalsy();
+
+  // The same person and the same bytes in a second project still need that
+  // project's input to check the file.
+  const { id: otherId } = await project(person.id, 'Other documents');
+
+  for (const { name } of files) {
+    await run('files', 'action', 'write', { name, text: 'old' }, otherId);
+  }
+
+  const { answer: otherAnswer } = await run(
+    'files',
+    'query',
+    'list',
+    undefined,
+    otherId,
+  );
+  const otherFiles = otherAnswer as typeof files;
+  await run(
+    'mcp-server',
+    'action',
+    'save',
+    {
+      ...tool,
+      steps: tool.steps.map((step) => ({
+        ...step,
+        values: {
+          ...step.values,
+          id: {
+            from: 'fixed',
+            value: otherFiles.find(({ name }) => name === step.id)!.id,
+          },
+        },
+      })),
+    },
+    otherId,
+  );
+  const otherCopy = await upload(
+    await prepare('copy', otherId),
+    'copy.txt',
+    'new',
+    otherId,
+  );
+  expect(otherCopy.status).toBe(201);
+  expect(await otherCopy.json()).toMatchObject({ id: uncheckedId });
+  expect(
+    await call(
+      'update_documents',
+      { source: uncheckedId, copy: uncheckedId },
+      otherId,
+    ),
+  ).toMatchObject({
+    isError: true,
+    text: expect.stringContaining('Upload “source” again'),
+  });
+  expect(
+    (
+      await upload(
+        await prepare('source', otherId),
+        'source.tex',
+        'new',
+        otherId,
+      )
+    ).status,
+  ).toBe(201);
+  expect(
+    (
+      await call(
+        'update_documents',
+        { source: uncheckedId, copy: uncheckedId },
+        otherId,
+      )
+    ).isError,
   ).toBeFalsy();
 
   const { answer: saved } = await run('mcp-server', 'query', 'list');
