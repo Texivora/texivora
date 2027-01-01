@@ -1,5 +1,12 @@
 # @texivora/studio
 
+## 0.157.5
+
+### Patch Changes
+
+- Updated dependencies [b917e06]
+  - @texivora/backend@0.113.5
+
 ## 0.157.4
 
 ### Patch Changes
