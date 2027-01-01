@@ -1,5 +1,13 @@
 # Registry, marketplace and package management
 
+## Status
+
+Studio's project Plugins catalog can install bundled plugins and plugins offered by the workspace. New bundled installs, for one project or the whole workspace, pin the version and SHA-256 digest of the saved release contract and its element actions. Studio and site publishing resolve that pin from the bundled release history. Existing installs with a version-only pin continue to use that version, with no migration. The digest identifies the bundled release snapshot. Executable artifacts and publisher uploads are a separate distribution step.
+
+Next, add a private registry for publisher-owned package identities and immutable release records, starting with metadata for a bundled plugin. Include runtime availability in those records so the catalog can say which releases a project can install.
+
+## Design
+
 Build the private registry/store early, not after business plugins. SDK authors packages; registry stores releases; marketplace discovers and manages them; package manager resolves and installs; runtime executes. First-party plugins use the same process.
 
 ## Package metadata
