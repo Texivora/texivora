@@ -39,6 +39,8 @@ const maximumRounds = 5;
 const maximumImages = 1000;
 /** What nothing asks anymore goes, and is asked again if something does. */
 const keptFor = 90 * day;
+/** A request that stops mid-fetch can be replaced after this long. */
+const askLease = minute;
 
 /** What names a question among all of a project. */
 function keyOf({ source, question }: SourceQuestion) {
@@ -104,12 +106,13 @@ const makeSourceAnswers = Effect.gen(function* () {
   ) {
     const [kept] = yield* query(() =>
       db
-        .select({
+        .update(sourceAnswers)
+        .set({ usedAt: new Date() })
+        .where(ofQuestion(projectId, asked))
+        .returning({
           answer: sourceAnswers.answer,
           askedAt: sourceAnswers.askedAt,
-        })
-        .from(sourceAnswers)
-        .where(ofQuestion(projectId, asked)),
+        }),
     );
 
     return kept;
@@ -293,16 +296,22 @@ const makeSourceAnswers = Effect.gen(function* () {
   const askAgain = Effect.fnUntraced(function* (
     project: Project,
     asked: SourceQuestion,
-    before: string | null,
+    kept: Effect.Success<ReturnType<typeof readKept>> | undefined,
   ) {
+    const before = kept?.answer ?? null;
     const found = yield* findAsked(project.id, asked);
 
     if (!found) {
       return before;
     }
 
+    const now = Date.now();
+    const claim = crypto.randomUUID();
+    const question = ofQuestion(project.id, asked);
+    const observed = kept?.askedAt.getTime() ?? -1;
     const allowed = yield* commit(
-      sql`(SELECT count(*) FROM source_answers WHERE application_id = ${project.id} AND asked_at > ${Date.now() - hour}) < ${askedPerHour}`,
+      sql`(SELECT count(*) FROM source_answers WHERE application_id = ${project.id} AND asked_at > ${now - hour}) < ${askedPerHour}
+        AND NOT EXISTS (SELECT 1 FROM source_answers WHERE ${question} AND (asked_at != ${observed} OR (claim IS NOT NULL AND asked_at > ${now - askLease})))`,
       [
         db
           .insert(sourceAnswers)
@@ -311,7 +320,9 @@ const makeSourceAnswers = Effect.gen(function* () {
             source: sourceText(asked),
             question: asked.question,
             answer: before,
-            askedAt: new Date(),
+            askedAt: new Date(now),
+            usedAt: new Date(now),
+            claim,
           })
           .onConflictDoUpdate({
             target: [
@@ -319,7 +330,7 @@ const makeSourceAnswers = Effect.gen(function* () {
               sourceAnswers.source,
               sourceAnswers.question,
             ],
-            set: { askedAt: new Date() },
+            set: { askedAt: new Date(now), usedAt: new Date(now), claim },
           }),
       ],
     ).pipe(
@@ -331,7 +342,7 @@ const makeSourceAnswers = Effect.gen(function* () {
     );
 
     if (!allowed) {
-      return before;
+      return (yield* readKept(project.id, asked))?.answer ?? before;
     }
 
     const answer = yield* askOne(project, found, asked).pipe(
@@ -344,19 +355,19 @@ const makeSourceAnswers = Effect.gen(function* () {
       ),
     );
 
-    if (answer === undefined || answer === null) {
-      return before;
-    }
-
-    const text = JSON.stringify(answer);
-    yield* query(() =>
+    const text =
+      answer === undefined || answer === null ? before : JSON.stringify(answer);
+    const [updated] = yield* query(() =>
       db
         .update(sourceAnswers)
-        .set({ answer: text })
-        .where(ofQuestion(project.id, asked)),
+        .set({ answer: text, claim: null })
+        .where(and(question, eq(sourceAnswers.claim, claim)))
+        .returning({ answer: sourceAnswers.answer }),
     );
 
-    return text;
+    return updated
+      ? updated.answer
+      : ((yield* readKept(project.id, asked))?.answer ?? null);
   });
 
   /**
@@ -373,7 +384,7 @@ const makeSourceAnswers = Effect.gen(function* () {
     const text =
       kept && Date.now() - kept.askedAt.getTime() < age
         ? kept.answer
-        : yield* askAgain(project, asked, kept?.answer ?? null);
+        : yield* askAgain(project, asked, kept);
 
     return text === null ? null : (JSON.parse(text) as unknown);
   });
@@ -413,7 +424,7 @@ const makeSourceAnswers = Effect.gen(function* () {
               .where(
                 and(
                   eq(sourceAnswers.applicationId, projectId),
-                  lt(sourceAnswers.askedAt, new Date(Date.now() - keptFor)),
+                  lt(sourceAnswers.usedAt, new Date(Date.now() - keptFor)),
                 ),
               ),
           );

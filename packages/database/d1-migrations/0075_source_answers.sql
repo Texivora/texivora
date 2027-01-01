@@ -7,6 +7,8 @@ CREATE TABLE source_answers (
   -- Nothing if it was asked and nobody could say.
   answer TEXT CONSTRAINT source_answers_answer CHECK (answer IS NULL OR json_valid(answer)),
   asked_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL,
+  claim TEXT,
   PRIMARY KEY (application_id, source, question)
 );
 --> statement-breakpoint

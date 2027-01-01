@@ -4,7 +4,9 @@ import {
   applicationGrants,
   collectionItems,
   partTargets,
+  projectAssets,
   projectParts,
+  sourceAnswers,
   user,
 } from '@texivora/database/schema';
 import {
@@ -92,7 +94,7 @@ const png = Uint8Array.from(
 );
 
 /** Answers for the internet from these pages, and notes what was asked. */
-function internet(pages: Record<string, () => Response>) {
+function internet(pages: Record<string, () => Response | Promise<Response>>) {
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (address: string) => {
     if (address.startsWith('https://cloudflare-dns.com/')) {
@@ -801,6 +803,21 @@ describe('published pages with live data', () => {
     );
     expect(library.map(({ id }) => id)).toEqual([photo]);
 
+    // An answer still used by the page keeps its image even after 90 days.
+    const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
+    await db
+      .update(sourceAnswers)
+      .set({ askedAt: old, usedAt: old })
+      .where(
+        and(
+          eq(sourceAnswers.applicationId, site.project.id),
+          eq(sourceAnswers.question, page),
+        ),
+      );
+    await db
+      .update(projectAssets)
+      .set({ createdAt: old })
+      .where(eq(projectAssets.applicationId, site.project.id));
     // The site follows its items without asking about known links again.
     delete pages[page];
     asked.length = 0;
@@ -808,6 +825,48 @@ describe('published pages with live data', () => {
     expect(await site.follow()).toEqual({ updated: true });
     expect((await shownPictures()).slice(1, 3)).toEqual([preview, preview]);
     expect(asked).toEqual([]);
+  });
+
+  it('only starts one preview fetch for simultaneous requests for the same link', async () => {
+    const site = await fixture();
+    const page = 'https://a.example.com/';
+    const started = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<Response>();
+    const asked = internet({
+      [page]: () => {
+        started.resolve();
+
+        return response.promise;
+      },
+    });
+    const request = () =>
+      createSourceAnswers(db, site.ownerId, images).readAnswer(
+        site.project.id,
+        {
+          source: previewSource,
+          question: page,
+        },
+      );
+
+    const first = request();
+    await Promise.race([started.promise, first]);
+
+    try {
+      await expect(request()).resolves.toEqual({ answer: null });
+      expect(asked).toEqual([page]);
+    } finally {
+      response.resolve(
+        new Response('<title>A page</title>', {
+          headers: { 'content-type': 'text/html' },
+        }),
+      );
+      await first;
+    }
+
+    const known = { answer: { title: 'A page', site: 'a.example.com' } };
+    await expect(first).resolves.toEqual(known);
+    await expect(request()).resolves.toEqual(known);
+    expect(asked).toEqual([page]);
   });
 
   it('only ask about links for someone who can change the page', async () => {

@@ -725,6 +725,8 @@ export const sourceAnswers = sqliteTable(
     // Nothing if it was asked and nobody could say.
     answer: text(),
     askedAt: integer('asked_at', { mode: 'timestamp_ms' }).notNull(),
+    usedAt: integer('used_at', { mode: 'timestamp_ms' }).notNull(),
+    claim: text(),
   },
   (table) => [
     primaryKey({
