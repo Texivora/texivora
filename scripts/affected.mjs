@@ -7,6 +7,7 @@
 //             the tests that import a changed file; empty runs them all
 //   configs   apps whose Worker config changed only for production, to try out
 //             with a dry run instead of the checks above
+//   scripts   whether the repo's tool tests run
 //   deploy    apps to deploy
 // BASE_SHA scopes branch validation; otherwise validated/main is the baseline.
 // RELEASE_RUN marks jobs that can deploy from main.
@@ -174,6 +175,21 @@ export function runsRelatedTests(files, workspace) {
           !/(^|\/)(vite|vitest)\.[^/]*config\.ts$/.test(file) &&
           workspace.some(({ directory }) => file.startsWith(`${directory}/`))),
     ) ?? false
+  );
+}
+
+/** Whether the repository's tools or the fixtures they inspect changed. */
+export function runsScriptTests(files) {
+  return (
+    files === undefined ||
+    files.some(
+      (file) =>
+        /^(scripts|\.github\/workflows|\.githooks|tests\/e2e)\//.test(file) ||
+        /(^|\/)(package\.json|wrangler\.jsonc)$/.test(file) ||
+        /^(pnpm-(lock|workspace)\.yaml|biome\.json|\.changeset\/config\.json)$/.test(
+          file,
+        ),
+    )
   );
 }
 
@@ -494,6 +510,7 @@ function main() {
   const result = {
     ...(isWhole ? resolveAffected(undefined, workspace) : affected),
     configs,
+    scripts: !isValidated && (isWhole || runsScriptTests(files)),
     specs: isWhole
       ? Object.values(suites).flat()
       : selectSpecs(checked, workspace, suites),

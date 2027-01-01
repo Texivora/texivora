@@ -34,6 +34,7 @@ jobs:
       packages: ${{ steps.affected.outputs.packages }}
       since: ${{ steps.affected.outputs.since }}
       configs: ${{ steps.affected.outputs.configs }}
+      scripts: ${{ steps.affected.outputs.scripts }}
       shards: ${{ steps.affected.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
@@ -71,6 +72,8 @@ jobs:
           cache: true
       # The push hook runs the quick ones of these too; see scripts/ci.mjs.
       - run: pnpm ci:policy
+        env:
+          SCRIPT_TESTS: ${{ needs.affected.outputs.scripts }}
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:

@@ -334,14 +334,16 @@ test('a commit checks types, and a push what a computer does quickly', () => {
   assert.deepEqual(
     pushCommands(projects, { packages: names, since: 'abc123' }),
     [
-      policyCommands,
+      policyCommands(false),
       checkCommands(names, projects, 'abc123', ['typecheck', 'test']),
     ],
   );
-  assert.deepEqual(pushCommands(projects, { packages: [] }), [
-    policyCommands,
+  assert.deepEqual(pushCommands(projects, { packages: [], scripts: true }), [
+    policyCommands(true),
     [],
   ]);
+  assert.deepEqual(policyCommands(true).at(0), ['test:scripts']);
+  assert.ok(!policyCommands(false).flat().includes('test:scripts'));
   assert.ok(isDocumentation(['plans/README.md', '.changeset/a.md']));
   assert.ok(affectsTypes(['a/b.sql', 'apps/studio/src/router.tsx']));
   assert.ok(!affectsTypes(['scripts/ci.mjs', '.github/workflows/ci.yml']));

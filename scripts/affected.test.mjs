@@ -362,6 +362,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: [],
       e2e: [],
       configs: [],
+      scripts: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
@@ -371,13 +372,16 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     write('apps/studio/src/runtime.ts', 'export const changed = true;');
     commit('Runtime change');
     const specs = ['editor.spec.ts', 'website.spec.ts'];
-    assert.deepEqual(plan({ releases: false }).packages, ['@texivora/studio']);
-    assert.deepEqual(plan({ releases: false }).e2e, ['studio']);
+    const branch = plan({ base: git('rev-parse', 'HEAD^'), releases: false });
+    assert.deepEqual(branch.packages, ['@texivora/studio']);
+    assert.deepEqual(branch.e2e, ['studio']);
+    assert.equal(branch.scripts, false);
     // It is about to be deployed, so everything runs once.
     assert.deepEqual(plan(), {
       packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
       e2e: ['studio', 'website'],
       configs: [],
+      scripts: true,
       deploy: ['studio'],
       specs,
       shards: [{ apps: ['studio', 'website'], part: '1 of 1', specs }],
@@ -397,6 +401,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       shards: [],
       since: git('rev-parse', 'validated/main'),
       configs: [],
+      scripts: false,
     });
     write('apps/studio/test/runtime.test.ts', '// More.');
     commit('Test');
@@ -415,6 +420,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: [],
       e2e: [],
       configs: ['studio'],
+      scripts: true,
       deploy: ['studio'],
       specs: [],
       shards: [],
@@ -424,6 +430,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
       e2e: ['studio', 'website'],
       configs: ['studio'],
+      scripts: true,
       deploy: ['studio'],
       specs,
       shards: [{ apps: ['studio', 'website'], part: '1 of 1', specs }],
