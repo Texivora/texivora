@@ -4257,16 +4257,14 @@ it('keeps an action that was cut off, until it is accepted again', async () => {
   await accept([writing[0]!.id]);
   const [source] = await list();
 
-  // As when Studio stops while the PDF is made: there is never an answer.
-  let cutOff = () => {};
-
-  const isRunning = new Promise<void>((resolve) => {
-    cutOff = resolve;
-  });
+  // The first PDF stays in flight past the time allowed for a retry.
+  const isRunning = Promise.withResolvers<void>();
+  const slowPdf =
+    Promise.withResolvers<Awaited<ReturnType<typeof latex.makePdf>>>();
   vi.spyOn(latex, 'makePdf').mockImplementationOnce(() => {
-    cutOff();
+    isRunning.resolve();
 
-    return new Promise(() => {});
+    return slowPdf.promise;
   });
   const again = await useTool(tokens, 'edit_app', {
     projectId,
@@ -4290,8 +4288,8 @@ it('keeps an action that was cut off, until it is accepted again', async () => {
     });
   };
 
-  void acceptNext();
-  await isRunning;
+  const earlier = acceptNext().catch((error: unknown) => error);
+  await isRunning.promise;
 
   expect((await appDrafts.reviewEdits(next)).actions).toMatchObject([
     { before: { wasStarted: true } },
@@ -4308,6 +4306,8 @@ it('keeps an action that was cut off, until it is accepted again', async () => {
     sql`UPDATE draft_changes SET document = json_set(document, '$.startedAt', 0) WHERE draft_id = ${next.draftId} AND kind = 'action'`,
   );
   expect(await acceptNext()).toMatchObject({ failed: [], left: 0 });
+  slowPdf.resolve({ pdf: new TextEncoder().encode('Late PDF').buffer });
+  expect(await earlier).toBeInstanceOf(Error);
   expect((await list()).map(({ name }) => name)).toEqual([
     'menu.pdf',
     'menu.tex',

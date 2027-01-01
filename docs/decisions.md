@@ -5,7 +5,7 @@
 An accepted action left the draft before it ran. When Studio was cut off meanwhile, nothing was done and nothing was left to accept again.
 
 - **It stays in the draft, marked as started,** and leaves once the plugin has answered.
-- **One that never answered can be accepted again** after five minutes. Before that it may still be running, and would be done twice.
+- **A person can retry an unanswered action** after five minutes. The previous attempt loses permission to save changes when the retry starts. A successful action is recorded in review history in the same database commit that removes it from the draft.
 - **Only a person can do that.** Nobody but them can tell whether it was done already, so the draft asks them to look, and agents leave it alone.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
