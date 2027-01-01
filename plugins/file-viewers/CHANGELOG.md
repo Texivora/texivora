@@ -1,5 +1,21 @@
 # @texivora/file-viewers-plugin
 
+## 0.4.7
+
+### Patch Changes
+
+- 44d1235: Show project files as cards with icons from their viewers. Fix the error that could turn off file viewers while preloading a file.
+
+  Use Studio’s shared project pane layout for plugin screens. Place each screen’s controls, including Upload in Files and New tool in MCP server, in the project bar.
+- Updated dependencies [44d1235]
+  - @texivora/files-plugin@0.4.4
+
+## 0.4.6
+
+### Patch Changes
+
+- @texivora/files-plugin@0.4.3
+
 ## 0.4.5
 
 ### Patch Changes

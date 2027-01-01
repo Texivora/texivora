@@ -1,5 +1,12 @@
 # @texivora/updates-plugin
 
+## 0.1.23
+
+### Patch Changes
+
+- Updated dependencies [3abf8c3]
+  - @texivora/core-plugin@0.16.0
+
 ## 0.1.22
 
 ### Patch Changes

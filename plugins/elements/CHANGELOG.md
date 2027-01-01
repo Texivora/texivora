@@ -1,5 +1,12 @@
 # @texivora/elements-plugin
 
+## 0.1.20
+
+### Patch Changes
+
+- Updated dependencies [3abf8c3]
+  - @texivora/editor-plugin@0.14.0
+
 ## 0.1.19
 
 ### Patch Changes

@@ -1,5 +1,40 @@
 [
   {
+    "version": "0.157.2",
+    "changes": [
+      "Project files now appear as cards with icons from their viewers.",
+      "Fixed an error that could turn off file viewers while preloading a file.",
+      "Plugin screens now use Studio's shared project pane layout.",
+      "Each screen's controls, such as `Upload` in Files and `New tool` in MCP server, are now placed in the project bar."
+    ]
+  },
+  {
+    "version": "0.157.1",
+    "changes": [
+      "What a plugin does for a draft is now kept in the draft until it is done, so it isn't lost if Studio is interrupted."
+    ]
+  },
+  {
+    "version": "0.157.0",
+    "changes": [
+      "See where each image is used, such as in an item of a collection.",
+      "Filter and sort the images of a project.",
+      "Images that are still in use can no longer be deleted."
+    ]
+  },
+  {
+    "version": "0.156.0",
+    "changes": [
+      "Decide with rules what a text says, which picture an image shows, and whether an element shows at all."
+    ]
+  },
+  {
+    "version": "0.155.0",
+    "changes": [
+      "Show what a link says about itself, such as its title and image, in what plugins draw and in the rules of conditions."
+    ]
+  },
+  {
     "version": "0.154.0",
     "changes": [
       "Elements now display according to the first matching condition rule when their content depends on data.",

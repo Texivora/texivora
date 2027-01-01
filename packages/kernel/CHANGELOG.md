@@ -1,5 +1,23 @@
 # @texivora/kernel
 
+## 0.77.0
+
+### Minor Changes
+
+- c479fac: See where each image is used, such as an item of a collection, and filter and sort the images of a project. Images that are still used can no longer be deleted
+
+## 0.76.0
+
+### Minor Changes
+
+- fc39bd4: Decide with rules what a text says, which picture an image shows and whether an element shows at all
+
+## 0.75.0
+
+### Minor Changes
+
+- 3abf8c3: Show what a link says about itself, such as its title and image, in what plugins draw and in the rules of conditions
+
 ## 0.74.0
 
 ### Minor Changes
