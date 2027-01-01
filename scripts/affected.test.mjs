@@ -15,20 +15,17 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { basics, coverage } from '../tests/e2e/coverage.mjs';
 import { durations } from '../tests/e2e/durations.mjs';
 import {
   announcedApps,
   isReleaseMetadataOnly,
-  isStackedLayer,
-  passedWhole,
   readWorkspace,
   resolveAffected,
-  reusesTestedMerge,
   runsRelatedTests,
   selectSpecs,
   shardSpecs,
   specApps,
-  testedApps,
 } from './affected.mjs';
 import { parseJsonc, productionConfigApps } from './worker-config.mjs';
 
@@ -110,7 +107,9 @@ const cases = [
     ['latex'],
   ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
-  ['workflow', ['.github/workflows/ci.yml'], all, ['studio', 'website'], []],
+  // It starts the browser tests, so some have to run.
+  ['workflow', ['.github/workflows/ci.yml'], [], ['studio', 'website'], []],
+  ['script', ['scripts/ci.mjs'], [], [], []],
   ['unrelated workflow', ['.github/workflows/pullfrog.yml'], [], [], []],
   [
     'lockfile, which the LaTeX worker does not use',
@@ -220,23 +219,6 @@ test('only release metadata can reuse an already validated runtime', () => {
   );
 });
 
-test('a merge reuses the checks of its PR head only if they left nothing out', () => {
-  const checks = [
-    { name: 'CI passed', conclusion: 'success', suite: 1 },
-    // The run of a PR on top of another one has another name.
-    { name: 'CI passed for the stack', conclusion: 'success', suite: 2 },
-    { name: 'CI passed', conclusion: 'failure', suite: 3 },
-  ];
-  const isPassed = (event, suite, isBaseValidated = true) =>
-    passedWhole({ checks, runs: [{ event, suite }], isBaseValidated });
-
-  assert.equal(isPassed('workflow_dispatch', 1, false), true);
-  assert.equal(isPassed('pull_request', 1), true);
-  assert.equal(isPassed('pull_request', 1, false), false);
-  assert.equal(isPassed('workflow_dispatch', 2), false);
-  assert.equal(isPassed('workflow_dispatch', 3), false);
-});
-
 test('plugin changes check the plugin and its consumers', () => {
   const projects = [
     {
@@ -285,6 +267,20 @@ test('a plugin that comes with Texivora ships with Studio', () => {
 test('real Git baselines preserve validation and independent failed-deploy retries', () => {
   const directory = mkdtempSync(join(tmpdir(), 'texivora-ci-'));
 
+  if (
+    dirname(resolve(directory)) !== resolve(tmpdir()) ||
+    !basename(directory).startsWith('texivora-ci-')
+  ) {
+    throw new Error('Unexpected temporary repository path.');
+  }
+
+  if (
+    dirname(resolve(directory)) !== resolve(tmpdir()) ||
+    !basename(directory).startsWith('texivora-ci-')
+  ) {
+    throw new Error('Unexpected temporary repository path.');
+  }
+
   function git(...args) {
     return execFileSync('git', args, {
       cwd: directory,
@@ -304,14 +300,14 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     git('commit', '-qm', message);
   }
 
-  function plan() {
+  function plan({ base = '', releases = true } = {}) {
     const output = execFileSync(
       process.execPath,
       [fileURLToPath(new URL('./affected.mjs', import.meta.url))],
       {
         cwd: directory,
         encoding: 'utf8',
-        env: { ...process.env, BASE_SHA: '' },
+        env: { ...process.env, BASE_SHA: base, RELEASE_RUN: String(releases) },
       },
     );
 
@@ -351,6 +347,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     );
     write('tests/e2e/editor.spec.ts', '');
     write('tests/e2e/website.spec.ts', '');
+    write('apps/studio/test/runtime.test.ts', '');
     commit('Initial validated runtime');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
     git('tag', 'validated/main');
@@ -361,28 +358,33 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       JSON.stringify({ ...studio, version: '0.2.0' }),
     );
     commit('Version only');
-    // A manifest is not imported by tests, so every test would run.
     assert.deepEqual(plan(), {
       packages: [],
       e2e: [],
       configs: [],
-      stacked: false,
+      scripts: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
+      // Its files would run everything, but they passed already.
       since: '',
     });
     write('apps/studio/src/runtime.ts', 'export const changed = true;');
     commit('Runtime change');
+    const specs = ['editor.spec.ts', 'website.spec.ts'];
+    const branch = plan({ base: git('rev-parse', 'HEAD^'), releases: false });
+    assert.deepEqual(branch.packages, ['@texivora/studio']);
+    assert.deepEqual(branch.e2e, ['studio']);
+    assert.equal(branch.scripts, false);
+    // It is about to be deployed, so everything runs once.
     assert.deepEqual(plan(), {
-      packages: ['@texivora/studio'],
-      e2e: ['studio'],
+      packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
+      e2e: ['studio', 'website'],
       configs: [],
-      stacked: false,
+      scripts: true,
       deploy: ['studio'],
-      specs: ['editor.spec.ts'],
-      shards: [{ apps: ['studio'], part: '1 of 1', specs: ['editor.spec.ts'] }],
-      // The version change since validation is a manifest, so every test runs.
+      specs,
+      shards: [{ apps: ['studio', 'website'], part: '1 of 1', specs }],
       since: '',
     });
     git('tag', '--force', 'validated/main');
@@ -394,40 +396,49 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), {
       packages: [],
       e2e: [],
-      stacked: false,
       deploy: ['studio'],
       specs: [],
       shards: [],
       since: git('rev-parse', 'validated/main'),
       configs: [],
+      scripts: false,
     });
+    write('apps/studio/test/runtime.test.ts', '// More.');
+    commit('Test');
+    // Nothing new is deployed, so only what changed is checked.
+    assert.deepEqual(plan().packages, ['@texivora/studio']);
+    assert.deepEqual(plan().specs, []);
+    git('tag', '--force', 'validated/main');
     git('tag', '--force', 'deployed/studio');
     write(
       'apps/studio/wrangler.jsonc',
       '{ "main": "a.ts", "env": { "production": { "routes": [] } } }',
     );
     commit('Production config');
-    // No test reads it, but it still has to be deployed.
-    assert.deepEqual(plan(), {
+    const base = git('rev-parse', 'validated/main');
+    assert.deepEqual(plan({ base, releases: false }), {
       packages: [],
       e2e: [],
       configs: ['studio'],
-      stacked: false,
+      scripts: true,
       deploy: ['studio'],
       specs: [],
       shards: [],
-      since: git('rev-parse', 'validated/main'),
+      since: base,
+    });
+    assert.deepEqual(plan(), {
+      packages: ['@texivora/studio', '@texivora/website', '@texivora/backend'],
+      e2e: ['studio', 'website'],
+      configs: ['studio'],
+      scripts: true,
+      deploy: ['studio'],
+      specs,
+      shards: [{ apps: ['studio', 'website'], part: '1 of 1', specs }],
+      since: '',
     });
     git('tag', '--delete', 'validated/main');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
   } finally {
-    if (
-      dirname(resolve(directory)) !== resolve(tmpdir()) ||
-      !basename(directory).startsWith('texivora-ci-')
-    ) {
-      throw new Error('Unexpected temporary repository path.');
-    }
-
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -561,116 +572,15 @@ test('deploys are announced now unless the pending version PR redeploys them', (
     // An unreadable version PR defers nothing rather than dropping announcements.
     assert.deepEqual(pending(feature, 'missing-branch'), []);
   } finally {
-    if (
-      dirname(resolve(directory)) !== resolve(tmpdir()) ||
-      !basename(directory).startsWith('texivora-ci-')
-    ) {
-      throw new Error('Unexpected temporary repository path.');
-    }
-
     rmSync(directory, { recursive: true, force: true });
   }
-});
-
-test('a PR for another branch than main is on top of a PR', () => {
-  assert.equal(isStackedLayer('feat/site-publishing'), true);
-  assert.equal(isStackedLayer('main'), false);
-  // Pushes and manual runs have no base branch.
-  assert.equal(isStackedLayer(''), false);
-  assert.equal(isStackedLayer(undefined), false);
-});
-
-test('a merge reuses browser tests only for the files that were tested', () => {
-  const merge = {
-    parents: ['main', 'pr-head'],
-    isSame: true,
-    needed: ['studio'],
-    tested: ['studio', 'website'],
-  };
-
-  assert.equal(reusesTestedMerge(merge), true);
-  // Main still needs an app this PR never ran.
-  assert.equal(
-    reusesTestedMerge({
-      ...merge,
-      needed: ['studio', 'website'],
-      tested: ['studio'],
-    }),
-    false,
-  );
-  assert.equal(reusesTestedMerge({ ...merge, tested: [] }), false);
-  // The merge combined the PR with main changes it never ran with.
-  assert.equal(reusesTestedMerge({ ...merge, isSame: false }), false);
-  // A direct push or squash merge has one parent.
-  assert.equal(reusesTestedMerge({ ...merge, parents: ['pr-head'] }), false);
-});
-
-test('only successful browser checks count, for the apps they name', () => {
-  assert.deepEqual(
-    testedApps([
-      { name: 'Browser tests (studio) 1 of 1', conclusion: 'failure' },
-      { name: 'Browser tests (studio) 1 of 1', conclusion: 'success' },
-      { name: 'Browser tests (website) 1 of 1', conclusion: 'skipped' },
-      { name: 'CI passed', conclusion: 'success' },
-    ]),
-    ['studio'],
-  );
-  assert.deepEqual(
-    testedApps([
-      { name: 'Browser tests (studio) 1 of 2', conclusion: 'success' },
-      { name: 'Browser tests (studio, website) 2 of 2', conclusion: 'success' },
-    ]),
-    ['studio', 'website'],
-  );
-
-  // One machine's part proves nothing until every other part passed too.
-  for (const conclusion of ['failure', 'cancelled', null]) {
-    assert.deepEqual(
-      testedApps([
-        { name: 'Browser tests (studio) 1 of 2', conclusion: 'success' },
-        { name: 'Browser tests (studio, website) 2 of 2', conclusion },
-      ]),
-      [],
-    );
-  }
-
-  // Two runs of one commit can choose different specs, so their parts do not
-  // add up to a whole run.
-  const first = {
-    name: 'Browser tests (studio) 1 of 2',
-    conclusion: 'success',
-    suite: 1,
-  };
-  const second = { ...first, name: 'Browser tests (studio) 2 of 2' };
-  assert.deepEqual(testedApps([first, { ...second, suite: 2 }]), []);
-  assert.deepEqual(testedApps([first, second]), ['studio']);
-
-  // Main runs whole suites, so a PR that ran some of the specs is not enough.
-  assert.deepEqual(
-    testedApps([
-      {
-        name: 'Browser tests (studio) 1 of 1, selected',
-        conclusion: 'success',
-      },
-    ]),
-    [],
-  );
-
-  // A check that does not name its apps proves nothing.
-  assert.deepEqual(
-    testedApps([
-      { name: 'Browser tests', conclusion: 'success' },
-      { name: 'Browser tests () 1 of 1', conclusion: 'success' },
-      { name: 'Browser tests (studio)', conclusion: 'success' },
-    ]),
-    [],
-  );
 });
 
 const suites = {
   studio: ['editor.spec.ts', 'lists.spec.ts', 'workspace-editor.spec.ts'],
   website: ['website.spec.ts'],
 };
+const always = { studio: ['editor.spec.ts'], website: ['website.spec.ts'] };
 const claims = {
   'lists.spec.ts': ['apps/studio/src/lists/**'],
   'website.spec.ts': ['apps/studio/src/login.tsx'],
@@ -683,7 +593,7 @@ test('browser specs are shared evenly between as few machines as needed', () => 
   assert.deepEqual(shardSpecs([], suites), []);
   // A few short specs are not worth a second machine's setup.
   assert.deepEqual(shardSpecs(['lists.spec.ts'], suites, {}), [
-    { apps: ['studio'], part: '1 of 1, selected', specs: ['lists.spec.ts'] },
+    { apps: ['studio'], part: '1 of 1', specs: ['lists.spec.ts'] },
   ]);
   assert.deepEqual(shardSpecs(['a', 'b'], suites, { a: 0, b: 0 }).length, 1);
   // Longest first, each to the machine with the least to do.
@@ -729,46 +639,49 @@ test('every browser spec runs on exactly one machine', () => {
 });
 
 test('browser specs are chosen file by file', () => {
-  const pick = (files, scope) =>
-    selectSpecs(files, workspace, suites, { claims, scope });
+  const pick = (files) =>
+    selectSpecs(files, workspace, suites, { claims, always });
 
   // A file one spec of its own app claims runs only that spec.
   assert.deepEqual(pick(['apps/studio/src/lists/panel.tsx']), [
     'lists.spec.ts',
   ]);
-  // A claim from another app's spec adds it to the file's own app's suite.
+  // A claim from another app's spec adds it to the basics of the file's own app.
   assert.deepEqual(pick(['apps/studio/src/login.tsx']), [
-    ...suites.studio,
+    'editor.spec.ts',
     'website.spec.ts',
   ]);
-  // A file nothing claims runs the whole suite of each app it affects.
-  assert.deepEqual(pick(['apps/studio/src/editor.tsx']), suites.studio);
-  assert.deepEqual(pick(['packages/ui/src/button.tsx']), [
-    ...suites.studio,
-    'website.spec.ts',
-  ]);
-  // A spec runs alone when it changes, and not at all once it is deleted.
-  assert.deepEqual(pick(['tests/e2e/editor.spec.ts']), ['editor.spec.ts']);
-  assert.deepEqual(pick(['tests/e2e/removed.spec.ts']), []);
-  // Shared browser test code runs everything.
-  assert.deepEqual(pick(['tests/e2e/helpers.ts']), [
-    ...suites.studio,
-    'website.spec.ts',
-  ]);
-  // Unit tests and docs run no browser specs.
-  assert.deepEqual(pick(['apps/studio/test/lists.test.ts', 'README.md']), []);
-  assert.deepEqual(specApps(['lists.spec.ts'], suites), ['studio']);
-
-  // On main a claim adds specs, and never replaces a suite.
+  // A file nothing claims runs the basics of each app it affects.
+  assert.deepEqual(pick(['apps/studio/src/other.tsx']), ['editor.spec.ts']);
   assert.deepEqual(
-    pick(['apps/studio/src/lists/panel.tsx'], 'whole'),
-    suites.studio,
+    pick(['packages/ui/src/button.tsx', 'tests/e2e/helpers.ts']),
+    ['editor.spec.ts', 'website.spec.ts'],
   );
-  assert.deepEqual(pick(['apps/studio/src/login.tsx'], 'whole'), [
-    ...suites.studio,
-    'website.spec.ts',
-  ]);
-  assert.deepEqual(pick(['README.md'], 'whole'), []);
+  // A spec runs alone when it changes, and not at all once it is deleted.
+  assert.deepEqual(pick(['tests/e2e/lists.spec.ts']), ['lists.spec.ts']);
+  assert.deepEqual(pick(['tests/e2e/removed.spec.ts']), []);
+  // Unit tests, docs and what chooses the specs run none.
+  assert.deepEqual(
+    pick([
+      'apps/studio/test/lists.test.ts',
+      'README.md',
+      'tests/e2e/coverage.mjs',
+      'scripts/ci.mjs',
+    ]),
+    [],
+  );
+  assert.deepEqual(specApps(['lists.spec.ts'], suites), ['studio']);
+});
+
+test('every spec that coverage names exists', () => {
+  const specs = readdirSync(new URL('../tests/e2e/', import.meta.url));
+
+  assert.deepEqual(
+    [...Object.keys(coverage), ...Object.values(basics).flat()].filter(
+      (spec) => !specs.includes(spec),
+    ),
+    [],
+  );
 });
 
 test('only a change under env.production of a Worker config skips the tests', () => {
@@ -810,7 +723,12 @@ test('only a change under env.production of a Worker config skips the tests', ()
 test('unit and integration tests are chosen by imports only for modules', () => {
   assert.equal(
     runsRelatedTests(
-      ['apps/studio/src/a.tsx', 'packages/database/src/b.ts', 'docs/c.md'],
+      [
+        'apps/studio/src/a.tsx',
+        'packages/database/src/b.ts',
+        'docs/c.md',
+        'scripts/ci.mjs',
+      ],
       workspace,
     ),
     true,
@@ -818,11 +736,10 @@ test('unit and integration tests are chosen by imports only for modules', () => 
 
   for (const file of [
     'packages/database/d1-migrations/0036_change.sql',
-    'apps/studio/package.json',
     'apps/studio/vitest.config.ts',
-    'apps/studio/src/styles.css',
+    'apps/studio/package.json',
+    'apps/studio/tsconfig.json',
     'pnpm-lock.yaml',
-    'scripts/ci.mjs',
   ]) {
     assert.equal(runsRelatedTests([file], workspace), false, file);
   }

@@ -1,12 +1,12 @@
 # Decision register
 
-## 2026-12-31 — Assets shows where images are used
+## 2026-12-31 — All tests run once, right before a release
 
-- **An image and what uses it belong together.** Each one names its place, such as an item of a collection, and leads there. So the library is no list apart from the content.
-- **Where images are used is worked out when someone looks,** and not kept in a table. A table would have to follow every way to save something, and one that is missed calls an image unused that isn't.
-- **An image is only called unused when everything was checked.** If a plugin gives no answer, Studio says so and lists none as unused. A place that someone can't see still counts, and only that is told.
-- **What is used can't be deleted,** which now includes items, components, variables and drafts. Before, an item was left with a missing image. A live site has its own copies, so it only shows as a use.
-- **The filter and order are in the address of the Assets screen, but not of the image picker.** That one opens over a page or an item, whose address is theirs.
+Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.
+
+- **A pull request runs only the tests that its changes affect.** A file that no browser test claims runs a few basics: signing in, editing and publishing.
+- **`main` runs all tests before it releases,** and stops there when one fails. The catch is that such a fault shows after the merge instead of before it. It still never reaches anyone.
+- **Results of a pull request are no longer reused,** so there is one rule instead of several about when they count.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
@@ -44,6 +44,14 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **The page keeps which image it is,** as it does for its own image elements. So publishing copies it, and the library knows that it is used, with nothing new for either.
 - **A plugin says which of its values is an image** and gets an address to draw. It can't be given one of another website, which would then see who visits the page.
 - **An image that is gone is left out,** and the rest of the element stays.
+
+## 2026-12-31 — Assets shows where images are used
+
+- **An image and what uses it belong together.** Each one names its place, such as an item of a collection, and leads there. So the library is no list apart from the content.
+- **Where images are used is worked out when someone looks,** and not kept in a table. A table would have to follow every way to save something, and one that is missed calls an image unused that isn't.
+- **An image is only called unused when everything was checked.** If a plugin gives no answer, Studio says so and lists none as unused. A place that someone can't see still counts, and only that is told.
+- **What is used can't be deleted,** which now includes items, components, variables and drafts. Before, an item was left with a missing image. A live site has its own copies, so it only shows as a use.
+- **The filter and order are in the address of the Assets screen, but not of the image picker.** That one opens over a page or an item, whose address is theirs.
 
 ## 2026-12-31 — A component is edited as it looks in use
 
