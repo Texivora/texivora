@@ -49,9 +49,92 @@ export const wordLink = z
   .object({ words: z.string().min(1).max(2000), action: pageAction })
   .strict();
 
-/** Text of an element's own words, links, linked values and props, in order. */
+/** An image in the project's library. */
+export const libraryImage = z.strictObject({
+  type: z.literal('asset'),
+  assetId: z.uuid(),
+});
+
+/** What people name a setting, a plugin or something of it by. */
+export const settingName = z.string().min(1).max(60);
+/** The most characters of a text that a plugin gets. */
+export const maximumElementText = 2000;
+/** What people can set of something that a plugin brings. */
+export const plainValue = z.union([
+  z.string().max(maximumElementText),
+  z.number(),
+  z.boolean(),
+]);
+
+/** A value set in Studio, for what a plugin draws or decides. */
+export const elementValue = z.union([plainValue, libraryImage]);
+
+const plainInput = z.strictObject({ value: elementValue });
+
+/**
+ * A value that a plugin gives, such as one that depends on others. The page
+ * keeps which plugin it is and what it needs, and never what it gave.
+ */
+export type ValueSource = {
+  source: { plugin: string; author: string; key: string };
+  /** The values that it looks at, by a name that only the plugin knows. */
+  inputs: Readonly<Record<string, SourceInput>>;
+  /** What someone chose for it, which only the plugin can read. */
+  settings?: z.infer<ReturnType<typeof z.json>> | undefined;
+};
+export type SourceInput =
+  | z.infer<typeof plainInput>
+  | ValueLink
+  | PropLink
+  | ValueSource;
+
+/** How deep a value can depend on others that plugins give. */
+const maximumSourceDepth = 4;
+
+function sourceSchema(depth: number): z.ZodType<ValueSource, ValueSource> {
+  const input = z.union([
+    plainInput,
+    valueLink,
+    propLink,
+    ...(depth < maximumSourceDepth ? [sourceSchema(depth + 1)] : []),
+  ]);
+
+  return z.strictObject({
+    source: z.strictObject({
+      plugin: settingName,
+      author: settingName,
+      key: settingName,
+    }),
+    inputs: z
+      .record(settingName, input)
+      .refine((inputs) => Object.keys(inputs).length <= 60, {
+        error: 'Use up to 60 values.',
+      }),
+    settings: z
+      .json()
+      .refine((settings) => JSON.stringify(settings).length <= 20000, {
+        error: 'These settings are too long.',
+      })
+      .optional(),
+  });
+}
+
+export const valueSource = sourceSchema(1);
+
+/**
+ * Text of an element's own words, links, linked values, props and values
+ * that plugins give, in order.
+ */
 export const textTemplate = z
-  .array(z.union([z.string().min(1).max(2000), valueLink, propLink, wordLink]))
+  .array(
+    z.union([
+      z.string().min(1).max(2000),
+      valueLink,
+      propLink,
+      wordLink,
+      valueSource,
+    ]),
+  )
   .min(1)
   .max(40);
 
@@ -60,6 +143,7 @@ export type ValueLink = z.infer<typeof valueLink>;
 export type PropLink = z.infer<typeof propLink>;
 export type WordLink = z.infer<typeof wordLink>;
 export type TextTemplate = z.infer<typeof textTemplate>;
+export type ElementValue = z.infer<typeof elementValue>;
 
 /** Whether a piece of a text is a prop, not words or a linked value. */
 export function isPropLink(
@@ -76,6 +160,29 @@ export function isWordLink(part: unknown): part is WordLink {
 /** Whether a piece of a text is a value from a variable. */
 export function isValueLink(part: unknown): part is ValueLink {
   return typeof part === 'object' && part !== null && 'variable' in part;
+}
+
+/** Whether a value, or a piece of a text, is one that a plugin gives. */
+export function isValueSource(from: unknown): from is ValueSource {
+  return typeof from === 'object' && from !== null && 'source' in from;
+}
+
+/** Every field and prop that something reads, also those inside others. */
+export function sourceLinks(from: SourceInput): (ValueLink | PropLink)[] {
+  if (isValueSource(from)) {
+    return Object.values(from.inputs).flatMap(sourceLinks);
+  }
+
+  return 'value' in from ? [] : [from];
+}
+
+/** The values set in Studio that a plugin can give. */
+export function plainInputs(from: SourceInput): ElementValue[] {
+  if (isValueSource(from)) {
+    return Object.values(from.inputs).flatMap(plainInputs);
+  }
+
+  return 'value' in from ? [from.value] : [];
 }
 
 /** Joins neighbouring words and drops empty ones. */
@@ -123,16 +230,16 @@ export function drawnLinkWords(words: string) {
   );
 }
 
-/** The variables an element's links name, in order, each once. */
+/** The variables an element's plain links name, in order, each once. */
 export function linkedVariables(links: {
   text?: TextTemplate | undefined;
-  image?: ValueLink | undefined;
+  image?: ValueLink | ValueSource | undefined;
   alt?: ValueLink | undefined;
   action?: ValueLink | undefined;
 }) {
   const values = [
     ...(links.text ?? []).filter(isValueLink),
-    links.image,
+    isValueLink(links.image) ? links.image : undefined,
     links.alt,
     links.action,
   ];
@@ -145,7 +252,7 @@ export function linkedVariables(links: {
 /** The words of a template with each value shown by `show`. */
 export function templateText(
   template: TextTemplate,
-  show: (value: ValueLink | PropLink) => string,
+  show: (value: ValueLink | PropLink | ValueSource) => string,
 ) {
   return template
     .map((part) => {

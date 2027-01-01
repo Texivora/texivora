@@ -9,14 +9,22 @@ import {
 } from './page-actions';
 import { pageAppearance } from './page-appearance';
 import {
+  elementValue,
   isValueLink,
+  isValueSource,
+  libraryImage,
   linkedVariables,
-  type PropLink,
+  plainInputs,
+  plainValue,
   propId,
   propLink,
+  settingName,
+  sourceLinks,
   textTemplate,
   type ValueLink,
+  type ValueSource,
   valueLink,
+  valueSource,
   type WordLink,
 } from './page-links';
 import {
@@ -236,12 +244,6 @@ export const elementLoader = z.discriminatedUnion('type', [
 /** A component prop's ID, which bindings and copies name it by. */
 export { propId };
 
-/** An image in the project's library. */
-const libraryImage = z.strictObject({
-  type: z.literal('asset'),
-  assetId: z.uuid(),
-});
-
 /**
  * A link prop's value: an address, or an image in the project's library.
  * An image draws a library image, and an action opens an address.
@@ -316,6 +318,12 @@ const base = {
   rotation: rotation.optional(),
   /** Hidden elements take no space. */
   hidden: z.boolean().optional(),
+  /**
+   * What decides whether the element shows: only a value of true shows it.
+   * One that is hidden by hand stays hidden. It decides what a page draws,
+   * and is no protection for what it hides.
+   */
+  visible: z.union([valueLink, valueSource]).optional(),
   states: z.array(elementState).max(16).optional(),
   /** Left out, the nearest enclosing element's choice, then a skeleton. */
   loader: elementLoader.optional(),
@@ -340,75 +348,9 @@ const base = {
     .optional(),
 };
 
-const settingName = z.string().min(1).max(60);
-/** The most characters of a text that a plugin gets. */
-export const maximumElementText = 2000;
-/** What people can set of something that a plugin brings. */
-const plainValue = z.union([
-  z.string().max(maximumElementText),
-  z.number(),
-  z.boolean(),
-]);
-
-/** A value of an element that a plugin draws. */
-export const elementValue = z.union([plainValue, libraryImage]);
-
-const plainInput = z.strictObject({ value: elementValue });
-
-/**
- * A value that a plugin gives, such as one that depends on others. The page
- * keeps which plugin it is and what it needs, and never what it gave.
- */
-export type ValueSource = {
-  source: { plugin: string; author: string; key: string };
-  /** The values that it looks at, by a name that only the plugin knows. */
-  inputs: Readonly<Record<string, SourceInput>>;
-  /** What someone chose for it, which only the plugin can read. */
-  settings?: z.infer<ReturnType<typeof z.json>> | undefined;
-};
-export type SourceInput =
-  | z.infer<typeof plainInput>
-  | ValueLink
-  | PropLink
-  | ValueSource;
-
-/** How deep a value can depend on others that plugins give. */
-const maximumSourceDepth = 4;
-
-function sourceSchema(depth: number): z.ZodType<ValueSource, ValueSource> {
-  const input = z.union([
-    plainInput,
-    valueLink,
-    propLink,
-    ...(depth < maximumSourceDepth ? [sourceSchema(depth + 1)] : []),
-  ]);
-
-  return z.strictObject({
-    source: z.strictObject({
-      plugin: settingName,
-      author: settingName,
-      key: settingName,
-    }),
-    inputs: z
-      .record(settingName, input)
-      .refine((inputs) => Object.keys(inputs).length <= 60, {
-        error: 'Use up to 60 values.',
-      }),
-    settings: z
-      .json()
-      .refine((settings) => JSON.stringify(settings).length <= 20000, {
-        error: 'These settings are too long.',
-      })
-      .optional(),
-  });
-}
-
-export const valueSource = sourceSchema(1);
-
 /** What gives a value of an element that a plugin draws. */
 const elementData = z.union([valueLink, propLink, valueSource]);
 export type ElementData = z.infer<typeof elementData>;
-export type ElementValue = z.infer<typeof elementValue>;
 
 export const pageNode = z.discriminatedUnion('type', [
   z
@@ -459,9 +401,15 @@ export const pageNode = z.discriminatedUnion('type', [
       /** Describes the image for people who cannot see it; empty if decorative. */
       alt: z.string().trim().max(500),
       fit: imageFit,
-      /** An image field's value, and a value for its description. */
+      /**
+       * The image that a field holds or a plugin gives, and a value for its
+       * description.
+       */
       links: z
-        .object({ image: valueLink.optional(), alt: valueLink.optional() })
+        .object({
+          image: z.union([valueLink, valueSource]).optional(),
+          alt: valueLink.optional(),
+        })
         .strict()
         .optional(),
     })
@@ -544,7 +492,8 @@ export const pageDocumentVersion = 28;
  * adds elements that stay in view, version 22 icons, version 23 links on
  * words of a text, version 24 hover designs, version 25 what plugins keep
  * about the page, version 26 fonts that plugins add, version 27 elements that
- * plugins draw and version 28 images and data in those. Version 4 to 27 pages read
+ * plugins draw and version 28 images and data in those, and values that
+ * plugins give to other elements. Version 4 to 27 pages read
  * unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
@@ -602,6 +551,13 @@ export const currentPageDocument = z
           message: 'Choose an image, or link the element to an image field.',
         });
       }
+    }
+
+    if (roots.some((root) => root.visible)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'The page itself always shows, so nothing can decide that.',
+      });
     }
 
     if (
@@ -816,7 +772,12 @@ export type FilledProp = {
   sample?: string;
 };
 
-export type FilledPart = string | ValueLink | WordLink | FilledProp;
+export type FilledPart =
+  | string
+  | ValueLink
+  | WordLink
+  | ValueSource
+  | FilledProp;
 
 /**
  * What filling a copy adds to the elements it is drawn as. It is worked out
@@ -836,6 +797,11 @@ export type FilledValues = {
   text?: FilledPart[];
   /** Set when the copy's own value hides it, until `visible` is read. */
   hidden?: true;
+  /**
+   * What it is drawn with in place of its own, while the element itself has
+   * what its component's design says, to be edited.
+   */
+  drawn?: object;
 };
 
 /** What a filled copy gives a drawn element; undefined for stored ones. */
@@ -843,42 +809,37 @@ export function filledValues(node: PageNode) {
   return (node as PageNode & { filled?: FilledValues }).filled;
 }
 
-export function isValueSource(
-  from: ElementData | SourceInput,
-): from is ValueSource {
-  return 'source' in from;
-}
-
-/** Every field and prop that something reads, also those inside others. */
-export function sourceLinks(
-  from: ElementData | SourceInput,
-): (ValueLink | PropLink)[] {
-  if (isValueSource(from)) {
-    return Object.values(from.inputs).flatMap(sourceLinks);
-  }
-
-  return 'value' in from ? [] : [from];
-}
-
-/** The values set in Studio that a plugin can give. */
-function plainInputs(
-  from: ElementData | SourceInput,
-): z.infer<typeof elementValue>[] {
-  if (isValueSource(from)) {
-    return Object.values(from.inputs).flatMap(plainInputs);
-  }
-
-  return 'value' in from ? [from.value] : [];
-}
-
 /** What gives the values of an element of a plugin, by their name. */
 export function elementSources(node: PageNode) {
   return node.type === 'plugin' ? Object.entries(node.data ?? {}) : [];
 }
 
-/** The values from data that an element of a plugin shows or looks at. */
+/**
+ * What gives an element values in any of its places: those of an element of
+ * a plugin, what plugins give its text and image, and what decides whether
+ * it shows.
+ */
+export function nodeSources(node: PageNode): ElementData[] {
+  const links = 'links' in node ? node.links : undefined;
+  const text = links && 'text' in links ? (links.text ?? []) : [];
+  const image = links && 'image' in links ? links.image : undefined;
+
+  return [
+    ...elementSources(node).map(([, from]) => from),
+    ...text.filter((part) => isValueSource(part)),
+    ...(isValueSource(image) ? [image] : []),
+    ...(node.visible ? [node.visible] : []),
+  ];
+}
+
+/** Whether an element needs a plugin to know one of its values. */
+export function needsPlugins(node: PageNode) {
+  return nodeSources(node).some(isValueSource);
+}
+
+/** The values from data that what gives an element its values looks at. */
 export function elementLinks(node: PageNode) {
-  return elementSources(node).flatMap(([, from]) =>
+  return nodeSources(node).flatMap((from) =>
     sourceLinks(from).filter(isValueLink),
   );
 }
@@ -965,26 +926,19 @@ export function scrollsSideways(node: PageNode | undefined) {
 export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
   return [
     ...new Set(
-      document.nodes.flatMap((node) => {
-        if (node.type === 'image') {
-          return node.assetId ? [node.assetId] : [];
-        }
-
-        // So do the values of copies and of what plugins draw.
-        const values =
-          node.type === 'component' || node.type === 'plugin'
+      document.nodes.flatMap((node) => [
+        ...(node.type === 'image' && node.assetId ? [node.assetId] : []),
+        ...[
+          ...(node.type === 'component' || node.type === 'plugin'
             ? Object.values(node.props ?? {})
-            : [];
-
-        return [
-          ...values,
-          ...elementSources(node).flatMap(([, from]) => plainInputs(from)),
+            : []),
+          ...nodeSources(node).flatMap(plainInputs),
         ].flatMap((value) =>
           typeof value === 'object' && value.type === 'asset'
             ? [value.assetId]
             : [],
-        );
-      }),
+        ),
+      ]),
     ),
   ];
 }

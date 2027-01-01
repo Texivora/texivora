@@ -1,29 +1,31 @@
 import { z } from 'zod';
 import { formattedWords } from './formatted-text';
 import {
+  type ElementValue,
   isPropLink,
+  isValueSource,
   isWordLink,
   joinedWords,
+  maximumElementText,
+  type PropLink,
+  type SourceInput,
   type TextTemplate,
   textPieces,
   type ValueDisplay,
   type ValueLink,
+  type ValueSource,
   type WordLink,
 } from './page-links';
 import {
   type ElementData,
-  type elementValue,
   type FilledPart,
   filledValues,
-  isValueSource,
+  type ImageNode,
   linkAction,
-  maximumElementText,
   outsideAddress,
   type PageAction,
   type PageNode,
   pageAction,
-  type SourceInput,
-  type ValueSource,
 } from './pages';
 import { elementPageAddress, type PluginNode } from './plugin-elements';
 import { formatValue, type LinkedValue } from './value-format';
@@ -64,12 +66,54 @@ export function linkedText(link: ValueLink, read: ReadLink) {
   return cell && cellText(cell, link.display);
 }
 
+/** What a plugin gives, with what it looks at read from the same data. */
+export function givenValue(
+  source: ValueSource,
+  read: ReadLink,
+  give: GiveSource | undefined,
+) {
+  return give?.(source, (name) => {
+    const input = source.inputs[name];
+
+    return input && readSource(input, read, give);
+  });
+}
+
+/** The words that a plugin gives. An image has none. */
+export function givenText(
+  source: ValueSource,
+  read: ReadLink,
+  give: GiveSource | undefined,
+) {
+  const given = givenValue(source, read, give);
+
+  if (!given) {
+    return undefined;
+  }
+
+  return given.cell && given.cell.type !== 'image' ? cellText(given.cell) : '';
+}
+
 /**
  * A template's words and links with its values in place, when every value in
  * it can be shown. One with a prop cannot: its copy, or the main design being
  * edited, gives the value.
  */
-function templatePieces(template: TextTemplate, read: ReadLink) {
+function templatePieces(
+  template: TextTemplate,
+  read: ReadLink,
+  give: GiveSource | undefined,
+) {
+  function wordsOf(part: Exclude<TextTemplate[number], PropLink>) {
+    if (typeof part === 'string' || isWordLink(part)) {
+      return part;
+    }
+
+    return isValueSource(part)
+      ? givenText(part, read, give)
+      : linkedText(part, read);
+  }
+
   const pieces: (string | WordLink)[] = [];
 
   for (const part of template) {
@@ -77,10 +121,7 @@ function templatePieces(template: TextTemplate, read: ReadLink) {
       return undefined;
     }
 
-    const shown =
-      typeof part === 'string' || isWordLink(part)
-        ? part
-        : linkedText(part, read);
+    const shown = wordsOf(part);
 
     if (shown === undefined) {
       return undefined;
@@ -96,8 +137,10 @@ function templatePieces(template: TextTemplate, read: ReadLink) {
 function withLinkedText(
   node: Extract<PageNode, { type: 'text' | 'rectangle' }>,
   read: ReadLink,
+  give: GiveSource | undefined,
 ): PageNode {
-  const pieces = node.links?.text && templatePieces(node.links.text, read);
+  const pieces =
+    node.links?.text && templatePieces(node.links.text, read, give);
 
   if (!pieces) {
     return node;
@@ -139,7 +182,7 @@ function linkedAction(value: LinkedValue): PageAction | undefined {
 }
 
 /** The one value a text shows, with no words beside it. */
-function soleLink(node: PageNode): ValueLink | undefined {
+function soleLink(node: PageNode): ValueLink | ValueSource | undefined {
   if (node.type !== 'text') {
     return undefined;
   }
@@ -152,7 +195,7 @@ function soleLink(node: PageNode): ValueLink | undefined {
     return undefined;
   }
 
-  if ('variable' in part) {
+  if ('variable' in part || isValueSource(part)) {
     return part;
   }
 
@@ -190,10 +233,18 @@ function pictureHeight(height: PageNode['height']): PageNode['height'] {
  * an image in its place, and an image with only a field of words is a text.
  * Each copy decides by its own data, so the component's design stays as it is.
  */
-function presentedNode(node: PageNode, read: ReadLink): PageNode {
+function presentedNode(
+  node: PageNode,
+  read: ReadLink,
+  give: GiveSource | undefined,
+): PageNode {
   const sole = soleLink(node);
 
-  if (node.type === 'text' && sole && read(sole)?.type === 'image') {
+  if (
+    node.type === 'text' &&
+    sole &&
+    readSource(sole, read, give)?.type === 'image'
+  ) {
     const { text: _, variant: _v, links: _l, ...place } = node;
 
     return {
@@ -207,8 +258,15 @@ function presentedNode(node: PageNode, read: ReadLink): PageNode {
     };
   }
 
-  if (node.type === 'image' && !node.assetId && node.links?.image) {
-    const cell = read(node.links.image);
+  const image = node.type === 'image' ? node.links?.image : undefined;
+
+  if (
+    node.type === 'image' &&
+    !node.assetId &&
+    image &&
+    !isValueSource(image)
+  ) {
+    const cell = read(image);
 
     if (
       cell &&
@@ -216,14 +274,14 @@ function presentedNode(node: PageNode, read: ReadLink): PageNode {
       cell.value !== null &&
       !assetId.safeParse(cell.value).success
     ) {
-      const { alt: _, fit: _f, links, ...place } = node;
+      const { alt: _, fit: _f, links: _l, ...place } = node;
 
       return {
         ...place,
         type: 'text',
         text: '',
         variant: 'paragraph',
-        links: { text: [links!.image!] },
+        links: { text: [image] },
         height: { mode: 'hug' },
         overrides: withHeights(node.overrides, () => ({ mode: 'hug' })),
       };
@@ -237,14 +295,19 @@ function presentedNode(node: PageNode, read: ReadLink): PageNode {
  * The formatted text an element shows in full. Beside other words, cut short
  * or in another letter case, only its words are shown.
  */
-function shownArticle(node: PageNode, read: ReadLink) {
+function shownArticle(
+  node: PageNode,
+  read: ReadLink,
+  give: GiveSource | undefined,
+) {
   const sole = soleLink(node);
+  const display = sole && 'display' in sole ? sole.display : undefined;
 
-  if (!sole || sole.display?.truncate !== undefined || sole.display?.case) {
+  if (!sole || display?.truncate !== undefined || display?.case) {
     return undefined;
   }
 
-  const cell = read(sole);
+  const cell = readSource(sole, read, give);
 
   return cell?.type === 'formatted' && typeof cell.value === 'string'
     ? cell.value || undefined
@@ -263,7 +326,7 @@ export function nodeArticle(node: PageNode) {
 }
 
 /** What a value set in Studio is, as if data held it. */
-function plainCell(value: z.infer<typeof elementValue>): LinkedCell {
+function plainCell(value: ElementValue): LinkedCell {
   return typeof value === 'object'
     ? { value: value.assetId, type: 'image' }
     : { value, type: typeof value === 'string' ? 'text' : typeof value };
@@ -276,11 +339,7 @@ function readSource(
   give: GiveSource | undefined,
 ): LinkedCell | undefined {
   if (isValueSource(from)) {
-    return give?.(from, (name) => {
-      const input = from.inputs[name];
-
-      return input && readSource(input, read, give);
-    })?.cell;
+    return givenValue(from, read, give)?.cell;
   }
 
   if ('value' in from) {
@@ -370,34 +429,104 @@ function elementData(
   return cellText(cell, display).slice(0, maximumElementText) || undefined;
 }
 
+/** An element that takes no space, whatever its sizes and states say. */
+function hiddenNode(node: PageNode): PageNode {
+  function shown(changes: Record<string, object | undefined>) {
+    return Object.fromEntries(
+      Object.entries(changes).map(([name, change]) => {
+        const { hidden: _, ...kept } = { hidden: undefined, ...change };
+
+        return [name, kept];
+      }),
+    );
+  }
+
+  return {
+    ...node,
+    hidden: true,
+    ...(node.overrides && { overrides: shown(node.overrides) }),
+    ...(node.stateOverrides && { stateOverrides: shown(node.stateOverrides) }),
+  } as PageNode;
+}
+
+/**
+ * Whether what decides it hides an element. While a field or the plugin has
+ * no answer yet, the element stays for whoever designs it. Published pages
+ * wait for the answer; see `dataPage`.
+ */
+function isHidden(
+  node: PageNode,
+  read: ReadLink,
+  give: GiveSource | undefined,
+) {
+  if (!node.visible) {
+    return false;
+  }
+
+  if (isValueSource(node.visible)) {
+    const given = givenValue(node.visible, read, give);
+
+    return given !== undefined && given.cell?.value !== true;
+  }
+
+  const cell = read(node.visible);
+
+  return cell !== undefined && cell.value !== true;
+}
+
+/** An image with what its data or a plugin gives it. */
+function withLinkedImage(
+  node: ImageNode,
+  read: ReadLink,
+  give: GiveSource | undefined,
+): PageNode {
+  const { image, alt } = node.links ?? {};
+  const given = isValueSource(image) && givenValue(image, read, give);
+  const description = alt && linkedText(alt, read);
+  const described = {
+    ...node,
+    ...(description !== undefined && { alt: description }),
+  };
+
+  if (given) {
+    const { assetId: _, ...rest } = described;
+    const shown = assetId.safeParse(
+      given.cell?.type === 'image' ? given.cell.value : undefined,
+    );
+
+    // What a plugin decides is final, also when that is no image.
+    return { ...rest, ...(shown.success && { assetId: shown.data }) };
+  }
+
+  const linked = assetId.safeParse(
+    image && !isValueSource(image) && read(image)?.value,
+  );
+
+  return { ...described, ...(linked.success && { assetId: linked.data }) };
+}
+
 /**
  * An element as its data shows it: linked text, image and description, and
  * in a filled copy, where it goes and whether it shows. Anything whose data
  * cannot be read keeps the element's own value.
  */
 export function linkedNode(
-  node: PageNode,
+  stored: PageNode,
   read: ReadLink,
   /** What plugins give, unless none can run. */
   give?: GiveSource,
 ): PageNode {
-  let shown: ArticleNode = presentedNode(node, read);
+  const drawn = filledValues(stored)?.drawn;
+  const node = drawn ? { ...stored, ...drawn } : stored;
+  let shown: ArticleNode = presentedNode(node, read, give);
 
-  if (shown.type === 'image' && shown.links) {
-    const { image, alt } = shown.links;
-    const linkedImage = assetId.safeParse(image && read(image)?.value);
-    const description = alt && linkedText(alt, read);
-
-    shown = {
-      ...shown,
-      ...(linkedImage.success && { assetId: linkedImage.data }),
-      ...(description !== undefined && { alt: description }),
-    };
+  if (shown.type === 'image') {
+    shown = withLinkedImage(shown, read, give);
   } else if (shown.type === 'text' || shown.type === 'rectangle') {
-    const article = shownArticle(shown, read);
+    const article = shownArticle(shown, read, give);
 
     shown = {
-      ...withLinkedText(shown, read),
+      ...withLinkedText(shown, read, give),
       ...(article !== undefined && { article }),
     };
   }
@@ -418,13 +547,13 @@ export function linkedNode(
     shown = { ...rest, ...(action && { action }) } as PageNode;
   }
 
-  if (!visible) {
-    return shown;
+  // Left empty, yes or no means no.
+  if ((visible && visible.value !== true) || isHidden(node, read, give)) {
+    return hiddenNode(shown);
   }
 
-  // Left empty, yes or no means no.
-  if (visible.value !== true) {
-    return { ...shown, hidden: true };
+  if (!visible) {
+    return shown;
   }
 
   // The row's yes replaces the copy's own choice to hide the element, but

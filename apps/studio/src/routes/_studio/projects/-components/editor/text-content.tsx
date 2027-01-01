@@ -1,4 +1,4 @@
-import { isValueLink, type PageNode } from '@texivora/kernel';
+import { isValueLink, isValueSource, type PageNode } from '@texivora/kernel';
 import { Textarea } from '@texivora/ui/components/textarea';
 import {
   editedTemplate,
@@ -22,7 +22,9 @@ export function TextContent({
 }) {
   const { props } = useComponentProps();
   const template = editedTemplate(node);
-  const linked = template.some(isValueLink);
+  const linked = template.some(
+    (part) => isValueLink(part) || isValueSource(part),
+  );
 
   return (
     <Textarea

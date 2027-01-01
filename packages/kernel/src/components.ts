@@ -2,11 +2,15 @@ import { z } from 'zod';
 import { mapActions } from './node-actions';
 import {
   isPropLink,
+  isValueSource,
   isWordLink,
   joinedWords,
   type PropLink,
+  type SourceInput,
+  sourceLinks,
   type TextTemplate,
   type ValueLink,
+  type ValueSource,
 } from './page-links';
 import {
   type ComponentFill,
@@ -17,9 +21,9 @@ import {
   type FilledPart,
   type FilledValues,
   filledValues,
-  isValueSource,
   type LinkValue,
   linkValue,
+  nodeSources,
   type PageDocument,
   type PageNode,
   type PropValue,
@@ -27,8 +31,6 @@ import {
   pageDocumentVersion,
   propId,
   propValue,
-  type SourceInput,
-  sourceLinks,
 } from './pages';
 import { formatValue } from './value-format';
 
@@ -136,9 +138,9 @@ export function nodeTemplate(node: PageNode): TextTemplate | undefined {
     : undefined;
 }
 
-/** The props that the values of an element of a plugin depend on. */
+/** The props that what gives an element its values looks at. */
 export function elementProps(node: PageNode): PropLink[] {
-  return elementSources(node).flatMap(([, from]) =>
+  return nodeSources(node).flatMap((from) =>
     sourceLinks(from).filter((link) => isPropLink(link)),
   );
 }
@@ -184,7 +186,7 @@ function bindingIssue(item: Component) {
     }
 
     if (elementProps(node).some(({ prop }) => !props.has(prop))) {
-      return `What plugins draw in ${item.name} must use a prop that it has.`;
+      return `What plugins draw or give in ${item.name} must use a prop that it has.`;
     }
 
     if (
@@ -386,7 +388,14 @@ function withPropText(
 ): PageNode {
   const template = nodeTemplate(node);
 
-  if (!template?.some(isPropLink) || !('text' in node)) {
+  if (
+    !template?.some(
+      (part) =>
+        isPropLink(part) ||
+        (isValueSource(part) && sourceLinks(part).some(isPropLink)),
+    ) ||
+    !('text' in node)
+  ) {
     return node;
   }
 
@@ -429,15 +438,28 @@ function withPropText(
       return part.words;
     }
 
+    // Until the plugin answers, a value on its own leaves the words too.
+    if (isValueSource(part) && template!.length === 1) {
+      return text;
+    }
+
     return typeof part === 'string' ? part : '';
   }
 
   const parts = joinedWords(
-    template.map((part) =>
-      isPropLink(part) ? (columnOf(part) ?? wordsOf(part)) : part,
-    ),
+    template.map((part) => {
+      if (isValueSource(part)) {
+        return sourceWithProps(part, values, fill);
+      }
+
+      return isPropLink(part) ? (columnOf(part) ?? wordsOf(part)) : part;
+    }),
   );
   const drawn = template.map((part): FilledPart => {
+    if (isValueSource(part)) {
+      return sourceWithProps(part, values, fill);
+    }
+
     if (!isPropLink(part)) {
       return part;
     }
@@ -480,30 +502,39 @@ function elementValueOf(value: PropValue | null | undefined) {
   return isLink(value) && value.type === 'url' ? value.url : value;
 }
 
+/** What a plugin gives, looking at a copy's values instead of its props. */
+function sourceWithProps(
+  source: ValueSource,
+  values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
+): ValueSource {
+  return {
+    ...source,
+    inputs: Object.fromEntries(
+      Object.entries(source.inputs).flatMap(([name, input]) => {
+        const next = withSourceProps(input, values, fill);
+
+        return next ? [[name, next]] : [];
+      }),
+    ),
+  };
+}
+
 /**
  * What gives a value, with a copy's in place of the component's props, or
  * nothing if all it reads is a prop that the copy leaves empty.
  */
-function withSourceProps<From extends ElementData | SourceInput>(
-  from: From,
+function withSourceProps(
+  from: SourceInput,
   values: ReadonlyMap<string, PropValue | null>,
   fill?: ComponentFill,
-): Exclude<From, PropLink> | SourceInput | undefined {
+): Exclude<SourceInput, PropLink> | undefined {
   if (isValueSource(from)) {
-    return {
-      ...from,
-      inputs: Object.fromEntries(
-        Object.entries(from.inputs).flatMap(([name, input]) => {
-          const next = withSourceProps(input, values, fill);
-
-          return next ? [[name, next]] : [];
-        }),
-      ),
-    };
+    return sourceWithProps(from, values, fill);
   }
 
   if (!('prop' in from)) {
-    return from as Exclude<From, PropLink>;
+    return from;
   }
 
   const column = fill?.props[from.prop];
@@ -518,16 +549,31 @@ function withSourceProps<From extends ElementData | SourceInput>(
 }
 
 /**
- * An element of a plugin with its props' values in place: those of the copy,
- * or the columns that fill them. One without a value keeps the element's own.
+ * An element with its props' values in place in all that plugins draw or
+ * decide: those of the copy, or the columns that fill them. In an element of
+ * a plugin, one without a value keeps the element's own.
  */
 function withElementProps(
   node: PageNode,
   values: ReadonlyMap<string, PropValue | null>,
   fill?: ComponentFill,
 ): PageNode {
-  if (node.type !== 'plugin' || elementProps(node).length === 0) {
+  if (elementProps(node).length === 0) {
     return node;
+  }
+
+  const visible = isValueSource(node.visible) && {
+    visible: sourceWithProps(node.visible, values, fill),
+  };
+
+  if (node.type === 'image' && isValueSource(node.links?.image)) {
+    const image = sourceWithProps(node.links.image, values, fill);
+
+    return { ...node, ...visible, links: { ...node.links, image } };
+  }
+
+  if (node.type !== 'plugin') {
+    return { ...node, ...visible };
   }
 
   const { data: _, ...rest } = node;
@@ -546,6 +592,7 @@ function withElementProps(
 
   return {
     ...rest,
+    ...visible,
     props,
     ...(Object.keys(data).length > 0 && { data }),
   };
@@ -801,6 +848,7 @@ export function expandCopy(
     sticky: copy.sticky,
     rotation: copy.rotation,
     hidden: copy.hidden,
+    visible: copy.visible,
     appearance:
       copy.appearance || shownRoot.appearance
         ? { ...shownRoot.appearance, ...copy.appearance }
@@ -1011,6 +1059,7 @@ export function makeComponent(
     sticky: undefined,
     rotation: undefined,
     hidden: undefined,
+    visible: undefined,
     showIn: undefined,
     overrides: Object.keys(looks).length > 0 ? looks : undefined,
   };
@@ -1056,6 +1105,7 @@ export function makeComponent(
       ...(node.sticky && { sticky: node.sticky }),
       ...(node.rotation !== undefined && { rotation: node.rotation }),
       ...(node.hidden && { hidden: node.hidden }),
+      ...(node.visible && { visible: node.visible }),
       ...(node.showIn && { showIn: node.showIn }),
       ...(node.stateOverrides && { stateOverrides: node.stateOverrides }),
       ...(Object.keys(sizeOnly).length > 0 && { overrides: sizeOnly }),

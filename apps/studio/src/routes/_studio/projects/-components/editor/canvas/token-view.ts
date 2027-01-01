@@ -1,4 +1,9 @@
-import type { PropLink, ValueLink } from '@texivora/kernel';
+import {
+  isValueSource,
+  type PropLink,
+  type ValueLink,
+  type ValueSource,
+} from '@texivora/kernel';
 import { createContext, use } from 'react';
 import { usePlaceholders } from './data';
 
@@ -19,7 +24,11 @@ export const TokenViewContext = createContext<{
 }>({ chosen: noTokenViews, setChosen: () => undefined });
 
 /** What names a prop or a variable's value, wherever it is shown. */
-export function tokenKey(token: PropLink | ValueLink) {
+export function tokenKey(token: PropLink | ValueLink | ValueSource) {
+  if (isValueSource(token)) {
+    return `source:${JSON.stringify(token)}`;
+  }
+
   return 'prop' in token
     ? `prop:${token.prop}`
     : `value:${token.variable}:${token.column}`;
@@ -35,7 +44,7 @@ export function useTokenViews() {
   const { views } = chosen;
 
   return {
-    viewOf: (token: PropLink | ValueLink): TokenView =>
+    viewOf: (token: PropLink | ValueLink | ValueSource): TokenView =>
       views[tokenKey(token)] ?? (placeholders ? 'name' : 'sample'),
     setView: (token: PropLink | ValueLink, view: TokenView) =>
       setChosen({

@@ -530,6 +530,37 @@ describe('page documents', () => {
     expect(pageDocument.parse({ ...document, version: 8 })).toEqual(document);
   });
 
+  it('keeps what plugins give any element, but always shows the page', () => {
+    const document = createPageDocument();
+    const [assetId, other] = [crypto.randomUUID(), crypto.randomUUID()];
+    const visible = {
+      source: { plugin: 'Rules', author: 'Someone', key: 'rules' },
+      inputs: { usual: { value: { type: 'asset' as const, assetId: other } } },
+    };
+    const image = {
+      id: 'image',
+      parentId: 'root',
+      type: 'image' as const,
+      width: { mode: 'fill' as const },
+      height: { mode: 'fill' as const },
+      assetId,
+      alt: '',
+      fit: 'cover' as const,
+      visible,
+    };
+    const page = { ...document, nodes: [...document.nodes, image] };
+
+    expect(currentPageDocument.parse(page)).toEqual(page);
+    // A release keeps the images of both.
+    expect(pageAssetIds(page)).toEqual([assetId, other]);
+    expect(
+      currentPageDocument.safeParse({
+        ...document,
+        nodes: [{ ...document.nodes[0]!, visible }],
+      }).success,
+    ).toBe(false);
+  });
+
   it('turns typed links into intents and back', () => {
     const document = createPageDocument();
     document.nodes.push({

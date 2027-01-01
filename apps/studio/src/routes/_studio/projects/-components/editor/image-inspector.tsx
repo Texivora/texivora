@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { assetUrl } from '../../-utils/asset-files';
 import { AssetPicker } from '../assets/picker';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
+import { PlacedValueRow } from './links/placed-value';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -66,6 +67,13 @@ export function ImageInspector({
           </Button>
         </AssetPicker>
       </div>
+      <PlacedValueRow
+        place='image'
+        title='From data'
+        canUnlink={node.assetId !== undefined}
+      >
+        Nothing
+      </PlacedValueRow>
       <ActionRow isSmall>
         <ActionRowTitle>Fit</ActionRowTitle>
         <ActionRowAction>

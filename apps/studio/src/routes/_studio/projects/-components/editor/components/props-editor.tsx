@@ -2,6 +2,7 @@ import {
   type ComponentProp,
   componentKey,
   componentName,
+  elementProps,
   type PageNode,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
@@ -89,7 +90,8 @@ export function PropsEditor({
     const bound = document.nodes.some(
       (item) =>
         Object.values(item.bind ?? {}).includes(id) ||
-        showsProp(item, 'text', id),
+        showsProp(item, 'text', id) ||
+        elementProps(item).some(({ prop }) => prop === id),
     );
     const next = withoutProps(document, (prop) => prop === id);
 

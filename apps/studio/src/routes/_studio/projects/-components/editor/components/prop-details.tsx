@@ -17,6 +17,7 @@ import {
   slotKinds,
   withSample,
 } from '../../../-utils/component-props';
+import { withPlacedValue } from '../../../-utils/element-places';
 import { withoutProp, withTextProp } from '../../../-utils/text-template';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
@@ -70,6 +71,14 @@ export function PropDetails({
           return bound
             ? withoutProp(item, prop.id)
             : withTextProp(item, prop.id);
+        }
+
+        if (slot === 'visible') {
+          return withPlacedValue(
+            item,
+            'visible',
+            bound ? undefined : { prop: prop.id },
+          );
         }
 
         const bind = { ...item.bind };

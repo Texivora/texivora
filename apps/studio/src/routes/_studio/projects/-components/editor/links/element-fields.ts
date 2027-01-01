@@ -6,6 +6,7 @@ import { findSource } from '@texivora/editor-plugin/sources';
 import {
   type ComponentProp,
   type ElementData,
+  type ElementValue,
   isPropLink,
   isValueSource,
   type PluginNode,
@@ -40,6 +41,18 @@ export const fitting: Record<
   image: { types: ['image'], props: ['link'] },
 };
 
+/** What people call a value that was set in Studio. */
+function plainName(value: ElementValue) {
+  switch (typeof value) {
+    case 'object':
+      return 'An image';
+    case 'boolean':
+      return value ? 'Yes' : 'No';
+    default:
+      return String(value) || 'No text';
+  }
+}
+
 /** What people call a value that something is read from. */
 export function useValueName() {
   const variables = useLinkableVariables();
@@ -52,7 +65,7 @@ export function useValueName() {
     }
 
     if ('value' in from) {
-      return typeof from.value === 'object' ? 'An image' : String(from.value);
+      return plainName(from.value);
     }
 
     if (isPropLink(from)) {

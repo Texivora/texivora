@@ -591,7 +591,10 @@ export class PluginActionMissingError extends createPlatformError({
       `A page has an element with an action of a plugin that is not installed: ${pageList(pages)}. Install the plugin or choose another action, then publish.`,
   ) {}
 
-/** A page has an element that no plugin draws, or not with what it was given. */
+/**
+ * A page has an element that no plugin draws, or not with what it was given,
+ * or a value that no plugin gives.
+ */
 export class PluginElementMissingError extends createPlatformError({
   code: 'plugin_element_missing',
   status: 422,
@@ -599,12 +602,12 @@ export class PluginElementMissingError extends createPlatformError({
   .defineContext(affectedPages)
   .implement(
     ({ pages }) =>
-      `A page has an element of a plugin that can’t be drawn: ${pageList(pages)}. Change or remove the element, then publish.`,
+      `A page has an element or a value of a plugin that is missing or not set up: ${pageList(pages)}. Change or remove it, then publish.`,
   ) {}
 
 /**
- * An element of a plugin shows data on a page that is made when it is visited.
- * Sites run no plugins, so what it draws has to be known before.
+ * A plugin draws data or gives a value on a page that is made when it is
+ * visited. Sites run no plugins, so what they give has to be known before.
  */
 export class PluginElementVisitError extends createPlatformError({
   code: 'plugin_element_visit',
@@ -613,7 +616,21 @@ export class PluginElementVisitError extends createPlatformError({
   .defineContext(affectedPages)
   .implement(
     ({ pages }) =>
-      `An element of a plugin can’t show data on a page that depends on its address or on the time: ${pageList(pages)}. Give the element values of its own, then publish.`,
+      `Plugins can’t work with data on a page that depends on its address or on the time: ${pageList(pages)}. Use fixed values instead of what they show or decide there, then publish.`,
+  ) {}
+
+/**
+ * Nothing can tell whether an element of a page shows, such as when its data
+ * is never read. Publishing it could show what should be hidden.
+ */
+export class VisibilityUnknownError extends createPlatformError({
+  code: 'visibility_unknown',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `Nothing can tell whether an element should show: ${pageList(pages)}. Change what decides that, then publish.`,
   ) {}
 
 /** A page shows or checks a value its variable does not return. */
