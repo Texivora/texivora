@@ -1,5 +1,11 @@
 # @texivora/backend
 
+## 0.113.5
+
+### Patch Changes
+
+- b917e06: Pin new bundled plugin installations to the contents of their release and keep existing version pins working.
+
 ## 0.113.4
 
 ### Patch Changes
