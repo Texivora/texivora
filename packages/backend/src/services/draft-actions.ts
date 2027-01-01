@@ -31,6 +31,7 @@ import {
   refuse,
   roomInDraft,
 } from './draft-store';
+import type { Holding } from './held-commits';
 import { type IncludedServer, IncludedServers } from './included-servers';
 import { parseInput } from './input';
 import { shownInput } from './plugin-input';
@@ -47,6 +48,8 @@ import { PluginServers } from './plugin-servers';
 const maximumActions = 20;
 /** The longest input that a draft keeps, as JSON. */
 const maximumInput = 100_000;
+/** How long to wait before a person can replace an unanswered attempt. */
+const longestRun = 5 * 60 * 1000;
 
 export const draftedAction = z.strictObject({
   /** What the action is called, as the plugin says it. */
@@ -56,6 +59,8 @@ export const draftedAction = z.strictObject({
   input: z.unknown(),
   /** How often the plugin had changed something in the project by then. */
   seen: z.int().nonnegative(),
+  /** When it was accepted, while nobody knows yet whether it was done. */
+  startedAt: z.int().optional(),
 });
 
 export type DraftedAction = z.infer<typeof draftedAction> & {
@@ -65,9 +70,12 @@ export type DraftedAction = z.infer<typeof draftedAction> & {
   writes: number;
 };
 
-/** Whether the plugin changed something since, which this could replace. */
-export function isOutdated({ seen, writes }: DraftedAction) {
-  return writes !== seen;
+/**
+ * Whether the plugin changed something since, which this could replace. One that
+ * was cut off can have changed something itself.
+ */
+export function isOutdated({ seen, writes, startedAt }: DraftedAction) {
+  return writes !== seen || startedAt !== undefined;
 }
 
 /**
@@ -363,7 +371,11 @@ const makeDraftActions = Effect.gen(function* () {
         plugin: server?.plugin.name ?? pluginId,
         /** No page of the draft shows what it does. */
         file: undefined,
-        before: { changedSince: isOutdated(drafted) },
+        before: {
+          changedSince: isOutdated(drafted),
+          /** Whether it was accepted before, and cut off. */
+          wasStarted: drafted.startedAt !== undefined,
+        },
         values: shownInput(
           input,
           schema && (describeSchema(schema.input, 'input') ?? {}),
@@ -391,9 +403,9 @@ const makeDraftActions = Effect.gen(function* () {
 
   /**
    * Does what was accepted, one after the other, the way the plugin does it
-   * for people. Each leaves the draft before it starts, so that nothing is
-   * done twice, and comes back with the reason when it can't be done. A draft
-   * that then has nothing left is deleted.
+   * for people. Each stays in the draft until it is done, so that one that is
+   * cut off is not lost. If a person replaces an attempt, it loses permission
+   * to write. A draft that then has nothing left is deleted.
    */
   const run = Effect.fnUntraced(function* (
     projectId: string,
@@ -404,13 +416,35 @@ const makeDraftActions = Effect.gen(function* () {
   ) {
     const failed: { id: string; name: string; why: string }[] = [];
 
-    for (const { id, revision, writes: _, ...document } of actions) {
-      const row = { id, revision };
+    for (const action of actions) {
+      const { id, revision, writes: _, startedAt, ...document } = action;
+
+      if (startedAt !== undefined && Date.now() - startedAt < longestRun) {
+        failed.push({
+          id,
+          name: document.name,
+          why: 'It was started a moment ago and may still be running. Try again in a few minutes.',
+        });
+        continue;
+      }
+
+      const ofAction = changeOf(draftId, 'action', id);
+      const started = { id, revision: revision + 1 };
+      const isStarted = changeUnchanged(draftId, 'action', started);
+      const allowed = sql`${isStarted} AND ${applying?.allowed ?? sql`TRUE`}`;
       yield* change(
         projectId,
         draftId,
-        sql`${changeUnchanged(draftId, 'action', row)} AND ${applying?.allowed ?? sql`TRUE`}`,
-        [db.delete(draftChanges).where(changeOf(draftId, 'action', id))],
+        sql`${changeUnchanged(draftId, 'action', { id, revision })} AND ${applying?.allowed ?? sql`TRUE`}`,
+        [
+          db
+            .update(draftChanges)
+            .set({
+              revision: started.revision,
+              document: JSON.stringify({ ...document, startedAt: Date.now() }),
+            })
+            .where(ofAction),
+        ],
       ).pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
@@ -418,16 +452,42 @@ const makeDraftActions = Effect.gen(function* () {
         ),
       );
 
+      let wrote = false;
+      const holding: Holding = {
+        commitStepsOf: () => (authorized, steps, after) =>
+          database
+            .commitSteps(sql`(${authorized}) AND (${allowed})`, steps, after)
+            .pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  wrote = true;
+                }),
+              ),
+            ),
+        isChanging: () => false,
+        keepFile: (keep) =>
+          query(() =>
+            db.all<{ allowed: number }>(sql`SELECT (${allowed}) AS allowed`),
+          ).pipe(
+            Effect.flatMap(([result]) =>
+              result?.allowed
+                ? keep
+                : Effect.fail(new AppDraftError({ reason: 'changed' })),
+            ),
+          ),
+      };
+
       const why = yield* find(projectId, 'action', {
         pluginId: document.pluginId,
         name: document.action,
       }).pipe(
         Effect.andThen(
-          pluginServers.run(projectId, document.pluginId, {
-            kind: 'action',
-            name: document.action,
-            input: document.input,
-          }),
+          pluginServers.run(
+            projectId,
+            document.pluginId,
+            { kind: 'action', name: document.action, input: document.input },
+            holding,
+          ),
         ),
         Effect.match({
           onSuccess: () => undefined,
@@ -437,14 +497,19 @@ const makeDraftActions = Effect.gen(function* () {
 
       if (why !== undefined) {
         failed.push({ id, name: document.name, why });
-        yield* change(projectId, draftId, sql`TRUE`, [
-          db.insert(draftChanges).values({
-            draftId,
-            kind: 'action',
-            resourceId: id,
-            revision,
-            document: JSON.stringify(document),
-          }),
+      }
+
+      if (why === undefined) {
+        yield* change(projectId, draftId, allowed, [
+          db.delete(draftChanges).where(ofAction),
+          ...closeActions(db, closing, [action]),
+        ]);
+      } else if (!wrote && startedAt === undefined) {
+        yield* change(projectId, draftId, isStarted, [
+          db
+            .update(draftChanges)
+            .set({ document: JSON.stringify(document) })
+            .where(ofAction),
         ]);
       }
     }
@@ -454,7 +519,6 @@ const makeDraftActions = Effect.gen(function* () {
     );
     const done = did.map(({ name }) => name);
     yield* change(projectId, draftId, sql`TRUE`, [
-      ...(did.length > 0 ? closeActions(db, closing, did) : []),
       db
         .delete(drafts)
         .where(

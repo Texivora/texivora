@@ -3,14 +3,18 @@ import { AssetUploadButton } from '../../routes/_studio/projects/-components/ass
 import { AssetsSkeleton } from '../../routes/_studio/projects/-components/assets/skeleton';
 import { useProjectPermission } from '../../routes/_studio/projects/-hooks/project-access';
 import { assetsScreen } from './index';
+import { AssetsViewOptions } from './view-options';
 
 function LoadingActions() {
   const canEditImages = useProjectPermission('editor.editImages');
 
   return (
-    canEditImages && (
-      <AssetUploadButton disabled pending={false} onFiles={() => undefined} />
-    )
+    <>
+      <AssetsViewOptions />
+      {canEditImages && (
+        <AssetUploadButton disabled pending={false} onFiles={() => undefined} />
+      )}
+    </>
   );
 }
 

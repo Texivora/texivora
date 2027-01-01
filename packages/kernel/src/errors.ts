@@ -416,15 +416,15 @@ export class ThemeTokenMissingError extends createPlatformError({
       `A page uses a theme token that no longer exists: ${pageList(pages)}. Pick another token, then publish.`,
   ) {}
 
-/** An image the owner is deleting is still shown on a saved page. */
+/** Something in the project still uses the image that someone is deleting. */
 export class AssetInUseError extends createPlatformError({
   code: 'asset_in_use',
   status: 409,
 })
-  .defineContext(affectedPages)
+  .defineContext(z.object({ places: z.array(z.string()).min(1) }))
   .implement(
-    ({ pages }) =>
-      `A page still shows this image: ${pageList(pages)}. Remove it from those pages first, then delete the image.`,
+    ({ places }) =>
+      `This image is still used: ${places.join(', ')}. Choose another one there first, then delete it.`,
   ) {}
 
 /** A plugin shows the image for a whole site, such as in browser tabs. */

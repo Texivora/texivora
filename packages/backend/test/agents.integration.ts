@@ -80,16 +80,18 @@ const iconPacks: PackWorkflow = {
     return {} as WorkflowInstance;
   },
 };
+/** The Worker that makes PDFs. */
+const latex = {
+  makePdf: async ({ source }: { source: string }) => ({
+    pdf: new TextEncoder().encode(`PDF of ${source}`).buffer,
+  }),
+};
 const environment = {
   DB: binding,
   WORKSPACE_IMAGES: images,
   BROWSER: { fetch: vi.fn() },
   ICON_PACKS: iconPacks,
-  LATEX: {
-    makePdf: async ({ source }: { source: string }) => ({
-      pdf: new TextEncoder().encode(`PDF of ${source}`).buffer,
-    }),
-  },
+  LATEX: latex,
   BETTER_AUTH_SECRET: crypto.randomUUID(),
   BETTER_AUTH_URL: origin,
   AUTH_IP_SOURCE: 'cloudflare',
@@ -4233,6 +4235,84 @@ it('does what plugins offer in a draft, once the person accepts it', async () =>
     { kind: 'action', document: { pluginId: 'seo', action: 'saveSite' } },
     { kind: 'page', resourceId: home },
   ]);
+});
+
+it('keeps an action that was cut off, until it is accepted again', async () => {
+  const { tokens, draft, use, accept, appDrafts } = await draftOfChanges([]);
+  const { projectId } = draft;
+  const list = async () =>
+    (
+      await useTool(tokens, 'ask_plugin', {
+        projectId,
+        pluginId: 'files',
+        query: 'list',
+      })
+    ).value as { id: string; name: string }[];
+  await use('use_plugin', {
+    pluginId: 'files',
+    action: 'write',
+    input: { name: 'menu.tex', text: 'tasty' },
+  });
+  const { actions: writing } = await appDrafts.reviewEdits(draft);
+  await accept([writing[0]!.id]);
+  const [source] = await list();
+
+  // The first PDF stays in flight past the time allowed for a retry.
+  const isRunning = Promise.withResolvers<void>();
+  const slowPdf =
+    Promise.withResolvers<Awaited<ReturnType<typeof latex.makePdf>>>();
+  vi.spyOn(latex, 'makePdf').mockImplementationOnce(() => {
+    isRunning.resolve();
+
+    return slowPdf.promise;
+  });
+  const again = await useTool(tokens, 'edit_app', {
+    projectId,
+    appId: projectId,
+  });
+  const next = { projectId, draftId: again.value.draftId as string };
+  await useTool(tokens, 'use_plugin', {
+    ...next,
+    pluginId: 'latex',
+    action: 'savePdf',
+    input: { id: source!.id },
+  });
+
+  const acceptNext = async () => {
+    const { actions, version } = await appDrafts.reviewEdits(next);
+
+    return appDrafts.acceptEdits({
+      ...next,
+      version,
+      ids: actions.map(({ id }) => id),
+    });
+  };
+
+  const earlier = acceptNext().catch((error: unknown) => error);
+  await isRunning.promise;
+
+  expect((await appDrafts.reviewEdits(next)).actions).toMatchObject([
+    { before: { wasStarted: true } },
+  ]);
+  // It could still be running, and would then be done twice.
+  expect(await acceptNext()).toMatchObject({
+    done: [],
+    failed: [{ why: expect.stringContaining('may still be running') }],
+    left: 1,
+  });
+
+  // A while later.
+  await db.run(
+    sql`UPDATE draft_changes SET document = json_set(document, '$.startedAt', 0) WHERE draft_id = ${next.draftId} AND kind = 'action'`,
+  );
+  expect(await acceptNext()).toMatchObject({ failed: [], left: 0 });
+  slowPdf.resolve({ pdf: new TextEncoder().encode('Late PDF').buffer });
+  expect(await earlier).toBeInstanceOf(Error);
+  expect((await list()).map(({ name }) => name)).toEqual([
+    'menu.pdf',
+    'menu.tex',
+  ]);
+  expect(await appDrafts.list({ projectId })).toEqual([]);
 });
 
 it('does what plugins offer once a new app is there', async () => {

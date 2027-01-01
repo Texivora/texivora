@@ -31,8 +31,8 @@ import {
   ItemChanges,
   NameChanges,
   PageChanges,
-  PluginChangedSince,
   PluginValues,
+  PluginWarning,
   VariableChanges,
 } from './changes';
 import { CollectionChanges } from './collection-changes';
@@ -275,7 +275,7 @@ function Edits() {
                   <Badge variant='secondary'>{act.plugin}</Badge>
                 </EditBar>
                 <PluginValues act={act} />
-                {act.before.changedSince && <PluginChangedSince />}
+                <PluginWarning act={act} />
               </EditItem>
             ))}
           </EditGroup>
