@@ -1,5 +1,11 @@
 # @texivora/conditions-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- @texivora/editor-plugin@0.14.1
+
 ## 0.2.0
 
 ### Minor Changes

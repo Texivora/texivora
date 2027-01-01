@@ -1,5 +1,16 @@
 # @texivora/studio
 
+## 0.157.3
+
+### Patch Changes
+
+- f3ec2c9: Choose allowed file types or extensions for each upload input in a project MCP tool. Agents see the rules before they upload, and Texivora checks them at upload and when the tool runs.
+- Updated dependencies [f3ec2c9]
+  - @texivora/backend@0.113.3
+  - @texivora/core-plugin@0.16.1
+  - @texivora/editor-plugin@0.14.1
+  - @texivora/notifications-plugin@0.1.8
+
 ## 0.157.2
 
 ### Patch Changes

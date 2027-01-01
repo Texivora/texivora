@@ -1,5 +1,14 @@
 # @texivora/link-preview-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [f3ec2c9]
+  - @texivora/core-plugin@0.16.1
+  - @texivora/editor-plugin@0.14.1
+  - @texivora/link-card-ui-plugin@0.1.5
+
 ## 0.2.0
 
 ### Minor Changes
