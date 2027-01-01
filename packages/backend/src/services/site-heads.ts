@@ -188,7 +188,15 @@ const makeSiteHeads = Effect.gen(function* () {
   const imageUsers = Effect.fnUntraced(function* (projectId: string) {
     const apps = yield* database.query(() =>
       db
-        .select({ appId: projectParts.id, project: applications })
+        .select({
+          appId: projectParts.id,
+          app: projectParts.name,
+          archived:
+            sql<boolean>`${projectParts.archivedAt} IS NOT NULL`.mapWith(
+              Boolean,
+            ),
+          project: applications,
+        })
         .from(projectParts)
         .innerJoin(
           applications,
@@ -203,14 +211,24 @@ const makeSiteHeads = Effect.gen(function* () {
     );
     const answers = yield* Effect.forEach(
       apps,
-      ({ appId, project }) => ask(project, appId),
+      ({ appId, app, archived, project }) =>
+        ask(project, appId).pipe(
+          Effect.map((given) =>
+            given.map(({ plugin, answer }) => ({
+              plugin,
+              appId,
+              app,
+              archived,
+              assetIds: [answer.icon, answer.image].filter(
+                (id) => id !== undefined,
+              ),
+            })),
+          ),
+        ),
       { concurrency: 4 },
     );
 
-    return answers.flat().map(({ plugin, answer }) => ({
-      plugin,
-      assetIds: [answer.icon, answer.image].filter((id) => id !== undefined),
-    }));
+    return answers.flat();
   });
 
   /** Whether a request may have changed what a plugin says about sites. */

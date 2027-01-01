@@ -9,6 +9,7 @@ import { tabs } from '@texivora/tabs-plugin';
 import { theme } from '@texivora/theme-plugin';
 import { z } from 'zod';
 import { includedFeatures, loadViews } from '../lib/plugins';
+import { assetView } from '../routes/_studio/projects/-utils/asset-view';
 import { assetsQueryOptions } from '../routes/_studio/projects/-utils/assets';
 import { fontsQueryOptions } from '../routes/_studio/projects/-utils/fonts';
 import { themeQueryOptions } from '../routes/_studio/projects/-utils/theme';
@@ -96,6 +97,8 @@ export const studioScreenSearch = z.object({
   proposal: z.uuid().optional().catch(undefined),
   /** The image shown in the preview; one that is gone shows an error. */
   preview: z.string().max(100).optional().catch(undefined),
+  /** Which images are listed, and in what order. */
+  ...assetView.shape,
   /** What a screen of a plugin has open, by a name that only it knows. */
   opened: z.string().min(1).max(200).optional().catch(undefined),
   /** The entry of the activity that is open, by its key. */

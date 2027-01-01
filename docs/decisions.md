@@ -45,6 +45,14 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **A plugin says which of its values is an image** and gets an address to draw. It can't be given one of another website, which would then see who visits the page.
 - **An image that is gone is left out,** and the rest of the element stays.
 
+## 2026-12-31 — Assets shows where images are used
+
+- **An image and what uses it belong together.** Each one names its place, such as an item of a collection, and leads there. So the library is no list apart from the content.
+- **Where images are used is worked out when someone looks,** and not kept in a table. A table would have to follow every way to save something, and one that is missed calls an image unused that isn't.
+- **An image is only called unused when everything was checked.** If a plugin gives no answer, Studio says so and lists none as unused. A place that someone can't see still counts, and only that is told.
+- **What is used can't be deleted,** which now includes items, components, variables and drafts. Before, an item was left with a missing image. A live site has its own copies, so it only shows as a use.
+- **The filter and order are in the address of the Assets screen, but not of the image picker.** That one opens over a page or an item, whose address is theirs.
+
 ## 2026-12-31 — A component is edited as it looks in use
 
 - **It shows what a copy has,** the first one on the page it was opened from. An empty picture and a default title say little about how a design looks, and give it other proportions.

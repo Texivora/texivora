@@ -6,6 +6,7 @@ import {
   AssetTile,
   AssetTileDetails,
   AssetTileMedia,
+  AssetTileUse,
 } from './library';
 
 // More than most screens show; the area clips the rest.
@@ -27,7 +28,7 @@ export function AssetsSkeleton() {
             <AssetTileMedia>
               <Skeleton className='absolute inset-0 rounded-none' />
             </AssetTileMedia>
-            <AssetTileDetails>
+            <AssetTileDetails className='pb-1'>
               <div className='min-w-0 flex-1'>
                 <div className='flex h-5 items-center'>
                   <Skeleton className='h-3.5 w-4/5' />
@@ -38,6 +39,9 @@ export function AssetsSkeleton() {
               </div>
               {canEdit && <Skeleton className='size-7 shrink-0' />}
             </AssetTileDetails>
+            <AssetTileUse>
+              <Skeleton className='h-3 w-2/5' />
+            </AssetTileUse>
           </AssetTile>
         ))}
       </AssetGrid>
