@@ -5,7 +5,7 @@ import * as settingsUi from '@texivora/settings-ui-plugin';
 import { sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
-import { screenProps, tabs } from '@texivora/tabs-plugin';
+import { screenLoadingProps, screenProps, tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
 
 export const savedTool = agentTool.extend({
@@ -57,7 +57,8 @@ export const mcpServer = defineFeaturePlugin({
   },
   components: {
     screen: { props: screenProps },
-    loading: { props: { projectId: z.string() } },
+    loading: { props: screenLoadingProps },
+    loadingActions: { props: screenLoadingProps },
   },
   contributes: ({ core, sidebar, sidebarItem, tabLink, tabs }, own) => [
     core.agentTools.add({
@@ -73,6 +74,7 @@ export const mcpServer = defineFeaturePlugin({
       icon: 'bot',
       view: own.screen,
       loading: own.loading,
+      loadingActions: own.loadingActions,
     }),
     sidebar.project.add({
       key: 'mcp',

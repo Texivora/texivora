@@ -1,4 +1,5 @@
-import { createResourceConfig, defineResourceLayout } from '../../../-layout';
+import { defineResourceLayout } from '../../../-components/pages/layout';
+import { createResourceConfig } from '../../../-layout';
 
 const Page = defineResourceLayout.lazy({
   resource: 'workspaces',

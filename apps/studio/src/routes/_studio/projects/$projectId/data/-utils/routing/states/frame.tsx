@@ -7,7 +7,7 @@ import {
   CollectionTitle,
   CollectionView,
 } from '../../../../../-components/collection-frame';
-import { createRenderState } from '../../../../-layout';
+import { createRenderState } from '../../../../../-components/pane-layout';
 
 /** One collection's header and content; each state fills only the content. */
 export const collectionFrame = createRenderState({

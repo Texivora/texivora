@@ -34,11 +34,16 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await page.keyboard.press('Escape');
 
   await (await projectResource(page, 'Files')).click();
-  await dropFiles(page.getByText('No files yet', { exact: true }), [
-    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('First') },
-  ]);
-  const row = page.getByRole('link', { name: 'notes.txt', exact: true });
-  await row.click();
+  const toolbar = page.getByRole('toolbar', { name: 'Project bar' });
+  const chooser = page.waitForEvent('filechooser');
+  await toolbar.getByRole('button', { name: 'Upload' }).click();
+  await (await chooser).setFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('First'),
+  });
+  const file = page.getByRole('link', { name: 'notes.txt', exact: true });
+  await file.click();
   const text = page.getByRole('textbox', { name: 'notes.txt' });
   await expect(text).toHaveValue('First');
   await text.fill('Second');
@@ -65,19 +70,18 @@ test('an owner edits a file, goes back to what it was, and puts it on the site',
   await site.goto(address);
   await expect(site.getByText('First', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'All files' }).click();
+  await toolbar.getByRole('link', { name: 'All files' }).click();
   await page.getByRole('button', { name: 'More for notes.txt' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
-  // While the menu is open, the row behind it is hidden and not gone.
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(row).toHaveCount(0);
+  await expect(file).toHaveCount(0);
   expect((await site.goto(address))?.status()).toBe(404);
   await page.getByRole('button', { name: 'Show removed files' }).click();
   await page.getByRole('button', { name: 'Recover notes.txt' }).click();
-  await expect(row).toBeVisible();
+  await expect(file).toBeVisible();
 });
 
-test('someone reads a PDF in Studio', async ({ page }) => {
+test('someone reads a PDF in Studio', async ({ browser, page }) => {
   test.setTimeout(60000);
   await createAccount(
     page,
@@ -94,11 +98,39 @@ test('someone reads a PDF in Studio', async ({ page }) => {
       buffer: await readFile(new URL('fixtures/chapters.pdf', import.meta.url)),
     },
   ]);
-  await page.getByRole('link', { name: 'chapters.pdf', exact: true }).click();
+  const file = page.getByRole('link', { name: 'chapters.pdf', exact: true });
+  await page.clock.install();
+  await file.hover();
+  // Give the viewer enough time to exhaust its retries if preload props fail.
+  await page.clock.runFor(2000);
+  await expect(page.getByText('File viewers was turned off')).toHaveCount(0);
+  await file.press('Enter');
 
   const pdf = page.getByRole('document', { name: 'chapters.pdf' });
   await expect(pdf.getByText('Chapter one')).toBeVisible();
   await expect(page.getByText('Page 1 of 12')).toBeVisible();
+
+  // A direct link has the viewer controls even before the screen hydrates.
+  const initial = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+
+  try {
+    const beforeHydration = await initial.newPage();
+    await beforeHydration.goto(page.url());
+    const toolbar = beforeHydration.getByRole('toolbar', {
+      name: 'Project bar',
+    });
+    await expect(
+      toolbar.getByRole('link', { name: 'All files' }),
+    ).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'Upload' })).toHaveCount(
+      0,
+    );
+  } finally {
+    await initial.close();
+  }
 
   // Every page is there with the keyboard alone, at another size too.
   await page.getByRole('button', { name: 'Zoom out' }).click();

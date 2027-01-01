@@ -7,72 +7,23 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import type { ComponentType } from 'react';
-import { z } from 'zod';
-import { defineResourceSurface } from '../../-layout';
 import { DomainsSkeleton } from '../-components/domains/skeleton';
 import { DraftSkeleton } from '../-components/drafts/skeleton';
-import {
-  ProjectPane,
-  ProjectPaneActions,
-  ProjectPaneContent,
-  ProjectPaneTitle,
-  ProjectPaneToolbar,
-} from '../-components/pane';
 import { PaneError } from '../-components/pane-boundary';
+import {
+  createRenderState,
+  createReusable,
+  defaultState,
+  defineLazyDefaults,
+  defineResourceLayout,
+  paneState,
+} from '../-components/pane-layout';
 import { PluginScreenSkeleton } from '../-components/plugin-screen';
 import { SiteScreenSkeleton } from '../-components/publish/site-screen';
 import { RedirectsSkeleton } from '../-components/redirects/skeleton';
 import { ReleasesSkeleton } from '../-components/releases-skeleton';
 import { CollectionSkeleton } from './data/-components/skeletons';
 import { PluginsPaneSkeleton } from './plugins/-components/skeletons';
-
-export const {
-  defineResourceLayout,
-  createRenderState,
-  createReusable,
-  defineLazyDefaults,
-} = defineResourceSurface({
-  resources: [
-    'screens',
-    'collections',
-    'plugins',
-    'releases',
-    'domains',
-    'redirects',
-    'siteScreens',
-    'drafts',
-  ],
-  host: { resources: ['projects'] },
-  options: {
-    title: reactNode(),
-    /** What the screen shows, for its loading and error messages. */
-    subject: z.string(),
-    actions: reactNode().optional(),
-    toolbar: z.boolean().default(true),
-  },
-  composables: (create) => ({
-    Pane: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Pane`,
-      wrapWith: ProjectPane,
-    }),
-    Toolbar: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Toolbar`,
-      wrapWith: ProjectPaneToolbar,
-    }),
-    Title: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Title`,
-      wrapWith: ProjectPaneTitle,
-    }),
-    Actions: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Actions`,
-      wrapWith: ProjectPaneActions,
-    }),
-    Content: create({
-      name: ({ capitalize, resource }) => `${capitalize(resource)}Content`,
-      wrapWith: ProjectPaneContent,
-    }),
-  }),
-});
 
 /** A screen's message when it has nothing to show yet. */
 export const PaneEmpty = createReusable({
@@ -95,44 +46,6 @@ export const PaneEmpty = createReusable({
         {children}
       </Empty>
     );
-  },
-});
-
-/** A pane's title and actions, in the project bar, and the content below. */
-export const paneState = createRenderState({
-  state: 'Pane',
-  props: {
-    include: {
-      title: 'optional',
-      subject: 'optional',
-      actions: 'optional',
-      toolbar: 'optional',
-    },
-  },
-  render: function PaneRender(
-    { children, title, actions, toolbar },
-    { composables },
-  ) {
-    return (
-      <composables.Pane>
-        {toolbar !== false && (
-          <composables.Toolbar>
-            <composables.Title>{title}</composables.Title>
-            <composables.Actions renderIf={actions}>
-              {actions}
-            </composables.Actions>
-          </composables.Toolbar>
-        )}
-        <composables.Content>{children}</composables.Content>
-      </composables.Pane>
-    );
-  },
-});
-
-const defaultState = paneState.createRenderState({
-  state: 'default',
-  render: function DefaultRender(props, { composables }) {
-    return <composables.Ref {...props} />;
   },
 });
 

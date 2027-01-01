@@ -13,6 +13,7 @@ import {
   SettingsSection,
 } from '@texivora/settings-ui-plugin';
 import type { ScreenProps } from '@texivora/tabs-plugin';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { CopyButton } from '@texivora/ui/components/copy-button';
@@ -35,13 +36,11 @@ import { WaitingCalls } from './waiting-calls';
 function ToolsArea({
   waiting,
   address,
-  action,
   children,
 }: {
   /** What waits for someone, above everything else. */
   waiting?: ReactNode;
   address: ReactNode;
-  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -62,7 +61,7 @@ function ToolsArea({
           </SettingsGroup>
         </SettingsSection>
         <SettingsSection title='Tools'>
-          <SettingsHeader title='Tools'>{action}</SettingsHeader>
+          <SettingsHeader title='Tools' />
           {children}
         </SettingsSection>
       </div>
@@ -91,20 +90,19 @@ function RowsLoading() {
 
 const addressLoading = <Skeleton className='my-1.5 h-5 w-full max-w-md' />;
 
-export function ToolsLoading() {
+export function ToolsLoadingActions() {
   const canSave = useAllowed(mcpServer, 'save');
 
+  return canSave ? (
+    <Button size='sm' disabled>
+      <Plus /> New tool
+    </Button>
+  ) : null;
+}
+
+export function ToolsLoading() {
   return (
-    <ToolsArea
-      address={addressLoading}
-      action={
-        canSave && (
-          <Button size='sm' disabled>
-            <Plus /> New tool
-          </Button>
-        )
-      }
-    >
+    <ToolsArea address={addressLoading}>
       <RowsLoading />
     </ToolsArea>
   );
@@ -184,24 +182,23 @@ export function ToolList({
   const tools = useTools(projectId);
   const canSave = useAllowed(mcpServer, 'save');
 
-  if (tools.isPending) {
-    return <ToolsLoading />;
-  }
-
   return (
     <ToolsArea
-      waiting={<WaitingCalls projectId={projectId} />}
-      address={<Address projectId={projectId} />}
-      action={
-        canSave && (
+      waiting={!tools.isPending && <WaitingCalls projectId={projectId} />}
+      address={
+        tools.isPending ? addressLoading : <Address projectId={projectId} />
+      }
+    >
+      {canSave && (
+        <ScreenActions>
           <Button size='sm' asChild>
             <a href={addressOf('new')}>
               <Plus /> New tool
             </a>
           </Button>
-        )
-      }
-    >
+        </ScreenActions>
+      )}
+      {tools.isPending && <RowsLoading />}
       {tools.isError && (
         <Alert variant='destructive'>
           <AlertDescription>{reasonOf(tools.error)}</AlertDescription>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import { draftActions } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -10,10 +10,11 @@ import {
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Braces, Redo2, Save, Undo2 } from 'lucide-react';
 import type { ComponentProps, ComponentType } from 'react';
+import { ProjectPlugins } from '../../-components/plugins/studio-plugins';
 import type { HeaderSlot } from '../../-components/shell/header-context';
 import { StudioHeaderSlot } from '../../-components/shell/header-slot';
 import { appearanceQueryOptions } from '../../-utils/appearance';
-import { useProjectPermission } from '../-hooks/project-access';
+import { useAllowedIn, useProjectPermission } from '../-hooks/project-access';
 import { useProjectScreen } from '../-hooks/project-bar';
 import { PluginSearch } from '../$projectId/plugins/-components/search';
 import { UploadIconsLink } from '../$projectId/plugins/-components/upload-link';
@@ -84,9 +85,15 @@ function PageActions() {
 function PageLoading() {
   const screen = useProjectScreen();
   const shown = usePluginScreen(screen);
+  const { projectId = '' } = useParams({ strict: false });
+  const [allowed] = useAllowedIn(projectId, shown ? [shown] : []);
 
   if (shown) {
-    return <PluginScreenHeaderLoading screen={shown} />;
+    return allowed ? (
+      <ProjectPlugins projectId={projectId}>
+        <PluginScreenHeaderLoading screen={allowed} />
+      </ProjectPlugins>
+    ) : null;
   }
 
   // The others have nothing here.

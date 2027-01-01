@@ -96,6 +96,12 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **A link keeps where it leads.** Its words are a field of their own, and can't be empty.
 - **What two people write is not merged.** A save on an older version is refused, and Studio then puts what someone wrote on top of the newest one.
 
+## 2026-12-31 — Files are shown as cards
+
+- **An opener supplies the file icon.** Files draws it through the Icon plugin and uses a generic file icon when there is no opener.
+- **Preloading does not report unsaved edits.** The viewer receives an optional `onEdited` callback, which Files supplies when the file is open. This fixes the preload error for PDFs and other file types without a data migration.
+- **Plugin screens use the shared React Layout project pane.** The host renders the header and content in both the loaded and loading states. A plugin places controls in the header through `ScreenActions` and can contribute their loading versions through `loadingActions`. Loading contributions receive the current address and open item, and the host applies project permissions before drawing them.
+
 ## 2026-12-31 — LaTeX is a plugin that uses Files
 
 - **Files knows nothing of LaTeX.** The plugin puts its button beside an open `.tex` file, and reads and saves files the way any other plugin can: with the access of whoever asks.

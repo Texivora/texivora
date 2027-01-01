@@ -93,10 +93,10 @@ function TextEditor({
   const isEdited = value !== text;
 
   useEffect(() => {
-    onEdited(isEdited);
+    onEdited?.(isEdited);
 
     // What was typed is gone with the editor.
-    return () => onEdited(false);
+    return () => onEdited?.(false);
   }, [isEdited, onEdited]);
 
   const problem =

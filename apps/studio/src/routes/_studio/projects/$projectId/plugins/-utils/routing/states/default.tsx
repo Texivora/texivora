@@ -2,7 +2,8 @@ import { Outlet } from '@tanstack/react-router';
 import { Puzzle } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { useRef, useState } from 'react';
-import { PaneEmpty, paneState } from '../../../../-layout';
+import { paneState } from '../../../../../-components/pane-layout';
+import { PaneEmpty } from '../../../../-layout';
 import {
   PluginPanel,
   PluginsArea,

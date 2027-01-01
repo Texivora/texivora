@@ -4,12 +4,8 @@ import {
   DraftTitle,
 } from '../../-components/drafts/draft';
 import { DraftSkeleton } from '../../-components/drafts/skeleton';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+import { defineResourceLayout, paneState } from '../../-components/pane-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 /** What an agent built or changed, to look through before it is accepted. */
 const draftState = paneState.createRenderState({

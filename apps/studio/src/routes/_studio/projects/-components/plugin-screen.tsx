@@ -8,12 +8,33 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
-import { type ScreenProps, tabs } from '@texivora/tabs-plugin';
-import { type ReactNode, useCallback } from 'react';
-import { StudioHeaderSlot } from '../../-components/shell/header-slot';
+import {
+  type ScreenLoadingProps,
+  type ScreenProps,
+  tabs,
+} from '@texivora/tabs-plugin';
+import {
+  ScreenActions,
+  ScreenActionsContext,
+} from '@texivora/tabs-plugin/react';
+import { type ReactNode, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSiteOrigin } from '../-hooks/site-address';
 import { useSiteApp } from '../-hooks/site-app';
-import { ProjectPane, ProjectPaneActions, ProjectPaneTitle } from './pane';
+import { ProjectPaneActions, ProjectPaneTitle } from './pane';
+import { defaultState, defineResourceLayout } from './pane-layout';
+
+const { createResourceLayout } = defineResourceLayout({
+  render: { ...defaultState },
+});
+
+const PluginScreenFrame = createResourceLayout({
+  hostedBy: 'projects',
+  resource: 'screens',
+  name: 'PluginScreenFrame',
+  title: 'Screen',
+  subject: 'this screen',
+});
 
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
@@ -50,16 +71,15 @@ function LoadingActions({
   screen: PluginScreen;
 }) {
   const { projectId = '' } = useParams({ strict: false });
+  const location = useScreenLocation();
 
   return (
     value.loadingActions && (
-      <ProjectPaneActions>
-        <PluginView
-          plugin={plugin}
-          view={value.loadingActions}
-          props={{ projectId }}
-        />
-      </ProjectPaneActions>
+      <PluginView
+        plugin={plugin}
+        view={value.loadingActions}
+        props={{ projectId, ...location }}
+      />
     )
   );
 }
@@ -79,7 +99,11 @@ export function PluginScreenHeaderLoading({
   return (
     <>
       <Title screen={screen} />
-      <LoadingActions screen={screen} />
+      {screen.value.loadingActions && (
+        <ProjectPaneActions>
+          <LoadingActions screen={screen} />
+        </ProjectPaneActions>
+      )}
     </>
   );
 }
@@ -87,6 +111,7 @@ export function PluginScreenHeaderLoading({
 /** What is below its title until the plugin has drawn it. */
 export function PluginScreenLoading() {
   const { projectId, screen } = useOpenScreen();
+  const location = useScreenLocation();
 
   if (!screen) {
     return null;
@@ -96,9 +121,9 @@ export function PluginScreenLoading() {
 
   return (
     <>
-      <StudioHeaderSlot name='page'>
+      <ScreenActions>
         <LoadingActions screen={screen} />
-      </StudioHeaderSlot>
+      </ScreenActions>
       <div
         role='status'
         aria-label={`Loading ${value.title}`}
@@ -108,7 +133,7 @@ export function PluginScreenLoading() {
           <PluginView
             plugin={plugin}
             view={value.loading}
-            props={{ projectId }}
+            props={{ projectId, ...location }}
           />
         )}
       </div>
@@ -118,16 +143,21 @@ export function PluginScreenLoading() {
 
 function ScreenPane({ children }: { children: ReactNode }) {
   const { screen } = useOpenScreen();
+  const [actionTarget, setActionTarget] = useState<HTMLDivElement | null>(null);
+  const renderActions = useCallback(
+    (actions: ReactNode) => actionTarget && createPortal(actions, actionTarget),
+    [actionTarget],
+  );
 
   return (
-    <ProjectPane>
-      {screen && (
-        <StudioHeaderSlot name='page'>
-          <Title screen={screen} />
-        </StudioHeaderSlot>
-      )}
-      {children}
-    </ProjectPane>
+    <PluginScreenFrame
+      title={screen?.value.title ?? 'Screen'}
+      actions={<div ref={setActionTarget} className='contents' />}
+    >
+      <ScreenActionsContext value={renderActions}>
+        {children}
+      </ScreenActionsContext>
+    </PluginScreenFrame>
   );
 }
 
@@ -152,25 +182,11 @@ export function PluginScreenSkeleton() {
   );
 }
 
-/** What Studio gives a screen. What is open in one is in the address. */
-function useScreenProps(): ScreenProps {
-  const { projectId, partId } = useSiteApp();
-  const site = useSiteOrigin(projectId, partId) ?? undefined;
+function useScreenLocation(): Omit<ScreenLoadingProps, 'projectId'> {
   const opened = useSearch({
     strict: false,
     select: (search) => search.opened,
   });
-  const navigate = useNavigate();
-  const onOpen = useCallback(
-    (next?: string) => {
-      void navigate({
-        to: '.',
-        search: (previous) => ({ ...previous, opened: next }),
-      });
-    },
-    [navigate],
-  );
-
   const router = useRouter();
   // Another one after each step, as the rest of the address can have changed.
   const { search, pathname } = useLocation();
@@ -183,7 +199,26 @@ function useScreenProps(): ScreenProps {
     [router, pathname, search],
   );
 
-  return { projectId, site, opened, onOpen, addressOf };
+  return { opened, addressOf };
+}
+
+/** What Studio gives a screen. What is open in one is in the address. */
+function useScreenProps(): ScreenProps {
+  const { projectId, partId } = useSiteApp();
+  const site = useSiteOrigin(projectId, partId) ?? undefined;
+  const location = useScreenLocation();
+  const navigate = useNavigate();
+  const onOpen = useCallback(
+    (next?: string) => {
+      void navigate({
+        to: '.',
+        search: (previous) => ({ ...previous, opened: next }),
+      });
+    },
+    [navigate],
+  );
+
+  return { projectId, site, onOpen, ...location };
 }
 
 export function PluginScreenPage() {

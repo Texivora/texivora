@@ -26,6 +26,16 @@ export const screenProps = {
 };
 export type ScreenProps = z.infer<z.ZodObject<typeof screenProps>>;
 
+/** The location a screen needs while its data is loading. */
+export const screenLoadingProps = {
+  projectId: screenProps.projectId,
+  opened: screenProps.opened,
+  addressOf: screenProps.addressOf,
+};
+export type ScreenLoadingProps = z.infer<
+  z.ZodObject<typeof screenLoadingProps>
+>;
+
 /** Where a screen of a project is. */
 export function screenAddress({
   projectId,
@@ -61,9 +71,9 @@ export const tabs = defineFeaturePlugin({
          */
         view: view(screenProps).optional(),
         /** The shape of the screen until it is there. */
-        loading: view({ projectId: z.string() }).optional(),
+        loading: view(screenLoadingProps).optional(),
         /** Its buttons in the bar, which do nothing until then. */
-        loadingActions: view({ projectId: z.string() }).optional(),
+        loadingActions: view(screenLoadingProps).optional(),
       }),
     },
   },

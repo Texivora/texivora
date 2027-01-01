@@ -1,8 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Button } from '@texivora/ui/components/button';
 import { Plus, Server, Table2 } from 'lucide-react';
-import { StudioHeaderSlot } from '../../routes/_studio/-components/shell/header-slot';
-import { ProjectPaneActions } from '../../routes/_studio/projects/-components/pane';
 import { StudioScreenBoundary } from '../../routes/_studio/projects/-components/plugin-screen-boundary';
 import { QueryWorkbench } from '../../routes/_studio/projects/-components/query/workbench';
 import { useBackendPart } from '../../routes/_studio/projects/-hooks/backend-part';
@@ -23,11 +22,9 @@ function Collections() {
   return (
     <>
       {/* Which data the screen shows. */}
-      <StudioHeaderSlot name='page'>
-        <ProjectPaneActions>
-          <DataEnvironmentMenu />
-        </ProjectPaneActions>
-      </StudioHeaderSlot>
+      <ScreenActions>
+        <DataEnvironmentMenu />
+      </ScreenActions>
       {collections.length === 0 && !named ? (
         <PaneEmpty
           icon={<Table2 />}

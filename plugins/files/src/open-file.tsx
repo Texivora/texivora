@@ -4,6 +4,7 @@ import {
   useContributions,
 } from '@texivora/plugin-sdk-react';
 import type { ScreenProps } from '@texivora/tabs-plugin';
+import { ScreenActions } from '@texivora/tabs-plugin/react';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { CopyButton } from '@texivora/ui/components/copy-button';
@@ -51,32 +52,116 @@ const time = new Intl.DateTimeFormat('en', {
   timeStyle: 'short',
 });
 
-/** The bar with its name, and the file below, also while it loads. */
-function FileArea({
-  title,
-  actions,
-  list,
-  children,
-}: {
+type FileHeaderProps = {
   title: ReactNode;
   actions?: ReactNode;
-  /** Where all files are. */
   list: string;
+};
+
+function FileHeader({ title, actions, list }: FileHeaderProps) {
+  return (
+    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm'>
+      <Button variant='ghost' size='icon-sm' asChild>
+        <a href={list} aria-label='All files'>
+          <ArrowLeft />
+        </a>
+      </Button>
+      <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
+      {actions}
+    </div>
+  );
+}
+
+/** The bar with its name, and the file below. */
+function FileArea({
+  children,
+  ...header
+}: FileHeaderProps & {
   children: ReactNode;
 }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-sm'>
-      <div className='flex flex-wrap items-center gap-2 border-b px-2 py-1.5'>
-        <Button variant='ghost' size='icon-sm' asChild>
-          <a href={list} aria-label='All files'>
-            <ArrowLeft />
-          </a>
-        </Button>
-        <div className='min-w-0 flex-1 truncate font-medium'>{title}</div>
-        {actions}
-      </div>
+      <ScreenActions>
+        <FileHeader {...header} />
+      </ScreenActions>
       {children}
     </div>
+  );
+}
+
+export function FileLoadingHeader({
+  list,
+  isOlder,
+}: {
+  list: string;
+  isOlder: boolean;
+}) {
+  const canSetPublic = useAllowed(files, 'setPublic');
+  const canSeeVersions = useAllowed(files, 'versions');
+  const canReplace = useAllowed(files, 'replace');
+  const switchId = useId();
+
+  return (
+    <FileHeader
+      title={<Skeleton className='h-4 w-40' />}
+      list={list}
+      actions={
+        <>
+          {canSetPublic && (
+            <>
+              <label htmlFor={switchId}>On the site</label>
+              <Switch id={switchId} disabled />
+            </>
+          )}
+          {canSeeVersions && (
+            <Button size='sm' variant='outline' disabled>
+              <Clock /> Versions
+            </Button>
+          )}
+          {canReplace && !isOlder && (
+            <Button size='sm' variant='outline' disabled>
+              <Replace /> Replace
+            </Button>
+          )}
+          <Button
+            size='icon-sm'
+            variant='outline'
+            aria-label='Download'
+            disabled
+          >
+            <Download />
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+export function FileLoadingContent({
+  newest,
+}: {
+  newest?: string | undefined;
+}) {
+  const canRestore = useAllowed(files, 'restore');
+
+  return (
+    <>
+      {newest && (
+        <VersionBar>
+          <span className='flex flex-1 items-center gap-1'>
+            This is how it was on <Skeleton className='inline-block h-4 w-36' />
+            .
+          </span>
+          <NewestVersionLink href={newest} />
+          {canRestore && (
+            <Button size='sm' disabled>
+              Go back to this one
+            </Button>
+          )}
+        </VersionBar>
+      )}
+      <Skeleton className='m-4 flex-1' />
+    </>
   );
 }
 
@@ -273,35 +358,51 @@ function Versions({
   );
 }
 
+function VersionBar({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role='status'
+      className='flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-sm'
+    >
+      {children}
+    </div>
+  );
+}
+
+function NewestVersionLink({ href }: { href: string }) {
+  return (
+    <Button size='sm' variant='outline' asChild>
+      <a href={href}>See the newest</a>
+    </Button>
+  );
+}
+
 /** Says that this is not the newest one, and lets someone go back to it. */
 function OlderVersion({
   projectId,
   id,
   version,
+  newest,
   onDone,
 }: {
   projectId: string;
   id: string;
   version: FileVersion;
+  newest: string;
   onDone: () => void;
 }) {
   const restore = useRestore(projectId, id);
   const canRestore = useAllowed(files, 'restore');
 
   return (
-    <div
-      role='status'
-      className='flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-1.5'
-    >
+    <VersionBar>
       <span className='flex-1'>
         This is how it was on {time.format(version.savedAt)}.
       </span>
       {restore.isError && (
         <span className='text-destructive'>{reasonOf(restore.error)}</span>
       )}
-      <Button size='sm' variant='outline' onClick={onDone}>
-        See the newest
-      </Button>
+      <NewestVersionLink href={newest} />
       {canRestore && (
         <Button
           size='sm'
@@ -311,7 +412,7 @@ function OlderVersion({
           Go back to this one
         </Button>
       )}
-    </div>
+    </VersionBar>
   );
 }
 
@@ -323,6 +424,7 @@ function Opened({
   version,
   versions,
   list,
+  newest,
   onOpen,
   onLeaveVersion,
 }: {
@@ -333,6 +435,7 @@ function Opened({
   version: FileVersion | undefined;
   versions: ReactNode;
   list: string;
+  newest: string;
   onOpen: (id: string) => void;
   onLeaveVersion: () => void;
 }) {
@@ -415,6 +518,7 @@ function Opened({
           projectId={projectId}
           id={id}
           version={version}
+          newest={newest}
           onDone={onLeaveVersion}
         />
       )}
@@ -431,7 +535,7 @@ function Opened({
           plugin={opener.plugin}
           view={opener.value.view}
           props={{ ...props, onEdited: setIsEdited }}
-          loading={<Skeleton className='m-4 flex-1' />}
+          loading={<FileLoadingContent />}
           failed={
             <p role='alert' className='p-4'>
               This file can’t be shown right now. You can still download it.
@@ -468,9 +572,12 @@ export function FileView({
 
   if (found.isPending || (version && older.isPending)) {
     return (
-      <FileArea title={<Skeleton className='h-4 w-40' />} list={addressOf()}>
-        <Skeleton className='m-4 flex-1' />
-      </FileArea>
+      <>
+        <ScreenActions>
+          <FileLoadingHeader list={addressOf()} isOlder={Boolean(version)} />
+        </ScreenActions>
+        <FileLoadingContent newest={version ? addressOf(id) : undefined} />
+      </>
     );
   }
 
@@ -503,6 +610,7 @@ export function FileView({
         )
       }
       list={addressOf()}
+      newest={addressOf(id)}
       onOpen={onOpen}
       onLeaveVersion={() => onOpen(id)}
     />

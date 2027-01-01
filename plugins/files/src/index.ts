@@ -1,13 +1,11 @@
-import * as actionRowUi from '@texivora/action-row-ui-plugin';
-import { iconName } from '@texivora/base-ui-plugin';
+import { Icon, iconName } from '@texivora/base-ui-plugin';
 import type { chosenFrom } from '@texivora/core-plugin';
 import { defineFeaturePlugin } from '@texivora/define-plugin';
 import { file, view } from '@texivora/plugin-sdk';
-import * as settingsUi from '@texivora/settings-ui-plugin';
 import { contentProps, sidebar } from '@texivora/sidebar-plugin';
 import { SidebarItem, SidebarNote } from '@texivora/sidebar-ui-plugin';
 import { tabLink } from '@texivora/tab-link-plugin';
-import { screenProps, tabs } from '@texivora/tabs-plugin';
+import { screenLoadingProps, screenProps, tabs } from '@texivora/tabs-plugin';
 import { z } from 'zod';
 
 /** What a file is called, which is also the end of its address. */
@@ -92,10 +90,10 @@ const givenFile = {
 /** What a plugin that shows a file gets. */
 export const openFile = {
   ...givenFile,
-  /** Says whether someone changed something that is not saved yet. */
-  onEdited: z.custom<(isEdited: boolean) => void>(
-    (value) => typeof value === 'function',
-  ),
+  /** Reports unsaved edits when a file is open. Preloading has no edit state. */
+  onEdited: z
+    .custom<(isEdited: boolean) => void>((value) => typeof value === 'function')
+    .optional(),
 };
 export type OpenFileProps = z.infer<z.ZodObject<typeof openFile>>;
 
@@ -135,13 +133,12 @@ export const files = defineFeaturePlugin({
       'Keeps files of any type with a project, with their older versions, and puts the ones you choose on its sites.',
   },
   uses: {
+    icon: Icon,
     sidebar,
     sidebarItem: SidebarItem,
     sidebarNote: SidebarNote,
     tabLink,
     tabs,
-    ...actionRowUi,
-    ...settingsUi,
   },
   queries: {
     list: { label: 'See files', output: z.array(projectFile) },
@@ -258,7 +255,8 @@ export const files = defineFeaturePlugin({
   },
   components: {
     screen: { props: screenProps },
-    loading: { props: { projectId: z.string() } },
+    loading: { props: screenLoadingProps },
+    loadingActions: { props: screenLoadingProps },
     /** The files in the sidebar of someone who only changes content. */
     links: { props: contentProps },
   },
@@ -271,6 +269,7 @@ export const files = defineFeaturePlugin({
       icon: 'file',
       view: own.screen,
       loading: own.loading,
+      loadingActions: own.loadingActions,
     }),
     sidebar.project.add({
       key: 'files',

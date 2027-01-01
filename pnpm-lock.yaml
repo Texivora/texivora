@@ -943,9 +943,6 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
-      '@texivora/action-row-ui-plugin':
-        specifier: workspace:*
-        version: link:../ui/action-row
       '@texivora/base-ui-plugin':
         specifier: workspace:*
         version: link:../ui/base
@@ -964,9 +961,6 @@ importers:
       '@texivora/plugin-sdk-react':
         specifier: 0.14.4
         version: 0.14.4(react@19.3.1)
-      '@texivora/settings-ui-plugin':
-        specifier: workspace:*
-        version: link:../ui/settings
       '@texivora/sidebar-plugin':
         specifier: workspace:*
         version: link:../sidebar
@@ -1580,10 +1574,16 @@ importers:
       '@texivora/plugin-sdk':
         specifier: 0.28.0
         version: 0.28.0
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

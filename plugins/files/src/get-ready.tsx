@@ -1,6 +1,6 @@
 import { PluginView, useContributions } from '@texivora/plugin-sdk-react';
 import { useEffect } from 'react';
-import { files, type ProjectFile } from './index';
+import { files, type OpenFileProps, type ProjectFile } from './index';
 import { useContent } from './use-project-files';
 import { takesType } from './utils';
 
@@ -37,7 +37,13 @@ export function GetReady({
     <PluginView
       plugin={opener.plugin}
       view={opener.value.ready}
-      props={{ projectId, file: { id, name, contentType, content }, load }}
+      props={
+        {
+          projectId,
+          file: { id, name, contentType, content },
+          load,
+        } satisfies OpenFileProps
+      }
     />
   ) : null;
 }

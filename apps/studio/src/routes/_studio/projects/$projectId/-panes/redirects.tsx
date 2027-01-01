@@ -1,11 +1,7 @@
+import { defineResourceLayout, paneState } from '../../-components/pane-layout';
 import { RedirectsView } from '../../-components/redirects/redirects-view';
 import { RedirectsSkeleton } from '../../-components/redirects/skeleton';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 const redirectsState = paneState.createRenderState({
   state: 'default',

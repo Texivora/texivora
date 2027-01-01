@@ -1,13 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { defineResourceLayout, paneState } from '../../-components/pane-layout';
 import { UnpublishSite } from '../../-components/publish/unpublish-site';
 import { ReleasesSkeleton } from '../../-components/releases-skeleton';
 import { ReleasesView } from '../../-components/releases-view';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingStateOf,
-  paneState,
-} from '../-layout';
+import { errorState, loadingStateOf } from '../-layout';
 
 const releasesRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/releases',
