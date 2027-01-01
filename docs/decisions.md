@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-31 — All tests run once, right before a release
+
+Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.
+
+- **A pull request runs only the tests that its changes affect.** A file that no browser test claims runs a few basics: signing in, editing and publishing.
+- **`main` runs all tests before it releases,** and stops there when one fails. The catch is that such a fault shows after the merge instead of before it. It still never reaches anyone.
+- **Results of a pull request are no longer reused,** so there is one rule instead of several about when they count.
+
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
 A push ran everything that CI runs, because CI cost money. The repository is public now, so its machines are free. The same checks take about four minutes there, beside each other, and a quarter of an hour or more on one computer, where each checkout also waits for the others.

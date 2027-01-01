@@ -1,5 +1,7 @@
 name: CI
 
+# A PR runs the tests that its changes affect. A push to main runs all of them
+# once, before anything is released or deployed. See scripts/affected.mjs.
 on:
   push:
     branches: [main]
@@ -25,17 +27,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # Reads whether a merged PR head already passed its checks.
-      actions: read
-      checks: read
       # Reads a PR's current base, which can change after the run was triggered.
       pull-requests: read
     outputs:
       base_ref: ${{ steps.base.outputs.ref }}
-      stacked: ${{ steps.affected.outputs.stacked }}
       packages: ${{ steps.affected.outputs.packages }}
       since: ${{ steps.affected.outputs.since }}
       configs: ${{ steps.affected.outputs.configs }}
+      scripts: ${{ steps.affected.outputs.scripts }}
       shards: ${{ steps.affected.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
@@ -51,12 +50,10 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"ref=\(.base.ref)\nsha=\(.base.sha)"' | tee -a "$GITHUB_OUTPUT"
       - id: affected
         env:
-          # Main and dispatch runs compare validation with validated/main.
-          # Deployments retain their separate deployed/<app> retry baselines.
-          BASE_SHA: ${{ steps.base.outputs.sha }}
-          # Says whether the PR is on top of another one.
-          PR_BASE_REF: ${{ steps.base.outputs.ref }}
-          GH_TOKEN: ${{ github.token }}
+          # A branch dispatched by hand compares with main. Release runs use
+          # validated/main, and deployments keep separate deployed/<app> tags.
+          BASE_SHA: ${{ steps.base.outputs.sha || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/changeset-release/main' && 'origin/main') || '' }}
+          RELEASE_RUN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -75,6 +72,8 @@ jobs:
           cache: true
       # The push hook runs the quick ones of these too; see scripts/ci.mjs.
       - run: pnpm ci:policy
+        env:
+          SCRIPT_TESTS: ${{ needs.affected.outputs.scripts }}
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:
@@ -118,7 +117,6 @@ jobs:
           CHANGED_SINCE: ${{ fromJSON(needs.affected.outputs.since) }}
 
   e2e:
-    # affected.mjs reads the tested apps and the part from this name.
     name: Browser tests (${{ join(matrix.apps, ', ') }}) ${{ matrix.part }}
     needs: affected
     if: needs.affected.outputs.shards != '[]'
@@ -157,9 +155,7 @@ jobs:
   # One stable result to require before merging; skipped jobs count as passing.
   # It also reports CI failures, so that needs no job of its own.
   passed:
-    # A PR on top of another one was only compared with that one. So it has
-    # another name, which main doesn't take for its own checks.
-    name: ${{ needs.affected.outputs.stacked == 'true' && 'CI passed for the stack' || 'CI passed' }}
+    name: CI passed
     needs: [affected, checks, integration, e2e]
     if: always()
     runs-on: ubuntu-latest
