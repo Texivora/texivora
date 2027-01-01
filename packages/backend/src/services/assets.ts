@@ -19,6 +19,7 @@ import { Applications } from './applications';
 import {
   type AssetUse,
   type FoundUse,
+  itemUsesAsset,
   namesOfUses,
   releaseUses,
   savedAssetUses,
@@ -308,7 +309,9 @@ const makeAssets = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const uses = (yield* savedAssetUses(projectId).pipe(
+    const uses = (yield* savedAssetUses(projectId, {
+      includeAllItemUses: true,
+    }).pipe(
       Effect.flatMap((saved) => withSiteUses(projectId, saved)),
       Effect.provide(reads),
     )).filter((use) => use.assetId === assetId);
@@ -326,9 +329,10 @@ const makeAssets = Effect.gen(function* () {
       );
     }
 
-    yield* database.commit(
-      sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
-      [
+    const canRemove = sql`${isInProject(actor.id, projectId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`;
+    const inUse = itemUsesAsset(projectId, assetId);
+    yield* database
+      .commit(sql`${canRemove} AND NOT ${inUse}`, [
         db
           .update(projectAssets)
           .set({ deletedAt: new Date() })
@@ -341,8 +345,26 @@ const makeAssets = Effect.gen(function* () {
           operation: 'project_asset.deleted',
           executionId: execution.id,
         }),
-      ],
-    );
+      ])
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            Effect.flatMap(
+              database.query(() =>
+                db.all<{ inUse: number }>(
+                  sql`SELECT ${inUse} AS inUse WHERE ${database.stillAllowed(canRemove)}`,
+                ),
+              ),
+              ([current]) =>
+                Effect.fail(
+                  current?.inUse
+                    ? new AssetInUseError({ places: ['A collection item'] })
+                    : error,
+                ),
+            ),
+        ),
+      );
     yield* removeBytes(asset.key);
 
     return { deleted: true };

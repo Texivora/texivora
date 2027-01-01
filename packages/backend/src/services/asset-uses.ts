@@ -188,11 +188,28 @@ const componentUses = Effect.fnUntraced(function* (
   );
 });
 
+const itemWithCollection = sql`FROM ${projectCollections} CROSS JOIN ${projectParts} ON ${projectParts.id} = ${projectCollections.partId} CROSS JOIN ${collectionItems} ON ${collectionItems.collectionId} = ${projectCollections.id} AND ${collectionItems.deletedAt} IS NULL`;
+// Both versions of the item, as one document.
+const itemValues = sql`json_array(json(${collectionItems.draft}), json(coalesce(${collectionItems.published}, 'null')))`;
+const isActiveItemField = sql`EXISTS (SELECT 1 FROM json_each(${projectCollections.fields}) AS active WHERE instr(named.fullkey, active.value ->> '$.id') > 0)`;
+
+function activeCollections(projectId: string) {
+  return sql`${projectCollections.applicationId} = ${projectId} AND ${projectCollections.deletedAt} IS NULL`;
+}
+
+/** Checked in the same commit that retires the asset. */
+export function itemUsesAsset(projectId: string, assetId: string) {
+  return sql`EXISTS (SELECT 1 ${itemWithCollection} CROSS JOIN json_tree(${itemValues}) AS named WHERE ${activeCollections(projectId)} AND named.type = 'text' AND named.value = ${assetId} AND ${isActiveItemField})`;
+}
+
 /**
  * The items that have images, in their draft or published values, in
  * development and live data. A development copy of a live item is that item.
  */
-const itemUses = Effect.fnUntraced(function* (projectId: string) {
+const itemUses = Effect.fnUntraced(function* (
+  projectId: string,
+  includeAll: boolean,
+) {
   const { db, query } = yield* Database;
   const checkpoint = yield* Checkpoint;
   const seesDevelopment = yield* checkpoint.allows(
@@ -200,9 +217,6 @@ const itemUses = Effect.fnUntraced(function* (projectId: string) {
     'editor.editData',
   );
   const seesDrafts = yield* checkpoint.allows(projectId, 'editor.editItems');
-  const isActiveField = sql`EXISTS (SELECT 1 FROM json_each(${projectCollections.fields}) AS active WHERE instr(named.fullkey, active.value ->> '$.id') > 0)`;
-  // Its two versions, as one document.
-  const values = sql`json_array(json(${collectionItems.draft}), json(coalesce(${collectionItems.published}, 'null')))`;
   const rows = yield* query(() =>
     db.all<{
       assetId: string;
@@ -217,7 +231,7 @@ const itemUses = Effect.fnUntraced(function* (projectId: string) {
       inDraft: number;
       inPublished: number;
     }>(
-      sql`SELECT ${projectAssets.id} AS assetId, ${collectionItems.id} AS itemId, ${collectionItems.environment} AS environment, ${collectionItems.slug} AS slug, ${storedTitle(collectionItems.draft)} AS title, ${storedTitle(collectionItems.published)} AS publishedTitle, ${projectCollections.id} AS collectionId, ${projectCollections.name} AS collection, ${projectParts.archivedAt} IS NOT NULL AS isArchived, max(named.fullkey LIKE '$[0]%' AND ${isActiveField}) AS inDraft, max(named.fullkey LIKE '$[1]%' AND ${isActiveField}) AS inPublished FROM ${projectCollections} CROSS JOIN ${projectParts} ON ${projectParts.id} = ${projectCollections.partId} CROSS JOIN ${collectionItems} ON ${collectionItems.collectionId} = ${projectCollections.id} AND ${collectionItems.deletedAt} IS NULL ${imagesIn(values)} WHERE ${projectCollections.applicationId} = ${projectId} AND ${projectCollections.deletedAt} IS NULL AND ${inLibrary(projectId)} GROUP BY ${projectAssets.id}, ${collectionItems.id}, ${collectionItems.environment} ORDER BY ${projectCollections.createdAt}, ${collectionItems.position}`,
+      sql`SELECT ${projectAssets.id} AS assetId, ${collectionItems.id} AS itemId, ${collectionItems.environment} AS environment, ${collectionItems.slug} AS slug, ${storedTitle(collectionItems.draft)} AS title, ${storedTitle(collectionItems.published)} AS publishedTitle, ${projectCollections.id} AS collectionId, ${projectCollections.name} AS collection, ${projectParts.archivedAt} IS NOT NULL AS isArchived, max(named.fullkey LIKE '$[0]%' AND ${isActiveItemField}) AS inDraft, max(named.fullkey LIKE '$[1]%' AND ${isActiveItemField}) AS inPublished ${itemWithCollection} ${imagesIn(itemValues)} WHERE ${activeCollections(projectId)} AND ${inLibrary(projectId)} GROUP BY ${projectAssets.id}, ${collectionItems.id}, ${collectionItems.environment} ORDER BY ${projectCollections.createdAt}, ${collectionItems.position}`,
     ),
   );
   const uses = rows.map((row): FoundUse & { kind: 'item' } => {
@@ -238,6 +252,10 @@ const itemUses = Effect.fnUntraced(function* (projectId: string) {
       hidden: !readsDraft && !(isLive && row.inPublished === 1),
     };
   });
+
+  if (includeAll) {
+    return uses;
+  }
 
   return uses.filter(
     (use) =>
@@ -407,13 +425,16 @@ const siteUses = Effect.fnUntraced(function* (projectId: string) {
  * Where saved work, drafts and plugins use the images of a project, whether or
  * not whoever asks can see it there. It checks no permission to ask.
  */
-export const savedAssetUses = Effect.fnUntraced(function* (projectId: string) {
+export const savedAssetUses = Effect.fnUntraced(function* (
+  projectId: string,
+  { includeAllItemUses = false } = {},
+) {
   const { components } = (yield* savedComponents(projectId)).components;
   const uses = yield* Effect.all(
     [
       pageUses(projectId, components),
       componentUses(projectId, components),
-      itemUses(projectId),
+      itemUses(projectId, includeAllItemUses),
       variableUses(projectId),
       draftUses(projectId),
       pluginUses(projectId),

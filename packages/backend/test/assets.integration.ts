@@ -239,6 +239,20 @@ async function withItems({
 
   return {
     add,
+    saveCover: (
+      item: { id: string; revision: number },
+      name: string,
+      assetId: string,
+    ) =>
+      collections.saveItem(
+        project.id,
+        backend!.id,
+        id,
+        'live',
+        item.id,
+        item.revision,
+        { values: { [title]: name, [cover]: assetId } },
+      ),
     clearCover: (item: { id: string; revision: number }, name: string) =>
       collections.saveItem(
         project.id,
@@ -322,6 +336,40 @@ it('finds images in every version of an item, and names only what someone can se
     Published: known('Projects · Published (removed-field)'),
   });
   await owner.deleteAsset(id, published.image.id);
+});
+
+it('keeps an image when a collection item saves it between the usage scan and deletion', async () => {
+  const fixtureData = await fixture();
+  const { owner, project } = fixtureData;
+  const image = await owner.uploadAsset(project.id, upload());
+  const { add, saveCover } = await withItems(fixtureData);
+  const { item } = await add('Existing', 'live');
+  const withConcurrentSave = new Proxy(binding, {
+    get(target, property) {
+      if (property === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          await saveCover(item, 'Existing', image.id);
+
+          return target.batch(statements);
+        };
+      }
+
+      const value = Reflect.get(target, property);
+
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const deleting = createAssets(
+    createDatabase(withConcurrentSave).db,
+    fixtureData.ownerId,
+    bucket,
+  );
+
+  await expect(
+    deleting.deleteAsset(project.id, image.id),
+  ).rejects.toMatchObject({ code: 'asset_in_use' });
+  expect(await owner.readAsset(project.id, image.id)).not.toBeNull();
+  expect(await auditCount(project.id, 'project_asset.deleted')).toBe(0);
 });
 
 it('counts the drafts of others as uses, without saying what is in them', async () => {
