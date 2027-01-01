@@ -1,10 +1,12 @@
 # Decision register
 
-## 2026-12-31 — Files are shown as cards
+## 2026-12-31 — All tests run once, right before a release
 
-- **An opener supplies the file icon.** Files draws it through the Icon plugin and uses a generic file icon when there is no opener.
-- **Preloading does not report unsaved edits.** The viewer receives an optional `onEdited` callback, which Files supplies when the file is open. This fixes the preload error for PDFs and other file types without a data migration.
-- **Plugin screens use the shared React Layout project pane.** The host renders the header and content in both the loaded and loading states. A plugin places controls in the header through `ScreenActions` and can contribute their loading versions through `loadingActions`. Loading contributions receive the current address and open item, and the host applies project permissions before drawing them.
+Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.
+
+- **A pull request runs only the tests that its changes affect.** A file that no browser test claims runs a few basics: signing in, editing and publishing.
+- **`main` runs all tests before it releases,** and stops there when one fails. The catch is that such a fault shows after the merge instead of before it. It still never reaches anyone.
+- **Results of a pull request are no longer reused,** so there is one rule instead of several about when they count.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
@@ -69,6 +71,12 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **The designer marks nothing.** Every text and image of a page is in the form, under the names that elements have. Locked and hidden ones aren't.
 - **A link keeps where it leads.** Its words are a field of their own, and can't be empty.
 - **What two people write is not merged.** A save on an older version is refused, and Studio then puts what someone wrote on top of the newest one.
+
+## 2026-12-31 — Files are shown as cards
+
+- **An opener supplies the file icon.** Files draws it through the Icon plugin and uses a generic file icon when there is no opener.
+- **Preloading does not report unsaved edits.** The viewer receives an optional `onEdited` callback, which Files supplies when the file is open. This fixes the preload error for PDFs and other file types without a data migration.
+- **Plugin screens use the shared React Layout project pane.** The host renders the header and content in both the loaded and loading states. A plugin places controls in the header through `ScreenActions` and can contribute their loading versions through `loadingActions`. Loading contributions receive the current address and open item, and the host applies project permissions before drawing them.
 
 ## 2026-12-31 — LaTeX is a plugin that uses Files
 

@@ -137,8 +137,28 @@ export function FileLoadingHeader({
   );
 }
 
-export function FileLoadingContent() {
-  return <Skeleton className='m-4 flex-1' />;
+export function FileLoadingContent({ newest }: { newest?: string | undefined }) {
+  const canRestore = useAllowed(files, 'restore');
+
+  return (
+    <>
+      {newest && (
+        <VersionBar>
+          <span className='flex flex-1 items-center gap-1'>
+            This is how it was on <Skeleton className='inline-block h-4 w-36' />
+            .
+          </span>
+          <NewestVersionLink href={newest} />
+          {canRestore && (
+            <Button size='sm' disabled>
+              Go back to this one
+            </Button>
+          )}
+        </VersionBar>
+      )}
+      <Skeleton className='m-4 flex-1' />
+    </>
+  );
 }
 
 /** Whether everybody can open it, and where. */
@@ -334,35 +354,51 @@ function Versions({
   );
 }
 
+function VersionBar({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role='status'
+      className='flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-sm'
+    >
+      {children}
+    </div>
+  );
+}
+
+function NewestVersionLink({ href }: { href: string }) {
+  return (
+    <Button size='sm' variant='outline' asChild>
+      <a href={href}>See the newest</a>
+    </Button>
+  );
+}
+
 /** Says that this is not the newest one, and lets someone go back to it. */
 function OlderVersion({
   projectId,
   id,
   version,
+  newest,
   onDone,
 }: {
   projectId: string;
   id: string;
   version: FileVersion;
+  newest: string;
   onDone: () => void;
 }) {
   const restore = useRestore(projectId, id);
   const canRestore = useAllowed(files, 'restore');
 
   return (
-    <div
-      role='status'
-      className='flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-1.5'
-    >
+    <VersionBar>
       <span className='flex-1'>
         This is how it was on {time.format(version.savedAt)}.
       </span>
       {restore.isError && (
         <span className='text-destructive'>{reasonOf(restore.error)}</span>
       )}
-      <Button size='sm' variant='outline' onClick={onDone}>
-        See the newest
-      </Button>
+      <NewestVersionLink href={newest} />
       {canRestore && (
         <Button
           size='sm'
@@ -372,7 +408,7 @@ function OlderVersion({
           Go back to this one
         </Button>
       )}
-    </div>
+    </VersionBar>
   );
 }
 
@@ -384,6 +420,7 @@ function Opened({
   version,
   versions,
   list,
+  newest,
   onOpen,
   onLeaveVersion,
 }: {
@@ -394,6 +431,7 @@ function Opened({
   version: FileVersion | undefined;
   versions: ReactNode;
   list: string;
+  newest: string;
   onOpen: (id: string) => void;
   onLeaveVersion: () => void;
 }) {
@@ -476,6 +514,7 @@ function Opened({
           projectId={projectId}
           id={id}
           version={version}
+          newest={newest}
           onDone={onLeaveVersion}
         />
       )}
@@ -533,7 +572,7 @@ export function FileView({
         <ScreenActions>
           <FileLoadingHeader list={addressOf()} isOlder={Boolean(version)} />
         </ScreenActions>
-        <FileLoadingContent />
+        <FileLoadingContent newest={version ? addressOf(id) : undefined} />
       </>
     );
   }
@@ -567,6 +606,7 @@ export function FileView({
         )
       }
       list={addressOf()}
+      newest={addressOf(id)}
       onOpen={onOpen}
       onLeaveVersion={() => onOpen(id)}
     />

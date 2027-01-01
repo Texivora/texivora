@@ -6,10 +6,14 @@ import { FilesLoading, FilesLoadingActions } from './list';
 import { FileLoadingContent, FileLoadingHeader } from './open-file';
 import { FilesScreen } from './screen';
 
-function Loading({ opened }: ScreenLoadingProps) {
-  const [id] = opened?.split('/') ?? [];
+function Loading({ opened, addressOf }: ScreenLoadingProps) {
+  const [id, version] = opened?.split('/') ?? [];
 
-  return id ? <FileLoadingContent /> : <FilesLoading />;
+  return id ? (
+    <FileLoadingContent newest={version ? addressOf(id) : undefined} />
+  ) : (
+    <FilesLoading />
+  );
 }
 
 function LoadingActions({ opened, addressOf }: ScreenLoadingProps) {
