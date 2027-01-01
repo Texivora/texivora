@@ -6,6 +6,7 @@ import {
   readWorkspace,
   resolveAffected,
   runsRelatedTests,
+  runsScriptTests,
   withoutConfigs,
 } from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
@@ -13,11 +14,13 @@ import { takeTurn } from './turn.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
 /** Checks of the repository itself, before any package's. */
-export const policyCommands = [
-  ['test:scripts'],
-  ['format:check'],
-  ['plugins:release', '--check'],
-];
+export function policyCommands(scripts) {
+  return [
+    ...(scripts ? [['test:scripts']] : []),
+    ['format:check'],
+    ['plugins:release', '--check'],
+  ];
+}
 
 /**
  * Whether these files are only text about the project. The commit hook formats
@@ -50,7 +53,7 @@ export function commitCommands(projects, affected) {
  */
 export function pushCommands(projects, affected) {
   return [
-    policyCommands,
+    policyCommands(affected.scripts),
     checkCommands(affected.packages, projects, affected.since, [
       'typecheck',
       'test',
@@ -158,6 +161,7 @@ function readPushAffected() {
 
   return {
     ...resolveAffected(files, workspace),
+    scripts: runsScriptTests(changed),
     since: runsRelatedTests(files, workspace) ? `${oldest}^` : undefined,
   };
 }
@@ -383,7 +387,7 @@ async function main() {
       scripts,
     );
   const modes = {
-    policy: () => policyCommands,
+    policy: () => policyCommands(process.env.SCRIPT_TESTS !== 'false'),
     check: () => packageCommands(packageScripts),
     integration: () => packageCommands(integrationScripts),
     browser: () => [

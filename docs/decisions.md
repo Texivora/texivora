@@ -1,12 +1,12 @@
 # Decision register
 
-## 2026-12-31 — What a plugin does for a draft stays there until it is done
+## 2026-12-31 — All tests run once, right before a release
 
-An accepted action left the draft before it ran. When Studio was cut off meanwhile, nothing was done and nothing was left to accept again.
+Most pull requests ran nearly every browser test, because a changed file that no test claimed started all of them. `main` then reused that result.
 
-- **It stays in the draft, marked as started,** and leaves once the plugin has answered.
-- **A person can retry an unanswered action** after five minutes. The previous attempt loses permission to save changes when the retry starts. A successful action is recorded in review history in the same database commit that removes it from the draft.
-- **Only a person can do that.** Nobody but them can tell whether it was done already, so the draft asks them to look, and agents leave it alone.
+- **A pull request runs only the tests that its changes affect.** A file that no browser test claims runs a few basics: signing in, editing and publishing.
+- **`main` runs all tests before it releases,** and stops there when one fails. The catch is that such a fault shows after the merge instead of before it. It still never reaches anyone.
+- **Results of a pull request are no longer reused,** so there is one rule instead of several about when they count.
 
 ## 2026-12-31 — CI runs the slow checks, and a push only the quick ones
 
@@ -88,6 +88,14 @@ Several agents can work on the project at once, each in a checkout of its own. T
 - **Each document has a container of its own,** because nobody checks a document before LaTeX runs it. Starting one takes a moment each time, and is the only boundary that Cloudflare gives.
 - **Cloudflare runs the command in the container.** The image has a script and no server.
 - **It is deployed only when it changes,** as its image takes minutes to make.
+
+## 2026-12-31 — What a plugin does for a draft stays there until it is done
+
+An accepted action left the draft before it ran. When Studio was cut off meanwhile, nothing was done and nothing was left to accept again.
+
+- **It stays in the draft, marked as started,** and leaves once the plugin has answered.
+- **A person can retry an unanswered action** after five minutes. The previous attempt loses permission to save changes when the retry starts. A successful action is recorded in review history in the same database commit that removes it from the draft.
+- **Only a person can do that.** Nobody but them can tell whether it was done already, so the draft asks them to look, and agents leave it alone.
 
 ## 2026-12-31 — A tool can wait until someone accepts it
 
