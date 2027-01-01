@@ -1,7 +1,7 @@
 {
   "name": "@texivora/theme-toggle-plugin",
   "private": true,
-  "version": "0.3.33",
+  "version": "0.3.34",
   "type": "module",
   "sideEffects": false,
   "exports": {

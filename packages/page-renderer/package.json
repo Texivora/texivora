@@ -1,7 +1,7 @@
 {
   "name": "@texivora/page-renderer",
   "private": true,
-  "version": "0.24.9",
+  "version": "0.24.12",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

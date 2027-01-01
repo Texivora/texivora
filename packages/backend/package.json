@@ -1,7 +1,7 @@
 {
   "name": "@texivora/backend",
   "private": true,
-  "version": "0.110.0",
+  "version": "0.113.2",
   "type": "module",
   "exports": {
     "./private": "./src/private/index.ts",

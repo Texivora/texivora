@@ -1,5 +1,76 @@
 # @texivora/studio
 
+## 0.157.2
+
+### Patch Changes
+
+- 44d1235: Show project files as cards with icons from their viewers. Fix the error that could turn off file viewers while preloading a file.
+
+  Use Studio’s shared project pane layout for plugin screens. Place each screen’s controls, including Upload in Files and New tool in MCP server, in the project bar.
+- Updated dependencies [44d1235]
+  - @texivora/tabs-plugin@0.5.0
+  - @texivora/backend@0.113.2
+  - @texivora/tab-link-plugin@0.1.19
+
+## 0.157.1
+
+### Patch Changes
+
+- 8628666: Keep what a plugin does for a draft in the draft until it is done, so that it isn't lost if Studio is interrupted
+- Updated dependencies [8628666]
+  - @texivora/backend@0.113.1
+
+## 0.157.0
+
+### Minor Changes
+
+- c479fac: See where each image is used, such as an item of a collection, and filter and sort the images of a project. Images that are still used can no longer be deleted
+
+### Patch Changes
+
+- Updated dependencies [c479fac]
+  - @texivora/backend@0.113.0
+  - @texivora/kernel@0.77.0
+  - @texivora/page-renderer@0.24.12
+  - @texivora/queries@0.10.44
+  - @texivora/theme-import@0.6.17
+  - @texivora/icons-plugin@0.10.31
+
+## 0.156.0
+
+### Minor Changes
+
+- fc39bd4: Decide with rules what a text says, which picture an image shows and whether an element shows at all
+
+### Patch Changes
+
+- Updated dependencies [fc39bd4]
+  - @texivora/backend@0.112.0
+  - @texivora/kernel@0.76.0
+  - @texivora/page-renderer@0.24.11
+  - @texivora/queries@0.10.43
+  - @texivora/theme-import@0.6.16
+  - @texivora/icons-plugin@0.10.30
+
+## 0.155.0
+
+### Minor Changes
+
+- 3abf8c3: Show what a link says about itself, such as its title and image, in what plugins draw and in the rules of conditions
+
+### Patch Changes
+
+- Updated dependencies [3abf8c3]
+  - @texivora/backend@0.111.0
+  - @texivora/core-plugin@0.16.0
+  - @texivora/editor-plugin@0.14.0
+  - @texivora/kernel@0.75.0
+  - @texivora/notifications-plugin@0.1.7
+  - @texivora/page-renderer@0.24.10
+  - @texivora/queries@0.10.42
+  - @texivora/theme-import@0.6.15
+  - @texivora/icons-plugin@0.10.29
+
 ## 0.154.0
 
 ### Minor Changes

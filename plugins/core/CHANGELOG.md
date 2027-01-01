@@ -1,5 +1,11 @@
 # @texivora/core-plugin
 
+## 0.16.0
+
+### Minor Changes
+
+- 3abf8c3: Show what a link says about itself, such as its title and image, in what plugins draw and in the rules of conditions
+
 ## 0.15.1
 
 ### Patch Changes

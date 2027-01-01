@@ -1,5 +1,67 @@
 # @texivora/backend
 
+## 0.113.2
+
+### Patch Changes
+
+- Updated dependencies [44d1235]
+  - @texivora/mcp-server-plugin@0.2.8
+
+## 0.113.1
+
+### Patch Changes
+
+- 8628666: Keep what a plugin does for a draft in the draft until it is done, so that it isn't lost if Studio is interrupted
+
+## 0.113.0
+
+### Minor Changes
+
+- c479fac: See where each image is used, such as an item of a collection, and filter and sort the images of a project. Images that are still used can no longer be deleted
+
+### Patch Changes
+
+- Updated dependencies [c479fac]
+  - @texivora/kernel@0.77.0
+  - @texivora/page-renderer@0.24.12
+  - @texivora/queries@0.10.44
+  - @texivora/theme-import@0.6.17
+  - @texivora/icons-plugin@0.10.31
+
+## 0.112.0
+
+### Minor Changes
+
+- fc39bd4: Decide with rules what a text says, which picture an image shows and whether an element shows at all
+
+### Patch Changes
+
+- Updated dependencies [fc39bd4]
+  - @texivora/kernel@0.76.0
+  - @texivora/page-renderer@0.24.11
+  - @texivora/queries@0.10.43
+  - @texivora/theme-import@0.6.16
+  - @texivora/icons-plugin@0.10.30
+
+## 0.111.0
+
+### Minor Changes
+
+- 3abf8c3: Show what a link says about itself, such as its title and image, in what plugins draw and in the rules of conditions
+
+### Patch Changes
+
+- Updated dependencies [3abf8c3]
+  - @texivora/core-plugin@0.16.0
+  - @texivora/database@0.50.0
+  - @texivora/editor-plugin@0.14.0
+  - @texivora/kernel@0.75.0
+  - @texivora/mcp-server-plugin@0.2.7
+  - @texivora/page-renderer@0.24.10
+  - @texivora/queries@0.10.42
+  - @texivora/theme-import@0.6.15
+  - @texivora/icons-plugin@0.10.29
+
 ## 0.110.0
 
 ### Minor Changes

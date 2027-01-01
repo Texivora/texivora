@@ -1,5 +1,23 @@
 # @texivora/mcp-server-plugin
 
+## 0.2.8
+
+### Patch Changes
+
+- 44d1235: Show project files as cards with icons from their viewers. Fix the error that could turn off file viewers while preloading a file.
+
+  Use Studio’s shared project pane layout for plugin screens. Place each screen’s controls, including Upload in Files and New tool in MCP server, in the project bar.
+- Updated dependencies [44d1235]
+  - @texivora/tabs-plugin@0.5.0
+  - @texivora/tab-link-plugin@0.1.19
+
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [3abf8c3]
+  - @texivora/core-plugin@0.16.0
+
 ## 0.2.6
 
 ### Patch Changes
